@@ -1,0 +1,310 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="870" viewBox="0 0 1200 870" role="img" aria-labelledby="title desc">
+  <title id="title">New company • Choose office size</title>
+  <desc id="desc">Three capacity choices include the human employee. In this example the user selects 32 positions, including 7 leadership offices, 24 cubicles and one reception desk. All three plans include four conference rooms and the same services.</desc>
+  <defs>
+    <style>
+      text { font-family: Helvetica, Arial, 'Liberation Sans', sans-serif; fill: #172e37; font-size: 22px }
+      .heading { font-size: 36px; font-weight: bold; letter-spacing: -1px }
+      .strong { font-weight: bold }
+      .white { fill: white }
+      .green { fill: #00695e }
+      .sub { fill: #48616a; font-size: 21px }
+      .count { font-weight: bold; font-size: 33px }
+      .wall { fill: none; stroke: #526c76; stroke-width: 2 }
+      .divider { fill: none; stroke: #859ba2; stroke-width: 1.5 }
+    </style>
+    <g id="office">
+      <rect x="-11" y="-9" width="22" height="13" rx="1" fill="#fafbf9" stroke="#597078" stroke-width="1.5"/>
+      <path d="M-6 -5H6M-3 0H3" stroke="#597078" stroke-width="2"/>
+      <rect x="-5" y="5" width="10" height="7" rx="2" fill="#75b4a4" stroke="#00695e"/>
+    </g>
+    <g id="desk">
+      <rect x="-10" y="-9" width="20" height="11" rx="1" fill="#fafbf9" stroke="#597078" stroke-width="1.3"/>
+      <path d="M-5 -5H5" stroke="#597078" stroke-width="2.5"/>
+      <rect x="-4" y="3" width="8" height="6" rx="2" fill="#aabad0" stroke="#597078"/>
+    </g>
+    <g id="meeting">
+      <rect x="-11" y="-12" width="8" height="24" rx="2" fill="#aabad0" stroke="#526c76"/>
+      <rect x="3" y="-12" width="8" height="24" rx="2" fill="#aabad0" stroke="#526c76"/>
+      <rect x="-15" y="-7" width="30" height="14" rx="6" fill="#fafbf9" stroke="#526c76" stroke-width="1.5"/>
+    </g>
+    <g id="office-plan">
+      <rect width="300" height="300" fill="#f2f6f6"/>
+      <path d="M0 0H300V244H258V39H42V244H0Z" fill="#ddf0e8"/>
+      <path class="wall" d="M0 39H300 M42 39V244H0 M258 39V244H300"/>
+      <!-- South services, central entrance, Library and wall poster. -->
+      <rect y="258" width="126" height="42" fill="#faf0db"/>
+      <rect x="198" y="258" width="54" height="42" fill="#faf0db"/>
+      <path class="wall" d="M0 258H126V300M49 258V300M93 258V300M198 300V258H252"/>
+      <rect x="6" y="264" width="28" height="11" fill="#d7aa74" stroke="#96754d"/>
+      <path d="M11 269H17M20 269H27" stroke="#fffbe3" stroke-width="6"/>
+      <rect x="6" y="281" width="35" height="12" rx="3" fill="#76b6a3" stroke="#526c76"/>
+      <path d="M56 265H85V292H56Z M56 274H85M56 283H85" fill="#e4c99b" stroke="#96754d" stroke-width="1.5"/>
+      <rect x="101" y="265" width="16" height="27" fill="#172e37"/>
+      <path d="M104 270H114M104 276H114M104 282H114M104 288H114" stroke="#6be0c7" stroke-width="1.6"/>
+      <path d="M176 265H191V277H176Z M176 265L184 272L191 265" fill="#fff" stroke="#526c76"/>
+      <path d="M206 266H243V291H206Z M206 279H243M224 266V291" fill="#e4c99b" stroke="#96754d" stroke-width="1.5"/>
+      <path d="M78 238H126V246H78Z M174 238H222V246H174Z" fill="#faf0db" stroke="#96754d"/>
+      <path d="M85 239V245M89 239V245M95 239V245M99 239V245M103 239V245M108 239V245M113 239V245M117 239V245M187 242H209" stroke="#526c76" stroke-width="2"/>
+    </g>
+    <g id="legend">
+      <rect width="16" height="16" rx="2" fill="#75b4a4" stroke="#00695e"/>
+      <rect y="37" width="16" height="16" rx="2" fill="#aabad0" stroke="#526c76"/>
+      <rect y="74" width="16" height="16" rx="2" fill="#ffcf84" stroke="#875118"/>
+    </g>
+  </defs>
+
+  <rect width="1200" height="870" fill="#fafbf9"/>
+  <rect width="1200" height="80" fill="#172e37"/>
+  <path d="M51 16L56 35L75 40L56 45L51 64L46 45L27 40L46 35Z" fill="#6be0c7"/>
+  <text x="90" y="49" class="strong white" style="font-size:26px">New company</text>
+  <path d="M299 22L289 58" stroke="#82979a" stroke-width="2"/>
+  <text x="323" y="48" style="fill:#c2dadc">Northstar</text>
+  <text x="40" y="145" class="heading">Choose office size</text>
+  <text x="40" y="185" class="sub">Your position is included. Unused desks consume no tokens.</text>
+  <g data-plan="16" transform="translate(40 223)">
+    <rect width="348" height="503" rx="8" fill="#fff" stroke="#adbec2" stroke-width="2"/>
+    <text x="24" y="47" class="count">16</text>
+    <text x="74" y="46" class="strong">positions</text>
+    <circle cx="307" cy="36" r="15" stroke="#859ba2" stroke-width="2.5" fill="none"/>
+    <g transform="translate(24 74)">
+      <use xlink:href="#office-plan"/>
+      <use data-seat="O01" xlink:href="#office" transform="translate(93 18) rotate(0) scale(1.18)"/>
+      <path d="M186 0V39" class="wall"/>
+      <g data-room="Conference N">
+        <rect x="186" y="0" width="114" height="39" fill="#e3eaf8" stroke="#526c76" stroke-width="2"/>
+        <use xlink:href="#meeting" transform="translate(243 19.5) rotate(0)"/>
+      </g>
+      <use data-seat="O02" xlink:href="#office" transform="translate(21 89) rotate(-90) scale(1.18)"/>
+      <path d="M0 139h42" class="wall"/>
+      <g data-room="Conference W">
+        <rect x="0" y="139" width="42" height="105" fill="#e3eaf8" stroke="#526c76" stroke-width="2"/>
+        <use xlink:href="#meeting" transform="translate(21 191.5) rotate(90)"/>
+      </g>
+      <use data-seat="O03" xlink:href="#office" transform="translate(279 89) rotate(90) scale(1.18)"/>
+      <path d="M258 139h42" class="wall"/>
+      <g data-room="Conference E">
+        <rect x="258" y="139" width="42" height="105" fill="#e3eaf8" stroke="#526c76" stroke-width="2"/>
+        <use xlink:href="#meeting" transform="translate(279 191.5) rotate(90)"/>
+      </g>
+      <g data-room="Conference S">
+        <rect x="252" y="258" width="48" height="42" fill="#e3eaf8" stroke="#526c76" stroke-width="2"/>
+        <use xlink:href="#meeting" transform="translate(276 279) rotate(0)"/>
+      </g>
+      <rect x="59" y="79" width="84" height="34" fill="#dce7ef"/>
+      <use data-seat="C01" xlink:href="#desk" transform="translate(73 96) rotate(0) scale(1.23)"/>
+      <use data-seat="C02" xlink:href="#desk" transform="translate(101 96) rotate(0) scale(1.23)"/>
+      <use data-seat="C03" xlink:href="#desk" transform="translate(129 96) rotate(0) scale(1.23)"/>
+      <rect x="157" y="79" width="84" height="34" fill="#dce7ef"/>
+      <use data-seat="C04" xlink:href="#desk" transform="translate(171 96) rotate(0) scale(1.23)"/>
+      <use data-seat="C05" xlink:href="#desk" transform="translate(199 96) rotate(0) scale(1.23)"/>
+      <use data-seat="C06" xlink:href="#desk" transform="translate(227 96) rotate(0) scale(1.23)"/>
+      <rect x="59" y="167" width="84" height="34" fill="#dce7ef"/>
+      <use data-seat="C07" xlink:href="#desk" transform="translate(73 184) rotate(0) scale(1.23)"/>
+      <use data-seat="C08" xlink:href="#desk" transform="translate(101 184) rotate(0) scale(1.23)"/>
+      <use data-seat="C09" xlink:href="#desk" transform="translate(129 184) rotate(0) scale(1.23)"/>
+      <rect x="157" y="167" width="84" height="34" fill="#dce7ef"/>
+      <use data-seat="C10" xlink:href="#desk" transform="translate(171 184) rotate(0) scale(1.23)"/>
+      <use data-seat="C11" xlink:href="#desk" transform="translate(199 184) rotate(0) scale(1.23)"/>
+      <use data-seat="C12" xlink:href="#desk" transform="translate(227 184) rotate(0) scale(1.23)"/>
+      <rect data-seat="R01" x="131" y="265" width="38" height="14" rx="3" fill="#ffcf84" stroke="#875118" stroke-width="1.5"/>
+      <path d="M135 300H0V0H300V300H165" stroke="#172e37" stroke-width="3" fill="none"/>
+    </g>
+    <use xlink:href="#legend" x="24" y="394"/>
+    <text x="56" y="410">3 leadership offices</text>
+    <text x="56" y="447">12 cubicles</text>
+    <text x="56" y="484">1 reception desk</text>
+  </g>
+  <g data-plan="32" transform="translate(426 223)">
+    <rect width="348" height="503" rx="8" fill="#ebf7f3" stroke="#00695e" stroke-width="4"/>
+    <text x="24" y="47" class="count green">32</text>
+    <text x="74" y="46" class="strong green">positions</text>
+    <circle cx="307" cy="36" r="15" stroke="#00695e" stroke-width="2.5" fill="#00695e"/>
+    <path d="M299 35L305 41L315 30" fill="none" stroke="#fff" stroke-width="3.5"/>
+    <g transform="translate(24 74)">
+      <use xlink:href="#office-plan"/>
+      <use data-seat="O01" xlink:href="#office" transform="translate(44.5 18) rotate(0) scale(1.18)"/>
+      <path d="M89 0V39" class="wall"/>
+      <g data-room="Conference N">
+        <rect x="89" y="0" width="65" height="39" fill="#e3eaf8" stroke="#526c76" stroke-width="2"/>
+        <use xlink:href="#meeting" transform="translate(121.5 19.5) rotate(0)"/>
+      </g>
+      <path d="M154 0V39" class="wall"/>
+      <use data-seat="O02" xlink:href="#office" transform="translate(182.5 18) rotate(0) scale(1.18)"/>
+      <path d="M211 0V39" class="wall"/>
+      <use data-seat="O03" xlink:href="#office" transform="translate(255.5 18) rotate(0) scale(1.18)"/>
+      <use data-seat="O04" xlink:href="#office" transform="translate(21 75) rotate(-90) scale(1.18)"/>
+      <path d="M0 111h42" class="wall"/>
+      <g data-room="Conference W">
+        <rect x="0" y="111" width="42" height="58" fill="#e3eaf8" stroke="#526c76" stroke-width="2"/>
+        <use xlink:href="#meeting" transform="translate(21 140) rotate(90)"/>
+      </g>
+      <path d="M0 169h42" class="wall"/>
+      <use data-seat="O05" xlink:href="#office" transform="translate(21 206.5) rotate(-90) scale(1.18)"/>
+      <use data-seat="O06" xlink:href="#office" transform="translate(279 75) rotate(90) scale(1.18)"/>
+      <path d="M258 111h42" class="wall"/>
+      <g data-room="Conference E">
+        <rect x="258" y="111" width="42" height="58" fill="#e3eaf8" stroke="#526c76" stroke-width="2"/>
+        <use xlink:href="#meeting" transform="translate(279 140) rotate(90)"/>
+      </g>
+      <path d="M258 169h42" class="wall"/>
+      <use data-seat="O07" xlink:href="#office" transform="translate(279 206.5) rotate(90) scale(1.18)"/>
+      <g data-room="Conference S">
+        <rect x="252" y="258" width="48" height="42" fill="#e3eaf8" stroke="#526c76" stroke-width="2"/>
+        <use xlink:href="#meeting" transform="translate(276 279) rotate(0)"/>
+      </g>
+      <rect x="62" y="70" width="78" height="52" fill="#dce7ef"/>
+      <use data-seat="C01" xlink:href="#desk" transform="translate(75 83.5) rotate(180) scale(1.12)"/>
+      <use data-seat="C02" xlink:href="#desk" transform="translate(101 83.5) rotate(180) scale(1.12)"/>
+      <use data-seat="C03" xlink:href="#desk" transform="translate(127 83.5) rotate(180) scale(1.12)"/>
+      <use data-seat="C04" xlink:href="#desk" transform="translate(75 108.5) rotate(0) scale(1.12)"/>
+      <use data-seat="C05" xlink:href="#desk" transform="translate(101 108.5) rotate(0) scale(1.12)"/>
+      <use data-seat="C06" xlink:href="#desk" transform="translate(127 108.5) rotate(0) scale(1.12)"/>
+      <rect x="160" y="70" width="78" height="52" fill="#dce7ef"/>
+      <use data-seat="C07" xlink:href="#desk" transform="translate(173 83.5) rotate(180) scale(1.12)"/>
+      <use data-seat="C08" xlink:href="#desk" transform="translate(199 83.5) rotate(180) scale(1.12)"/>
+      <use data-seat="C09" xlink:href="#desk" transform="translate(225 83.5) rotate(180) scale(1.12)"/>
+      <use data-seat="C10" xlink:href="#desk" transform="translate(173 108.5) rotate(0) scale(1.12)"/>
+      <use data-seat="C11" xlink:href="#desk" transform="translate(199 108.5) rotate(0) scale(1.12)"/>
+      <use data-seat="C12" xlink:href="#desk" transform="translate(225 108.5) rotate(0) scale(1.12)"/>
+      <rect x="62" y="158" width="78" height="52" fill="#dce7ef"/>
+      <use data-seat="C13" xlink:href="#desk" transform="translate(75 171.5) rotate(180) scale(1.12)"/>
+      <use data-seat="C14" xlink:href="#desk" transform="translate(101 171.5) rotate(180) scale(1.12)"/>
+      <use data-seat="C15" xlink:href="#desk" transform="translate(127 171.5) rotate(180) scale(1.12)"/>
+      <use data-seat="C16" xlink:href="#desk" transform="translate(75 196.5) rotate(0) scale(1.12)"/>
+      <use data-seat="C17" xlink:href="#desk" transform="translate(101 196.5) rotate(0) scale(1.12)"/>
+      <use data-seat="C18" xlink:href="#desk" transform="translate(127 196.5) rotate(0) scale(1.12)"/>
+      <rect x="160" y="158" width="78" height="52" fill="#dce7ef"/>
+      <use data-seat="C19" xlink:href="#desk" transform="translate(173 171.5) rotate(180) scale(1.12)"/>
+      <use data-seat="C20" xlink:href="#desk" transform="translate(199 171.5) rotate(180) scale(1.12)"/>
+      <use data-seat="C21" xlink:href="#desk" transform="translate(225 171.5) rotate(180) scale(1.12)"/>
+      <use data-seat="C22" xlink:href="#desk" transform="translate(173 196.5) rotate(0) scale(1.12)"/>
+      <use data-seat="C23" xlink:href="#desk" transform="translate(199 196.5) rotate(0) scale(1.12)"/>
+      <use data-seat="C24" xlink:href="#desk" transform="translate(225 196.5) rotate(0) scale(1.12)"/>
+      <rect data-seat="R01" x="131" y="265" width="38" height="14" rx="3" fill="#ffcf84" stroke="#875118" stroke-width="1.5"/>
+      <path d="M135 300H0V0H300V300H165" stroke="#172e37" stroke-width="3" fill="none"/>
+    </g>
+    <use xlink:href="#legend" x="24" y="394"/>
+    <text x="56" y="410">7 leadership offices</text>
+    <text x="56" y="447">24 cubicles</text>
+    <text x="56" y="484">1 reception desk</text>
+  </g>
+  <g data-plan="64" transform="translate(812 223)">
+    <rect width="348" height="503" rx="8" fill="#fff" stroke="#adbec2" stroke-width="2"/>
+    <text x="24" y="47" class="count">64</text>
+    <text x="74" y="46" class="strong">positions</text>
+    <circle cx="307" cy="36" r="15" stroke="#859ba2" stroke-width="2.5" fill="none"/>
+    <g transform="translate(24 74)">
+      <use xlink:href="#office-plan"/>
+      <use data-seat="O01" xlink:href="#office" transform="translate(31 18) rotate(0) scale(1.18)"/>
+      <path d="M62 0V39" class="wall"/>
+      <use data-seat="O02" xlink:href="#office" transform="translate(82.5 18) rotate(0) scale(1.18)"/>
+      <path d="M103 0V39" class="wall"/>
+      <g data-room="Conference N">
+        <rect x="103" y="0" width="52" height="39" fill="#e3eaf8" stroke="#526c76" stroke-width="2"/>
+        <use xlink:href="#meeting" transform="translate(129 19.5) rotate(0)"/>
+      </g>
+      <path d="M155 0V39" class="wall"/>
+      <use data-seat="O03" xlink:href="#office" transform="translate(175.5 18) rotate(0) scale(1.18)"/>
+      <path d="M196 0V39" class="wall"/>
+      <use data-seat="O04" xlink:href="#office" transform="translate(216.5 18) rotate(0) scale(1.18)"/>
+      <path d="M237 0V39" class="wall"/>
+      <use data-seat="O05" xlink:href="#office" transform="translate(268.5 18) rotate(0) scale(1.18)"/>
+      <use data-seat="O06" xlink:href="#office" transform="translate(21 58) rotate(-90) scale(0.88)"/>
+      <path d="M0 77h42" class="wall"/>
+      <use data-seat="O07" xlink:href="#office" transform="translate(21 96) rotate(-90) scale(0.88)"/>
+      <path d="M0 115h42" class="wall"/>
+      <g data-room="Conference W">
+        <rect x="0" y="115" width="42" height="48" fill="#e3eaf8" stroke="#526c76" stroke-width="2"/>
+        <use xlink:href="#meeting" transform="translate(21 139) rotate(90)"/>
+      </g>
+      <path d="M0 163h42" class="wall"/>
+      <use data-seat="O08" xlink:href="#office" transform="translate(21 176.5) rotate(-90) scale(0.88)"/>
+      <path d="M0 190h42" class="wall"/>
+      <use data-seat="O09" xlink:href="#office" transform="translate(21 203.5) rotate(-90) scale(0.88)"/>
+      <path d="M0 217h42" class="wall"/>
+      <use data-seat="O10" xlink:href="#office" transform="translate(21 230.5) rotate(-90) scale(0.88)"/>
+      <use data-seat="O11" xlink:href="#office" transform="translate(279 58) rotate(90) scale(0.88)"/>
+      <path d="M258 77h42" class="wall"/>
+      <use data-seat="O12" xlink:href="#office" transform="translate(279 96) rotate(90) scale(0.88)"/>
+      <path d="M258 115h42" class="wall"/>
+      <g data-room="Conference E">
+        <rect x="258" y="115" width="42" height="48" fill="#e3eaf8" stroke="#526c76" stroke-width="2"/>
+        <use xlink:href="#meeting" transform="translate(279 139) rotate(90)"/>
+      </g>
+      <path d="M258 163h42" class="wall"/>
+      <use data-seat="O13" xlink:href="#office" transform="translate(279 176.5) rotate(90) scale(0.88)"/>
+      <path d="M258 190h42" class="wall"/>
+      <use data-seat="O14" xlink:href="#office" transform="translate(279 203.5) rotate(90) scale(0.88)"/>
+      <path d="M258 217h42" class="wall"/>
+      <use data-seat="O15" xlink:href="#office" transform="translate(279 230.5) rotate(90) scale(0.88)"/>
+      <g data-room="Conference S">
+        <rect x="252" y="258" width="48" height="42" fill="#e3eaf8" stroke="#526c76" stroke-width="2"/>
+        <use xlink:href="#meeting" transform="translate(276 279) rotate(0)"/>
+      </g>
+      <rect x="65" y="57" width="72" height="78" fill="#dce7ef"/>
+      <use data-seat="C01" xlink:href="#desk" transform="translate(77 67.5) rotate(180) scale(0.91)"/>
+      <use data-seat="C02" xlink:href="#desk" transform="translate(101 67.5) rotate(180) scale(0.91)"/>
+      <use data-seat="C03" xlink:href="#desk" transform="translate(125 67.5) rotate(180) scale(0.91)"/>
+      <use data-seat="C04" xlink:href="#desk" transform="translate(77 86.5) rotate(0) scale(0.91)"/>
+      <use data-seat="C05" xlink:href="#desk" transform="translate(101 86.5) rotate(0) scale(0.91)"/>
+      <use data-seat="C06" xlink:href="#desk" transform="translate(125 86.5) rotate(0) scale(0.91)"/>
+      <use data-seat="C07" xlink:href="#desk" transform="translate(77 105.5) rotate(180) scale(0.91)"/>
+      <use data-seat="C08" xlink:href="#desk" transform="translate(101 105.5) rotate(180) scale(0.91)"/>
+      <use data-seat="C09" xlink:href="#desk" transform="translate(125 105.5) rotate(180) scale(0.91)"/>
+      <use data-seat="C10" xlink:href="#desk" transform="translate(77 124.5) rotate(0) scale(0.91)"/>
+      <use data-seat="C11" xlink:href="#desk" transform="translate(101 124.5) rotate(0) scale(0.91)"/>
+      <use data-seat="C12" xlink:href="#desk" transform="translate(125 124.5) rotate(0) scale(0.91)"/>
+      <rect x="163" y="57" width="72" height="78" fill="#dce7ef"/>
+      <use data-seat="C13" xlink:href="#desk" transform="translate(175 67.5) rotate(180) scale(0.91)"/>
+      <use data-seat="C14" xlink:href="#desk" transform="translate(199 67.5) rotate(180) scale(0.91)"/>
+      <use data-seat="C15" xlink:href="#desk" transform="translate(223 67.5) rotate(180) scale(0.91)"/>
+      <use data-seat="C16" xlink:href="#desk" transform="translate(175 86.5) rotate(0) scale(0.91)"/>
+      <use data-seat="C17" xlink:href="#desk" transform="translate(199 86.5) rotate(0) scale(0.91)"/>
+      <use data-seat="C18" xlink:href="#desk" transform="translate(223 86.5) rotate(0) scale(0.91)"/>
+      <use data-seat="C19" xlink:href="#desk" transform="translate(175 105.5) rotate(180) scale(0.91)"/>
+      <use data-seat="C20" xlink:href="#desk" transform="translate(199 105.5) rotate(180) scale(0.91)"/>
+      <use data-seat="C21" xlink:href="#desk" transform="translate(223 105.5) rotate(180) scale(0.91)"/>
+      <use data-seat="C22" xlink:href="#desk" transform="translate(175 124.5) rotate(0) scale(0.91)"/>
+      <use data-seat="C23" xlink:href="#desk" transform="translate(199 124.5) rotate(0) scale(0.91)"/>
+      <use data-seat="C24" xlink:href="#desk" transform="translate(223 124.5) rotate(0) scale(0.91)"/>
+      <rect x="65" y="145" width="72" height="78" fill="#dce7ef"/>
+      <use data-seat="C25" xlink:href="#desk" transform="translate(77 155.5) rotate(180) scale(0.91)"/>
+      <use data-seat="C26" xlink:href="#desk" transform="translate(101 155.5) rotate(180) scale(0.91)"/>
+      <use data-seat="C27" xlink:href="#desk" transform="translate(125 155.5) rotate(180) scale(0.91)"/>
+      <use data-seat="C28" xlink:href="#desk" transform="translate(77 174.5) rotate(0) scale(0.91)"/>
+      <use data-seat="C29" xlink:href="#desk" transform="translate(101 174.5) rotate(0) scale(0.91)"/>
+      <use data-seat="C30" xlink:href="#desk" transform="translate(125 174.5) rotate(0) scale(0.91)"/>
+      <use data-seat="C31" xlink:href="#desk" transform="translate(77 193.5) rotate(180) scale(0.91)"/>
+      <use data-seat="C32" xlink:href="#desk" transform="translate(101 193.5) rotate(180) scale(0.91)"/>
+      <use data-seat="C33" xlink:href="#desk" transform="translate(125 193.5) rotate(180) scale(0.91)"/>
+      <use data-seat="C34" xlink:href="#desk" transform="translate(77 212.5) rotate(0) scale(0.91)"/>
+      <use data-seat="C35" xlink:href="#desk" transform="translate(101 212.5) rotate(0) scale(0.91)"/>
+      <use data-seat="C36" xlink:href="#desk" transform="translate(125 212.5) rotate(0) scale(0.91)"/>
+      <rect x="163" y="145" width="72" height="78" fill="#dce7ef"/>
+      <use data-seat="C37" xlink:href="#desk" transform="translate(175 155.5) rotate(180) scale(0.91)"/>
+      <use data-seat="C38" xlink:href="#desk" transform="translate(199 155.5) rotate(180) scale(0.91)"/>
+      <use data-seat="C39" xlink:href="#desk" transform="translate(223 155.5) rotate(180) scale(0.91)"/>
+      <use data-seat="C40" xlink:href="#desk" transform="translate(175 174.5) rotate(0) scale(0.91)"/>
+      <use data-seat="C41" xlink:href="#desk" transform="translate(199 174.5) rotate(0) scale(0.91)"/>
+      <use data-seat="C42" xlink:href="#desk" transform="translate(223 174.5) rotate(0) scale(0.91)"/>
+      <use data-seat="C43" xlink:href="#desk" transform="translate(175 193.5) rotate(180) scale(0.91)"/>
+      <use data-seat="C44" xlink:href="#desk" transform="translate(199 193.5) rotate(180) scale(0.91)"/>
+      <use data-seat="C45" xlink:href="#desk" transform="translate(223 193.5) rotate(180) scale(0.91)"/>
+      <use data-seat="C46" xlink:href="#desk" transform="translate(175 212.5) rotate(0) scale(0.91)"/>
+      <use data-seat="C47" xlink:href="#desk" transform="translate(199 212.5) rotate(0) scale(0.91)"/>
+      <use data-seat="C48" xlink:href="#desk" transform="translate(223 212.5) rotate(0) scale(0.91)"/>
+      <rect data-seat="R01" x="131" y="265" width="38" height="14" rx="3" fill="#ffcf84" stroke="#875118" stroke-width="1.5"/>
+      <path d="M135 300H0V0H300V300H165" stroke="#172e37" stroke-width="3" fill="none"/>
+    </g>
+    <use xlink:href="#legend" x="24" y="394"/>
+    <text x="56" y="410">15 leadership offices</text>
+    <text x="56" y="447">48 cubicles</text>
+    <text x="56" y="484">1 reception desk</text>
+  </g>
+  <path d="M40 760H1160" stroke="#bcccd0" stroke-width="1.5"/>
+  <text x="40" y="822" class="sub">Every size includes four conference rooms and all office services.</text>
+  <rect x="958" y="787" width="202" height="58" rx="6" fill="#00695e"/>
+  <text x="987" y="824" class="strong white">Continue</text>
+  <path d="M1104 816H1132M1122 806L1132 816L1122 826" stroke="#fff" stroke-width="3" fill="none"/>
+</svg>

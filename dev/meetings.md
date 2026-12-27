@@ -1,6 +1,6 @@
 # Deliverables and live meetings
 
-[Specification](README.md) / Collaboration · AO-26–28
+[Specification](README.md) / Collaboration · AO-26–28, AO-42–43
 
 A department can finish a report, present it to another department and act on the decision while the human is away. Opening the Conference room lets the human join real work in progress. A meeting earns its cost by resolving a question, assigning work or exposing a specific missing input.
 
@@ -21,7 +21,7 @@ Work backward from delivery. Schedule preparation early enough for contributor d
 
 ### Production and delivery
 
-1. **Plan.** Resolve authorized sources, contributors and reviewers through the Directory. Pin the brief, period and input versions. Check that a tool in the Supply Closet can produce and validate the requested format. If missing, route that dependency to the responsible employee. A text outline cannot satisfy a PowerPoint request.
+1. **Plan.** Resolve authorized sources, contributors and reviewers through the Directory. Pin the brief, period and input versions. Check that a tool in the Supply Corner can produce and validate the requested format. If missing, route that dependency to the responsible employee. A text outline cannot satisfy a PowerPoint request.
 2. **Build.** Mara requests the source comparison from Mina. Each reported metric carries its definition, units, time window, observation time and source reference. Recompute differences from those inputs. Separate observed results, hypotheses and recommendations. Missing required data keeps the result in draft unless the contract expressly permits an incomplete section.
 3. **Check.** Write an actual `.pptx` with editable headings and figures. Reopen the saved bytes with an independent reader, check slide count, embedded assets and notes, then render every slide in isolation. Reject unexpected active content, external fetches, broken references, empty slides and unreadable clipping. Verify the figures against the source table. A failed check returns the slide number and reason to Mara for bounded correction.
 4. **Deliver.** Publish one immutable revision with file name, type, byte count, digest, author, work ID, audience, validation results and source links. Generate previews from that exact revision. Expose **Open**, **Download**, **Present** and **Request changes** on the result. Requesting changes creates a linked revision with feedback. Older files remain tied to the meetings that used them.
@@ -62,6 +62,29 @@ Entering defaults to **Listen**. **Ask** queues a question at the next turn boun
 The runner publishes ordered events containing meeting ID, turn, speaker, deck revision, slide, caption segment and presentation time. Join from a snapshot and consume later events once. Generate audible speech from the authorized speaker’s committed words using a permitted voice service or local speech synthesis. Keep captions available if audio fails. Suppress late audio from an earlier slide or speaker. An unattended meeting can progress through text alone. Walking into a room never launches another round of model calls.
 
 Enforce access before sending any slide, notes, audio, captions or minutes. A closed room reveals only permitted occupancy information. Revoke live access on role change. No microphone capture by default. If the runner disconnects, freeze the last verified frame and mark it disconnected. Resume at the last committed turn after checking authority and limits. A replay is labeled **Replay** and cannot issue commands.
+
+## All hands · Address everyone at once
+
+The human can choose **Call all hands** from the shared hall, the Floor meeting control or **Meetings → All hands** in Logic. Keep this control available to the user after a CEO transfer. The CEO does not inherit the user’s administrative powers. Other organizers require an explicit broadcast grant. Choose **Now** or schedule a start, set a duration, preview the roster and any urgent customer deadlines, then speak, type or show an authorized deck or Library revision.
+
+An all-hands is one broadcast with a temporary company-wide pause. It has no round-robin discussion requirement and does not need a working model provider. The ordinary meeting participant limit does not apply.
+
+| Phase | Runner behavior | What the user sees |
+|---|---|---|
+| Gather | Acquire a unique company meeting ID. Snapshot active employee IDs. Close ordinary dispatch and new external submissions before interrupting workers. Persist the pause independently of manual pauses. | **Gathering** with counts for joined, finishing a safe step and unavailable. |
+| Checkpoint | Save unfinished work, open decisions, waits, in-progress meetings, tool IDs and presentation cursors. Interrupt cancellable turns and fence old leases. For non-interruptible operations, record any uncertainty and reconcile. | Available staff stop work and gather around the shared hall and linked room screens. They do not have to finish walking for the broadcast to start. |
+| Address | Record each authorized bulletin once with speaker, sequence, time, audience and pinned references. Fan it out locally to the employees’ contexts. | One speaker, live captions or text, the current slide and a roster. No generated audience reactions. |
+| Adjourn | **End and resume** releases only this meeting’s pause. Re-evaluate work, role membership, dependencies, deadlines, budgets and permissions before dispatch. | Employees return to their desks or previous meetings. Show resumed, still waiting, paused and unresolved counts. |
+
+**During the pause.** Keep inbound customer messages, tool receipts, timeouts, audit and reconciliation active. Hold ordinary new work, outbound sends and pending tool starts. Deadlines continue to pass. A dependency satisfied during the meeting becomes ready once. Pause other discussions at the last committed turn. Prevent a new hire or a newly connected runner from starting ordinary work during the pause. Never silently continue business behind the presentation.
+
+**Listening costs zero model turns.** Deliver the same bulletin reference to each eligible listener. Do not prompt everyone to transcribe, summarize, acknowledge or respond. If the user chooses speech, obtain microphone permission and use a single authorized transcription stream with cost shown where applicable. Let the speaker confirm or correct the durable text. If transcription is unavailable, allow typed text or a prepared memo. Followers receive the relevant directive or source reference on their next ordinary turn. Meter any shared media processing once. Questions are opt-in and limited to the selected speakers.
+
+**What changes after the talk.** A statement is a record of what was said. An instruction requiring operational change offers **Create assignment**, **Update schedule** or **Publish guidance** with the affected work and permissions shown. A speech cannot silently grant rights, override a veto, authorize a purchase or make a draft handbook binding. Publish a company-safe summary for absent staff. Show delivered, pending and explicitly acknowledged counts separately. Require missed mandatory guidance before affected duties continue, without a separate catch-up model turn.
+
+**Failure and recovery.** Use one durable meeting per company at a time. Duplicate start, bulletin and end events are idempotent. A disconnected host can rejoin. Show the preselected end time and disconnected-host behavior before starting. Default to adjourn at that time unless an explicit hold or emergency stop is active. A runner restart restores the barrier before accepting work. Staff who were idle, manually paused, retired or awaiting an unresolved transaction never start merely because the meeting ended. Apply normal [pacing](routing.md) to the release so a full office cannot create 64 simultaneous requests.
+
+[Inspect the all-hands model and checks](examples/all_hands.py) for checkpoint fencing, duplicate messages, late arrivals and safe return to work.
 
 ## Northstar while Alex is away
 

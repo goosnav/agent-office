@@ -1,13 +1,13 @@
 # Working in Agent Office
 
-[Specification](README.md) / Experience · AO-01–07, AO-10, AO-12–14, AO-17–29
+[Specification](README.md) / Experience · AO-01–07, AO-10, AO-12–14, AO-17–43
 
 The user should be able to answer three questions from any view within one selection. **Who owns this? What changed? What needs me?** The default screen gives most of its space to the current view. A single inspector opens on demand. No tutorial dialogue, idle chatter or artificial rewards interrupt work.
 
 ## Opening a company
 
 1. **New company · Open company file · Try example.** A recent company shows last contact with its runner and whether schedules are active. The example uses deterministic records, a persistent **Example** banner and disabled real connectors. Switching to a real company never converts sample approvals or tasks.
-2. **Name and purpose.** Ask for a name, business time zone and one outcome. Offer an office without AI staff or a starter duty. Default to the machine’s zone, show the next local run and let the owner change it. Currency and spending limits become required before the first purchase. Spending starts disabled. Create the user’s named employee entry as CEO. Show **My job** to add other roles, edit scope or transfer leadership after appointing a successor. Default to **Exceptions only** for human review. Offer **Review every action** and custom rules in [Company policy](actions.md).
+2. **Name and purpose.** Ask for a name, business time zone and one outcome. Offer an office without AI staff or a starter duty. Choose [16, 32 or 64 positions](office.md) before creating the company. Preview all three with the human included in capacity. All services remain available. Only occupied roles have work assigned. Default to the machine’s zone, show the next local run and let the owner change it. Currency and spending limits become required before the first purchase. Spending starts disabled. Create the user’s named employee entry as CEO. Show **My job** to add other roles, edit scope or transfer leadership after appointing a successor. Default to **Exceptions only** for human review. Offer **Review every action** and custom rules in [Company policy](actions.md).
 3. **Connect a provider.** Offer a direct API connection or show detected Codex, Claude Code and OpenCode installations, a supported setup action for each missing dependency, the account or local model, and who will be billed. Test a no-effect task with disclosed usage. Offer **Set up later** for offline planning. [Connection behavior](integrations.md) applies to every company.
 4. **Hire the first AI employee.** Ask for a name, responsibility, a source and an observable definition of done. Show a generated duty, its schedule, tools, maximum usage and one example output. The owner can edit the plain-language instruction and the structured fields together. Unresolved conflicts block activation. **Save draft** requires only a name and a role. The [Directory](people.md) lists the hire as active only after the job description, route and duties are complete.
 5. **Run once.** Use the same duty and checks as the schedule, display the source and result, then offer **Enable schedule**. Show the next three due times, host and what happens while the laptop sleeps. Example data stays in the example company.
@@ -38,19 +38,23 @@ Use a small dialogue panel anchored to the employee with their name, role, one c
 | Choice | First thing it does |
 |---|---|
 | **Talk** | Address the employee in context. Ask a question without interrupting their current job. |
-| **Progress** | Show the last verified change, current work, next action and blocker. Open the underlying evidence. |
+| **Progress** | Show the last verified change, current work, next action and blocker. Open evidence or [Performance](performance.md) for costs, time, quality and delays. |
 | **Assign** | Enter an outcome. Choose a requested file or other deliverable, due date, recurrence and acceptance rule. Preview only the choices needing attention. |
-| **Workspace** | Show the employee’s queue, versioned files and tools in use. Open, download or present a completed report. |
+| **Workspace** | Show the employee’s queue, correspondence, versioned files and tools in use. Open, download or present a completed report. |
 | **Manage ▾** | One staffing menu for promotion, demotion, model changes and firing. Review the [impact on duties and access](people.md) before committing. |
 
 Omit choices unavailable to the acting role. An authorized manager can pause or reassign work from Progress. Inside Workspace, show job description, memory and access on demand. Opening a folder exposes only authorized company records. Inspecting the human’s own station opens **My work** and **My job**. Presence follows the signed-in user. No AI impersonates that user when they are away.
 
 ## Shared rooms
 
+[View the annotated floor plan](figures/office-plan.svg) · [Seats, Library and optional breaks](office.md) · [Storage, mail and customer service](communications.md)
+
+Keep the five employee actions. Room controls belong at the corresponding object and in Find. A companywide address starts at **Meetings → All hands** or from the shared hall. The employee menu stays unchanged.
+
 | Place | Office | Floor | Logic |
 |---|---|---|---|
 | **Server Rack** | Walk to a rack with an exposed motherboard, slot labels and health lights. Press E to open a scrolling list. | Click the rack in the equipment room. | Settings → Connections |
-| **Supply Closet** | Browse a cabinet of labeled cassette or CD cases. Select one to inspect its purpose, version and required access. | Click the closet or a tool shown at a desk. | Settings → Tools, or inspect a duty’s tools |
+| **Supply Corner** | Browse a cabinet of labeled cassette or CD cases. Select one to inspect its purpose, version and required access. | Click the shelves or a checked-out tool at a desk. | Settings → Tools, or inspect a duty’s tools |
 | **Conference room** | Enter to listen, read captions or inspect the live projection. | Click an occupied room to follow the presentation. | Select a live meeting to inspect the discussion, file and decisions. |
 
 The rack supports **Add**, **Test**, **Rename**, **Rotate** and **Disable** through the [same connection manager](integrations.md). A key is pasted only into a protected field. Screens in the world show safe labels and health. A worker collecting a tool animates a successful checkout. Two people may use a copy of the same approved package. Walking, a locked room, a missing animation or a closed client cannot change execution. Each function also has a direct keyboard route through Find.
@@ -82,12 +86,12 @@ The owner switches from Northstar to a studio, connects a repository and asks it
 
 ### Office · Visit a person
 
-Build a continuous, human-scale, first-person workplace. Use believable eye height, floor contact, sight lines, light, materials, collision and spatial audio with independent mute. Keep stylized imported characters legible in realistic lighting. A clear entry aisle leads to named rooms. Each room groups work for a project or department. The wall display shows its objective, current result, due date and unresolved decisions. Larger offices expand in reachable rooms.
+Build a continuous, human-scale, first-person workplace. Use believable eye height, floor contact, sight lines, light, materials, collision and spatial audio with independent mute. Keep stylized imported characters legible in realistic lighting. A clear entry aisle leads to named rooms. Each room groups work for a project or department. The wall display shows its objective, current result, due date and unresolved decisions. The selected plan fixes the perimeter and station count. The user can explicitly change plans after previewing where every employee will sit.
 
 - Walk with WASD or the arrow keys. Look with the mouse or remappable keyboard controls. Walk past a desk without opening it. Aim at the employee for the dialogue menu or the monitor for the report. Use **E** or click. The nearest visible target receives a single outline and nameplate. Walls block interaction.
 - At the desk, a monitor shows the most recent authorized artifact, timestamp and check result. No artifact yet means **No report yet**. Inside report history, A/D or the on-screen controls step through dated results. Movement stops while inspecting. Escape backs out one layer and restores the previous view direction.
 - Select **Talk** to address this employee in their work context. Typing never moves the player. **Visit** from search can jump to an accessible point near the desk. Returning from another mode offers **Return to my position**. No user has to walk to reach a time-sensitive decision.
-- Characters may turn to speak, work at a desk or walk to a room. Movement is cosmetic. A worker waiting on a decision has a readable status symbol and time, even if the avatar has no matching animation. Pathfinding failure cannot hold up a task.
+- Characters may turn to speak, work at a desk or walk to a room. Movement is cosmetic. When an assignment is waiting but its employee is working elsewhere, show the current work and a separate waiting count. A completely blocked employee shows the reason and elapsed time, even without a matching animation. Pathfinding failure cannot hold up a task.
 
 **Character import.** Ship an original generic pack. Let the owner select local self-contained GLB files, preview and save a private company pack. Preserve the original proportions of short, tall, humanoid and non-humanoid rigs. Validate size, mesh and texture budgets, orientation, scale, supported extensions, skeleton, clips and bounds in an isolated importer. Reject external resource loads and executable content. Offer a standing station for rigs without a seated pose. Map idle, walk, work, speak and wait clips explicitly. Apply root motion or locomotion once. Missing clips use a still pose. Bake or supply a matching top-down sprite and portrait. Replacing an asset leaves employee ID, desk, work, permissions and history unchanged. Test with owner-supplied game exports without requiring access to a private repository.
 
@@ -124,6 +128,8 @@ Talk and Progress share the employee inspector. Its header shows name, active ro
 An **Ask** message runs against a read-only snapshot in a separate context. It cannot steer an executing worker or invoke a write tool. Turning an answer into an assignment requires a separate confirmation. A work instruction sent during a run shows **Queued**, **Delivered** or **Needs attention**. Deliver at the next safe checkpoint or offer an explicit interruption. Do not let competing sessions change the same work. A project review can gather the current evidence and blockers for selected staff without calling every model. A follow-up becomes an assigned, traceable task.
 
 ## Running the business
+
+**Credit incident.** The rack might show “Primary balance exhausted · 6 employees affected · 4 continued · 2 waiting.” Select a name to inspect the saved step, current model, reason, remaining budget and next check. Repair one connection for everyone. No separate dialogs for each retry. A user can change defaults in **Manage → Change model**. A worker can only step down within the [approved range](routing.md).
 
 Begin with the decision that matters most. For each blocked task show the colleague who can unblock it and one next action. A worker’s heartbeat only proves contact. Show the last meaningful milestone separately. Use measured counts such as “6 of 10 files verified” when the denominator is known. Otherwise show the current step and elapsed time. Never interpolate a progress bar from time or tokens.
 

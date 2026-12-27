@@ -1,6 +1,6 @@
 # Installation, agent harnesses and connectors
 
-[Specification](README.md) / Integrations · AO-01–02, AO-08–12, AO-15–16, AO-22–25
+[Specification](README.md) / Integrations · AO-01–02, AO-08–12, AO-15–16, AO-22–25, AO-30–32, AO-35–38, AO-41–42
 
 An employee has a name, job and history. An AI employee also has an execution profile. A human employee receives work through **My work** and requires no model. In one company the CMO can use an API while a maintainer uses Codex, a reviewer uses Claude Code and an analyst runs OpenCode with a local model. They exchange assignments and verified files without sharing transcripts, secrets or a common provider.
 
@@ -11,8 +11,8 @@ Target packaged builds for macOS on Apple silicon, Windows 11 x64 and Ubuntu 24.
 1. Use a signed installer or verified package. Check disk, renderer and OS permissions. Create a writable application data directory separate from application files. Register optional background execution with the account owner’s permission. A failed upgrade restores the prior working version and company snapshot.
 2. Detect installed provider tools and report path, version, health, available models, login status, billing route and supported operations. Never execute provider binaries or hooks from an untrusted company file or working directory. Provide a guided official installation path and **Check again**. Require no manual editing of configuration files for a supported path.
 3. Bind a named connection in the **Server Rack** to this company and permitted roles. Many profiles may reuse one authorized connection. Each company keeps separate sessions, working directories and tool grants. Sharing a provider login never shares a merchant login.
-4. Distinguish **Signed out**, **Ready**, **Limited**, **Rate limited**, **Service offline** and **Unsupported version**. Show the duties each route can actually perform. Disclose any test charge in advance. A text-only model may serve a writing duty if the assignment requires no other capability.
-5. On expiry, suspend affected dispatches and show one **Reconnect** action per connection listing all affected employees. Keep unrelated work running. Reauthenticate through the provider, verify the original account, workspace and scope, then continue safe work once. An account change requires explicit rebinding, invalidates affected pending approvals and cannot inherit prior session access. Rate limits trigger a shared backoff with a visible retry time.
+4. Distinguish **Signed out**, **Ready**, **Limited**, **Rate limited**, **Out of credit**, **Billing blocked**, **Service offline** and **Unsupported version**. Show the duties each route can actually perform. Disclose any test charge in advance. A text-only model may serve a writing duty if the assignment requires no other capability.
+5. On expiry, suspend affected dispatches and show one **Reconnect** action per connection listing all affected employees. Keep unrelated work running. Reauthenticate through the provider, verify the original account, workspace and scope, then continue safe work once. An account change requires explicit rebinding, invalidates affected pending approvals and cannot inherit prior session access. Temporary throttles trigger a shared backoff with a visible retry time. Distinguish exhausted balances and policy restrictions before scheduling any retry.
 
 ## Server Rack · Connections
 
@@ -29,12 +29,12 @@ Use the provider’s supported credential store or OS vault. Persist only opaque
 
 ## Execution profiles and staff changes
 
-Version profiles by harness, rack connection ID, model and revision, permitted data classes, reasoning setting, required tools, context and output limits, time, spend and allowed alternatives. Pin the resolved version per attempt. Editing an employee creates a personal override by default. Editing a shared profile previews every affected person.
+Version profiles by harness, rack connection ID, model and revision, permitted data classes, reasoning setting, required tools, context and output limits, time, spend and allowed alternatives. Pin the resolved version per attempt. The user can override a default for one employee and work class. Editing a shared profile previews everyone affected. An employee may request a downgrade for its current step within the user’s approved range. It cannot raise model class, reasoning effort or spend.
 
 - **Task difficulty** selects a company preset. For example, Routine uses a short bounded turn and deterministic checks. Complex permits a larger budget and requires an independent reviewer. Resolve the preset to actual settings before dispatch. A worker cannot raise its own limits by reclassifying work.
 - **Reasoning** exposes only supported settings for the active model. For compatible direct APIs map to OpenAI Responses `reasoning.effort` or Claude Messages `output_config.effort`. Show **Provider default** where control is unavailable. Reject unsupported combinations and display the actual resolved setting.
 - **Promote or demote** previews separate changes to the job, model, evaluation, tool access and cost ceiling. Allow a model-only change. A stronger model receives no extra authority. Checkpoint and fence the previous attempt, reconcile effects, recheck pending duties and apply the new revision at a safe boundary. Tightened rights take effect immediately. Keep identity, assignments, relationships and verified memory. Reverting creates another revision. A role change may preserve verified work while forcing a fresh, more restricted session.
-- **Fallback** requires a preapproved ordered list. Check data destination, capabilities, available budget and policy again before trying another route. A cap, denied tool or rejected action is never a reason to switch providers. No eligible route means pause the affected duty and notify the responsible role once. A new provider gets a fresh scoped context.
+- **Fallback** requires a preapproved ordered list. Check data destination, capabilities, available budget and policy again before trying another route. An exhausted credit pool may trigger a [checkpointed handoff](routing.md). Never switch to bypass a spending policy, denied tool or rejected action. If no route qualifies, park the affected step, notify the responsible role once and release the employee for unrelated work. A new provider gets a fresh scoped context.
 
 ## Adapter contract
 
@@ -61,7 +61,7 @@ The following are integration starting points checked on 27 December 2026. Pin a
 | OpenCode with local inference | Select a local engine and installed model. For example, detect Ollama on loopback, list available models, show disk and memory requirements, then test structured output and tool use. A local model requires no cloud login. Downloads require an explicit choice. | Where supported use `opencode run --standalone --format json --model <provider/model>` and resume with `--session <id>`. Isolate configuration, home and session data. Explicitly restrict external directories, tools, plugins and outbound traffic. |
 | Direct API | Bind an authorized API connection to an official OpenAI or Anthropic SDK client. No coding CLI is required. | Use Responses or Messages with the bounded tool loop below. Keep a portable checkpoint even if the service supports remote continuation. |
 
-**Local-only mode** pins the engine endpoint and model identity. Block remote inference, fallback, telemetry, external embeddings and remote helper models. Test with the network disabled. Distinguish local inference from network access by separately authorized business connectors. Offer a fully offline mode that disables those too. If the machine cannot run the model, offer a smaller installed model or stay paused. Never switch to a paid provider on failure.
+**Local-only mode** pins the engine endpoint and model identity. Block remote inference, remote fallback, telemetry, external embeddings and remote helper models. Test with the network disabled. Distinguish local inference from network access by separately authorized business connectors. Offer a fully offline mode that disables those too. If the machine cannot run the model, use a qualified, preapproved local alternative or wait. Never switch to a paid provider on failure.
 
 **Provider limitations.** Do not infer permission to use a hosted API, background automation or a computer-use model from an interactive subscription. Use only supported, user-authorized modes. Preserve native login options where required. If a provider cannot enforce tool isolation or expose reliable cancellation, restrict it to a contained workspace with no direct live access, or mark that duty unavailable. Show costs as estimates when the provider does not report exact charges. Normalize cumulative session counters into per-turn deltas without counting previous runs twice.
 
@@ -76,6 +76,11 @@ Route these operations through one authenticated company service. A supported CL
 | `work.submit` | Assignment revision, authorized artifact IDs, evidence and answer | Validation status and submission ID. Only the receiver or declared checks can accept. |
 | `tools.checkout` | Required operation, schemas, work ID and tool version | Scoped lease and allowed operations, or a missing-capability record |
 | `meeting.propose` | Unresolved question, evidence, required roles, budget and deadline | Existing meeting, new agenda, written handoff or named blocker |
+| `library.lookup` | Duty, applicable subject, optional edition or section | Authorized guidance with effective revision, provenance or a missing-document result |
+| `files.read` and `files.stage` | Artifact ID, revision and permitted range, or staged upload and target | Authorized bytes or an inert draft revision with validation state |
+| `message.send` | Internal recipients, thread, work link, response requirement and permitted references | One internal delivery record per recipient. External addresses require Outbox review. |
+| `delivery.propose` | Accepted artifact revision, approved destination, audience and intended purpose | A [delivery obligation](communications.md) with a policy verdict, unique ID and receipt state |
+| `board.pin` | Approved notice or artifact ID, audience and expiry | A revocable pin. No implied reply, meeting or model call. |
 | `action.propose` | Operation, target, business key, exact inputs and evidence | Policy result and action ID. A request cannot supply its own authorization. |
 
 Bind every call to the trusted runner’s company, actor, acting role, work lease and request ID. Reject unknown fields and attempts to supply the caller’s identity or authority. Validate access again when returning each file or result. A queued handoff returns immediately. Persist the continuation condition and wake it on the matching event. Do not keep a model polling for a human response. Directory, work and meeting events use the [same transaction rules](runtime.md) as the desktop.
@@ -96,7 +101,7 @@ Key a native binding by company, employee, acting role and assignment revision, 
 3. If a required source is missing, leave the assignment blocked with **Reconnect source**. Never turn a request to recover context into a rerun of a purchase, release or message.
 4. For a provider change, show which data would leave the current boundary. Enforce prior authorization or request the missing permission. Transfer verified work and instructions only. Leave the old transcript in its original trust boundary.
 
-## Supply Closet · Shared tools
+## Supply Corner · Shared tools
 
 1. **Register.** Support built-in actions, versioned local code packages and approved Model Context Protocol (MCP) servers. A manifest records a stable tool ID, publisher, version and digest, operation, input and output schemas, side effects, resource and network needs, allowed destinations, timeout, limits, tests and responsible maintainer. Pin dependencies. Detect changed remote tool definitions and stop using unreviewed revisions.
 2. **Qualify.** Employees may build and submit tools. Run candidate code in an isolated test environment with synthetic data, no secrets and no live services. Verify expected outputs, malformed inputs, denial, timeouts and cleanup. The creator cannot approve their own release. A qualified reviewer or standing automated policy may publish within its limits. New privileges require separate authorization.
@@ -108,6 +113,8 @@ Key a native binding by company, employee, acting role and assignment revision, 
 ## Business connectors
 
 **Coding.** Configure an approved repository or local folder, allowed paths, test command and delivery rule. Give independent workers separate worktrees or sandboxes. Record base revision, patch, produced files, test command, exit status and output. Require a fresh check against the intended target before merge or deployment. Remote writes, secrets, startup hooks and deployment rights are separate grants. A passing test alone cannot authorize a push.
+
+**Delivery and intake.** Bind approved Drive folders, mail accounts and customer channels in the Server Rack. The [Outbox and Reception contracts](communications.md) define who may receive each version, what proves delivery and how to recover without duplicate sends.
 
 **Shopify.** Configure a named store connection. Show its canonical shop identity, environment, granted scopes and expiry. Use the supported merchant installation and authorization flow for the app’s distribution model. Keep a shared app secret on a trusted backend, never in a distributed desktop binary. For an eligible owner-operated server app use its supported credentials. For scheduled work use the appropriate expiring offline access with serialized renewal. If the integration needs a backend, disclose it during setup. No account-wide password collection.
 

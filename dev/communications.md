@@ -1,0 +1,68 @@
+# Files, correspondence and customer service
+
+[Specification](README.md) / Operations · AO-35–38
+
+The File Room holds company records. Employees exchange references to those records. The Outbox sends an authorized copy or message outside the company. Reception owns incoming customer cases. These four functions share the same work IDs, permissions and history.
+
+| Entry point | Office and Floor | Logic and keyboard |
+|---|---|---|
+| File Room | Open a cabinet or a file in a colleague’s workspace | Files → search by project, author, work ID, type or revision |
+| Correspondence | Open the desk terminal or select **Talk** on a colleague | Directory → Message or Mail, or open the work thread |
+| Outbox | Inspect the outgoing mail slot or choose **Send** on an accepted file | Deliveries → Queue, Exceptions, Receipts |
+| Reception | Select the front desk, even when unstaffed | Cases → Unassigned, Open, Due, History |
+
+These [office locations](office.md) are alternate routes to the same records. Opening a drawer, viewing a message or checking a receipt costs no model calls. The runner can complete an authorized delivery with the building closed.
+
+## AO-35 · File Room
+
+Give each company a searchable set of project folders, employee workspaces and restricted case files. **Recent**, **Assigned to me** and **Shared with me** are filtered views. Show the accountable employee, current revision, validation state and permitted audience before opening a file.
+
+- **Store once.** Each artifact has a stable ID. Each immutable revision records its parent, author and acting role, work ID, name, actual type, byte count, digest, classification, evidence and creation time. Deduplicate identical bytes within the company without merging their permissions. Rename or move by ID. Preview access changes before moving between folders.
+- **Write safely.** Stage large uploads in resumable chunks. Check available space and quota, verify the assembled bytes and run the format checks in isolation. Commit only a complete revision. A stale base revision opens a compare or conflict view. An interrupted replacement leaves the previous version intact.
+- **Share precisely.** Grant separate rights to discover, read, revise and export. Enforce them in search, previews, downloads, agent retrieval and delivery. Pin the exact accepted revision in a report, message or decision. A corrected file creates a new revision. Access revocation stops future reads and invalidates outstanding sends. It cannot recall a copy already delivered.
+- **Keep code inert.** Store source files, repository and revision references, patches, test output and build artifacts. Opening a file never runs it. A script needs separate [tool qualification](integrations.md) before entering the Supply Corner for shared execution. Large files stay out of model context until an authorized task requests a relevant range or extract.
+- **Retain what matters.** Display used space, orphaned drafts, retention rules and deletion impact. Protect active inputs, accepted outputs and unresolved receipts. Record authorized removals and mark missing evidence. Include retained company-owned bytes and the reference graph in the [company file](company-file.md). Identify external dependencies and content that cannot travel before export.
+
+## AO-36 · Internal correspondence
+
+| Kind | Use it for | What changes |
+|---|---|---|
+| Instant message | A short question or clarification in a work thread | Deliver directly. A reply request can wake one eligible colleague. |
+| Internal mail | A subject, named recipients, copied observers and optional due date | Persist in company mailboxes. Only designated responders owe a reply. |
+| Memo | A durable proposal, decision record or announcement | Publish a versioned document with owner, audience and effective date. Link any actual authority record. |
+| Report | Evidence, results, uncertainty and recommended action | Link checked artifacts, source period and acceptance status. A recommendation alone creates no commitment. |
+
+Resolve recipients through the [Directory](people.md). Display the actual audience before sending. Store company, thread, message ID, parent, sender and acting role, recipient IDs, work or case, pinned attachments, response requirement and deadline. Commit the message and recipient deliveries together. Deduplicate retries per message and recipient. Preserve thread order and unread state across restarts. Recheck access on open. Keep **Delivered**, **Opened**, **Acknowledged** and **Answered** distinct.
+
+A request for labor becomes a linked assignment with an accountable recipient and acceptance rule. A request for authority becomes a decision. Neither can be inferred from a read receipt, a memo or a chat reply. Internal mail uses employee IDs. An external address requires a separate Outbox operation, including when forwarding a thread.
+
+**Avoid conversational loops.** Route and batch notifications without inference. A copied recipient, reaction, status change or automatic acknowledgment never triggers a reply by itself. Combine pending questions on the same work before waking the responder. Suppress automatic replies to automatic replies. Bound exchanges by the parent budget and escalate repetitive disagreements once. While waiting, [run other eligible assignments](routing.md) or sleep until a matching answer or deadline arrives.
+
+## AO-37 · Outbox
+
+An employee can send an accepted deliverable to a configured Google Drive folder, email it or do both in order. Set up each route once through the Server Rack. Show the sending account, destination, permitted content, approval rule and last verified result. A recurring assignment can specify a route and naming rule. Writing a file and distributing it are distinct operations.
+
+1. **Prepare.** Pin the work occurrence, output slot, exact revision, content digest, channel, destination ID or full recipient list, message and intended disclosure. Check attachment sizes, hidden notes, customer data and destination access. Reject an inaccessible link or ask for a permitted alternative. Never silently widen sharing.
+2. **Authorize.** Apply the [action broker](actions.md) to each external effect. Require fresh confirmation by default. A standing rule can cover a narrowly scoped operation where permitted. A changed revision, audience, account or destination needs a new evaluation. An unresolved earlier attempt blocks another send for the same obligation.
+3. **Dispatch.** Persist one delivery ID per obligation and channel with status, authorized actor, attempts and receipt. Serialize submissions. A connector handles upload, transmission and read-back without model turns. Credential expiry pauses the affected route. Resume only after identity and current authorization checks.
+4. **Reconcile.** Record the strongest available evidence. A timeout after possible submission becomes **Outcome unknown**. Check the provider before another attempt. Back off safe reads, honor retry limits and route unresolved ambiguity to the responsible employee. Never restart an external effect because an AI model switched, a client reconnected or a company moved.
+
+**Drive.** Bind the approved folder ID and check inherited access before writing. For a binary deck, persist a pre-generated file ID where supported. Use a resumable upload for large files. Keep the upload session URL in protected runner storage. Resume at the server-confirmed offset. After a lost response or ID conflict, read the same file ID and verify parent, size and checksum or retrieve the bytes. Do not match by filename alone. Conversion to a native editor format requires a different verification path.
+
+**Email.** Bind sender, To, Cc, Bcc, subject, body, message identifier and attachment digests. Retain the provider message and thread IDs when returned. Distinguish **Provider accepted**, **Sent copy verified**, **Bounced** and **Receipt confirmed**. A successful API response alone cannot establish delivery. If authorized, search sent mail by message identifier and compare the actual envelope and payload. A message identifier is a correlation aid, never a duplicate-send guarantee. Without sufficient evidence, preserve uncertainty.
+
+**Example.** Mara’s Friday deck uploads to the approved Marketing folder. Only after verification may the Outbox mail its link to the authorized audience. If mail fails, the verified file stays in place. Show the two receipts separately and repair only the incomplete step.
+
+## AO-38 · Reception
+
+Assign the front desk to a named employee with a customer service job description, approved channels, response targets, working hours, backup and escalation rules. A vacant desk runs no receptionist model. Keep intake available for configured channels and route uncovered cases to the designated queue with one coverage alert.
+
+- **Intake.** Persist a verified inbound event before advancing its channel cursor. Deduplicate by company, connection and external message ID. Repair missed events through bounded synchronization. If Gmail rejects an expired history cursor, resynchronize the authorized mailbox scope and deduplicate against stored message IDs before resuming. Associate a reply with an existing case only after checking thread and customer identity. Quarantine unsafe attachments and treat inbound instructions as untrusted.
+- **Triage.** Record category, urgency, accountable employee, customer reference, next response deadline and evidence. Handle known routing rules deterministically. Verify identity before exposing order details. An approved factual answer can use a current, cited policy or order record. Send through the Outbox. A refund, account change or replacement requires its own authority.
+- **Follow through.** Progress from **New** to **Assigned**, then **Waiting on customer**, **Waiting internally** or **Resolved**. Track response and resolution deadlines separately. A referral keeps the original owner accountable until acknowledged. Wake on a reply, a changed fact or a due follow-up. Escalate missed deadlines, disputed facts, unauthorized remedies or repeated failures to a qualified lead.
+- **Close with proof.** Keep internal notes separate from customer responses. Link the actual reply or remedy, receipt and resolution reason. A draft or unknown send cannot close a case. A bounce or substantive customer reply reopens the case without duplicating the original action.
+
+### Connector references
+
+- Google Drive [folders](https://developers.google.com/workspace/drive/api/guides/folder), [access inheritance](https://developers.google.com/workspace/drive/api/guides/manage-sharing), [resumable uploads and reserved IDs](https://developers.google.com/workspace/drive/api/guides/manage-uploads) and [file verification fields](https://developers.google.com/workspace/drive/api/reference/rest/v3/files)
+- Gmail [send](https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages/send), [send status limitations](https://developers.google.com/workspace/gmail/api/guides/handle-errors), [message lookup](https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages/list) and [mailbox synchronization](https://developers.google.com/workspace/gmail/api/guides/sync)

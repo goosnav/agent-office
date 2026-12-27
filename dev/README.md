@@ -1,6 +1,6 @@
 # Agent Office · Software requirements specification
 
-**Design baseline 1.1 · 27 December 2026 · Proposed product, no implementation implied**
+**Design baseline 1.2 · 27 December 2026 · Proposed product, no implementation implied**
 
 Run a company as one of its employees. Start as CEO, add a hands-on job, or put an AI in charge of operations and keep only the work you choose. Walk up to someone to see their work, direct a whole department from above, or edit the rules that route work between people. All three views address **one operating company**. Closing a window, changing an avatar or switching models must never erase a decision or create a second purchase.
 
@@ -8,7 +8,11 @@ Run a company as one of its employees. Start as CEO, add a hands-on job, or put 
 
 ## The first five minutes
 
-Create a company. Connect one provider or open an isolated example. Hire Mina to check carton stock every weekday. Give her a data source, a target and a rule for when to ask for help. Run the check now. Click her desk, inspect the count and decide what she may do next. Tomorrow she should remember the decision, check for an outstanding order and tell you **what changed**.
+Choose **16, 32 or 64 positions** when you create a company. Your own desk counts. Empty positions cost nothing to operate. Every plan includes the same services.
+
+![The new company setup offers 16, 32 or 64 positions](figures/choose-size.svg)
+
+Connect one provider or open an isolated example. Hire Mina to check carton stock every weekday. Give her a data source, a target and a rule for when to ask for help. Run the check now. Click her desk, inspect the count and decide what she may do next. Tomorrow she should remember the decision, check for an outstanding order and tell you **what changed**.
 
 The example company is Northstar. At 09:12 Mina has verified eight cartons against a target of twelve. Her report is ready. Four cartons would cost USD 48.00. **The company has spent USD 0.00.** Her screen, the floor plan and the approval node must agree on all four facts. A supplier receipt can establish that an order was placed. Only a later inventory observation can establish that the cartons arrived.
 
@@ -20,15 +24,25 @@ If Alex vetoes the optional art request, Mara uses the agreed plain template. If
 
 ![The human’s My work panel with a cover assignment from the CMO, a staged upload and a veto](figures/my-work.svg)
 
+## How the office works under pressure
+
+If Mara’s credits run out mid-report, save her progress and continue on an approved, qualified model when one is available. Other staff keep working. A worker waiting on a colleague can pick up another task at the appropriate effort. When nothing is ready, the model sleeps.
+
+The [square floor plan](figures/office-plan.svg) gives each department a place to work. The Library holds approved guidance. The File Room holds the work itself. Reception takes customer cases. The Outbox tracks what actually left the company. You can call **All hands**, address everyone once, then release the office back to its prior work.
+
 ## How to read this specification
 
 | Decision | Where to start |
 |---|---|
+| Where does everything go? | [Office plans, Library, Principles poster and break room](office.md) |
+| What happens when credit, time or a dependency runs out? | [Model selection, recovery, waiting and pacing](routing.md) |
+| How do people share files, communicate and serve customers? | [File Room, messages, Reception and Outbox](communications.md) |
+| How does a manager judge the work? | [Quality, cost, time and staffing decisions](performance.md) |
 | How do I interact with someone in any view? | [Employee menu, shared rooms and walkthrough](experience.md) |
 | What is my job and how do colleagues find me? | [People, Directory, handoffs and My work](people.md) |
-| How do employees produce files and decide things together? | [Deliverables and live meetings](meetings.md) |
+| How do employees produce files and decide things together? | [Deliverables, live meetings and all hands](meetings.md) |
 | How does a hire, graph edit or recurring job turn into work? | [Company model, execution and memory](runtime.md) |
-| How do existing agent harnesses connect? | [Mixed providers, Server Rack and Supply Closet](integrations.md) |
+| How do existing agent harnesses connect? | [Mixed providers, Server Rack and Supply Corner](integrations.md) |
 | Who can change a store, control a computer or spend money? | [Authority, execution and recovery](actions.md) |
 | What survives a reboot or a move to another machine? | [Company file and continuity](company-file.md) |
 | What proves the system works? | [Release gates and acceptance tests](acceptance.md) · [Worked test data](examples/stock-check.json) |
@@ -70,6 +84,20 @@ If Alex vetoes the optional art request, Mara uses the agreed plain template. If
 | AO-27 | Let employees convene, speak, present and commit follow-ups without a human host. Join a live meeting from any view. | T34, T35, T38 |
 | AO-28 | Give employees standing outcomes and let them initiate, coordinate, verify and stop bounded work while the user is away. | T26, T34, T36 |
 | AO-29 | Set review by exception, define precise standing authority or opt into reviewing every action, with a preview of expected interruptions. | T16, T36, T37 |
+| AO-30 | Continue from a saved step when a provider runs out of credit, isolate the fault and recover without duplicating an action. | T39, T40 |
+| AO-31 | Set defaults by employee and work class, permit voluntary downgrades and prevent unapproved upgrades or loss of required capability. | T41 |
+| AO-32 | Wait for a real dependency, work on other ready tasks and resume once without model polling. | T42 |
+| AO-33 | Choose a square 16-, 32- or 64-position plan at setup and enforce its capacity across all views. | T44, T45 |
+| AO-34 | Allow optional breaks, creative tools and corkboard posts with zero additional creative inference by default. | T46 |
+| AO-35 | Store, find, version and share work, large files and inert code separately from executable tools. | T47 |
+| AO-36 | Exchange internal messages, mail, memos and reports with explicit ownership and no reply storms. | T48 |
+| AO-37 | Send final deliverables to approved Drive folders or email recipients and verify each delivery independently. | T49 |
+| AO-38 | Assign a receptionist and track a customer case from intake through verified response or escalation. | T50 |
+| AO-39 | Inspect each employee’s cost, active and waiting time, output quality, rework and contribution to business goals. | T51 |
+| AO-40 | Authorize managers to remove unnecessary AI roles or replace underperforming agents with tested improvements. | T52 |
+| AO-41 | Pace inference across the working day, reserve capacity for essential work and bound sudden bursts. | T39, T43 |
+| AO-42 | Maintain an authoritative Library of operating documents and a wall poster tied to current principles. | T53 |
+| AO-43 | Call the whole company together, address everyone, then resume prior work without losing waits, controls or commitments. | T54, T55 |
 
 ## Design decisions that matter
 

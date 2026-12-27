@@ -1,6 +1,6 @@
 # People, responsibilities and My work
 
-[Specification](README.md) / Organization · AO-19–22, AO-28
+[Specification](README.md) / Organization · AO-19–22, AO-28, AO-33, AO-36, AO-39–43
 
 **The person using Agent Office is on the team.** On Monday Alex can be CEO and Designer. On Tuesday Alex can hand the CEO role to Jules and keep only design work. On Wednesday a request for a cover illustration should still reach Alex. A question about allocating an analyst’s time should go to Jules.
 
@@ -31,7 +31,7 @@ For each action record the acting employee and the particular role used. Do not 
 
 Every employee can find every active colleague in a company-scoped **Directory**. Search by name, job, output or responsibility. The human UI and the agent tool query the same revision. An employee card answers “What should I ask them for?” and “Where does their output go?” A role page shows its primary, backups and current coverage. Visibility of a card grants no access to files, credentials, private messages or model transcripts.
 
-**Activation requires** a stable ID, display name, human or AI designation, department, job title and description, manager role except for CEO, accountable outcomes, accepted request types, exclusions, required inputs, promised outputs and review criteria. Include working hours, time zone, capacity, expected turnaround, backup route and decision bounds. Show disambiguating roles and IDs for identical names. Publish changes with the hire, transfer or termination. Archive former staff for historical lookup only.
+**Activation requires** a stable ID, display name, human or AI designation, department, job title and description, manager role except for CEO, accountable outcomes, accepted request types, exclusions, required inputs, promised outputs and review criteria. Include working hours, time zone, capacity, expected turnaround, backup route and decision bounds. Show disambiguating roles and IDs for identical names. Publish changes with the hire, transfer or termination. Bind the applicable [Library](office.md) reading list to each role. Use the same Directory to resolve [internal mail, messages and customer escalations](communications.md). Archive former staff for historical lookup only.
 
 ### How a worker finds the right colleague
 
@@ -66,8 +66,8 @@ Validate actual file type, dimensions and safety in an isolated preview. Reject 
 
 ## Staffing without losing continuity
 
-**Manage** opens one compact menu with **Promote**, **Demote**, **Change model** and **Fire** for AI employees. Show only permitted operations. For the human, show **My job** instead. A promotion or demotion presets changes to title, responsibilities, reporting line, model, supported reasoning effort, task difficulty and limits. Preview old and new values, expected operating cost, active work and access changes. The user can change just the model or leave it alone. A title never grants automatic access.
+**Manage** opens one compact menu with **Promote**, **Demote**, **Change model** and **Fire** for AI employees. Show only permitted operations. For the human, show **My job** instead. A promotion or demotion presets changes to title, responsibilities, reporting line, model, supported reasoning effort, task difficulty and limits. Preview old and new values, expected operating cost, active work and access changes. The user can change just the model or leave it alone. A title never grants automatic access. The user alone sets higher model or effort defaults. Managers can apply an approved role template within the current ceiling. Employees can voluntarily downgrade only as defined by the [routing rules](routing.md).
 
 Use a versioned staffing command. Validate staffing authority, supported settings and budget before committing. Apply new model settings at the next safe checkpoint. Restrict revoked access immediately. Preserve employee ID, desk, open work, accepted memory and audit trail. If a model cannot resume the old thread, rebuild from verified context and show the change. Reject unsupported settings with a specific remedy. Never silently buy a higher tier.
 
-**Fire** identifies orphaned duties, direct reports, active sessions, tools, upcoming meetings and pending transactions. Require a replacement, cancellation or documented hold for each. On confirmation revoke leases and grants, stop new work, preserve reconciliation and history, remove the active Directory entry and release the station. Never delete a shared API key or silently terminate a financial obligation. A successor receives only the needed handoff material.
+**Fire** identifies orphaned duties, direct reports, active sessions, tools, upcoming meetings and pending transactions. Require a replacement, cancellation or documented hold for each. On confirmation revoke leases and grants, stop new work, preserve reconciliation and history, remove the active Directory entry and release the station. Never delete a shared API key or silently terminate a financial obligation. A successor receives only the needed handoff material. A delegated manager can retire an unnecessary AI position with no replacement, or run a [documented comparison](performance.md) before appointing a revised replacement. The human account holder is outside this process.

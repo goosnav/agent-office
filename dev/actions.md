@@ -1,6 +1,6 @@
 # Real actions, money and computer control
 
-[Specification](README.md) / Authority · AO-07, AO-10–15, AO-18–25, AO-27–29
+[Specification](README.md) / Authority · AO-07, AO-10–15, AO-18–25, AO-27–32, AO-37–41, AO-43
 
 A worker can prepare a transaction. A trusted **action broker** decides whether it may be attempted, records the intent before dispatch and verifies what happened. A receipt, observation or operator decision resolves the outcome. This separation must survive a crash, a malicious web page, an overconfident model and a switch between views.
 
@@ -75,6 +75,8 @@ Keep separate ledgers for external purchases, model and infrastructure usage, an
 - For each applicable cap, available capacity equals cap less posted spend for that window less outstanding exposure. Cap enforcement and reservation are atomic. Limit changes are audited. Lowering a cap below exposure blocks new spend and leaves existing obligations visible.
 - Distinguish a proposed amount, reserved funds, verified order commitment, actual settlement, adjustments and refunded amounts. A verified order converts the reservation into a commitment. Settlement replaces that commitment. On a partial fill keep the unresolved balance held. A refund restores capacity only if the policy explicitly allows it.
 - Limit inference separately by maximum turns, wall time, tokens, concurrency and provider spend controls. Reserve a conservative upper bound before starting billable work when enforceable. If billing is delayed or unbounded, label estimates and possible overruns. Disallow unattended work that requires a hard monetary ceiling the provider cannot enforce.
+
+**Model usage and delivery.** Apply [burst controls and funding-pool checks](routing.md) before every model call. No employee may add credit, upgrade itself or use another account to bypass a limit. Staff can send [internal messages](communications.md) under their existing scope. Drive uploads, customer replies and email to external addresses use the Outbox. One successful upload does not authorize the next email. An all-hands pauses new submissions and preserves pending receipts. Emergency stop always takes precedence.
 
 **Northstar example.** With a USD 75.00 daily cap and zero prior charges, Mina’s USD 48.00 proposal leaves USD 75.00 available until approved. After reservation USD 27.00 remains. A concurrent USD 30.00 purchase is refused. A timeout preserves the USD 48.00 hold even after restart. A verified matching order converts the hold to a commitment. Settlement of USD 48.00 still leaves USD 27.00 in that window.
 

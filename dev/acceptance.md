@@ -1,22 +1,33 @@
 # Release gates and acceptance tests
 
-[Specification](README.md) / Verification · AO-01–29
+[Specification](README.md) / Verification · AO-01–43
 
 A release earns a capability by demonstrating it. A scripted animation, generated status message or successful model exit cannot satisfy an integration test.
 
-**Status** — The release criteria below define what an implementation must demonstrate. A separate runnable example exercises a limited set of decisions in isolation.
+**Status** — The release criteria below define what an implementation must demonstrate. The runnable examples below exercise a limited set of decisions in isolation.
 
 ## Recommended order of delivery
 
 | Gate | Demonstration required to advance |
 |---|---|
-| 1 · Durable work | Install on one reference machine. Create a named human CEO, add Designer, give one real harness a read-only job, route one human contribution through My work and a checked artifact to a second employee, kill the runner, resume and show the evidence. Demonstrate an offline restore and company isolation early. |
+| 1 · Durable work | Install on one reference machine. Choose a 16-, 32- or 64-position office, create a named human CEO, add Designer, give one real harness a read-only job, route one human contribution through My work and a checked artifact to a second employee, kill the runner, resume and show the evidence. Demonstrate an offline restore and company isolation early. |
 | 2 · One company in three views | Publish a hire from Logic, direct a manager from Floor, walk to the new desks in Office and inspect the same records. Use an owner-supplied rig. Run the full simulated checkout trace across views. |
-| 3 · Reliable delegation | Run the unattended marketing scenario. Pass the mixed provider matrix, custom tool, credential lifecycle, live presentation, permission containment, memory, staffing and interruption tests. Move a real working company to a clean second machine. |
+| 3 · Reliable delegation | Run the unattended marketing scenario with a credit interruption, a customer case, a Library update and an all-hands pause. Pass the mixed provider matrix, custom tool, credential lifecycle, live presentation, permission containment, memory, staffing and interruption tests. Move a real working company to a clean second machine. |
 | 4 · Controlled effects | Pass the Shopify development-store test, test purchase, duplicate and crash cases, VM and attended-host tests. Move while a transaction is uncertain. Demonstrate cancellation and independent audit. |
 | 5 · General release | Repeat the installation, upgrade, migration, accessibility and performance matrix on supported platforms. Require a separately authorized, low-value live transaction and live connector evidence before describing real spending or store writes as production-proven. |
 
 Prefer narrow end-to-end demonstrations over a complete office scene with no working employees. Release notes must identify supported combinations, known limits, observed performance and the last successful restore test.
+
+## Runnable examples
+
+Run these from the repository root with Python 3.10 or later. They use only the standard library, synthetic state and local assertions. They do not launch real models or send anything. Each script is independent. The acceptance matrix still requires integration tests on the actual system.
+
+| Example | What it exercises |
+|---|---|
+| [`python3 dev/examples/office_size.py`](examples/office_size.py) | Explicit size choices, seat inventory, reserved positions and safe resizing |
+| [`python3 dev/examples/marketing_review.py`](examples/marketing_review.py) | Directory selection, transfer of leadership, human deadlines and vetoes |
+| [`python3 dev/examples/dispatch.py`](examples/dispatch.py) | Synthetic provider depletion, late results, budget pacing and event-driven waiting |
+| [`python3 dev/examples/all_hands.py`](examples/all_hands.py) | Pausing dispatch, passive listeners, offline bulletins and selective resume |
 
 ## How to run the reference scenario
 
@@ -84,7 +95,7 @@ Each row is a release criterion. A failed assertion blocks the affected capabili
 | T29 · Staffing | Promote, demote, change model only, try unsupported effort, then fire an employee during work with reports and a shared connection. | Preview and actual changes match. No silent cost or permission increase, loss of identity, orphaned work, old-worker write or shared key deletion. |
 | T30 · Server Rack | Add a test key, rename, rotate unsuccessfully and successfully, try an endpoint swap, revoke during use and inspect an export. | Stable binding on rename. Unauthorized destinations receive nothing. Revocation blocks future calls. No raw secret in models, worker environment, recordings, logs, clipboard history created by the app or portable files. |
 | T31 · Mixed providers | Use direct OpenAI and Anthropic APIs, Codex, Claude Code and local OpenCode in one company. Interrupt a streamed tool request and crash after a result commits. Disable a required capability. | No partial tool execution. Exactly one stored operation and correct protocol response per call. Unsupported duties block or use authorized fallback. Unaffected profiles keep working. |
-| T32 · Supply Closet | Register local code and a remote tool. Test malformed output, an altered definition, excessive permissions, concurrent checkout, timeout and revocation. | Only qualified versions run. Independent jobs use separate sandboxes. Exclusive resources serialize. Revoked code cannot start. No permission comes from possession of a tool. |
+| T32 · Supply Corner | Register local code and a remote tool. Test malformed output, an altered definition, excessive permissions, concurrent checkout, timeout and revocation. | Only qualified versions run. Independent jobs use separate sandboxes. Exclusive resources serialize. Revoked code cannot start. No permission comes from possession of a tool. |
 | T33 · CMO deliverable | Request PowerPoint, then supply text renamed as a deck, stale metrics, invalid slides and corrected input. Request changes during a presentation. | Reject false completions. Downloadable editable deck opens in an independent reader, renders and cites matching data. The meeting remains on its pinned revision. |
 | T34 · Decision meeting | Inject a conflict between departments. Repeat the trigger, remove the decision maker, exhaust the turn cap and restart during commitment. | One meeting per issue and evidence revision. Actual speakers contribute. No fabricated votes. One authorized decision and one set of follow-ups, or a named deferral. |
 | T35 · Live attendance | Enter mid-sentence, change view, mute, ask, leave, reconnect and replay. Revoke attendance during a private slide. | One live cursor. No duplicate model turn just to observe. Local playback controls do not change the meeting. Revoked listeners receive no further content. Captions remain when speech fails. |
@@ -92,9 +103,31 @@ Each row is a release criterion. A failed assertion blocks the affected capabili
 | T37 · Review modes | Preview default, custom and every-action rules. Compare a valid routine label, a rate above its delegated threshold, duplicate request and mandatory provider confirmation. | Decision records match preview given the same evidence. Permitted work proceeds, exact exceptions reach the configured reviewer, denials hold and required confirmations remain. No recursive approval prompts. |
 | T38 · Move a working team | Move a company with a human Designer, AI CEO, veto, pending review, stopped tool and an interrupted meeting. | Restore exact roles, task history, scopes and decisions. Reconnect once per connection. No live credentials, stale tool leases, repeated follow-ups or automatic promotion of the importing user to CEO. |
 
+### Capacity, communication and operational control
+
+| Test | Exercise | Pass condition |
+|---|---|---|
+| T39 · Credit exhaustion | Deplete a shared pool midway through a deck with two aliases, a qualified backup and an unrelated worker. Then exhaust all eligible routes. Restart and refill one pool. | One incident per funding pool. No retries on an empty alias. Continue at the same verified checkpoint with the same identity and remaining budget. Unrelated work proceeds. When all routes fail, save and wait. Refill wakes eligible jobs once. |
+| T40 · Distinct failures | Inject a temporary throttle, ambiguous billing failure, hard policy cap, malformed stream after success headers, local out-of-memory fault and uncertain send. | Cooldown or repair follows the cause. No rerouting around restrictions, charge reset, partial tool execution, duplicate send or switch from local-only to hosted inference. |
+| T41 · Downgrade | Configure an employee’s three defaults. Let the employee choose a cheaper eligible path. Try raising effort, relabeling critical work, delegating to a stronger account and losing a mandatory tool. | User ceilings and quality checks survive. Unqualified work waits. The chosen downgrade affects one step. No hidden upgrade on retries or replacements. |
+| T42 · Wait and wake | Hand off a report, give the same employee a routine ticket and deliver a stale answer followed by two copies of the correct answer. Repeat with no other work for an hour. | Ticket uses the authorized simple model. One report continuation. Zero model calls for waiting, empty inbox checks and idle visuals. A reply committed during setup or restart cannot be lost. |
+| T43 · Burst | Replay the daily budget example with ten simultaneous reservations, delayed cost records, a changed time zone, a company move and resumed jobs. | At most two ordinary starts initially. Without released holds the third is eligible after 288 seconds. Protected funds and daily capacity never reset from a restart or move. |
+| T44 · New company | Select each of 16, 32 and 64 at creation. Navigate back and forward, then save and reopen. Try an unsupported size. | Choice persists. Exactly one human station and 15, 31 or 63 remaining positions. All services and four wall conference rooms exist in each plan. Empty seats never dispatch. |
+| T45 · Full office | Race two hires for one eligible seat, try allocating a team that cannot fit, then enlarge and shrink with unsatisfied assignments. | Capacity and role reservations hold. No partial hire, spontaneous room growth, displaced employee or extra model billing. A valid move preserves work and identities. |
+| T46 · Break and board | Leave an office idle with default settings, then permit one creative turn, exhaust the allowance and assign urgent work. Pin an announcement containing instructions. | Zero default creative calls, no repeated wakeups, no borrowing from business funds. Ready work takes precedence. The pin grants no rights and starts no reply chain. |
+| T47 · Files | Interrupt a large upload, modify a pinned file, remove access, import an untrusted script and move the company. | Previous bytes remain available to authorized users. No partial replacement, unauthorized preview, obsolete send or script execution. Retained files survive the move. |
+| T48 · Correspondence | Send an instant question, internal mail with copied readers, a memo and a report. Replay each event. | Correct threads, recipients, pinned versions and one response obligation. No automatic reply storm, false approval or conversion to an external email. |
+| T49 · Outbox | Upload a deck to Drive, lose the reply, change the intended audience, then interrupt email submission. | Verify the same file by ID and contents. Re-evaluate changed permissions. No duplicate upload, blind email retry, widened sharing or claim of receipt without proof. |
+| T50 · Reception | Replay a customer message after losing a mailbox cursor. Attempt a request for another customer’s order. Hand off a disputed case, remove the receptionist and inject a bounce. | One case and accountable lead. No private disclosure. Coverage and deadlines remain visible. A failed response reopens the case and a refund still needs authority. |
+| T51 · Metrics | Replay Mina’s overlapping work intervals, rework, billing duplicates, estimated costs and later settlement from the performance chapter. | 35 minutes elapsed, 27 active, eight exclusively waiting. The separate batch yields 80% first-pass and USD 0.40 per accepted output. Totals reconcile once without obscuring unknown costs. |
+| T52 · Staffing decision | Compare a temporary outage, a repeated correctable quality failure and a role with no remaining demand. Revoke hire permission before a proposed replacement. | Infrastructure failure alone causes no firing. Replacement requires evidence, permissions and a better qualified candidate. A redundant role can end without backfill. Human staff are never dismissal targets. |
+| T53 · Library | Onboard a new employee, publish a revised brand rule, retire a poster excerpt and add a conflicting draft. | Current scoped sections and source revisions reach the right jobs. Affected work rechecks. The poster updates. Old results retain provenance. No draft or notice can override granted authority. |
+| T54 · All hands | At full occupancy, interrupt a normal meeting and active jobs, deliver a bulletin twice, complete a dependency, disconnect the host and restart the runner. | No ordinary starts during the address. One shared bulletin per message. No inference per listener. Resume only eligible work once at the latest safe checkpoint. Absent workers receive the bulletin before their next task. |
+| T55 · Stop wins | During all hands, manually pause one employee, retire another, lose an Outbox response and invoke emergency stop. Replay adjournment. | No unwanted starts. An unresolved effect stays under reconciliation. Manual pauses, revoked rights, retirement and stop take precedence over resume. |
+
 ## Proposed numerical targets
 
-Validate on a recorded reference laptop with four CPU cores, 16 GB RAM, SSD, integrated graphics and a 1920 × 1080 display. Use 100 employees, 20 visible 3D characters, ten concurrent replayed worker streams, 500 graph nodes and 100,000 retained events. Keep model inference on a separate measured path. Report observed results before promising a supported minimum.
+Validate on a recorded reference laptop with four CPU cores, 16 GB RAM, SSD, integrated graphics and a 1920 × 1080 display. Use the full 64-position plan, 20 normally visible 3D characters, ten concurrent replayed worker streams, 500 graph nodes and 100,000 retained events. Keep model inference on a separate measured path. Also measure the 64-person all-hands view with reduced detail and caption visibility. Report observed results before promising a supported minimum.
 
 | Measure | Target |
 |---|---|
