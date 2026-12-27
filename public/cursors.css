@@ -1,9 +1,10 @@
-/* Each hotspot sits on the first black pixel of the arrow or fingertip. */
+/* The Office and Floor styles consume these variables from /assets/.
+   Use the application root so the stylesheet location cannot change the URL. */
 @media (hover: hover) and (pointer: fine) and (forced-colors: none) {
   html:not([data-layout="mobile"]):not([data-cursor="system"]) {
-    --workspace-cursor: url("cursors/arrow.svg") 1 1, default;
-    --action-cursor: url("cursors/hand.svg") 6 1, pointer;
-    --progress-cursor: url("cursors/progress.svg") 1 1, progress;
+    --workspace-cursor: url("/cursors/arrow.svg") 1 1, default;
+    --action-cursor: url("/cursors/hand.svg") 6 1, pointer;
+    --progress-cursor: url("/cursors/progress.svg") 1 1, progress;
     cursor: var(--workspace-cursor);
   }
 

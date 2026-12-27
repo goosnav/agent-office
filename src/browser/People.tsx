@@ -210,7 +210,7 @@ export function People({ hire }: { hire: boolean }) {
               >
                 {[offline, ...c.models].map((m) => (
                   <option key={m} value={m}>
-                    {modelName(m)}
+                    {modelName(m, c.models)}
                   </option>
                 ))}
               </select>

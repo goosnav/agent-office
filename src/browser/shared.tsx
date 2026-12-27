@@ -61,9 +61,13 @@ export function status(c: Company, e: Employee) {
   if (!j) return e.kind === 'human' ? 'Owner' : 'Available'
   return j.lease ? 'Working' : stages[j.stage]
 }
-export function modelName(s: string) {
+export function modelName(s: string, connections?: string[]) {
   const plan = planModel(s)
-  if (plan) return `${plan.source === 'codex' ? 'Codex' : 'Claude Code'} · ${plan.name} · plan`
+  if (plan) {
+    const [name, binding] = s.split('@')
+    const ambiguous = connections?.some((m) => m !== s && m.startsWith(`${name}@`))
+    return `${plan.source === 'codex' ? 'Codex' : 'Claude Code'} · ${plan.name} · plan${ambiguous ? ` · ${binding.slice(0, 6)}` : ''}`
+  }
   const api = hostedModel(s)
   return api
     ? `${api.source === 'openai' ? 'OpenAI' : 'Anthropic'} · ${api.name} · ${api.session ? 'session' : 'env'} · ${s.split('@')[1].slice(0, 6)}`

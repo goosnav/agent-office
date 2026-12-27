@@ -59,7 +59,7 @@ function Connections() {
             {missing.length > 0 && <p role="status">Test the same key and model again to reconnect.</p>}
             {c.models.map((model) => (
               <div className="row" key={model}>
-                {modelName(model)}
+                {modelName(model, c.models)}
                 {missing.includes(model) && ' · Key unavailable'}
                 <button type="button" onClick={() => send({ type: 'bind', model, enabled: false })}>
                   Disconnect
@@ -85,7 +85,7 @@ function Connections() {
           .reverse()
           .map((t) => (
             <p key={t.lease}>
-              {t.work} · {t.employee} · {modelName(t.model)} · {t.status}{' '}
+              {t.work} · {t.employee} · {modelName(t.model, c.models)} · {t.status}{' '}
               {t.input !== undefined && ` · ${t.input} in ${t.output} out`}
             </p>
           ))}
