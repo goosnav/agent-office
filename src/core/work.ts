@@ -1,4 +1,5 @@
 import { startDispatch, finishDispatch, cancelDispatches } from './management'
+import { startSpeech, finishSpeech, endMeeting, expireMeeting } from './meetings'
 import { reportedMood } from './mood'
 import { citation, savedTarget } from './targets'
 import { allowsWork } from './budget'
@@ -118,6 +119,10 @@ function verifyResponse(f: ReturnType<typeof readEvidence>, result?: string) {
   )
 }
 export function advance(c: Company, x: WorkerCommand, at: number) {
+  if (x.type === 'claim' || x.type === 'answer' || x.type === 'dispatch')
+    check(!c.meetings?.some((m) => m.state === 'running'), 'A meeting turn is already active.')
+  if (x.type === 'speak') return startSpeech(c, x.id, x.index, x.lease, at)
+  if (x.type === 'expireMeeting') return expireMeeting(c, x.id, at)
   if (x.type === 'dispatch') return startDispatch(c, x.id, x.lease, at)
   if (x.type === 'answer') return startQuestion(c, x.id, x.lease, at)
   if (x.type === 'due') {
@@ -172,6 +177,13 @@ export function advance(c: Company, x: WorkerCommand, at: number) {
       t.status = 'failed'
       return `Recorded late usage only · ${t.work}`
     }
+  }
+  if (t.work.startsWith('R-')) {
+    if (x.type === 'interrupt') {
+      check(t.status === 'running', 'Meeting turn already closed.')
+      return endMeeting(c, t.work, at, x.reason)
+    }
+    return finishSpeech(c, t, at, x.output, x.error)
   }
   if (t.work.startsWith('D-')) {
     if (x.type === 'interrupt') {

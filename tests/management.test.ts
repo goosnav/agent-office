@@ -14,6 +14,9 @@ import {
   nextDispatch,
   observeOutcome,
 } from '../src/core/management'
+import { performanceReport } from '../src/core/performance'
+import { exportText } from '../src/core/report'
+import { validateSnapshot } from '../src/core/restore'
 import { analysts, offline } from '../src/core/team'
 import {
   type Command,
@@ -514,4 +517,44 @@ test('An omitted or unusable private report cannot block a valid action or leak 
   )
   assert.equal(c.dispatches?.[0].state, 'complete')
   assert.equal(observations(c, owner).length, 0)
+})
+
+test('optional manager review is metered, backed by receipts, and included only in the guest report', () => {
+  const meetingPolicy = { ...policy, allowMeetings: true }
+  let c = start(count(send(team(), meetingPolicy)))
+  assert.match(dispatchPrompt(c, 'D-1'), /private review/)
+  c = finish(c, action('meeting', owner, question))
+  assert.equal(c.meetings?.[0].origin, 'D-1')
+  validateSnapshot(c)
+  for (const [index, line] of [
+    question,
+    'A shorter checklist would help me.',
+    'Try a shorter checklist.',
+  ].entries()) {
+    const lease = randomUUID()
+    c = finish(send(c, { type: 'speak', id: 'R-1', index, lease }), line, lease)
+  }
+  const backup = validateSnapshot(JSON.parse(JSON.stringify(c)))
+  for (const e of backup.employees) {
+    const report = exportText(backup, e, performanceReport(backup, e.id, now(c)), now(c))
+    assert.equal(report.includes('A shorter checklist'), e.id === owner)
+  }
+  const m = backup.meetings?.[0]
+  assert(m)
+  m.lines[1].body = 'Altered.'
+  assert.throws(() => validateSnapshot(backup), /meeting record/)
+})
+
+test('manager cannot convene a meeting without consent or continue one once it is revoked', () => {
+  const denied = finish(start(count(enabled())), action('meeting', owner))
+  assert.equal(denied.dispatches?.[0].state, 'failed')
+  assert(!denied.meetings?.length)
+  const allow = () => start(count(send(team(), { ...policy, allowMeetings: true })))
+  assert(!finish(allow(), action('meeting', manager)).meetings?.length)
+  const c = finish(allow(), action('meeting', 'team'))
+  assert.deepEqual(c.meetings?.[0].guests.sort(), [owner, reviewer])
+  validateSnapshot(c)
+  const revoked = send(c, policy)
+  assert.equal(revoked.meetings?.[0].state, 'canceled')
+  validateSnapshot(revoked)
 })

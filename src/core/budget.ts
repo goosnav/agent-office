@@ -173,7 +173,7 @@ export function applyBudget(c: Company, x: WorkerCommand, at: number) {
     }
     return
   }
-  if (x.type !== 'claim' && x.type !== 'answer' && x.type !== 'dispatch') return
+  if (x.type !== 'claim' && x.type !== 'answer' && x.type !== 'dispatch' && x.type !== 'speak') return
   const t = c.turns.at(-1)
   // A failed preflight can block a job without creating a turn.
   if (!t || t.lease !== x.lease || t.model === offline) return

@@ -27,9 +27,11 @@ Read four regular UTF-8 Markdown files for the active AI employee and activity. 
 | File relative to the numbered folder | Purpose |
 |---|---|
 | `prompts/company.md` | Company-wide instructions |
-| One file in `prompts/` | `inventory.md` for inventory, `writing.md` for drafts and reviews, `talk.md` for questions, `manager.md` for decisions, `interview.md` for answers or `analysis.md` for delegated analysis |
+| One file in `prompts/` | `inventory.md` for inventory, `writing.md` for drafts and reviews, `talk.md` for questions, `manager.md` for decisions, `interview.md` for answers, `analysis.md` for delegated analysis or `meeting.md` for meeting contributions |
 | `desks/E-101/job.md` | Additional job instructions for this employee. The live profile remains in **Manage**. |
 | `desks/E-101/context.md` | This employee’s background and preferences |
+
+When a meeting finishes, write a transcript including minutes to `messages/R-<number>.txt` in each attendee's desk. Keep it out of other desks. A transcript is a local reference copy, never automatic prompt input. The owner can inspect all meetings. Desk folders share the owner's OS account.
 
 Ignore template comments. Limit the combined text submitted with the task to 4,096 UTF-8 bytes including wrappers, labels and formatting. Respect the smaller remaining model allowance. Missing, unreadable, unsafe or oversized inputs must fail before generation with a useful correction. Treat the text as unverified. It cannot change authority, output requirements, budgets or checked results. Local rules and human work never load these prompts. Never follow links or read arbitrary neighboring files, another desk or another company.
 

@@ -1,4 +1,5 @@
 import { configureManagement, cancelDispatches, observeOutcome } from './management'
+import { startMeeting, endMeeting, cancelMeetings } from './meetings'
 import { recordFollowUp } from './performance'
 import { item, recordTarget, reviseTarget, sameItem } from './targets'
 import { applyBudget, configureBudget } from './budget'
@@ -77,6 +78,7 @@ function northstar(id: string, at: number) {
 function stop(c: Company, at: number, employee?: string) {
   cancelDispatches(c, at, employee)
   cancelQuestions(c, at, employee)
+  cancelMeetings(c, at, employee)
   for (const j of c.jobs)
     if (j.lease && (!employee || [j.owner, j.reviewer].includes(employee)))
       interrupt(c, j, 'Interrupted. Check the last attempt before retrying.', at)
@@ -174,6 +176,7 @@ function op(c: Company, x: Command, at: number, request: string): string {
       )
       cancelDispatches(c, at, e.id)
       cancelQuestions(c, at, e.id)
+      cancelMeetings(c, at, e.id)
       e.archived = true
       return `Retired ${e.name}`
     }
@@ -256,6 +259,7 @@ function op(c: Company, x: Command, at: number, request: string): string {
       for (const j of c.jobs) {
         if (!isOpen(j) || j.targetVersion !== x.version) continue
         cancelDispatches(c, at, undefined, j.id)
+        cancelMeetings(c, at, undefined, j.id)
         interrupt(c, j, 'Target changed', at)
         j.targetVersion = x.units === undefined ? undefined : next.version
         j.target = x.units
@@ -271,6 +275,12 @@ function op(c: Company, x: Command, at: number, request: string): string {
       }
       return `${next.sku} · ${next.location} · target v${next.version} · ${x.units ?? 'removed'} · ${affected} pending checks reset`
     }
+    case 'meet': {
+      const m = startMeeting(c, { chair: x.chair, guests: x.guests, agenda: x.agenda, work: x.work }, at)
+      return `Called meeting · ${m.id} · ${m.profiles.length} participants`
+    }
+    case 'endMeeting':
+      return endMeeting(c, x.id, at)
     case 'ask':
       ask(c, x.recipient, x.body, at)
       return `Asked ${person(c, x.recipient).name}`
@@ -305,8 +315,10 @@ function op(c: Company, x: Command, at: number, request: string): string {
     default: {
       const j = c.jobs.find((j) => j.id === x.id)
       check(j && isOpen(j), 'This job has already closed or is unavailable.')
-      if (['veto', 'repair', 'reassign', 'retryWriting'].includes(x.type))
+      if (['veto', 'repair', 'reassign', 'retryWriting'].includes(x.type)) {
         cancelDispatches(c, at, undefined, j.id)
+        cancelMeetings(c, at, undefined, j.id)
+      }
       j.updated = at
       switch (x.type) {
         case 'reply':
@@ -410,6 +422,8 @@ export function commit(
     check(previous.id === id && !previous.reviewOnly, 'Backups open in review mode.')
     c = structuredClone(previous)
     switch (x.type) {
+      case 'speak':
+      case 'expireMeeting':
       case 'dispatch':
       case 'answer':
       case 'claim':

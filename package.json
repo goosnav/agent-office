@@ -14,7 +14,8 @@
     "test:manager": "tsx scripts/live-management.ts",
     "test:browser": "node scripts/browser.mjs && node scripts/setup.mjs && node scripts/motion.mjs",
     "test:live": "npm run build:runner && tsx scripts/live-inventory.ts",
-    "test:interview": "tsx scripts/live-interview.ts"
+    "test:interview": "tsx scripts/live-interview.ts",
+    "test:meetings": "node scripts/live-meetings.mjs"
   },
   "repository": {
     "type": "git",

@@ -31,6 +31,7 @@ function Mandate() {
               {name(c, policy.manager)} · {policy.manager}
             </strong>
             <p>{policy.objective}</p>
+            {policy.allowMeetings && <small>Meetings with task participants enabled.</small>}
             <small>
               Enabled {when(policy.at)} by {name(c, policy.author)}
             </small>
@@ -64,13 +65,13 @@ function Mandate() {
               models can miss instructions or misread quantities.
             </small>
             <small>
-              Internal only. Each distinct result can start up to two automatic turns. Each turn reserves{' '}
-              {writingTokens.toLocaleString()} tokens, including manual retries.
+              Internal only. Each distinct result can start a review and one reply unless meetings are
+              enabled. Each turn reserves {writingTokens.toLocaleString()} tokens, including manual retries.
             </small>
             {active ? (
               <small>
                 {!manager && 'Manager unavailable. '}
-                Disabling stops pending reviews and replies. History stays available.
+                Disabling stops pending reviews, replies and manager-called meetings. History stays available.
               </small>
             ) : managers.length ? (
               <form
@@ -81,7 +82,13 @@ function Mandate() {
                   const manager = String(fields.get('manager'))
                   const objective = String(fields.get('objective')).trim()
                   if (!objective) return error('Describe what you want the manager to achieve.')
-                  void send({ type: 'management', manager, objective, enabled: true })
+                  void send({
+                    type: 'management',
+                    manager,
+                    objective,
+                    enabled: true,
+                    allowMeetings: fields.has('meetings'),
+                  })
                 }}
               >
                 <label>
@@ -108,6 +115,13 @@ function Mandate() {
                     placeholder="Keep West stocked. Ask a teammate to investigate missing figures."
                   />
                 </label>
+                <label>
+                  <input name="meetings" type="checkbox" /> Allow meetings with task participants
+                </label>
+                <small>
+                  Each meeting adds two chair turns and one per guest. A group shares its agenda and task
+                  outcome.
+                </small>
                 <button type="submit">Enable management</button>
               </form>
             ) : (
@@ -135,6 +149,7 @@ function Message({ entry: d }: { entry: Dispatch }) {
   const recipient = d.recipient ? name(c, d.recipient) : ''
   const action = {
     hold: 'No further action',
+    meeting: recipient ? `Called a review with ${recipient}` : 'Called a team meeting',
     escalate: 'Asked you for a decision',
     delegate: `Requested analysis from ${recipient}`,
     interview: `Interview question for ${recipient}`,

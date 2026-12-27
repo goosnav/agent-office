@@ -60,6 +60,15 @@ export function exportText(c: Company, e: Employee, r: PerformanceReport, at: nu
     )
     if (a.answer.report) lines.push(`Personal account · ${person(a.employee)}`, a.answer.report)
   }
+  const reviews =
+    c.meetings?.filter(
+      (m) => m.guests.length === 1 && m.guests[0] === e.id && m.state === 'complete' && m.updated <= at,
+    ) ?? []
+  if (reviews.length) lines.push('', 'One-on-one meetings')
+  for (const m of reviews) {
+    lines.push('', [when(m.created), m.id, m.work && job(m.work), m.agenda].filter(Boolean).join(' · '))
+    for (const line of m.lines) lines.push(`${person(line.employee)} · ${line.body}`)
+  }
   const followUps = (c.followUps ?? []).filter((n) => n.employee === e.id && n.at <= at)
   if (followUps.length) lines.push('', 'Internal notes')
   for (const n of followUps) {

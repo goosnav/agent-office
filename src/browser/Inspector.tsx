@@ -1,4 +1,5 @@
 import Management from './Management'
+import Meetings from './Meetings'
 import { Performance } from './Performance'
 import Targets from './Targets'
 import Budget from './Budget'
@@ -112,16 +113,11 @@ function Notes() {
   return (
     <>
       {kind === 'library' && <Targets />}
-      <Heading>
-        {
-          {
-            message: `Message ${e.name}`,
-            board: 'Corkboard',
-            library: 'Library · Principles',
-            address: 'Meetings · All hands',
-          }[kind]
-        }
-      </Heading>
+      {kind !== 'address' && (
+        <Heading>
+          {kind === 'message' ? `Message ${e.name}` : kind === 'board' ? 'Corkboard' : 'Library · Principles'}
+        </Heading>
+      )}
       <section>
         {kind === 'message' && (
           <>
@@ -266,8 +262,13 @@ function Content() {
     case 'library':
     case 'principles':
     case 'board':
-    case 'meetings':
       return <Notes />
+    case 'meetings':
+      return (
+        <Meetings>
+          <Notes />
+        </Meetings>
+      )
     case 'activity':
       return (
         <>

@@ -8,11 +8,12 @@ import { readInterview } from './interview'
 import { check, digest, inventory, report, sample } from './inventory'
 import { authorized, dispatchDigest, judgment, outcomeKey } from './management'
 import type { Dispatch } from './managementTypes'
+import { checkMeetings } from './meetingHistory'
 import { reportedMood } from './mood'
 import { seats } from './seats'
 import { sameItem } from './targets'
 import { checkTeam, human, offline } from './team'
-import { CompanySchema, type Artifact, type Company, type Employee, type Job } from './types'
+import { type Artifact, type Company, CompanySchema, type Employee, type Job } from './types'
 import { advance, assignee, isOpen } from './work'
 import { writingLimits } from './writing'
 
@@ -70,7 +71,8 @@ function index(c: Company) {
   const turns = Map.groupBy(c.turns, (t) => t.work)
   const workflows = new Map(c.workflows.map((w) => [w.revision, w]))
   const dispatches = new Map((c.dispatches ?? []).map((d) => [d.id, d]))
-  return { employees, owner, jobs, files, memos, turns, outputs, workflows, dispatches }
+  const meetings = new Set(c.meetings?.map((m) => m.id))
+  return { employees, owner, jobs, files, memos, turns, outputs, workflows, dispatches, meetings }
 }
 type Index = ReturnType<typeof index>
 function targetHistory(c: Company, { files, owner, jobs }: Index) {
@@ -136,7 +138,7 @@ function targetHistory(c: Company, { files, owner, jobs }: Index) {
   }
 }
 
-function ledger(c: Company, { jobs, employees, memos, dispatches }: Index) {
+function ledger(c: Company, { jobs, employees, memos, dispatches, meetings }: Index) {
   let from = 0
   for (const limit of c.budget ?? []) {
     valid(
@@ -152,7 +154,10 @@ function ledger(c: Company, { jobs, employees, memos, dispatches }: Index) {
   for (const t of c.turns) {
     const j = jobs.get(t.work),
       employee = employees.get(t.employee)
-    valid(employee?.kind === 'ai' && (j || memos.get(t.work)?.state || dispatches.has(t.work)))
+    valid(
+      employee?.kind === 'ai' &&
+        (j || memos.get(t.work)?.state || dispatches.has(t.work) || meetings.has(t.work)),
+    )
     valid(
       time(t.started) &&
         (t.status === 'running' ? t.ended === undefined : t.ended !== undefined && time(t.ended)),
@@ -223,7 +228,8 @@ function dispatchResult(d: Dispatch, t: Turn | undefined, { owner, employees }: 
   }
   const proposal = judgment.parse(JSON.parse(t.response))
   valid(d.action === proposal.action && d.body === proposal.body)
-  if (d.action === 'hold') valid(!d.recipient)
+  if (d.action === 'meeting' && proposal.recipient === 'team') valid(!d.recipient)
+  else if (d.action === 'hold') valid(!d.recipient)
   else if (d.action === 'escalate') valid(d.recipient === owner.id)
   else
     valid(
@@ -255,6 +261,7 @@ function management(c: Company, ix: Index) {
           p.manager === previous.manager &&
           p.profile === previous.profile &&
           p.guidance === previous.guidance &&
+          p.allowMeetings === previous.allowMeetings &&
           p.objective === previous.objective,
       )
     }
@@ -713,6 +720,7 @@ export function validateSnapshot(input: unknown, request?: string) {
   targetHistory(c, ix)
   ledger(c, ix)
   management(c, ix)
+  checkMeetings(c)
   followUps(c, ix)
   messages(c, ix)
   assignments(c, ix)

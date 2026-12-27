@@ -2,7 +2,7 @@ import { check } from '../core/inventory'
 import type { Company } from '../core/types'
 import type { DeskDisk } from './disk'
 
-const purposes = ['inventory', 'writing', 'talk', 'manager', 'interview', 'analysis'] as const
+const purposes = ['inventory', 'writing', 'talk', 'manager', 'interview', 'analysis', 'meeting'] as const
 export type Purpose = (typeof purposes)[number]
 const limit = 4096
 
@@ -23,8 +23,8 @@ itself also needs room within the model's input limit.
 - prompts/company.md applies to every employee.
 - One file in prompts/ applies to the current activity. Use inventory.md for
   stock checks, writing.md for drafts and reviews, talk.md for questions,
-  manager.md for decisions, interview.md for answers and analysis.md for
-  delegated work.
+  manager.md for decisions, interview.md for answers, analysis.md for
+  delegated work and meeting.md for meetings.
 - desks/E-101/job.md adds instructions for employee E-101. Edit the
   live profile in Manage. An employee keeps their folder when they move.
 - desks/E-101/context.md adds background for that employee. Use the
@@ -119,6 +119,18 @@ export class Workspace {
     for (const [i, d] of (c.dispatches ?? []).entries()) {
       if (d.state !== 'complete' || !d.body || previous?.dispatches?.[i]?.state === 'complete') continue
       deliver(d.id, d.employee, d.recipient, d.updated, d.body, `${d.action ?? d.kind} · ${d.work}`)
+    }
+    // Publish the closed record only to original participants. A private
+    // review must never be projected as a bulletin or a general assignment.
+    for (const [i, m] of (c.meetings ?? []).entries()) {
+      if (m.state !== 'complete' || previous?.meetings?.[i]?.state === 'complete') continue
+      check(/^R-\d+$/.test(m.id), 'Invalid meeting ID.')
+      const text = [
+        [m.id, m.work, m.agenda].filter(Boolean).join(' · '),
+        ...m.lines.map((line) => [new Date(line.at).toISOString(), line.employee, line.body].join(' · ')),
+      ].join('\n\n')
+      for (const participant of [m.chair, ...m.guests])
+        disk.seed([...desk(participant), 'messages', `${m.id}.txt`], `${text}\n`)
     }
     const replies = c.responses?.slice(previous?.responses?.length ?? 0)
     if (!replies?.length) return

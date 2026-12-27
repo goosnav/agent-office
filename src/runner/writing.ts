@@ -1,5 +1,5 @@
-import { checkIn, moodField } from '../core/mood'
 import { check, file } from '../core/inventory'
+import { checkIn, moodField } from '../core/mood'
 import { person } from '../core/team'
 import type { Company, Job } from '../core/types'
 import { writingLimits } from '../core/writing'
@@ -10,14 +10,14 @@ export const reviewFields = {
   mood: moodField,
 }
 
-export function writingPrompt(c: Company, job: Job) {
+export function writingPrompt(c: Company, job: Job, background = '') {
   const reviewing = job.stage === 'review'
   const e = person(c, reviewing ? job.reviewer : job.owner)
   const prompt = [
     `You are ${e.name}, ${e.roles.join(', ').slice(0, 150)}. ${e.personality.slice(0, 300)}`,
     `Your role: ${e.charter.slice(0, 300)}`,
     'This is an internal writing assignment. Use only the supplied facts. No tools, external actions or claims of sending anything.',
-    `Task: ${job.title}`,
+    `${background}Task: ${job.title}`,
     `Client brief: ${file(c, job.source).body}`,
     ...(reviewing
       ? [

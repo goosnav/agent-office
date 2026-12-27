@@ -1,4 +1,5 @@
 import { managementCommands, managementFields } from './managementTypes'
+import { meetingCommands, meetingFields } from './meetingTypes'
 import { z } from 'zod'
 
 const text = z.string().trim().min(1).max(180)
@@ -158,6 +159,7 @@ const memo = z.strictObject({
 export const CompanySchema = z.strictObject({
   schema: z.literal(1),
   ...managementFields,
+  ...meetingFields,
   responses: z.array(z.strictObject({ dispatch: id, author: id, body: note, at: count })).optional(),
   id,
   name: text,
@@ -211,6 +213,7 @@ export const CreateSchema = z.strictObject({
 })
 export const CommandSchema = z.discriminatedUnion('type', [
   ...managementCommands,
+  ...meetingCommands,
   z.strictObject({ type: z.literal('respond'), dispatch: id, body: note }),
   CreateSchema,
   z.strictObject({ type: z.literal('example') }),
@@ -275,6 +278,8 @@ export type Command = z.infer<typeof CommandSchema>
 export type Envelope = z.infer<typeof EnvelopeSchema>
 export type Profile = Omit<Employee, 'id' | 'station' | 'kind' | 'paused' | 'archived' | 'revision'>
 export type WorkerCommand =
+  | { type: 'speak'; id: string; lease: string; index: number }
+  | { type: 'expireMeeting'; id: string }
   | { type: 'dispatch'; id: string; lease: string }
   | { type: 'answer'; id: string; lease: string }
   | { type: 'claim'; id: string; lease: string }

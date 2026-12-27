@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { admission, budgetState, preflightFailure, writingTokens } from '../core/budget'
 import { nextQuestion, questionPrompt } from '../core/conversation'
 import { dispatchFields, dispatchPrompt, nextDispatch } from '../core/management'
+import { nextMeeting, meetingPrompt, isMeetingOpen, meetingDeadline } from '../core/meetings'
 import { check, digest } from '../core/inventory'
 import { offline, person } from '../core/team'
 import { assignee, dueDate, ready } from '../core/work'
@@ -43,8 +44,14 @@ export class Scheduler {
     for (let i = 0; i < companies.length; i++) {
       const index = (this.cursor + i) % companies.length
       let c = companies[index]
+      if (c.reviewOnly) continue
+      const expired = c.meetings?.find((m) => isMeetingOpen(m) && now >= meetingDeadline(m))
+      if (expired) {
+        this.store.step(c.id, { type: 'expireMeeting', id: expired.id }, now)
+        this.fence()
+        continue
+      }
       if (
-        c.reviewOnly ||
         c.paused ||
         c.allHands ||
         this.active.has(c.id) ||
@@ -55,18 +62,23 @@ export class Scheduler {
       if (date) c = this.store.step(c.id, { type: 'due', date }, now)
       const work = ready(c, now)
       const question = work ? undefined : nextQuestion(c)
-      const dispatch = work || question ? undefined : nextDispatch(c, now)
-      if ((dispatch || question) && !admission(budgetState(c, now), writingTokens).ok) continue
-      const candidate = work || question || dispatch
+      if (question && !admission(budgetState(c, now), writingTokens).ok) continue
+      const meeting = work || question ? undefined : nextMeeting(c, now)
+      const dispatch = work || question || meeting ? undefined : nextDispatch(c, now)
+      const candidate = work || question || meeting || dispatch
       if (!candidate) continue
-      const model = work ? person(c, assignee(work)).model : (question?.model ?? dispatch?.model)
+      const model = work
+        ? person(c, assignee(work)).model
+        : (question?.model ?? dispatch?.model ?? meeting?.model)
       if (!model) continue
       if (model !== offline && this.active.size) continue
       this.cursor = (index + 1) % companies.length
       const lease = randomUUID()
       const claimed = this.store.step(
         c.id,
-        { type: work ? 'claim' : dispatch ? 'dispatch' : 'answer', id: candidate.id, lease },
+        meeting
+          ? { type: 'speak', id: meeting.id, lease, index: meeting.index }
+          : { type: work ? 'claim' : dispatch ? 'dispatch' : 'answer', id: candidate.id, lease },
         now,
       )
       const job = claimed.jobs.find((j) => j.lease === lease)
@@ -84,18 +96,30 @@ export class Scheduler {
         const turn = claimed.turns.at(-1)
         check(turn?.lease === lease, 'Missing active employee turn.')
         const kind = dispatch && claimed.dispatches?.find((d) => d.id === dispatch.id)?.kind
-        const activity = job ? (job.kind ?? 'inventory') : kind === 'judgment' ? 'manager' : (kind ?? 'talk')
+        const activity = meeting
+          ? 'meeting'
+          : job
+            ? (job.kind ?? 'inventory')
+            : kind === 'judgment'
+              ? 'manager'
+              : (kind ?? 'talk')
         const desk = this.store.context(c.id, turn.employee, activity)
-        const task = job
-          ? desk + prompt(claimed, job, now)
-          : dispatch
-            ? desk + dispatchPrompt(claimed, dispatch.id)
-            : questionPrompt(claimed, candidate.id, desk)
         const writing = !job || job.kind === 'writing'
         // Assume up to one token per byte and reserve response and template space.
         const room = writing ? writingLimits.context - writingLimits.output - 256 : 2048 - 200 - 160
+        const task = meeting
+          ? desk +
+            meetingPrompt(claimed, meeting.id, room - Buffer.byteLength(desk) - (claimed.purpose ? 100 : 0))
+          : job
+            ? desk + prompt(claimed, job, now)
+            : dispatch
+              ? desk + dispatchPrompt(claimed, dispatch.id)
+              : questionPrompt(claimed, candidate.id, desk)
         const background = companyContext(claimed.purpose, room - Buffer.byteLength(task))
-        const input = background + task
+        const input =
+          job?.kind === 'writing' && background
+            ? desk + prompt(claimed, job, now, background)
+            : background + task
         const context = background + desk
         if (context) {
           check(
@@ -103,18 +127,22 @@ export class Scheduler {
             'Shorten the desk instructions or assignment to fit the model context.',
           )
         }
+        const current = meeting && claimed.meetings?.find((m) => m.id === meeting.id)
+        const timeout = current
+          ? Math.max(1, Math.min(90000, meetingDeadline(current) - now))
+          : job?.kind === 'writing'
+            ? writingLimits.seconds * 1000
+            : 90000
         const result = await infer(
           model,
           input,
-          AbortSignal.any([
-            controller.signal,
-            AbortSignal.timeout(job?.kind === 'writing' ? writingLimits.seconds * 1000 : 90000),
-          ]),
+          AbortSignal.any([controller.signal, AbortSignal.timeout(timeout)]),
           () => {
             generating = true
           },
           !job ? 'prepare' : job.kind === 'writing' ? job.stage : undefined,
           dispatch ? dispatchFields(claimed, dispatch.id) : undefined,
+          job?.kind === 'writing' && job.stage === 'prepare',
         )
         this.store.step(c.id, {
           type: 'finish',

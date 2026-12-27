@@ -61,6 +61,7 @@ export async function infer(
   beginGeneration: () => void,
   writing?: Job['stage'],
   structure?: Record<string, unknown>,
+  drafting = false,
 ) {
   check(
     (await models(signal)).some((m) => m.model === model),
@@ -104,10 +105,21 @@ export async function infer(
       ...receipt,
       error: 'Model output exceeded the turn limit. Shorten the brief or select another model.',
     }
+  // A provider refusal is a billed attempt, never an artifact for the editor to approve.
+  if (
+    drafting &&
+    /^\s*(?:(?:sorry|i(?:'m| am) sorry)[,.!]\s*)?i (?:cannot|can['’]t|am unable to) (?:fulfill|comply|assist|provide|help|complete|write|create)\b/i.test(
+      res.response,
+    )
+  )
+    return {
+      ...receipt,
+      error: 'The model declined the writing request. Review the brief and employee profile.',
+    }
   return { ...receipt, output: res.response }
 }
-export function prompt(c: Company, j: Job, at: number) {
-  if (j.kind === 'writing') return writingPrompt(c, j)
+export function prompt(c: Company, j: Job, at: number, background = '') {
+  if (j.kind === 'writing') return writingPrompt(c, j, background)
   const e = person(c, assignee(j))
   const f = readEvidence(c, j, at)
   return [

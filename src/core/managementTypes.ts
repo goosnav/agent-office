@@ -3,6 +3,7 @@ import { z } from 'zod'
 const id = z.string().regex(/^[a-zA-Z0-9_-]{1,80}$/)
 const count = z.int().nonnegative()
 const policyFields = {
+  allowMeetings: z.boolean().optional(),
   manager: id,
   guidance: z.string().trim().max(1800).optional(),
   objective: z.string().trim().min(1).max(1200),
@@ -17,7 +18,7 @@ const policy = z.strictObject({
   author: id,
 })
 
-export const managementActions = ['hold', 'escalate', 'message', 'delegate', 'interview'] as const
+export const managementActions = ['hold', 'escalate', 'message', 'delegate', 'interview', 'meeting'] as const
 const dispatch = z.strictObject({
   id,
   work: id,
