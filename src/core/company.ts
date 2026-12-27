@@ -124,7 +124,8 @@ function op(c: Company, x: Command, at: number, request: string): string {
       return (x.enabled ? 'Connected ' : 'Disconnected ') + x.model
     case 'hire': {
       const names = x.people.map((p) => hire(c, p, `E-${100 + c.employees.length}`).name)
-      return `Hired ${names.join(', ').slice(0, 1000)}`
+      const list = names.join(', ')
+      return list.length <= 1000 ? `Hired ${list}` : `Hired ${names.length} employees`
     }
     case 'edit': {
       const e = person(c, x.id)

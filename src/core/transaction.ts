@@ -74,4 +74,4 @@ export function summary(c: Company) {
     paused: c.paused,
   }
 }
-export type Summary = ReturnType<typeof summary>
+export type Summary = ReturnType<typeof summary> & { folder?: string }

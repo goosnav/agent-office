@@ -22,6 +22,8 @@ In a live desktop company, select the employee and choose **Workspace**. Click *
 
 For example, Miles’s folder might end in `companies/company-001/desks/E-101`. Moving a desk or changing a name keeps the same folder. Go up two levels to the numbered company folder for its `README.md` and shared `prompts/`. Leave the numbered folder and its hidden `.company-id` in place.
 
+When two companies share a name, the switcher shows the folder first, such as **company-002 · Bluebird**. Entries without a folder use a short company ID to distinguish matching names.
+
 | To change or inspect | Open |
 |---|---|
 | Instructions for one AI employee | `job.md` inside that desk. **Manage** still controls the employee’s live profile. |

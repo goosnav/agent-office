@@ -121,6 +121,7 @@ async function writing(){
   const review=await download(/review\.txt/)
   assert.equal(source.body,brief)
   for(const detail of [/Willow/i,/Wednesday/i,/10(?::00)?\s*a\.?m/i,/mug/i,/coffee/i])assert.match(draft.body,detail)
+  assert.doesNotMatch(draft.body,/mug to share|share (?:your |a )?mug/i,'The brief only asks each reader to bring a mug.')
   assert.match(review.body,/Julian/)
   assert.match(review.body,/Editor decision: accept/)
   assert(review.body.includes(draft.hash)&&review.body.includes(source.hash))

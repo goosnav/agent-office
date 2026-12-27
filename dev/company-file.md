@@ -16,6 +16,8 @@
 
 The desktop runner keeps a private directory for each live company under `AO_HOME/companies/`. See [launcher locations](../docs/launch.md#what-runs). The local database binds the company ID to a numbered folder such as `company-001`. Its `.company-id` must match on every access. Do not use display names, seat numbers, imported snapshots or browser-supplied paths to choose a directory. A missing or mismatched identity blocks access to that folder. The example, web edition and review copies have no disk workspace.
 
+For identical labels in the company switcher, prefix the display name with the assigned folder number. Use a unique company ID prefix for entries without a folder. Resolve all requests by the full company ID. Only the latest selection may replace the visible company, even when an earlier request finishes late.
+
 Each employee, including the owner, has a stable directory such as `desks/E-101/`. A transfer, rename or retirement keeps its history. The authenticated workspace request accepts only the company ID. Return the verified company directory and any recovery advice. The employee’s [Workspace](experience.md) appends the employee ID under `desks/` using the host separator. Never accept a path from a model, grant arbitrary file browsing or provide shell access.
 
 ### Instructions for the next model turn

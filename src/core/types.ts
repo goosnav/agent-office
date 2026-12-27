@@ -8,7 +8,12 @@ const count = z.int().nonnegative()
 const positions = z.union([z.literal(16), z.literal(32), z.literal(64)])
 const profile = {
   name: text,
-  roles: z.array(text).min(1).max(12),
+  // Leadership can transfer to a colleague who already holds all 12 ordinary roles.
+  roles: z
+    .array(text)
+    .min(1)
+    .max(13)
+    .refine((roles) => roles.length <= 12 || roles.includes('CEO')),
   personality: note,
   charter: note,
   color: z.string().regex(/^#[\da-f]{6}$/i),
@@ -76,7 +81,8 @@ const event = z.strictObject({
   at: count,
   request: id,
   actor: text,
-  description: note,
+  // Older large hires can end mid-list with a space. Preserve the exact journal entry on reload.
+  description: z.string().max(4000).regex(/\S/),
   followUp: z
     .strictObject({
       employee: id,

@@ -238,7 +238,7 @@ export class Store {
     return Array.from(this.companies.values()).flatMap((d) => (d.current ? [d.current] : []))
   }
   list() {
-    return this.all().map(summary)
+    return this.all().map((c) => ({ ...summary(c), folder: this.folders.get(c.id) }))
   }
   get(id: string) {
     const c = this.available(id)?.current

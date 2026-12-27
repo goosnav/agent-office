@@ -40,6 +40,8 @@ The table assigns each test to one gate. Run the applicable parts earlier and re
 
 **Active.** Linux now runs the paired inventory job through local Ollama. See [evidence](progress.md) and [Codex qualification](codex.md). The desktop runner now provisions [separate company and employee folders](company-file.md) with editable prompt inputs and write-once copies of work. The prototype uses a native launcher with an authenticated loopback browser client in place of the proposed Electron shell. Saved targets, restart and the Ubuntu archive have local evidence. Validate the remaining access, isolation and recovery cases before closing the gate.
 
+Local checks now cover three companies with the same name across the 16, 32 and 64 position plans, delayed company switches, and a full-office leadership transfer to one of two identically named employees. T19 still needs the broader cross-company access matrix. T25 and T26 still need role-scoped provider sessions, coverage gaps and fallback routing.
+
 **Start with one reference desktop and one permitted Codex connection.** Work against a user-selected read-only inventory export in a new company. Keep the [Northstar example](examples/stock-check.json) offline. Use its numbers as a control, never as the live adapter’s response. The human supplies one missing target in My work. Miles prepares the report. A second named employee evaluates the evidence and returns a sourced exception note. Code independently recomputes the numbers.
 
 ### First five changes, in merge order

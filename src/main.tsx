@@ -52,6 +52,15 @@ const places = [
   ['activity', 'Activity', 'file'],
   ['plan', 'Floor plan', 'tree'],
 ]
+function companyLabel(item: Summary, list: Summary[]) {
+  const label = (s: Summary) => s.name + (s.reviewOnly ? ' · Backup' : s.example ? ' · Example' : '')
+  const title = label(item)
+  const matches = list.filter((other) => label(other).toLowerCase() === title.toLowerCase())
+  if (matches.length === 1) return title
+  const short = item.id.slice(0, 8)
+  const id = matches.some((s) => s.id !== item.id && s.id.startsWith(short)) ? item.id : short
+  return `${item.folder ?? id} · ${title}`
+}
 function Rail() {
   const { c, e, section, select, open } = useOffice()
   const [query, Q] = useState('')
@@ -155,14 +164,15 @@ function App({
   const [section, inspect] = useState('progress'),
     [panel, show] = useState('canvas')
   const [menu, setMenu] = useState(''),
-    [dialog, modal] = useState('')
+    [dialog, setDialog] = useState('')
   const [message, error] = useState(''),
     [connected, online] = useState(true),
     [closed, close] = useState(false)
   const [group, setGroup] = useState<string[]>([]),
     [copies, setCopies] = useState(false)
   const busy = useRef(false),
-    active = useRef(c.id)
+    active = useRef(c.id),
+    selection = useRef(0)
   const e = roster(c).find((p) => p.id === selected) ?? human(c)
   const count = pending(c).length + escalations(c).length
   const locationKey = useRef('')
@@ -207,6 +217,7 @@ function App({
     show('canvas')
   }
   function load(next: Company) {
+    selection.current++
     active.current = next.id
     preference('company', next.id)
     choose(preference(`${next.id}/selection`) ?? (next.example ? 'E-17' : human(next).id))
@@ -216,6 +227,19 @@ function App({
     error('')
     online(true)
     setGroup([])
+  }
+  function modal(name: string) {
+    selection.current++
+    setDialog(name)
+  }
+  async function switchCompany(id: string) {
+    const token = ++selection.current
+    try {
+      const next = await snapshot(id)
+      if (next && token === selection.current) load(next)
+    } catch (err) {
+      if (token === selection.current) error((err as Error).message)
+    }
   }
   async function write(command: Command, fresh = false) {
     if (!fresh && (c.reviewOnly || !connected)) {
@@ -246,7 +270,7 @@ function App({
       if (fresh || command.type === 'rename') setAll(await companies())
       return fresh || writingFrom === locationKey.current
     } catch (err) {
-      error((err as Error).message)
+      if (active.current === c.id) error((err as Error).message)
       return false
     } finally {
       busy.current = false
@@ -451,17 +475,12 @@ function App({
             onChange={(ev) => {
               const id = ev.target.value
               if (id === 'new') modal('New company')
-              else
-                attempt(async () => {
-                  const next = await snapshot(id)
-                  if (next) load(next)
-                }, error)
+              else void switchCompany(id)
             }}
           >
             {all.map((a) => (
               <option key={a.id} value={a.id}>
-                {a.name}
-                {a.reviewOnly ? ' · Backup' : a.example ? ' · Example' : ''}
+                {companyLabel(a, all)}
               </option>
             ))}
             <option value="new">New company…</option>

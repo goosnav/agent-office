@@ -73,6 +73,13 @@ test('Identical companies, names and desks keep separate prompt edits across res
   const backup = randomUUID()
   f.send(backup, { type: 'restore', snapshot: f.store.get(ids[1]) })
   f.reopen()
+  const labels = new Map(f.store.list().map((c) => [c.id, c.folder]))
+  assert.deepEqual(
+    ids.map((id) => labels.get(id)),
+    ['company-001', 'company-002', 'company-003'],
+  )
+  assert.equal(labels.get(example), undefined)
+  assert.equal(labels.get(backup), undefined)
   assert.deepEqual(f.store.workspace(backup), {})
   assert(!existsSync(join(f.root, 'company-004')))
   for (const id of ids) {
@@ -111,6 +118,35 @@ test('The owner can edit copies, a missing projection recovers, and mismatched r
   assert.equal(readFileSync(file, 'utf8'), 'local draft')
   assert.equal(f.store.get(id).files[1].body, c.files[1].body)
   assert.equal(f.store.get(id).turns.length, 1)
+})
+test('Long hiring lists and historical journal whitespace round trip exactly on restart', (t) => {
+  const f = fixture(t)
+  const id = randomUUID()
+  f.send(id, create)
+  const people = Array.from({ length: 7 }, (_, i) => ({
+    ...analysts[0],
+    name: 'Adam ' + 'X'.repeat(i === 0 ? 158 : 160),
+  }))
+  const c = f.send(id, { type: 'hire', people })
+  assert.equal(c.events[1].description, 'Hired 7 employees')
+  f.store.close()
+  // The former 1,000-character cutoff could land on a space between two names.
+  c.events[1].description =
+    'Hired ' +
+    people
+      .map((p) => p.name)
+      .join(', ')
+      .slice(0, 1000)
+  assert(c.events[1].description.endsWith(', '))
+  const db = new DatabaseSync(join(f.root, id + '.sqlite'))
+  try {
+    db.prepare('UPDATE state SET snapshot=? WHERE k=1').run(JSON.stringify(c))
+    db.prepare('UPDATE events SET body=? WHERE seq=2').run(JSON.stringify(c.events[1]))
+  } finally {
+    db.close()
+  }
+  f.reopen()
+  assert.deepEqual(f.store.get(id).events, c.events)
 })
 test('An existing live DB without the folder mapping upgrades once and keeps all earlier evidence', (t) => {
   const f = fixture(t),
