@@ -31,6 +31,7 @@ import {
 } from './browser/shared'
 import { exportCompanyTemplate } from './core/companyTemplate'
 import { file } from './core/inventory'
+import { isHosted, isPlan } from './core/source'
 import { directory, human, roster } from './core/team'
 import type { Summary } from './core/transaction'
 import type { Command, Company } from './core/types'
@@ -695,9 +696,15 @@ function App({
           <span>{c.turns.filter((t) => t.status === 'running').length} working</span>
           <span className="space" />
           <span>
-            {c.example ? 'Simulated spend' : 'Spent'} ${(c.spent / 100).toFixed(2)}
+            {c.models.some(isHosted) || c.turns.some((t) => isHosted(t.model))
+              ? 'API costs billed separately'
+              : c.models.some(isPlan)
+                ? 'CLI plan'
+                : `${c.example ? 'Simulated spend' : 'Spent'} $${(c.spent / 100).toFixed(2)}`}
           </span>
-          <span className="wide">External dispatch off</span>
+          <span className="wide">
+            {c.models.some(isHosted) || c.models.some(isPlan) ? 'Hosted AI' : 'External dispatch off'}
+          </span>
         </footer>
         {dialog === 'New company' || dialog === 'Open company' ? (
           <Setup

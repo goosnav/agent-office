@@ -85,6 +85,7 @@ async function writing(){
   await btn('16 positions').click()
   await btn('Next').click()
   await btn('Next').click()
+  await setup.getByLabel('AI source',{exact:true}).selectOption('ollama')
   const model=setup.getByLabel('AI model',{exact:true})
   await model.selectOption({label:'llama3.2:1b'})
   assert.match(await model.inputValue(),/^llama3\.2:1b@[0-9a-f]{64}$/)

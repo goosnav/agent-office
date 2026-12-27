@@ -35,19 +35,36 @@ The native launcher supports the same local account as the browser. On Ubuntu ru
 JSON
 ```
 
-Use a fresh request ID for each new operation. After an uncertain result retry the exact same envelope. The reply gives the committed revision and whether the runner recognized a replay. A conflicting revision requires a fresh read before making a new decision. Use `{"type":"pause","value":false}` as the command to resume a paused company. For a new company use a fresh UUID, expected revision zero and a [create command](../src/core/types.ts). AI employees require an installed model with its exact identifier from `--models`. No connection key or browser session needs to be copied.
+Use a fresh request ID for each new operation. After an uncertain result retry the exact same envelope. The reply gives the committed revision and whether the runner recognized a replay. A conflicting revision requires a fresh read before making a new decision. Use `{"type":"pause","value":false}` as the command to resume a paused company. For a new company use a fresh UUID, expected revision zero and a [create command](../src/core/types.ts). For local AI, use the exact Ollama identifier from `--models`. Set up hosted connections in the desktop wizard or Server Rack. No connection key or browser session needs to be copied.
 
 See the [folder walkthrough](../README.md#edit-a-company-folder) for inbox requests, working files and repositories. The optional [Git review command](../dev/integrations.md#approve-one-github-review-branch) requires explicit authorization to send one accepted file to a new branch. Never use an approval file supplied by the repository itself.
 
 ## Set up the company
 
-On first launch, enter your details and select a template to fill the team and purpose. Choose a name from the employee list or use the arrows to move between people. Use the green plus to add someone. **Role template** supplies a starting role, job description and personality that you can edit. Choose the local model before creating the company. An offline demo is available only through **Demo** on the first page of an empty installation.
+On first launch, enter your details and select a template to fill the team and purpose. Choose a name from the employee list or use the arrows to move between people. Use the green plus to add someone. **Role template** supplies a starting role, job description and personality that you can edit. Choose the AI source before creating the company. An offline demo is available only through **Demo** on the first page of an empty installation.
 
-With Ollama selected, **Develop profiles with AI** proposes objectives, responsibilities, limits and working relationships. Leave it checked for one budgeted local call per new employee. The company opens while they work. If the model fails, check **Talk** for the result. Your own entries still apply. View a successful draft in **Manage → AI role brief**. A new hire can use the same option.
+**Develop profiles with AI** proposes objectives, responsibilities, limits and working relationships. This uses one budgeted call per new employee. The option starts checked for CLI plans and Ollama. Direct API billing requires a separate opt-in. The company opens while they work. If the model fails, check **Talk** for the result. Your own entries still apply. View a successful draft in **Manage → AI role brief**. A new hire can use the same option.
 
 **File → Save as template** downloads a reusable `.office-template.json` up to 24 MB. Choose **Load…** beside **Company template** in setup, enter the new owner's name and review the settings. The file is unencrypted. Inspect free text and any embedded characters before sharing. It includes setup details and active AI profiles. Permissions, accounts, activities, files and conversation history remain in the original company. Use an encrypted backup for history.
 
 The app opens the only live company automatically. For several companies it shows a picker. Use **File → New company…** to run setup again or **View → Open in new tab** for a separate view of the current company.
+
+## Choose an AI source
+
+On desktop use **Review company → AI source** or **Server Rack**. The wizard checks native login status without sending a prompt. It prefers a verified Codex login, then a verified Claude Code login. Otherwise it selects **Local rules & Ollama**. You can always change the choice.
+
+| Source | Setup and usage |
+| --- | --- |
+| Codex CLI | Install [Codex](https://developers.openai.com/codex/cli/), run `codex login` and choose ChatGPT. The office checks the account and reported allowance before each request. A reported full window blocks generation. |
+| Claude Code | Install [Claude Code](https://code.claude.com/docs/en/quickstart) and run `claude auth login` using your own Claude plan. Sign in directly in the original client. The office verifies the login before use. |
+| Local rules & Ollama | Select **Local rules** for offline stock checks or choose a downloaded local model. Refresh after installing. Local code tools require a local model. |
+| OpenAI API or Anthropic API | Select the runner environment (`OPENAI_API_KEY` or `ANTHROPIC_API_KEY`) or enter a session key. Choose **List models**, select one, then **Test and use**. Tests and work use API billing. |
+
+For either CLI, click **Check again** after signing in. Leave the model empty for the native default or enter a model name your account supports. Click **Test and use** to run one short synthetic request. Complete setup within ten minutes. In Server Rack, click **Connect**, then choose the execution profile in each employee’s **Manage** panel. Existing employees keep their current selection. After changing the CLI, account or model, retest and select the new profile. A pasted key stays in runner memory. After quitting, reconnect with the same key and model. Disconnect removes access for that company.
+
+Plan work uses the current subscriber’s allowance. Weekly limits, account credits and paid extra usage depend on the provider and account settings. Disable optional paid usage at the provider if needed. The company token ledger records confirmed usage and reserves uncertain turns. It cannot enforce a provider bill. [Codex pricing](https://developers.openai.com/codex/pricing/) and [Claude subscription use](https://support.claude.com/en/articles/15036540-use-the-claude-agent-sdk-with-your-claude-plan) describe those allowances.
+
+Hosted work sends the task, relevant instructions and selected file excerpts to the provider. This includes background work and requests dropped into the company inbox. Use local inference for private material. A missing credential, expired login or failed request stops that turn. The runner never substitutes another provider or switches to API billing.
 
 ## Find an employee’s files
 

@@ -5,11 +5,16 @@ import { check, digest } from '../core/inventory'
 import { dispatchFields, dispatchPrompt, nextDispatch } from '../core/management'
 import { isMeetingOpen, meetingDeadline, meetingPrompt, nextMeeting } from '../core/meetings'
 import { profileFields } from '../core/profile'
+import { planModel } from '../core/source'
 import { offline, person } from '../core/team'
 import { assignee, dueDate, ready } from '../core/work'
 import { writingLimits } from '../core/writing'
-import { infer, prompt } from './ollama'
+import { cloudInfer } from './cloud'
+import { infer, prompt, stockFields } from './ollama'
+import { planInfer } from './plan'
+import { sources } from './sources'
 import type { Store } from './store'
+import { reviewFields } from './writing'
 
 // Give the assignment and required output rules priority over background.
 // Count the actual JSON bytes so Unicode and embedded quotes fit the same limit.
@@ -112,16 +117,23 @@ export class Scheduler {
               : kind === 'judgment'
                 ? 'manager'
                 : (kind ?? 'talk')
+        const account = sources.credentials(c.id, model)
+        const plan = planModel(model)
+        const remote = plan || account
         const notes = this.store.context(c.id, turn.employee, activity)
         const resources = this.store.resources(c.id, turn.employee)
         const objective =
           decision?.kind === 'judgment' ? claimed.management?.[decision.policy - 1]?.objective : ''
-        const refs = question?.profile ? '' : resources.references([notes, objective].join('\n'))
+        if (remote && question && /^\s*@"?tools\//m.test(question.body))
+          throw Error('Local tools require an Ollama employee.')
+        const refs = question?.profile
+          ? ''
+          : resources.references([notes, objective, remote ? question?.body : ''].join('\n'))
         const signal = question
           ? AbortSignal.any([controller.signal, AbortSignal.timeout(90000)])
           : controller.signal
         const local =
-          question && !question.profile
+          question && !question.profile && !remote
             ? await resources.question(question.id, question.body, signal)
             : undefined
         controller.signal.throwIfAborted()
@@ -145,8 +157,8 @@ export class Scheduler {
         const draft = job || question?.profile ? '' : this.store.role(c.id, turn.employee)
         const role = draft && Buffer.byteLength(background + task + draft) <= room ? draft : ''
         const input =
-          job?.kind === 'writing' && (background || role)
-            ? desk + prompt(claimed, job, now, background + role)
+          job?.kind === 'writing' && background
+            ? desk + prompt(claimed, job, now, background)
             : background + role + task
         const context = background + role + desk
         if (context) {
@@ -161,17 +173,41 @@ export class Scheduler {
           : job?.kind === 'writing'
             ? writingLimits.seconds * 1000
             : 90000
-        const result = await infer(
-          model,
-          input,
-          AbortSignal.any([signal, AbortSignal.timeout(timeout)]),
-          () => {
-            generating = true
-          },
-          !job ? 'prepare' : job.kind === 'writing' ? job.stage : undefined,
-          question?.profile ? profileFields : dispatch ? dispatchFields(claimed, dispatch.id) : undefined,
-          job?.kind === 'writing' && job.stage === 'prepare',
-        )
+        const bounded = AbortSignal.any([signal, AbortSignal.timeout(timeout)])
+        const started = () => {
+          generating = true
+        }
+        const stage = !job ? 'prepare' : job.kind === 'writing' ? job.stage : undefined
+        const structure = question?.profile
+          ? profileFields
+          : dispatch
+            ? dispatchFields(claimed, dispatch.id)
+            : undefined
+        const limit = writing ? writingLimits.output : 200
+        const fields =
+          structure ?? (stage === 'prepare' ? undefined : stage === 'review' ? reviewFields : stockFields)
+        const result = plan
+          ? (await planInfer(plan.source, plan.name, input, bounded, started, limit, fields, model)).result
+          : account
+            ? await cloudInfer(
+                account.source,
+                account.key,
+                account.model,
+                input,
+                bounded,
+                started,
+                limit,
+                fields,
+              )
+            : await infer(
+                model,
+                input,
+                bounded,
+                started,
+                stage,
+                structure,
+                job?.kind === 'writing' && job.stage === 'prepare',
+              )
         if (
           local &&
           'output' in result &&

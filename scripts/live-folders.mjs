@@ -74,6 +74,7 @@ async function setup() {
   await click(form, 'Remove')
   assert.equal(await label(form, 'Name').inputValue(), 'Isaac')
   await click(form, 'Next')
+  await label(form, 'AI source').selectOption('ollama')
   await label(form, 'AI model').selectOption({ label: tag })
   await form.getByLabel(/Develop profiles with AI/).uncheck()
   await click(form, 'Create company')

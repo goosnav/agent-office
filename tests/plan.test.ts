@@ -1,0 +1,209 @@
+import assert from 'node:assert/strict'
+import cp from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { syncBuiltinESMExports } from 'node:module'
+import os, { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { test } from 'node:test'
+import { setTimeout as delay } from 'node:timers/promises'
+import { hostedModel, isPlan, planModel } from '../src/core/source'
+import type { Envelope } from '../src/core/types'
+import { codexResult, planInfer } from '../src/runner/plan'
+import { Sources } from '../src/runner/sources'
+
+const message = { type: 'item.completed', item: { type: 'agent_message', text: '{"status":"ready"}' } }
+const usage = { input_tokens: 3370, cached_input_tokens: 3072, output_tokens: 21, reasoning_output_tokens: 6 }
+function response(...items: unknown[]) {
+  return [{ type: 'thread.started' }, { type: 'turn.started' }, ...items, { type: 'turn.completed', usage }]
+    .map((e) => JSON.stringify(e))
+    .join('\n')
+}
+test('Codex counts cached and reasoning tokens once and rejects tool or duplicate events', () => {
+  assert.deepEqual(codexResult(response(message)), {
+    inputTokens: 3370,
+    outputTokens: 21,
+    output: message.item.text,
+  })
+  for (const other of [
+    message,
+    { type: 'turn.started' },
+    { type: 'item.completed', item: { type: 'command_execution' } },
+    { type: 'error', message: 'secret' },
+  ]) {
+    const receipt = codexResult(response(other, message))
+    assert.equal(receipt.inputTokens, 3370)
+    assert(receipt.error && !receipt.output && !receipt.error.includes('secret'))
+  }
+  for (const broken of [
+    '',
+    `${response(message)}\n{}`,
+    response(message).replace('3370', '-1'),
+    '{"secret":4}',
+  ])
+    assert.throws(() => codexResult(broken), /single text turn/)
+})
+
+test('CLI is a separate connection type and cannot be authorized by an API or crafted model', async () => {
+  const model = `codex+plan/default@${'a'.repeat(64)}`
+  assert.deepEqual(planModel(model), { source: 'codex', name: 'default' })
+  assert(!hostedModel(model))
+  for (const tag of ['--version', '/private', 'a b', 'x/dir', 'a\nb', ''])
+    assert(!isPlan(model.replace('default', tag)))
+  const sources = new Sources()
+  await assert.rejects(
+    sources.prepare('session', { company: 'c', command: { type: 'bind', model, enabled: true } } as Envelope),
+    /Test this CLI/,
+  )
+  await assert.rejects(
+    sources.test('session', { source: 'codex', model: 'default', ticket: 'a'.repeat(48) }),
+    /native CLI/,
+  )
+  await assert.rejects(sources.test('session', { source: 'ollama', model }), /local model/)
+  await assert.rejects(sources.test('session', { source: 'codex', model: '--version' }), /model name/)
+})
+
+test('Native command is isolated, fenced on auth changes, and killed on abort', {
+  skip: process.platform !== 'linux',
+}, async (t) => {
+  const home = mkdtempSync(join(tmpdir(), 'plan fixture '))
+  const bin = join(home, '.local/bin')
+  mkdirSync(bin, { recursive: true })
+  const exe = join(bin, 'codex')
+  const marker = join(home, 'worker.json')
+  const identity = os.userInfo()
+  const user = t.mock.method(os, 'userInfo', () => ({ ...identity, homedir: home }))
+  let status = 'Logged in using ChatGPT',
+    version = '0.172.0'
+  const probe = t.mock.method(
+    cp,
+    'execFile',
+    (
+      _file: string,
+      args: string[],
+      _options: unknown,
+      done: (err: null, out: string, errout: string) => void,
+    ) => {
+      const v = args.at(-1) === '--version'
+      done(null, v ? `codex-cli ${version}` : '', v ? '' : status)
+      return { stdin: null }
+    },
+  )
+  const originalSpawn = cp.spawn
+  const launch = t.mock.method(
+    cp,
+    'spawn',
+    (path: string, args: string[], opts: Parameters<typeof originalSpawn>[2]) => {
+      assert.equal(path, exe)
+      return originalSpawn(path, args, opts)
+    },
+  )
+  syncBuiltinESMExports()
+  t.after(() => {
+    user.mock.restore()
+    probe.mock.restore()
+    launch.mock.restore()
+    syncBuiltinESMExports()
+    rmSync(home, { recursive: true, force: true })
+  })
+  writeFileSync(
+    exe,
+    `#!${process.execPath}
+const fs=require('node:fs')
+if(process.argv.includes('app-server')){
+  const rl=require('node:readline').createInterface({input:process.stdin})
+  rl.on('line',line=>{
+    const {id}=JSON.parse(line)
+    if(!id)return
+    const account=fs.readFileSync(${JSON.stringify(join(home, 'account'))},'utf8')
+    const result=id===1?{}:id===2?{account:{type:'chatgpt',email:account}}:{rateLimits:{primary:{usedPercent:account==='exhausted'?100:42}}}
+    console.log(JSON.stringify({id,result}))
+  })
+}else{
+const input=fs.readFileSync(0,'utf8')
+const record={args:process.argv.slice(2),env:Object.keys(process.env),cwd:process.cwd(),pid:process.pid,input}
+fs.writeFileSync(${JSON.stringify(marker)},JSON.stringify(record))
+if(input.startsWith('wait'))setInterval(()=>{},100)
+else console.log(${JSON.stringify(response(message))})
+}
+`,
+    { mode: 0o700 },
+  )
+  const sources = new Sources()
+  const account = join(home, 'account')
+  writeFileSync(account, 'first@example.invalid')
+  const result = await sources.test('mine', { source: 'codex', model: 'default' })
+  const details = () => JSON.parse(readFileSync(marker, 'utf8'))
+  assert(details().input.includes('ready'))
+  for (const key of [
+    'OPENAI_API_KEY',
+    'ANTHROPIC_API_KEY',
+    'NODE_OPTIONS',
+    'CODEX_API_KEY',
+    'OPENAI_BASE_URL',
+    'AO_HOME',
+  ])
+    assert(!details().env.includes(key))
+  assert(!existsSync(details().cwd))
+  for (const flag of [
+    '--ignore-user-config',
+    '--ephemeral',
+    '--sandbox',
+    'read-only',
+    'forced_login_method="chatgpt"',
+    'features.shell_tool=false',
+  ])
+    assert(details().args.includes(flag))
+  const selection = {
+    company: 'co',
+    command: { type: 'bind', model: result.model, enabled: true },
+  } as Envelope
+  await sources.prepare('mine', selection)
+  await assert.rejects(sources.prepare('someone', selection), /Test this CLI/)
+  const controller = new AbortController()
+  let sent = 0
+  const start = () =>
+    planInfer(
+      'codex',
+      'default',
+      'wait for this private input',
+      controller.signal,
+      () => {
+        sent++
+      },
+      100,
+      undefined,
+      result.model,
+    )
+  status = 'Logged in using an API key'
+  await assert.rejects(start(), /sign-in/)
+  status = 'Logged in using ChatGPT'
+  version = '0.173.1'
+  await assert.rejects(start(), /installation changed/)
+  assert.equal(sent, 0)
+  version = '0.172.0'
+  writeFileSync(account, 'second@example.invalid')
+  await assert.rejects(start(), /account or installation changed/)
+  writeFileSync(account, 'exhausted')
+  await assert.rejects(start(), /allowance to reset/)
+  assert.equal(sent, 0)
+  writeFileSync(account, 'first@example.invalid')
+  rmSync(marker)
+  const pending = start()
+  const done = assert.rejects(pending, /canceled/)
+  try {
+    for (let n = 0; n < 100 && !existsSync(marker); n++) await delay(20)
+  } finally {
+    controller.abort()
+  }
+  await done
+  assert.equal(sent, 1)
+  assert(!details().args.join('').includes('private input'))
+  assert(!existsSync(details().cwd))
+  assert.throws(() => process.kill(details().pid, 0), { code: 'ESRCH' })
+  const release = await sources.prepare('mine', {
+    ...selection,
+    command: { ...selection.command, type: 'bind', model: result.model, enabled: false },
+  } as Envelope)
+  release?.()
+  await assert.rejects(sources.prepare('mine', selection), /Test this CLI/)
+})

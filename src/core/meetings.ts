@@ -174,7 +174,7 @@ export function finishSpeech(
       error?.slice(0, 400) ||
       (late
         ? 'Meeting time limit reached.'
-        : 'Missing or invalid metered contribution. Check the local model.')
+        : 'Missing or invalid metered contribution. Check the selected model.')
     return `Meeting stopped · ${m.id}`
   }
   t.status = 'verified'

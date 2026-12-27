@@ -1,4 +1,5 @@
 import { check } from './inventory'
+import { isPlan } from './source'
 import { offline, person } from './team'
 import type { Command, Company, Job, WorkerCommand } from './types'
 import { writingLimits } from './writing'
@@ -14,7 +15,8 @@ const defaults: Limits = { daily: 240_000, reserve: 40_000, burst: 32_768, hours
 // Match the two bounded num_ctx + num_predict pairs in the local adapter.
 export const stockTokens = 2048 + 200
 export const writingTokens = writingLimits.context + writingLimits.output
-export const sizeOf = (j?: Job) => (!j || j.kind === 'writing' ? writingTokens : stockTokens)
+export const sizeOf = (j?: Job, model = '') =>
+  !j || j.kind === 'writing' || isPlan(model) ? writingTokens : stockTokens
 
 // Only the local runner can attest that generation was never attempted. This
 // marker is bound to the lease and cannot cross a JSON command or provider API.
@@ -31,7 +33,13 @@ export function preflightFailure(lease: string, reason: string) {
 }
 
 function bound(c: Company, turn: Turn) {
-  return turn.hold?.tokens ?? sizeOf(c.jobs.find((j) => j.id === turn.work))
+  return (
+    turn.hold?.tokens ??
+    sizeOf(
+      c.jobs.find((j) => j.id === turn.work),
+      turn.model,
+    )
+  )
 }
 
 function clock(c: Company, at: number) {
@@ -142,7 +150,7 @@ export function admission(s: ReturnType<typeof budgetState>, tokens: number, rev
 export function allowsWork(c: Company, j: Job, at: number) {
   const review = j.stage === 'review'
   const employee = person(c, review ? j.reviewer : j.owner)
-  return employee.model === offline || admission(budgetState(c, at), sizeOf(j), review).ok
+  return employee.model === offline || admission(budgetState(c, at), sizeOf(j, employee.model), review).ok
 }
 
 export function configureBudget(c: Company, x: Controls, at: number) {
@@ -179,7 +187,7 @@ export function applyBudget(c: Company, x: WorkerCommand, at: number) {
   if (!t || t.lease !== x.lease || t.model === offline) return
   check(t.status === 'running' && !t.hold, 'Attempt already reserved.')
   const j = c.jobs.find((job) => job.id === t.work)
-  const tokens = sizeOf(j)
+  const tokens = sizeOf(j, t.model)
   const state = budgetState({ ...c, turns: c.turns.slice(0, -1) }, at)
   const result = admission(state, tokens, j?.stage === 'review')
   check(result.ok, result.reason)

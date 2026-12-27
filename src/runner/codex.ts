@@ -3,7 +3,7 @@
  * app-server and an in-process Responses fixture. Accept no company data, prompts,
  * credentials, paths or hosted endpoints. Retain only verified receipts. A refusal,
  * unexpected tool, protocol error or timeout fences the process and rejects the run.
- * See dev/codex.md for the limits that still prevent employee dispatch.
+ * See dev/codex.md for tool restrictions. Subscription text turns use plan.ts.
  */
 import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'

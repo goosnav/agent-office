@@ -5,8 +5,10 @@ import { homedir } from 'node:os'
 import { extname, join, sep } from 'node:path'
 import { check } from '../core/inventory'
 import { EnvelopeSchema } from '../core/types'
-import { models, validateModelSelection } from './ollama'
+import { probeCLI } from './cliSources'
+import { models } from './ollama'
 import { Scheduler } from './scheduler'
+import { sources } from './sources'
 import { Store } from './store'
 
 const port = Number(process.env.AO_PORT ?? 43851)
@@ -56,6 +58,11 @@ async function body(req: IncomingMessage, limit = 32000000) {
     chunks.push(chunk)
   }
   return JSON.parse(Buffer.concat(chunks).toString('utf8'))
+}
+function sourceInput(req: IncomingMessage) {
+  return body(req, 4096).catch(() => {
+    throw Error('Check the source settings.')
+  })
 }
 function control(action: string, res: ServerResponse) {
   if (action === 'stop') {
@@ -146,6 +153,29 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     case '/api/stop':
     case '/api/quit':
       return control(path.slice(5), res)
+    case '/api/source-missing': {
+      const c = store.get(q.get('company') ?? '')
+      return json(
+        res,
+        c.models.filter((m) => {
+          try {
+            sources.credentials(c.id, m)
+            return false
+          } catch {
+            return true
+          }
+        }),
+      )
+    }
+    case '/api/source-status': {
+      const { source } = await body(req, 1024)
+      check(source === 'codex' || source === 'claude', 'Select Codex or Claude Code.')
+      return json(res, await probeCLI(source))
+    }
+    case '/api/source-models':
+      return json(res, await sources.list(bearer.slice(7), await sourceInput(req)))
+    case '/api/source-test':
+      return json(res, await sources.test(bearer.slice(7), await sourceInput(req)))
     case '/api/models':
       return json(res, await models())
     case '/api/issues':
@@ -168,8 +198,11 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     case '/api/command': {
       const parsed = EnvelopeSchema.safeParse(await body(req))
       check(parsed.success, 'Invalid command. Check required fields, file size and values.')
-      await validateModelSelection(parsed.data.command)
+      const replay = store.replay(parsed.data)
+      if (replay) return json(res, replay)
+      const publish = await sources.prepare(bearer.slice(7), parsed.data)
       const result = store.apply(parsed.data)
+      if (!result.replay) publish?.()
       scheduler.visit(result.snapshot.id)
       scheduler.fence()
       return json(res, result)

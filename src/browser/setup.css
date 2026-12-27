@@ -134,7 +134,7 @@ dialog.setup {
 html[data-layout="mobile"] .setupFooter :where(button) {
   padding-inline: 7px;
 }
-html[data-layout="mobile"] :is(.setup, .welcome) :is(input, button, select) {
+html[data-layout="mobile"] :is(.setup, .welcome) :is(input:not([type="checkbox"]), button, select) {
   min-height: 44px;
 }
 html[data-layout="mobile"] .setup .dialogBody {
@@ -155,6 +155,11 @@ html[data-layout="mobile"] .setup .plans button {
   flex-direction: row;
   align-items: center;
 }
+html[data-layout="mobile"] .setup .profileChoice {
+  min-height: 44px;
+}
 .setup .profileChoice input {
+  flex: none;
+  margin: 0 3px 0 0;
   width: auto;
 }

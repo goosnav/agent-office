@@ -1,4 +1,5 @@
 import { createContext, type ReactNode, useContext, useState } from 'react'
+import { hostedModel, planModel } from '../core/source'
 import type { Command, Company, Employee, Job } from '../core/types'
 import { preference } from './client'
 
@@ -60,7 +61,14 @@ export function status(c: Company, e: Employee) {
   if (!j) return e.kind === 'human' ? 'Owner' : 'Available'
   return j.lease ? 'Working' : stages[j.stage]
 }
-export const modelName = (s: string) => s.split('@')[0]
+export function modelName(s: string) {
+  const plan = planModel(s)
+  if (plan) return `${plan.source === 'codex' ? 'Codex' : 'Claude Code'} · ${plan.name} · plan`
+  const api = hostedModel(s)
+  return api
+    ? `${api.source === 'openai' ? 'OpenAI' : 'Anthropic'} · ${api.name} · ${api.session ? 'session' : 'env'} · ${s.split('@')[1].slice(0, 6)}`
+    : s.split('@')[0]
+}
 export const when = (n: number) => new Date(n).toLocaleString()
 export function useDraft(key: string, initial = '') {
   const { c } = useOffice()

@@ -7,11 +7,13 @@ Extract the whole folder. Keep its files together. Open the item for your comput
 • Windows x64 — Agent Office.exe
 • macOS on Apple silicon — Agent Office.app
 
-The first launch opens New company. Choose a template, enter your company and your name, and review the office size and employees. Pick a local Ollama model for AI work or start with Local rules. Use the employee arrows or list to switch people and Role template to fill a job. With AI selected, Develop profiles with AI uses one local call per new employee. Review drafts under Manage. Demo opens an offline example.
+The first launch opens New company. Choose a template, enter your company and your name, and review the office size and employees. AI source prefers a signed-in Codex or Claude Code plan. Choose Test and use for a short model check. You can also choose local Ollama, Local rules or a separately billed API. Use the employee arrows or list to switch people and Role template to fill a job. Develop profiles with AI uses one call per new employee. Review drafts under Manage. Demo opens an offline example.
 
 File > Save as template saves a plain-text setup file. Review its contents before sharing. Use Load beside Company template when creating a new company. Choose your model again. Templates leave work history and permissions behind.
 
 Your only live company opens automatically. If you have several, choose one from Open company. Use File > New company to set up another. View > Open in new tab gives you another view of the same company. Use File > Back up company for a separate copy. Open backup lets you inspect a saved company.
+
+To sign in, run codex login with ChatGPT or claude auth login with your Claude plan in a terminal. Then choose Check again. Server Rack changes connections for existing companies. Hosted work shares instructions and relevant files with the provider. Plan allowances and any paid extras apply. There is no automatic API fallback.
 
 Closing a tab leaves the local runner active. Use the Agent Office tray menu to reopen, pause every company or quit. Choose File > Quit runner before replacing the application folder. Scheduled work requires a running computer.
 

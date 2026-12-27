@@ -32,7 +32,9 @@ Save a complete UTF-8 file in inbox/ using one of these example filenames.
   the first line. A new file appears under brain/agent-office/ after review.
   A local save leaves the Git index, history and remote untouched.
 
-These work with employees connected to local Ollama. Save elsewhere then
+Use a connected employee. CLI plans and API profiles send the request and
+relevant instructions and excerpts to the provider. Use local Ollama for
+private offline work and for approved code tools. Save elsewhere then
 move the complete file into inbox/. Two matching scans submit one request.
 A change of name or trimmed text submits new work. Archive processed files
 outside inbox/ before reaching 256 items. Keep the whole company folder

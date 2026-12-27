@@ -54,7 +54,7 @@ function Mandate() {
         {c.reviewOnly ? (
           <p>This backup is read-only.</p>
         ) : !desktop || c.example ? (
-          <p>Use a desktop company with a connected local model to enable management.</p>
+          <p>Use a desktop company with a connected model to enable management.</p>
         ) : (
           <>
             <p>

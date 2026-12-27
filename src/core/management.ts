@@ -25,7 +25,7 @@ const isAvailable = (c: Company, e: Employee) =>
   e.kind === 'ai' && !e.archived && !e.paused && e.model !== offline && c.models.includes(e.model)
 function staff(c: Company, id: string) {
   const e = person(c, id)
-  check(isAvailable(c, e), 'Choose an active AI employee with a connected local model.')
+  check(isAvailable(c, e), 'Choose an active AI employee with a connected model.')
   return e
 }
 function lookup(c: Company, id: string) {

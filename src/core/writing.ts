@@ -16,7 +16,7 @@ export function checkWriters(c: Company, pair: Pick<Job, 'owner' | 'reviewer'>) 
     const e = person(c, id)
     check(
       e.kind === 'ai' && e.model !== offline && c.models.includes(e.model),
-      `Choose a connected local model for ${e.name}. Local rules cannot write or review text.`,
+      `Choose a connected model for ${e.name}. Local rules cannot write or review text.`,
     )
   }
 }

@@ -1,5 +1,6 @@
 import { lazy, Suspense, useState } from 'react'
 import { available, seats } from '../core/seats'
+import { callType, isHosted, isPlan } from '../core/source'
 import { analysts, ceo, colors, offline, roster } from '../core/team'
 import type { Positions, Profile } from '../core/types'
 import { desktop } from './client'
@@ -23,7 +24,12 @@ export function People({ hire }: { hire: boolean }) {
   const people = roster(c)
   const initialStation = hire ? (section.split(':')[1] ?? '') : e.station
   const [initial] = useState<Profile>(() =>
-    hire ? { ...newEmployee(people, initialStation), model: c.models[0] ?? offline } : e,
+    hire
+      ? {
+          ...newEmployee(people, initialStation),
+          model: c.models.find(isPlan) ?? c.models.find((m) => !isHosted(m)) ?? offline,
+        }
+      : e,
   )
   const [name, N] = useState(initial.name),
     [roles, R] = useState(initial.roles.join(', ')),
@@ -195,7 +201,13 @@ export function People({ hire }: { hire: boolean }) {
           <>
             <label>
               Execution profile
-              <select value={model} onChange={(ev) => M(ev.target.value)}>
+              <select
+                value={model}
+                onChange={(ev) => {
+                  M(ev.target.value)
+                  setDevelop(!isHosted(ev.target.value))
+                }}
+              >
                 {[offline, ...c.models].map((m) => (
                   <option key={m} value={m}>
                     {modelName(m)}
@@ -209,10 +221,18 @@ export function People({ hire }: { hire: boolean }) {
                   <input type="checkbox" checked={develop} onChange={(ev) => setDevelop(ev.target.checked)} />{' '}
                   Develop profile with AI
                 </label>
-                <small>One local model call per new employee drafts an editable role brief.</small>
+                <small>One {callType(model)} call per new employee drafts an editable role brief.</small>
               </>
             ) : (
-              <p>{model === offline ? 'Local rules use no AI.' : 'Local Ollama · no external actions'}</p>
+              <p>
+                {model === offline
+                  ? 'Local rules use no AI.'
+                  : isPlan(model)
+                    ? 'CLI plan · Task context goes to the provider.'
+                    : isHosted(model)
+                      ? 'Billed API · Task context goes to the provider.'
+                      : 'Local Ollama · no external actions'}
+              </p>
             )}
             {desktop && !c.example && (
               <button type="button" onClick={() => leave() && open('connections')}>

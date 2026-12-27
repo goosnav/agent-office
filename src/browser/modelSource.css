@@ -1,0 +1,30 @@
+.modelSource {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 7px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.modelSource .sourceControls {
+  display: flex;
+  align-items: end;
+  gap: 5px;
+}
+.modelSource .sourceControls label {
+  flex: 1;
+  min-width: 0;
+}
+.modelSource > button {
+  justify-self: start;
+}
+.modelSource .cliActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.modelSource select {
+  text-overflow: ellipsis;
+}
+html[data-layout="mobile"] .modelSource .iconButton {
+  min-width: 44px;
+}

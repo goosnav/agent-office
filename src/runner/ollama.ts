@@ -46,7 +46,7 @@ export async function validateModelSelection(command: Command) {
 }
 
 const numberField = { type: 'integer', minimum: 0 }
-const fields = {
+export const stockFields = {
   available: numberField,
   incoming: numberField,
   target: numberField,
@@ -67,7 +67,7 @@ export async function infer(
     (await models(signal)).some((m) => m.model === model),
     'This exact model is no longer installed. Rebind in Server Rack.',
   )
-  const properties = structure ?? (writing === 'review' ? reviewFields : fields)
+  const properties = structure ?? (writing === 'review' ? reviewFields : stockFields)
   const body = {
     model: model.split('@')[0],
     stream: false,

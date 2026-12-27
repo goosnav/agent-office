@@ -1,14 +1,16 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { importCompanyTemplate, planTemplatePeople, templateByteLimit } from '../core/companyTemplate'
+import { callType, isHosted } from '../core/source'
 import { offline } from '../core/team'
 import type { Summary } from '../core/transaction'
 import { type Command, CommandSchema, type Company, type Positions, type Profile } from '../core/types'
 import { unlock } from './backup'
-import { companies, desktop, listModels, send, snapshot, uuid } from './client'
+import { companies, send, snapshot, uuid } from './client'
 import { Glyph } from './Glyph'
+import { ModelSource } from './ModelSource'
 import { Mini } from './OfficeSize'
 import { StarterTeam, templates } from './StarterTeam'
-import { Icon, modelName } from './shared'
+import { Icon } from './shared'
 import './setup.css'
 
 export const savedCompany = (item: Summary) => !item.example || item.reviewOnly
@@ -59,9 +61,7 @@ export function Setup({
     setTeams((ts) => ts.map((t, i) => (i === template ? { ...t, ...change } : t)))
   const [size, setSize] = useState<Positions>(16)
   const [model, setModel] = useState(offline)
-  const [available, setAvailable] = useState<string[]>([])
   const [finding, setFinding] = useState(false)
-  const [status, setStatus] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const dialog = useRef<HTMLDialogElement>(null)
@@ -86,24 +86,6 @@ export function Setup({
       section.querySelector<HTMLElement>(target)?.focus({ preventScroll: true })
     }
   }, [mode, step])
-  const findModels = useCallback(async () => {
-    setFinding(true)
-    setStatus('')
-    try {
-      const installed = (await listModels()).map((entry) => entry.model)
-      setAvailable(installed)
-      if (!installed.length)
-        setStatus('No local models found. Install one in Ollama and refresh, or choose Local rules.')
-    } catch {
-      setAvailable([])
-      setStatus('Could not reach Ollama. Start it on this computer and refresh, or choose Local rules.')
-    } finally {
-      setFinding(false)
-    }
-  }, [])
-  useEffect(() => {
-    if (desktop && last && creating) void findModels()
-  }, [last, creating, findModels])
   async function loadTemplate(file: File) {
     if (busy) return
     setBusy(true)
@@ -184,8 +166,7 @@ export function Setup({
       }
     }
     if (!last) return setStep(step + 1)
-    if (model !== offline && !available.includes(model))
-      return setError('Select an installed model or Local rules.')
+    if (finding) return setError('Finish connecting a model or choose Local rules.')
     void act(() =>
       create({
         type: 'create',
@@ -371,50 +352,14 @@ export function Setup({
           )}
           {creating && last && (
             <>
-              <div className="row modelChoice" aria-busy={finding}>
-                <label>
-                  AI model
-                  <select
-                    aria-label="AI model"
-                    value={model}
-                    disabled={finding || busy}
-                    onChange={(ev) => setModel(ev.target.value)}
-                  >
-                    <option value={offline}>Local rules · No AI</option>
-                    {available.map((v) => (
-                      <option key={v} value={v}>
-                        {modelName(v)}
-                      </option>
-                    ))}
-                    {model !== offline && !available.includes(model) && (
-                      <option value={model} disabled>
-                        {modelName(model)} · Unavailable
-                      </option>
-                    )}
-                  </select>
-                </label>
-                {desktop && (
-                  <button
-                    type="button"
-                    className="iconButton"
-                    aria-label="Refresh models"
-                    title="Refresh models"
-                    aria-busy={finding}
-                    disabled={finding || busy}
-                    onClick={findModels}
-                  >
-                    <Glyph name="refresh" />
-                  </button>
-                )}
-              </div>
-              {status && <p role="status">{status}</p>}
-              <p>
-                {!desktop
-                  ? 'Open the desktop app to use local Ollama models.'
-                  : model === offline
-                    ? 'Local rules check inventory. Choose AI for writing, replies, meetings and management.'
-                    : 'Your first employees will use this local model.'}
-              </p>
+              <ModelSource
+                value={model}
+                onChange={(next) => {
+                  setModel(next)
+                  if (next !== offline && next !== model) setDevelop(!isHosted(next))
+                }}
+                onBusy={setFinding}
+              />
               {template === fileIndex && hint && <p className="setupNote">Template model · {hint}</p>}
               {model !== offline && people.length > 0 && (
                 <label className="row profileChoice">
@@ -424,7 +369,7 @@ export function Setup({
                     disabled={busy}
                     onChange={(ev) => setDevelop(ev.target.checked)}
                   />
-                  Develop profiles with AI · One local call per employee
+                  Develop profiles with AI · One {callType(model)} call per employee
                 </label>
               )}
               <div className="setupReview">
@@ -499,8 +444,10 @@ export function Setup({
                 type="button"
                 disabled={busy}
                 onClick={() => {
-                  if (creating) setStep(step - 1)
-                  else setMode(start)
+                  if (creating) {
+                    if (last) setModel(offline)
+                    setStep(step - 1)
+                  } else setMode(start)
                 }}
               >
                 <Glyph name="back" /> Back

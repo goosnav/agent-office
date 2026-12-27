@@ -19,7 +19,7 @@ export const templates: { name: string; description: string; purpose: string; pe
   },
   {
     name: 'Writing team',
-    description: 'Marco writes and Julian edits. Writing requires a connected local model.',
+    description: 'Marco writes and Julian edits. Writing requires a connected model.',
     purpose: 'Prepare clear staff announcements and check each draft against the original brief.',
     people: [
       {

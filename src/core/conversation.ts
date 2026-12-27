@@ -172,7 +172,7 @@ export function finishQuestion(
     t.status = t.input === undefined ? 'unknown' : 'failed'
     if (t.status === 'unknown') t.interrupted = true
     m.state = 'failed'
-    m.failure = error?.slice(0, 400) || 'No bounded, metered reply. Check the local model and try again.'
+    m.failure = error?.slice(0, 400) || 'No bounded, metered reply. Check the selected model and try again.'
     return `Question blocked · ${m.id}`
   }
   t.status = 'verified'

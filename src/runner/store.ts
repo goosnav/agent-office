@@ -310,6 +310,15 @@ export class Store {
     check(c, 'Company not found.')
     return c
   }
+  // Retry an already committed request even after the connection test has
+  // expired. transact still checks the original owner and complete payload.
+  replay(input: Envelope) {
+    const db = this.available(input.company)
+    const receipt = db?.db.prepare('SELECT binding, revision FROM receipts WHERE id=?').get(input.request) as
+      | Receipt
+      | undefined
+    if (receipt) return transact(db?.current, receipt, input, Date.now())
+  }
   apply(input: Envelope, at = Date.now()) {
     const id = input.company
     let db = this.available(id)

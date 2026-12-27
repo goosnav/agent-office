@@ -143,7 +143,7 @@ export function Dialogs({
               purchase. No supplier receives it.
             </p>
             <p>
-              Create a company, then connect an installed Ollama model in Server Rack for AI work on desktop.
+              Create a company, then connect a model in Server Rack for AI work on desktop.
               Hire {analysts[0].name} and {analysts[1].name}, assign a stock check and upload inventory. Leave
               Target empty to answer it in My work. Local rules require no model.
             </p>

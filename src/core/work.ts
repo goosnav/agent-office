@@ -1,13 +1,14 @@
-import { startDispatch, finishDispatch, cancelDispatches } from './management'
-import { startSpeech, finishSpeech, endMeeting, expireMeeting } from './meetings'
-import { reportedMood } from './mood'
-import { citation, savedTarget } from './targets'
 import { allowsWork } from './budget'
-import { startQuestion, finishQuestion, cancelQuestions } from './conversation'
-import { check, readEvidence, report, file, addFile } from './inventory'
-import { admitWriting, finishWriting, writingLimits } from './writing'
+import { cancelQuestions, finishQuestion, startQuestion } from './conversation'
+import { addFile, check, file, readEvidence, report } from './inventory'
+import { cancelDispatches, finishDispatch, startDispatch } from './management'
+import { endMeeting, expireMeeting, finishSpeech, startSpeech } from './meetings'
+import { reportedMood } from './mood'
+import { isPlan } from './source'
+import { citation, savedTarget } from './targets'
 import { offline, person } from './team'
 import type { Company, Job, WorkerCommand } from './types'
+import { admitWriting, finishWriting, writingLimits } from './writing'
 
 export const isOpen = (j: Job) => !['complete', 'vetoed', 'ordered', 'declined'].includes(j.stage)
 export function pair(c: Company, owner: string, reviewer: string) {
@@ -237,7 +238,9 @@ export function advance(c: Company, x: WorkerCommand, at: number) {
     if (t.model !== offline) {
       check(t.input && t.output, 'Missing usage receipt. Inspect the provider.')
       check(
-        t.input <= 2048 && t.output <= 200 && at - t.started <= 90000,
+        t.input <= (isPlan(t.model) ? writingLimits.context : 2048) &&
+          t.output <= 200 &&
+          at - t.started <= 90000,
         'Stock turn exceeded the time or token limit.',
       )
       verifyResponse(f, x.output)

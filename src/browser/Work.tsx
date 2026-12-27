@@ -504,7 +504,7 @@ export function Assignment() {
                 onChange={(ev) => B(ev.target.value)}
               />
             </label>
-            <p>Both colleagues need connected local models. Review the draft before relying on it.</p>
+            <p>Both colleagues need connected models. Review the draft before relying on it.</p>
           </>
         ) : (
           <>
@@ -581,7 +581,7 @@ export function Assignment() {
           <p>{copies ? `${participants.length} copies` : `One job with ${group.length} participants`}</p>
         )}
         <p>
-          {turns ? `${turns} model steps per pass · local only` : 'Local rules only · no AI'} · No purchases
+          {turns ? `${turns} model steps per pass` : 'Local rules only · no AI'} · No purchases
         </p>
         {preview && (
           <p>Dry run · {preview} Publishing creates a new version. Existing jobs keep their version.</p>

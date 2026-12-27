@@ -17,7 +17,7 @@ function Invite({ people }: { people: Employee[] }) {
   if (people.length < 2)
     return (
       <section>
-        <p>Meetings need two available AI employees with connected local models.</p>
+        <p>Meetings need two available AI employees with connected models.</p>
         <button type="button" onClick={() => open('connections')}>
           Check connections
         </button>

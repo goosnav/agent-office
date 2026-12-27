@@ -31,7 +31,7 @@ async function rpc<T>(path: string, data: unknown = {}): Promise<T> {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${auth}` },
     body: JSON.stringify(data),
-    signal: AbortSignal.timeout(15000),
+    signal: AbortSignal.timeout(path === 'source-test' ? 65000 : 15000),
   })
   const result = await response.json()
   check(response.ok, result?.error ?? 'Runner unavailable. Reopen Agent Office.')
@@ -161,3 +161,31 @@ export const workspace = (company: string) =>
 export const catalog = (company: string, root: CatalogRoot, parts: string[]) =>
   rpc<CatalogView>(`catalog?company=${encodeURIComponent(company)}`, { root, parts })
 export const quit = () => rpc('quit')
+
+export function probeCLI(source: 'codex' | 'claude') {
+  return rpc<{
+    installed: boolean
+    signedIn: boolean | null
+    plan?: boolean
+    version?: string
+    detail: string
+    models?: string[]
+  }>('source-status', { source })
+}
+export function listCloud(source: 'openai' | 'anthropic', key?: string) {
+  return rpc<{ models: string[]; ticket: string }>('source-models', { source, key })
+}
+export function testSource(
+  source: 'codex' | 'claude' | 'ollama' | 'openai' | 'anthropic',
+  model: string,
+  ticket?: string,
+) {
+  return rpc<{ model: string; inputTokens: number; outputTokens: number }>('source-test', {
+    source,
+    model,
+    ticket,
+  })
+}
+
+export const missingSources = (company: string) =>
+  rpc<string[]>(`source-missing?company=${encodeURIComponent(company)}`)

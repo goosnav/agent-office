@@ -1,6 +1,20 @@
-# Codex connection qualification
+# Codex CLI connection evidence
 
-**Disabled for employee work.** On 27 December 2026, Codex CLI 0.172.0 on Linux x86-64 failed the [M1 dispatch requirements](roadmap.md). The installed CLI reported a ChatGPT sign-in. The runner environment had no `OPENAI_API_KEY`. We kept the login separate and made zero hosted inference calls. A sign-in alone does not qualify a connection.
+## Subscription text turns · 27 December 2026
+
+The desktop wizard and Server Rack support the installed Codex CLI with [ChatGPT sign-in](https://developers.openai.com/codex/auth/). A native connection has a separate identifier from OpenAI API billing. No browser credential, provider access token or company file goes into the account check. The runner uses the official client’s account and allowance methods over private stdio. It checks the installation, version and an opaque binding to the reported account and workspace before sending the task. It declines an API login, unknown quota, exhausted window, changed binding or spend stop. An account switch between that check and generation cannot be ruled out. Keep the intended account signed in during work.
+
+On Ubuntu x64 with Node 24.21.0, Codex CLI 0.172.0 and no API key supplied, `npm run test:plan` launched the built desktop service on a temporary company root and drove Chromium through the actual wizard. Discovery selected Codex. The explicit connection test returned the requested JSON and reported 3,344 input and 15 output tokens. The account reported a 10,080-minute window with allowance remaining.
+
+The independent inventory run used random synthetic data and a duplicated purchase order. The analyst reported 22 on hand and 6 incoming against 31 required. The reviewer independently returned the same three-unit shortage. We read the CSV and review back from separate employee folders. The CLI reported 3,556 input and 62 output tokens for the analyst and 3,588 input and 71 output tokens for the reviewer. No procurement action was requested or submitted.
+
+[The text adapter](../src/runner/plan.ts) starts one ephemeral `codex exec --json` process per generation with an empty scratch directory, a limited environment, read-only sandbox, user config and project instructions excluded and tool features disabled. The task goes over stdin. It accepts one text result with measured usage and checks the required schema and business rules. An unexpected event or tool cannot authorize an effect. A separate process test verifies cancellation, installation and login changes, exhausted allowance and scratch cleanup. It uses a disposable executable and no real account.
+
+One launcher invocation is the enforceable unit. CLI overhead counts in full. Each plan turn reserves 8,704 tokens. Accept up to 8,192 input tokens plus 200 output for stock or 512 for other work. Limit process output to 128 KiB, connection tests to 60 seconds and employee turns to 90 seconds or the earlier work deadline. Reject oversize completions and keep reported usage. Missing receipts hold the reservation. The output check occurs after generation. Neither CLI internals nor account-level credits can be capped this way. [Plan billing](https://developers.openai.com/codex/pricing/) remains with the subscriber.
+
+## Separate experiment with persistent sessions and tools
+
+The broader [M1 dispatch requirements](roadmap.md) remain open. The earlier app-server experiment below used a private synthetic endpoint and zero hosted calls. Its results apply only to that adapter.
 
 ## Reproduce the check
 
@@ -26,11 +40,11 @@ The three tests passed, including the expected failures of unsupported settings.
 | Metering | Each completed turn reported 101 input tokens including 9 cached, and 36 output tokens including 7 reasoning. The adapter used the last response counters for this one-request fixture. |
 | Cancellation | The fixture held the fourth response open. The app server acknowledged `turn/interrupt`, reported an interrupted turn and closed the HTTP connection. No usage arrived for that call. Its usage remains unknown. |
 
-## Why the gate stays closed
+## Why the persistent tool route stays closed
 
 1. The installed stable `TurnStartParams` schema from `codex app-server generate-ts` provides an output schema. Neither the schema nor the observed request imposed a generated-token ceiling. Strict configuration rejected `max_output_tokens`, `model_max_output_tokens` and `max_turns`. The documented `tool_output_token_limit` applies to retained tool results. [Configuration reference](https://developers.openai.com/codex/config-reference/)
 2. Strict startup rejected overriding the reserved `openai` provider for both request and stream retry limits. Four local requests say nothing about automatic retries or costs on the built-in hosted route.
 3. Strict startup rejected `tools.allowlist`. With shell, search, goals, subagents, apps and plugins disabled, the outgoing tool list still included `request_user_input`. The adapter rejects server requests and unexpected tool events. The fixture issued no tool calls. File isolation, denial of writes outside staging, broker interception and employee permissions remain unqualified.
 4. The interruption proves local protocol handling only. No hosted billing, usage after interruption, account binding, supported model identity or remote cancellation guarantee was established. [App-server protocol](https://developers.openai.com/codex/app-server/)
 
-Use a qualified local profile for supported work. Before enabling hosted execution, repeat the [adapter checks](integrations.md) against a permitted model and account with enforceable request, token and tool limits. A direct API requires a separate authorized connection. Never reuse a CLI login token or silently switch providers.
+For local code tools use an approved local profile. Before enabling persistent hosted tool execution, repeat the [adapter checks](integrations.md) against a permitted model and account with enforceable request, token and tool limits. A direct API requires a separate authorized connection. Never reuse a CLI login token or silently switch providers.

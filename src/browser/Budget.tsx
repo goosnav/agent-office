@@ -29,7 +29,7 @@ export default function Budget() {
     const review = j.stage === 'review'
     const e = c.employees.find((e) => e.id === (review ? j.reviewer : j.owner))
     if (!e || e.model === offline || e.paused) continue
-    const result = admission(state, sizeOf(j), review)
+    const result = admission(state, sizeOf(j, e.model), review)
     if (!result.ok) waiting.push({ id: j.id, ...result })
   }
   for (const m of [...c.memos, ...(c.dispatches ?? [])]) {
@@ -47,7 +47,7 @@ export default function Budget() {
   ] as const
   return (
     <>
-      <Heading>Local token budget</Heading>
+      <Heading>Company token budget</Heading>
       <section>
         <dl>
           {amounts.map(([label, n]) => (

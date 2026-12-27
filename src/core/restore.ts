@@ -177,7 +177,7 @@ function ledger(c: Company, { jobs, employees, memos, dispatches, meetings }: In
     if (t.hold)
       valid(
         t.model !== offline &&
-          t.hold.tokens === sizeOf(j) &&
+          t.hold.tokens === sizeOf(j, t.model) &&
           t.hold.protected <= t.hold.tokens &&
           (!t.hold.protected || j?.reviewer === t.employee) &&
           time(t.hold.at),

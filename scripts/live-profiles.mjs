@@ -61,6 +61,7 @@ async function create(page) {
     team[id] = { name, charter }
   }
   await click(form, 'Next')
+  await label(form, 'AI source').selectOption('ollama')
   await label(form, 'AI model').selectOption({ label: tag })
   const develop = form.getByRole('checkbox', { name: /Develop profiles with AI/ })
   assert((await develop.isEnabled()) && (await develop.isChecked()), 'Profile drafting must default on')

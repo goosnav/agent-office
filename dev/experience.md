@@ -10,6 +10,8 @@ The first launch opens the same setup wizard as **File → New company…**. Can
 
 Use **Load…** beside the template list to preview a [company template file](company-file.md#reusable-company-templates). In **Employees**, provide a roster with a current position, previous and next buttons and selection by name and role. Preserve each person's edits across switches. Offer the same navigation in **Hire** and **Manage** and guard unsaved changes when switching employees. A [role preset](people.md#starting-a-role) can be applied independently of the company template.
 
+In **Review company**, share the AI source picker with **Server Rack**. Check native sign-in automatically, prefer the authenticated Codex plan then Claude Code plan, and otherwise offer local rules with installed Ollama models. Never preselect a billed API. Show model selection, data sharing, billing and one explicit synthetic test in the existing dialog. Align adjacent buttons with their field, exclude the label from vertical alignment and keep touch targets reachable on narrow displays.
+
 **View → Open in new tab** opens another view for the same human owner. Keep the active company, selection and view independent in each tab. Share the authoritative revision, worker leases, budget and command receipts. Opening another view creates no employee or new model work. A stale write requires review and retry. The following full delivery requirements extend the current setup.
 
 1. **New company · Open company file.** A recent company shows last contact with its runner and whether schedules are active. The example uses deterministic records, a persistent **Example** banner and disabled real connectors. Switching to a real company never converts sample approvals or tasks.

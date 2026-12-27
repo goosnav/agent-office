@@ -1,23 +1,43 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { dialogue } from '../core/conversation'
 import { seats } from '../core/seats'
+import { callType, isHosted } from '../core/source'
+import { offline } from '../core/team'
 import Budget from './Budget'
 import Catalog from './Catalog'
-import { desktop, listModels } from './client'
+import { desktop, missingSources } from './client'
 import { Glyph } from './Glyph'
 import Management from './Management'
 import Meetings from './Meetings'
+import { ModelSource } from './ModelSource'
 import { People, Plan } from './People'
 import { Performance } from './Performance'
-import { attempt, Heading, modelName, status, useDraft, useOffice, when, workFor } from './shared'
+import { Heading, modelName, status, useDraft, useOffice, when, workFor } from './shared'
 import Targets from './Targets'
 import { Assignment, Files, JobDetail, Progress } from './Work'
 
 const Portrait = lazy(() => import('../views/spatialPreview'))
 function Connections() {
   const { c, send, open } = useOffice()
-  const [found, set] = useState<Awaited<ReturnType<typeof listModels>>>([])
-  const [message, show] = useState('')
+  const [model, select] = useState(offline)
+  const [checking, setChecking] = useState(false)
+  const [missing, setMissing] = useState<string[]>([])
+  useEffect(() => {
+    if (!desktop || c.example || c.reviewOnly || !c.models.some(isHosted)) {
+      setMissing([])
+      return
+    }
+    let active = true
+    missingSources(c.id).then(
+      (list) => {
+        if (active) setMissing(list)
+      },
+      () => {},
+    )
+    return () => {
+      active = false
+    }
+  }, [c.id, c.models, c.reviewOnly, c.example])
   return (
     <>
       <Heading>Server Rack</Heading>
@@ -25,47 +45,22 @@ function Connections() {
         {!desktop || c.example ? (
           <p>
             {c.example
-              ? 'Northstar is an isolated example. Create a company to connect local models.'
-              : 'Use the desktop edition for local Ollama and unattended work.'}
+              ? 'Northstar is an isolated example. Create a company to connect models.'
+              : 'Use the desktop edition for model connections and unattended work.'}
           </p>
         ) : (
           <>
-            <p>
-              Use an installed Ollama model on this computer. Only assigned work goes to the model. No tools,
-              shell or supplier access.
-            </p>
-            <button
-              type="button"
-              aria-busy={message === 'Checking…'}
-              disabled={message === 'Checking…'}
-              onClick={() =>
-                attempt(
-                  async () => {
-                    show('Checking…')
-                    const result = await listModels()
-                    set(result)
-                    show(result.length ? 'Installed models' : 'No local models installed.')
-                  },
-                  () => show('Cannot reach Ollama. Start it on this computer and retry.'),
-                )
-              }
-            >
-              Find local models
-            </button>
-            <p role="status">{message}</p>
-            {found
-              .filter((m) => !c.models.includes(m.model))
-              .map((m) => (
-                <div className="row" key={m.model}>
-                  {modelName(m.model)} · {(m.bytes / 1e9).toFixed(1)} GB
-                  <button type="button" onClick={() => send({ type: 'bind', model: m.model, enabled: true })}>
-                    Connect
-                  </button>
-                </div>
-              ))}
+            <ModelSource value={model} onChange={select} onBusy={setChecking} rack />
+            {model !== offline && !checking && (
+              <button type="button" onClick={() => send({ type: 'bind', model, enabled: true })}>
+                {c.models.includes(model) ? 'Reconnect' : 'Connect'}
+              </button>
+            )}
+            {missing.length > 0 && <p role="status">Test the same key and model again to reconnect.</p>}
             {c.models.map((model) => (
               <div className="row" key={model}>
                 {modelName(model)}
+                {missing.includes(model) && ' · Key unavailable'}
                 <button type="button" onClick={() => send({ type: 'bind', model, enabled: false })}>
                   Disconnect
                 </button>
@@ -207,7 +202,7 @@ function Notes() {
                 if (await send({ type: 'ask', recipient: e.id, body: value })) V('')
               }}
             >
-              Ask {e.name} · 1 local turn
+              Ask {e.name} · 1 {callType(e.model)} turn
             </button>
           )}
           {available && value.length > 1200 && <p>Use up to 1,200 characters for a question.</p>}
