@@ -79,6 +79,8 @@ companies/company-001/
     messages/
 ```
 
+Managers and employees doing delegated analysis weigh **people, planet and profit** when comparing options. Edit or clear `prompts/manager.md` or `prompts/analysis.md` to change the guidance for one company. It uses the existing decision or reply. See [sustainability in everyday decisions](dev/leadership.md#sustainability-in-everyday-decisions).
+
 Save plain UTF-8 Markdown in the company, activity or employee files. The next local model call reads only the four relevant instructions. No restart or extra model call is needed. The runner records a digest of custom context. Keep secrets out. Each desk receives local copies of its authored files and correspondence. You can edit those copies without changing the verified record. Keep your own backup of local edits, which are outside the encrypted company snapshot. See [storage locations and recovery](docs/launch.md).
 
 ## Build and verify

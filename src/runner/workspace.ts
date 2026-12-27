@@ -1,10 +1,13 @@
 import { check } from '../core/inventory'
 import type { Company } from '../core/types'
+import sustainability from '../prompts/sustainability.json'
 import type { DeskDisk } from './disk'
 
 const purposes = ['inventory', 'writing', 'talk', 'manager', 'interview', 'analysis', 'meeting'] as const
 export type Purpose = (typeof purposes)[number]
 const limit = 4096
+const advice = sustainability.join('\n')
+const activityDefaults: Partial<Record<Purpose | 'company', string>> = { manager: advice, analysis: advice }
 
 function readme(c: Company) {
   return `# Agent Office workspace
@@ -24,7 +27,9 @@ itself also needs room within the model's input limit.
 - One file in prompts/ applies to the current activity. Use inventory.md for
   stock checks, writing.md for drafts and reviews, talk.md for questions,
   manager.md for decisions, interview.md for answers, analysis.md for
-  delegated work and meeting.md for meetings.
+  delegated work and meeting.md for meetings. Manager and analysis prompts
+  start with guidance on people, resource use and profit. Edit or clear
+  that text to suit your company.
 - desks/E-101/job.md adds instructions for employee E-101. Edit the
   live profile in Manage. An employee keeps their folder when they move.
 - desks/E-101/context.md adds background for that employee. Use the
@@ -67,8 +72,12 @@ export class Workspace {
     const { disk, name } = this
     if (!previous) {
       disk.seed([name, 'README.md'], readme(c))
-      for (const key of ['company', ...purposes]) {
-        disk.seed([name, 'prompts', `${key}.md`], hint(`Add ${key} instructions below.`))
+      for (const key of ['company', ...purposes] as const) {
+        const initial = activityDefaults[key]
+        const text = initial
+          ? `${hint(`Edit or clear the ${key} guidance below.`)}${initial}\n`
+          : hint(`Add ${key} instructions below.`)
+        disk.seed([name, 'prompts', `${key}.md`], text)
       }
     }
     const people = new Set(c.employees.map((e) => e.id))
@@ -161,6 +170,7 @@ export class Workspace {
       ['desks', employee, 'context.md'],
     ]
     const notes: Record<string, string> = {}
+    const activity = `prompts/${purpose}.md`
     for (const parts of inputs) {
       const key = parts.join('/')
       let text: string
@@ -173,14 +183,30 @@ export class Workspace {
           `Check ${this.name}/${key}. Use a regular UTF-8 file within the ${limit}-byte limit. Restart to restore a missing file.`,
         )
       }
+      // Recognize only the untouched comment shipped before activity templates.
+      // An edited or deliberately emptied file always wins, including on restart.
+      if (key === activity && text === hint(`Add ${purpose} instructions below.`))
+        text = activityDefaults[purpose] ?? text
       const body = text.replace(/<!--[\s\S]*?-->/g, '').trim()
       if (body) notes[key] = body
     }
     if (!Object.keys(notes).length) return ''
-    const content = Object.entries(notes)
-      .map(([key, body]) => `## ${key}\n${body}`)
-      .join('\n\n')
-    const context = `Local notes for this task. Existing permissions, output requirements and checked facts take precedence.\n${content}\n`
+    const render = () => {
+      const content = Object.entries(notes)
+        .map(([key, body]) => `## ${key}\n${body}`)
+        .join('\n\n')
+      return `Local notes for this task. Existing permissions, output requirements and checked facts take precedence.\n${content}\n`
+    }
+    let context = render()
+    // An upgrade must never crowd out the company's own instructions.
+    if (
+      notes[activity] &&
+      notes[activity] === activityDefaults[purpose] &&
+      Buffer.byteLength(context) > limit
+    ) {
+      delete notes[activity]
+      context = render()
+    }
     check(
       Buffer.byteLength(context) <= limit,
       `Shorten workspace instructions to ${limit} UTF-8 bytes combined, including labels and formatting.`,

@@ -39,13 +39,25 @@ function setup(t: TestContext) {
   return { c, owner, disk, name, ws, file, read }
 }
 
-test('Only four named files reach a turn, with no default text or profile snapshots', (t) => {
+test('Only four named files reach a turn, with decision advice scoped to managers and analysts', (t) => {
   const { c, ws, disk, file, read } = setup(t)
   ws.sync(c)
   assert.match(read('README.md'), /fixture/)
   assert.match(read('desks/E-01/job.md'), /Lee/)
-  for (const purpose of ['inventory', 'writing', 'talk', 'manager', 'analysis', 'interview'] as const) {
-    assert.equal(ws.context(c, 'E-101', purpose), '')
+  for (const purpose of [
+    'inventory',
+    'writing',
+    'talk',
+    'manager',
+    'analysis',
+    'interview',
+    'meeting',
+  ] as const) {
+    const notes = ws.context(c, 'E-101', purpose)
+    if (purpose === 'manager' || purpose === 'analysis') {
+      assert.match(notes, /people .*workload.*planet .*reuse resources.*profit .*long-term/i)
+      assert.match(notes, /Never invent savings/)
+    } else assert.equal(notes, '')
     appendFileSync(file('prompts', `${purpose}.md`), `For ${purpose} only.`)
   }
   appendFileSync(file('prompts/company.md'), 'Use plain language.')
@@ -69,6 +81,31 @@ test('Only four named files reach a turn, with no default text or profile snapsh
   writeFileSync(file('desks/E-101/context.md'), 'North warehouse.')
   assert.match(ws.context(c, 'E-101', 'manager'), /North warehouse/)
   assert.doesNotMatch(ws.context(c, 'E-102', 'talk'), /Check cartons|North warehouse/)
+})
+
+test('company decision prompts can be replaced or cleared and existing files are never rewritten', (t) => {
+  const { c, ws, file, read } = setup(t)
+  ws.sync(c)
+  const manager = file('prompts/manager.md')
+  const analyst = file('prompts/analysis.md')
+  const old = '<!-- Add manager instructions below. -->\n\n'
+  writeFileSync(manager, old)
+  const legacy = ws.context(c, 'E-103', 'manager')
+  assert.match(legacy, /people .*planet .*profit/)
+  assert.equal(read('prompts/manager.md'), old)
+  const company = file('prompts/company.md')
+  const note = 'x'.repeat(3800)
+  writeFileSync(company, note)
+  const full = ws.context(c, 'E-103', 'manager')
+  assert(full.includes(note) && !full.includes('planet'))
+  writeFileSync(company, '')
+  writeFileSync(manager, `${old}Prefer existing equipment.`)
+  writeFileSync(analyst, '')
+  ws.sync(c)
+  const custom = ws.context(c, 'E-103', 'manager')
+  assert.match(custom, /Prefer existing equipment/)
+  assert.doesNotMatch(custom, /planet/)
+  assert.equal(ws.context(c, 'E-101', 'analysis'), '')
 })
 
 test('Workspace bounds UTF-8 bytes including labels and rejects invalid or missing inputs', (t) => {

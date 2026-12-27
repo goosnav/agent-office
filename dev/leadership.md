@@ -18,6 +18,18 @@ Suppose Miles’s last two reconciliations passed independent review. His manage
 
 Keep reusable advice in the [manager prompt](../src/prompts/manager.json) and [interview prompt](../src/prompts/interview.json). Bind the manager’s guidance to the saved management policy. Changing the default leaves existing policies intact. Changing the guidance never alters evidence, grants access, overrides limits or starts an independent call. No separate editor or setup step is needed in the app.
 
+## Sustainability in everyday decisions
+
+Managers and employees doing delegated analysis should weigh **people, planet and profit** when a decision affects them. Check that an option can meet the objective and constraints before comparing it with alternatives.
+
+- **People** includes the effect on customers, employee workload and wellbeing. A cheaper plan can still require unnecessary overtime.
+- **Planet** includes making good use of materials, energy, transport, tools and compute. Look for spare capacity or usable work before starting another run.
+- **Profit** includes total cost, rework, penalties and long-term value. Use figures from the evidence and acknowledge missing costs.
+
+For example, a manager can put a small shipment on a scheduled route when there is room and it arrives on time. An urgent customer commitment might justify an extra trip. Explain a material tradeoff in the normal note or reply. Agents choose the response. No score, required report section, automatic follow-up or extra call is involved.
+
+The [default decision guidance](../src/prompts/sustainability.json) goes into the company's `prompts/manager.md` and `prompts/analysis.md`. Edit either file for local priorities. Keep employment observations and interview answers separate. A prompt expresses preferences and cannot authorize a purchase or guarantee that a model applies the advice correctly.
+
 ## When an interview helps
 
 During an authorized [management review](runtime.md#delegated-management), the manager decides what information is missing and writes the question. The owner can designate an AI employee in HR for this role. An interview seeks a participant’s own account. An analysis asks a colleague to investigate an issue. The manager can choose either one or neither.

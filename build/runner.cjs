@@ -2013,9 +2013,16 @@ function readEvidence(c, j, at) {
   return facts;
 }
 
+// src/prompts/sustainability.json
+var sustainability_default = [
+  "Check requirements and deadlines first. Weigh people (workload and wellbeing), planet (reuse resources, reduce waste, energy and compute) and profit (long-term value after costs). Prefer options that improve all three. Lead with the recommendation. Justify it briefly using only facts about that option. Never invent savings."
+];
+
 // src/runner/workspace.ts
 var purposes = ["inventory", "writing", "talk", "manager", "interview", "analysis", "meeting"];
 var limit = 4096;
+var advice = sustainability_default.join("\n");
+var activityDefaults = { manager: advice, analysis: advice };
 function readme(c) {
   return `# Agent Office workspace
 
@@ -2034,7 +2041,9 @@ itself also needs room within the model's input limit.
 - One file in prompts/ applies to the current activity. Use inventory.md for
   stock checks, writing.md for drafts and reviews, talk.md for questions,
   manager.md for decisions, interview.md for answers, analysis.md for
-  delegated work and meeting.md for meetings.
+  delegated work and meeting.md for meetings. Manager and analysis prompts
+  start with guidance on people, resource use and profit. Edit or clear
+  that text to suit your company.
 - desks/E-101/job.md adds instructions for employee E-101. Edit the
   live profile in Manage. An employee keeps their folder when they move.
 - desks/E-101/context.md adds background for that employee. Use the
@@ -2076,7 +2085,10 @@ var Workspace = class {
     if (!previous) {
       disk.seed([name, "README.md"], readme(c));
       for (const key2 of ["company", ...purposes]) {
-        disk.seed([name, "prompts", `${key2}.md`], hint(`Add ${key2} instructions below.`));
+        const initial = activityDefaults[key2];
+        const text2 = initial ? `${hint(`Edit or clear the ${key2} guidance below.`)}${initial}
+` : hint(`Add ${key2} instructions below.`);
+        disk.seed([name, "prompts", `${key2}.md`], text2);
       }
     }
     const people = new Set(c.employees.map((e) => e.id));
@@ -2158,6 +2170,7 @@ ${body2}
       ["desks", employee2, "context.md"]
     ];
     const notes = {};
+    const activity = `prompts/${purpose}.md`;
     for (const parts of inputs) {
       const key2 = parts.join("/");
       let text2;
@@ -2169,15 +2182,24 @@ ${body2}
           `Check ${this.name}/${key2}. Use a regular UTF-8 file within the ${limit}-byte limit. Restart to restore a missing file.`
         );
       }
+      if (key2 === activity && text2 === hint(`Add ${purpose} instructions below.`))
+        text2 = activityDefaults[purpose] ?? text2;
       const body2 = text2.replace(/<!--[\s\S]*?-->/g, "").trim();
       if (body2) notes[key2] = body2;
     }
     if (!Object.keys(notes).length) return "";
-    const content = Object.entries(notes).map(([key2, body2]) => `## ${key2}
+    const render = () => {
+      const content = Object.entries(notes).map(([key2, body2]) => `## ${key2}
 ${body2}`).join("\n\n");
-    const context = `Local notes for this task. Existing permissions, output requirements and checked facts take precedence.
+      return `Local notes for this task. Existing permissions, output requirements and checked facts take precedence.
 ${content}
 `;
+    };
+    let context = render();
+    if (notes[activity] && notes[activity] === activityDefaults[purpose] && Buffer.byteLength(context) > limit) {
+      delete notes[activity];
+      context = render();
+    }
     check(
       Buffer.byteLength(context) <= limit,
       `Shorten workspace instructions to ${limit} UTF-8 bytes combined, including labels and formatting.`
@@ -22993,7 +23015,7 @@ function history(c, p, d, j) {
     previousAnalysis: analysis ? { work: analysis.work, by: analysis.employee, text: analysis.body?.slice(0, 380) } : void 0
   };
 }
-function dispatchPrompt(c, id4) {
+function dispatchPrompt(c, id4, room = 7350) {
   const d = lookup(c, id4);
   check(d.state === "running" || d.state === "waiting", "Internal assignment is closed.");
   const { j, p, e } = authorized(c, d);
@@ -23017,8 +23039,8 @@ ${p.guidance}`] : [],
     ...canObserve(c, d, p) ? [
       `Keep each field under 35 words. Private observation on ${j.owner}: one short sentence on the evidence, or "" when unknown. Keep it separate from the message.`
     ] : [],
-    "Choose the least intrusive action that meets your objective. Respect its audience. No extra work unless needed.",
-    'hold = keep a private record, no delivery (recipient "").',
+    "Meet the business objective first. Reject options that miss required outcomes. Limit internal communication to the intended audience.",
+    'hold = write a private note (recipient ""). Use hold for private recommendations or no outreach.',
     "message = inform a teammate. delegate = request analysis from a teammate. Use their exact availableAI ID.",
     "interview = ask one participating AI teammate about their experience on this task.",
     ...invitees.length ? [
@@ -23076,7 +23098,7 @@ ${p.guidance}`] : [],
 Scoped records (excerpts):
 ${JSON.stringify(context)}
 ${request}`;
-    if (new TextEncoder().encode(text2).length <= 7350) return text2;
+    if (new TextEncoder().encode(text2).length <= Math.min(room, 7350)) return text2;
   }
   throw Error("The bounded context cannot fit this objective and evidence. Shorten the objective or brief.");
 }
@@ -25364,7 +25386,8 @@ var Scheduler = class {
         const desk = this.store.context(c.id, turn2.employee, activity);
         const writing = !job2 || job2.kind === "writing";
         const room = writing ? writingLimits.context - writingLimits.output - 256 : 2048 - 200 - 160;
-        const task = meeting2 ? desk + meetingPrompt(claimed, meeting2.id, room - Buffer.byteLength(desk) - (claimed.purpose ? 100 : 0)) : job2 ? desk + prompt(claimed, job2, now) : dispatch2 ? desk + dispatchPrompt(claimed, dispatch2.id) : questionPrompt(claimed, candidate.id, desk);
+        const taskRoom = room - Buffer.byteLength(desk) - (claimed.purpose ? 100 : 0);
+        const task = meeting2 ? desk + meetingPrompt(claimed, meeting2.id, taskRoom) : job2 ? desk + prompt(claimed, job2, now) : dispatch2 ? desk + dispatchPrompt(claimed, dispatch2.id, taskRoom) : questionPrompt(claimed, candidate.id, desk);
         const background = companyContext(claimed.purpose, room - Buffer.byteLength(task));
         const input2 = job2?.kind === "writing" && background ? desk + prompt(claimed, job2, now, background) : background + task;
         const context = background + desk;

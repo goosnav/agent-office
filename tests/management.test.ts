@@ -285,6 +285,19 @@ test('One bounded delegation sends the original work and returns plain analysis 
   assert.match(dispatchPrompt(c, 'D-3'), /would delay packing/)
 })
 
+test('decision excerpts leave room for local prompts without losing a verified objective', () => {
+  const long = 'Provide support. '.repeat(60)
+  let c = send(enabled(), { ...brief, brief: long })
+  c = delivered(c, 'We are available to help. '.repeat(42))
+  c = delivered(c, JSON.stringify({ decision: 'accept', reason: 'The draft matches the instructions.' }))
+  const prompt = dispatchPrompt(c, 'D-1')
+  const space = Buffer.byteLength(prompt) - 500
+  const briefPrompt = dispatchPrompt(c, 'D-1', space)
+  assert(Buffer.byteLength(briefPrompt) <= space)
+  assert(briefPrompt.includes('Provide support.') && briefPrompt.includes(policy.objective))
+  assert.throws(() => dispatchPrompt(c, 'D-1', 50), /context cannot fit/)
+})
+
 test('Writing records and the latest owner response reach a subsequent judgment with no response-triggered model call', () => {
   let c = send(enabled(), brief)
   c = delivered(c, 'Please join the team in the library for tea.')

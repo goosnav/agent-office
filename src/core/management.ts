@@ -511,7 +511,7 @@ function history(c: Company, p: Policy, d: Dispatch, j: Job) {
   }
 }
 
-export function dispatchPrompt(c: Company, id: string): string {
+export function dispatchPrompt(c: Company, id: string, room = 7350): string {
   const d = lookup(c, id)
   check(d.state === 'running' || d.state === 'waiting', 'Internal assignment is closed.')
   const { j, p, e } = authorized(c, d)
@@ -546,8 +546,8 @@ export function dispatchPrompt(c: Company, id: string): string {
               `Keep each field under 35 words. Private observation on ${j.owner}: one short sentence on the evidence, or "" when unknown. Keep it separate from the message.`,
             ]
           : []),
-        'Choose the least intrusive action that meets your objective. Respect its audience. No extra work unless needed.',
-        'hold = keep a private record, no delivery (recipient "").',
+        'Meet the business objective first. Reject options that miss required outcomes. Limit internal communication to the intended audience.',
+        'hold = write a private note (recipient ""). Use hold for private recommendations or no outreach.',
         'message = inform a teammate. delegate = request analysis from a teammate. Use their exact availableAI ID.',
         'interview = ask one participating AI teammate about their experience on this task.',
         ...(invitees.length
@@ -616,7 +616,7 @@ export function dispatchPrompt(c: Company, id: string): string {
       extracts: extracts.map((f) => ({ ...f, text: f.text.slice(0, size) })),
     }
     const text = `${instructions}\nScoped records (excerpts):\n${JSON.stringify(context)}\n${request}`
-    if (new TextEncoder().encode(text).length <= 7350) return text
+    if (new TextEncoder().encode(text).length <= Math.min(room, 7350)) return text
   }
   throw Error('The bounded context cannot fit this objective and evidence. Shorten the objective or brief.')
 }

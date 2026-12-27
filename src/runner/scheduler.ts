@@ -107,13 +107,13 @@ export class Scheduler {
         const writing = !job || job.kind === 'writing'
         // Assume up to one token per byte and reserve response and template space.
         const room = writing ? writingLimits.context - writingLimits.output - 256 : 2048 - 200 - 160
+        const taskRoom = room - Buffer.byteLength(desk) - (claimed.purpose ? 100 : 0)
         const task = meeting
-          ? desk +
-            meetingPrompt(claimed, meeting.id, room - Buffer.byteLength(desk) - (claimed.purpose ? 100 : 0))
+          ? desk + meetingPrompt(claimed, meeting.id, taskRoom)
           : job
             ? desk + prompt(claimed, job, now)
             : dispatch
-              ? desk + dispatchPrompt(claimed, dispatch.id)
+              ? desk + dispatchPrompt(claimed, dispatch.id, taskRoom)
               : questionPrompt(claimed, candidate.id, desk)
         const background = companyContext(claimed.purpose, room - Buffer.byteLength(task))
         const input =

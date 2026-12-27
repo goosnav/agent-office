@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { test, type TestContext } from 'node:test'
+import { type TestContext, test } from 'node:test'
 import { sample } from '../src/core/inventory'
 import { analysts, offline } from '../src/core/team'
 import { type Command, EnvelopeSchema } from '../src/core/types'
@@ -189,6 +189,11 @@ test('the current bounded company purpose follows every model turn, alongside de
   for (let i = 0; i < 4; i++) await tick()
   assert.equal(inputs.length, replies.length)
   assert(inputs.every((p) => p.includes('Keep answers short.')))
+  // Two judgments and the delegated analysis, never the interview or routine work.
+  assert.deepEqual(
+    inputs.map((p) => /people .*planet .*profit/.test(p)),
+    [false, false, false, true, true, false, false, true, false],
+  )
   assert(inputs.slice(1).every((p) => p.includes('Warehouse operations.') && !p.includes(purpose)))
   assert(inputs.slice(1, 3).every((p) => Buffer.byteLength(p) <= 1688 && p.includes('…')))
   assert(f.current().turns.every((t) => t.status === 'verified' && t.contextDigest))

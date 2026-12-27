@@ -31,6 +31,8 @@ Read four regular UTF-8 Markdown files for the active AI employee and activity. 
 | `desks/E-101/job.md` | Additional job instructions for this employee. The live profile remains in **Manage**. |
 | `desks/E-101/context.md` | This employee’s background and preferences |
 
+Seed `prompts/manager.md` and `prompts/analysis.md` with the [sustainability guidance](leadership.md#sustainability-in-everyday-decisions). On upgrade, an untouched old placeholder receives the default at read time. Keep the actual file intact. Edited files and blank files take precedence. Drop the unchanged default if necessary to fit the owner's instructions within the local notes limit. Preserve the context digest and use the remaining space for work excerpts.
+
 When a meeting finishes, write a transcript including minutes to `messages/R-<number>.txt` in each attendee's desk. Keep it out of other desks. A transcript is a local reference copy, never automatic prompt input. The owner can inspect all meetings. Desk folders share the owner's OS account.
 
 Ignore template comments. Limit the combined text submitted with the task to 4,096 UTF-8 bytes including wrappers, labels and formatting. Respect the smaller remaining model allowance. Missing, unreadable, unsafe or oversized inputs must fail before generation with a useful correction. Treat the text as unverified. It cannot change authority, output requirements, budgets or checked results. Local rules and human work never load these prompts. Never follow links or read arbitrary neighboring files, another desk or another company.
