@@ -75,7 +75,7 @@ export async function snapshot(id: string, revision = -1): Promise<Company | nul
   const table = tx.objectStore('companies')
   let c: Company = await get(table.get(id))
   check(c, 'This company no longer exists.')
-  const j = ready(c)
+  const j = ready(c, Date.now())
   if (j && person(c, assignee(j)).model === offline) {
     const lease = uuid()
     c = commit(c, id, { type: 'claim', id: j.id, lease }, Date.now(), uuid())

@@ -74,11 +74,11 @@ export function plan(capacity: 16 | 32 | 64) {
       if (i) walls.push(span(u - length / 2, half - 2, 0.14, 4))
       const room = span(u, half - 2, length, 4)
       if (i === Math.ceil(count / 2)) {
-        const name = 'Conference ' + 'NWE'[side]
+        const name = `Conference ${'NWE'[side]}`
         rooms.push({ ...room, name, section: 'meetings', yaw })
         fixture('table', name, 'meetings', room.x, room.z, yaw)
       } else {
-        const id = 'O' + String(++n).padStart(2, '0')
+        const id = `O${String(++n).padStart(2, '0')}`
         const { x, z } = span(u, half - 1.45, 0, 0)
         stations.push({ id, x, z, yaw })
         rooms.push({ ...room, name: id, section: '', yaw })
@@ -121,7 +121,7 @@ export function plan(capacity: 16 | 32 | 64) {
   }
   for (const sign of [-1, 1]) {
     fixture('plant', '', '', sign * (inner - 0.65), inner - 1)
-    fixture('plant', '', '', sign * (inner - 0.65), -inner + 1)
+    fixture('plant', '', '', sign * (inner - (capacity === 16 ? 0.65 : 3)), -inner + 1.4)
   }
 
   const rows = capacity / 16
@@ -138,7 +138,7 @@ export function plan(capacity: 16 | 32 | 64) {
         z: z + (Math.floor(i / 3) - (rows - 1) / 2) * 3,
         yaw: 0,
         island: name,
-        id: 'C' + String(1 + index * rows * 3 + i).padStart(2, '0'),
+        id: `C${String(1 + index * rows * 3 + i).padStart(2, '0')}`,
       })
     }
   }
@@ -217,19 +217,21 @@ export function route(p: Plan, from: Point, to: Point, audience: Point[] = []): 
     }
     cells.set(p, grid)
   }
-  const reserved = audience.map(pt=>({...pt,w:.98,d:.98}))
-  if(reserved.length) {
+  const reserved = audience.map((pt) => ({ ...pt, w: 1.4, d: 1.4 }))
+  if (reserved.length) {
     grid = grid.slice()
-    for(const r of reserved){
-      const mx=Math.round((r.x+p.half)*unit),mz=Math.round((r.z+p.half)*unit)
-      for(let x=mx-5;x<=mx+5;x++)for(let z=mz-5;z<=mz+5;z++) {
-        const i=z*width+x
-        const cell=point(i)
-        if(contains(r,cell.x,cell.z,radius))grid[i]=0
-      }
+    for (const r of reserved) {
+      const mx = Math.round((r.x + p.half) * unit),
+        mz = Math.round((r.z + p.half) * unit)
+      for (let x = mx - 6; x <= mx + 6; x++)
+        for (let z = mz - 6; z <= mz + 6; z++) {
+          const i = z * width + x
+          const cell = point(i)
+          if (contains(r, cell.x, cell.z, radius)) grid[i] = 0
+        }
     }
   }
-  const geometry=reserved.length?[...p.obstacles,...reserved]:p.obstacles
+  const geometry = reserved.length ? [...p.obstacles, ...reserved] : p.obstacles
   function clear(a: Point, b: Point) {
     // Slab intersection on expanded footprints catches corners even on a short diagonal.
     for (const obstacle of geometry) {

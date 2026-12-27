@@ -302,7 +302,17 @@ export function traceWorkflow(c: Company, assignment: Assignment, graph: Graph, 
       input.source !== source.body || observed - source.at <= 86_400_000,
       'Inventory is over 24 hours old. Supply a fresh count.',
     )
-    facts = inventory(input.source, Number(input.target), c.example && !graph.sample ? c.incoming : 0)
+    // An approved example purchase affects later counts, never a completed review.
+    const order =
+      c.example && !graph.sample ? c.jobs.find((j) => j.id === 'W-42' && j.stage === 'ordered') : undefined
+    const historical = order && job?.stage === 'complete' && job.updated <= order.updated
+    facts = inventory(input.source, Number(input.target), order ? c.incoming : 0)
+    if (historical) {
+      const beforeOrder = inventory(input.source, Number(input.target))
+      if (job.updated < order.updated || (job.report && file(c, job.report).body === report(beforeOrder)))
+        facts = beforeOrder
+    }
+
     if (!trial && job?.report) {
       const f = file(c, job.report)
       check(f.work === job.id && f.author === job.owner, 'Report belongs to another author or run.')
@@ -330,6 +340,7 @@ export function traceWorkflow(c: Company, assignment: Assignment, graph: Graph, 
     follow('pass', `${facts.shortage} units short.`)
     if (facts.shortage !== 4 || facts.sku !== 'CARTON-1' || facts.location !== 'West')
       return stop('Input needed · The example quote covers four cartons in West only.')
+    if (!trial && job?.stage === 'vetoed') return stop(`Vetoed · ${job.reason}`)
     const decision = trial
       ? trial.decision
       : job?.stage === 'ordered'
@@ -358,7 +369,12 @@ export function traceWorkflow(c: Company, assignment: Assignment, graph: Graph, 
   }
   const review = file(c, job.result)
   check(
-    review.work === job.id && review.author === assignment.reviewer && review.author !== assignment.owner,
+    review.work === job.id &&
+      review.author === assignment.reviewer &&
+      review.author !== assignment.owner &&
+      review.body.includes(source.digest) &&
+      job.report &&
+      review.body.includes(file(c, job.report).digest),
     'Independent reviewer evidence required.',
   )
   follow('accepted', job.reason)

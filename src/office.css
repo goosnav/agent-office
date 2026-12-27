@@ -15,6 +15,9 @@ body,
   display: flex;
   flex-direction: column;
 }
+html[data-layout="mobile"] .shell {
+  max-width: 410px;
+}
 html[data-workspace="computer"][data-layout="desktop"] .shell {
   width: min(94vw, 1440px);
   height: 92dvh;
@@ -53,6 +56,26 @@ html[data-workspace="computer"][data-layout="desktop"] .shell {
 .menus > div {
   position: relative;
 }
+.menu button {
+  display: flex;
+  width: 100%;
+}
+.places button {
+  min-height: 24px;
+}
+.plans button {
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  padding: 4px 2px;
+}
+.commands button {
+  padding-inline: 5px;
+}
+.status span + span:not(.space) {
+  border-left: 1px solid var(--line);
+  padding-left: 7px;
+}
 .menus > div button,
 .entry,
 .return {
@@ -61,13 +84,6 @@ html[data-workspace="computer"][data-layout="desktop"] .shell {
   box-shadow: none;
   justify-content: flex-start;
   padding: 2px 6px;
-}
-.menus > div button:hover,
-.entry:hover,
-.return:hover,
-.menus button[aria-expanded="true"] {
-  border-color: var(--line);
-  background: var(--chrome);
 }
 .menu {
   position: absolute;
@@ -79,10 +95,6 @@ html[data-workspace="computer"][data-layout="desktop"] .shell {
   padding: 2px;
   border: 1px solid #797979;
   box-shadow: 2px 2px 3px #0002;
-}
-.menu button {
-  display: flex;
-  width: 100%;
 }
 .menus .danger {
   margin-left: 6px;
@@ -222,9 +234,6 @@ button[aria-pressed="true"],
   overflow-y: auto;
   max-height: 55%;
 }
-.places button {
-  min-height: 24px;
-}
 .inspector {
   background: var(--fw-rail);
 }
@@ -297,9 +306,6 @@ button[aria-pressed="true"],
 .commands {
   gap: 3px;
 }
-.commands button {
-  padding-inline: 5px;
-}
 .inspector label,
 .dialogBody label {
   display: flex;
@@ -309,6 +315,9 @@ button[aria-pressed="true"],
 .inspector label:has([type="checkbox"]) {
   display: block;
 }
+textarea {
+  resize: vertical;
+}
 .inspector input,
 .inspector textarea,
 .inspector select,
@@ -316,9 +325,6 @@ button[aria-pressed="true"],
 .dialogBody select {
   min-width: 0;
   max-width: 100%;
-}
-textarea {
-  resize: vertical;
 }
 .inspector dl {
   margin: 0;
@@ -354,10 +360,6 @@ textarea {
   min-height: 94px;
   background: var(--chrome);
 }
-.status span + span:not(.space) {
-  border-left: 1px solid var(--line);
-  padding-left: 7px;
-}
 .status {
   flex-wrap: wrap;
 }
@@ -370,14 +372,15 @@ textarea {
   margin: 0;
   min-width: 0;
 }
-.plans button {
-  flex-direction: column;
-  flex: 1;
-  min-width: 0;
-  padding: 4px 2px;
-}
 .plans svg {
   max-width: 100%;
+}
+.menus > div button:hover,
+.entry:hover,
+.return:hover,
+.menus button[aria-expanded="true"] {
+  border-color: var(--line);
+  background: var(--chrome);
 }
 .mobileOnly {
   display: none;
@@ -418,9 +421,6 @@ html[data-size="large"] .staff .entry {
   html[data-layout="desktop"] [data-panel="directory"] .workbench > .canvas {
     display: none;
   }
-}
-html[data-layout="mobile"] .shell {
-  max-width: 410px;
 }
 html[data-layout="mobile"] .workbench {
   display: flex;

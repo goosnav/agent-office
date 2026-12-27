@@ -62,8 +62,8 @@ export class Store {
         const id = path.slice(0, -7)
         const db = new Database(root, id)
         this.companies.set(id, db)
-        for (const j of db.current?.jobs ?? [])
-          if (j.lease)
+        for (const j of db.current?.turns ?? [])
+          if (j.status === 'running')
             this.step(id, {
               type: 'interrupt',
               lease: j.lease,

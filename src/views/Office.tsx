@@ -43,7 +43,7 @@ function Room(props: ViewProps) {
     .join('/')
   const files = company.files?.length
   // Keep the same camera through data changes. Only rebuild when visible scene inputs change.
-  const revision = `${staffRevision}:${files}:${retry}`
+  const revision = `${staffRevision}:${files}:${retry}:${company.allHands}`
   useEffect(() => {
     const node = canvas.current
     if (!node || !revision) return
@@ -97,8 +97,14 @@ function Room(props: ViewProps) {
   return (
     <div className="ao-spatial">
       <div className="ao-mapbar">
-        <button type="button" onClick={() => controls.current?.enter()}>
-          Entrance
+        <button
+          type="button"
+          onClick={() => {
+            controls.current?.enter()
+            if (company.allHands) props.open('meetings')
+          }}
+        >
+          {company.allHands ? 'See all hands' : 'Entrance'}
         </button>
         <select
           aria-label="Walk to"

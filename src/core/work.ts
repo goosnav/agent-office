@@ -1,3 +1,5 @@
+import { allowsWork } from './budget'
+import { startQuestion, finishQuestion, cancelQuestions } from './conversation'
 import { check, readEvidence, report, file, addFile } from './inventory'
 import { admitWriting, finishWriting, writingLimits } from './writing'
 import { offline, person } from './team'
@@ -22,9 +24,11 @@ export function createJob(
   pair(c, slot.owner, slot.reviewer)
   check(!c.jobs.some((j) => j.occurrence === occurrence), 'This occurrence already exists.')
   const needsTarget = slot.kind !== 'writing' && slot.target === undefined
+  let number = c.jobs.length + 1
+  while (c.jobs.some((j) => j.id === `W-${number}`)) number++
   const j: Job = {
     kind: slot.kind,
-    id: `W-${c.jobs.length + 1}`,
+    id: `W-${number}`,
     owner: slot.owner,
     reviewer: slot.reviewer,
     source: slot.source,
@@ -62,10 +66,10 @@ export function dueDate(c: Company, at: number) {
     return date
 }
 export const assignee = (j: Job) => (j.stage === 'review' ? j.reviewer : j.owner)
-export function ready(c: Company) {
+export function ready(c: Company, at = c.events.at(-1)?.at ?? 0) {
   if (c.paused || c.allHands || c.reviewOnly) return
   return c.jobs
-    .filter((j) => ['prepare', 'review'].includes(j.stage) && !j.lease && !person(c, assignee(j)).paused)
+    .filter((j) => ['prepare', 'review'].includes(j.stage) && !j.lease && !person(c, assignee(j)).paused && allowsWork(c, j, at))
     .sort((a, b) => a.updated - b.updated)[0]
 }
 export function interrupt(c: Company, j: Job, reason: string, at: number) {
@@ -99,6 +103,7 @@ function verifyResponse(f: ReturnType<typeof readEvidence>, result?: string) {
   )
 }
 export function advance(c: Company, x: WorkerCommand, at: number) {
+  if (x.type === 'answer') return startQuestion(c, x.id, x.lease, at)
   if (x.type === 'due') {
     check(dueDate(c, at) === x.date, 'This check is no longer due.')
     const w = c.workflows.at(-1)
@@ -107,7 +112,7 @@ export function advance(c: Company, x: WorkerCommand, at: number) {
     return `Scheduled stock check · ${x.date}`
   }
   if (x.type === 'claim') {
-    const j = ready(c)
+    const j = ready(c, at)
     check(j && j.id === x.id && !c.turns.some((t) => t.lease === x.lease), 'Stale claim.')
     const e = person(c, assignee(j))
     try {
@@ -138,8 +143,6 @@ export function advance(c: Company, x: WorkerCommand, at: number) {
   }
   const t = c.turns.find((t) => t.lease === x.lease)
   check(t, 'Unknown attempt.')
-  const j = c.jobs.find((j) => j.id === t.work)
-  check(j, 'Missing job.')
   if (
     x.type === 'finish' &&
     x.inputTokens !== undefined &&
@@ -150,9 +153,19 @@ export function advance(c: Company, x: WorkerCommand, at: number) {
     t.output = x.outputTokens
     if (t.status === 'unknown') {
       t.status = 'failed'
-      return `Recorded late usage only · ${j.id}`
+      return `Recorded late usage only · ${t.work}`
     }
   }
+  if (t.work.startsWith('M-')) {
+    if (x.type === 'interrupt') {
+      check(t.status === 'running', 'Question already closed.')
+      cancelQuestions(c, at, t.employee)
+      return `Interrupted ${t.work}`
+    }
+    return finishQuestion(c, t, at, x.output, x.error)
+  }
+  const j = c.jobs.find((j) => j.id === t.work)
+  check(j, 'Missing job.')
   check(j.lease === x.lease && t.status === 'running', 'Attempt expired. No output accepted.')
   if (x.type === 'interrupt') {
     interrupt(c, j, x.reason, at)

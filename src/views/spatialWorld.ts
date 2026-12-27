@@ -1,3 +1,4 @@
+import { movement, positions, type Actor } from './spatialMovement'
 import * as T from 'three'
 import { seats } from '../core/seats'
 import type { Plan, Rect, ViewProps } from './spatialPlan'
@@ -132,7 +133,7 @@ function signage(scene: T.Scene, labels: Label[]) {
       c.textAlign = 'center'
       c.textBaseline = 'middle'
       c.font = lines ? 'bold 18px monospace' : 'bold 29px "Fieldwork Screen", sans-serif'
-      if (w / h < 2) c.font = 'bold 58px sans-serif'
+      if (w / h < 2 && !lines) c.font = 'bold 58px sans-serif'
       c.fillText(text, left + 128, top + (lines ? 14 : 36), 232)
       if (lines) {
         c.font = '14px monospace'
@@ -167,7 +168,7 @@ function signage(scene: T.Scene, labels: Label[]) {
   scene.add(new T.Mesh(geometry, new T.MeshBasicMaterial({ map: atlas })))
 }
 
-type Placement = { x: number; z: number; yaw: number; color?: string }
+type Placement = { x: number; z: number; yaw: number; color?: string; seated?: string }
 type Crate = { x: number; y: number; z: number; w: number; h: number; d: number; color: number }
 function architecture(scene: T.Scene, plan: Plan, labels: Label[]) {
   const list: Crate[] = []
@@ -320,7 +321,7 @@ function distant(source: T.BufferGeometry, spacing: number) {
 type Batch = {
   mesh: T.InstancedMesh
   far: T.InstancedMesh
-  items: { matrix: T.Matrix4; sphere: T.Sphere; color: T.Color }[]
+  items: { matrix: T.Matrix4; sphere: T.Sphere; color: T.Color; seated?: string }[]
 }
 
 /** Batch repeated parts and cull per station. Geometry stays immutable. */
@@ -343,6 +344,7 @@ function batchGeometry(scene: T.Scene, model: T.Group, places: Placement[], batc
       const matrix = new T.Matrix4().makeRotationY(p.yaw).setPosition(p.x, 0, p.z).multiply(part.matrixWorld)
       return {
         matrix,
+        seated: p.seated,
         sphere: new T.Sphere(new T.Vector3(p.x, 0.84, p.z), 1.75),
         color: new T.Color(shirt ? p.color : 0xffffff),
       }
@@ -353,7 +355,91 @@ function batchGeometry(scene: T.Scene, model: T.Group, places: Placement[], batc
   })
 }
 
+/** The exported walk cycle spans exactly 1.2 m. Bake each pose once per shared
+ * batch, then render a worker in either that pose or their home seat, never both. */
+function visitors(
+  scene: T.Scene,
+  rig: T.Group,
+  heads: Map<string, T.Mesh>,
+  staff: ViewProps['company']['employees'],
+) {
+  const size = staff.length
+  const roster = new Map(
+    staff.map((person) => [person.id, { color: new T.Color(person.color), face: character(person) }]),
+  )
+  const batches: T.InstancedMesh[] = []
+  function group(part: T.Mesh) {
+    const g = distant(part.geometry, 0.045)
+    const mesh = new T.InstancedMesh(
+      g,
+      new T.MeshLambertMaterial({ vertexColors: part.geometry.hasAttribute('color') }),
+      size,
+    )
+    mesh.frustumCulled = false
+    scene.add(mesh)
+    batches.push(mesh)
+    return mesh
+  }
+  function mesh(name: string) {
+    const part = rig.getObjectByName(name)
+    if (!(part instanceof T.Mesh)) throw Error('Invalid walking model.')
+    return part
+  }
+  const poses = Array.from({ length: 13 }, (_, index) => {
+    const suffix = String(index).padStart(2, '0')
+    return {
+      body: group(mesh(`Body${suffix}`)),
+      shirt: group(mesh(`Pullover${suffix}`)),
+      neck: mesh(`Head${suffix}`).position,
+    }
+  })
+  const faces = new Map([...heads.entries()].map(([key, part]) => [key, group(part)]))
+  const shadow = new T.InstancedMesh(
+    new T.CircleGeometry(0.38, 12),
+    new T.MeshBasicMaterial({ color: 0x142922, transparent: true, opacity: 0.21, depthWrite: false }),
+    size,
+  )
+  shadow.frustumCulled = false
+  scene.add(shadow)
+  batches.push(shadow)
+  const sphere = new T.Sphere(new T.Vector3(), 1.3)
+  const placement = new T.Matrix4()
+  const offset = new T.Matrix4()
+  disposeScene(rig)
+  return (actors: Map<string, Actor>, frustum: T.Frustum) => {
+    for (const batch of batches) batch.count = 0
+    for (const [id, a] of actors) {
+      const data = roster.get(id)
+      sphere.center.set(a.x, 0.84, a.z)
+      if (!data || !frustum.intersectsSphere(sphere)) continue
+      const pose = poses[a.walking ? ((Math.floor(a.distance * 10) % 12) + 12) % 12 : 12]
+      placement.makeRotationY(a.yaw).setPosition(a.x, 0, a.z)
+      shadow.setMatrixAt(shadow.count++, offset.makeRotationX(-Math.PI / 2).setPosition(a.x, 0.006, a.z))
+      pose.body.setMatrixAt(pose.body.count++, placement)
+      pose.shirt.setColorAt(pose.shirt.count, data.color)
+      pose.shirt.setMatrixAt(pose.shirt.count++, placement)
+      const head = faces.get(data.face)
+      const { x, y, z } = pose.neck
+      if (head) head.setMatrixAt(head.count++, placement.multiply(offset.makeTranslation(x, y, z)))
+    }
+    for (const batch of batches) {
+      batch.visible = batch.count > 0
+      if (!batch.visible) continue
+      batch.instanceMatrix.needsUpdate = true
+      if (batch.instanceColor) batch.instanceColor.needsUpdate = true
+    }
+  }
+}
+
 export function world(scene: T.Scene, plan: Plan, props: ViewProps, refresh: () => void) {
+  const journey = movement(
+    plan,
+    props.company,
+    performance.now(),
+    matchMedia('(prefers-reduced-motion: reduce)').matches,
+  )
+  let drawVisitors: ReturnType<typeof visitors> | undefined
+  const heads = new Map<string, T.Mesh>()
   const labels: Label[] = []
   const roster = props.company.employees.filter((e) => !e.archived)
   const lookup = new Map(seats(props.company.positions).map((s) => [s.id, s.label]))
@@ -387,7 +473,7 @@ export function world(scene: T.Scene, plan: Plan, props: ViewProps, refresh: () 
     const current = person && props.task?.(person.id)
     place(person?.avatar ? 'standing' : 'desk', desk)
     if (person?.avatar) personal.push({ uri: person.avatar, station: desk })
-    else if (person) place(character(person), { ...desk, color: person.color })
+    else if (person) place(character(person), { ...desk, color: person.color, seated: person.id })
     const dx = Math.sin(desk.yaw),
       dz = Math.cos(desk.yaw)
     const rise = person?.avatar?.length ? 0.26 : 0
@@ -408,7 +494,7 @@ export function world(scene: T.Scene, plan: Plan, props: ViewProps, refresh: () 
       const file = job && props.company.files.find((f) => f.id === job.report)
       const lines = [
         person.paused ? 'Paused' : (current?.status ?? ''),
-        file ? new Date(file.at).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : '',
+        file ? `${new Date(file.at).toISOString().slice(0, 16).replace('T', ' ')} UTC` : '',
         (file?.body ?? current?.report ?? '').trim().split('\n').at(-1)?.slice(0, 46) ?? '',
       ]
       for (const side of [-1, 1]) {
@@ -438,10 +524,22 @@ export function world(scene: T.Scene, plan: Plan, props: ViewProps, refresh: () 
           disposeScene(root)
           return
         }
+        const head = root.getObjectByName('Head')
+        if (head instanceof T.Mesh) heads.set(name, head)
         batchGeometry(scene, root, entries, batches)
         refresh()
       }),
     )
+    if (
+      active &&
+      journey.tracks.length &&
+      (journey.mode === 'gather' || positions(journey, performance.now()).active)
+    ) {
+      const rig = await loadModel('walk')
+      if (active) drawVisitors = visitors(scene, rig, heads, roster)
+      else disposeScene(rig)
+      refresh()
+    }
     // Decode private models one at a time to keep peak memory bounded.
     for (const { uri, station } of personal) {
       if (!active) break
@@ -467,7 +565,10 @@ export function world(scene: T.Scene, plan: Plan, props: ViewProps, refresh: () 
   }
   const frustum = new T.Frustum()
   const matrix = new T.Matrix4()
-  function cull(camera: T.PerspectiveCamera) {
+  function cull(camera: T.PerspectiveCamera, time: number) {
+    const motion = drawVisitors
+      ? positions(journey, time)
+      : { actors: new Map<string, Actor>(), active: false }
     camera.updateMatrixWorld()
     frustum.setFromProjectionMatrix(
       matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
@@ -475,6 +576,7 @@ export function world(scene: T.Scene, plan: Plan, props: ViewProps, refresh: () 
     for (const { mesh, far, items } of batches) {
       mesh.count = far.count = 0
       for (const item of items) {
+        if (item.seated && motion.actors.has(item.seated)) continue
         if (!frustum.intersectsSphere(item.sphere)) continue
         const target = item.sphere.center.distanceToSquared(camera.position) > 20.25 ? far : mesh
         target.setMatrixAt(target.count, item.matrix)
@@ -488,6 +590,8 @@ export function world(scene: T.Scene, plan: Plan, props: ViewProps, refresh: () 
         if (target.instanceColor) target.instanceColor.needsUpdate = true
       }
     }
+    drawVisitors?.(motion.actors, frustum)
+    return motion
   }
   return {
     setup,

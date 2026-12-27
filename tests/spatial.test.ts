@@ -69,7 +69,7 @@ for (const positions of [16, 32, 64] as const) {
   })
 }
 
-// Exact kit from goosnav/goosnav-3D-assets@c0e6dc50, docs/agent-office.json.
+// Exact kit from goosnav/goosnav-3D-assets@b4b7f28, docs/agent-office.json.
 test('The shipped kit uses self-contained Goosnav GLBs with independently tintable clothing', () => {
   const hashes = {
     employee: '94724c752c60be664cc408176c1d3791ee407570ee431181cd7589fd38041529',
@@ -81,6 +81,7 @@ test('The shipped kit uses self-contained Goosnav GLBs with independently tintab
     shelf: '08920dce16724d85052135b775f2f50814f8cd9f082818b03471b44278b0bd86',
     board: '9ae3858c4711190713616d9a89828c84ed27ce55e9ce4ebe49535348f1577cf8',
     table: 'fbf577f27c58c744d6ec3f57a45ebf17a1488d9c2d94494cbcd897070ae0fb1e',
+    walk: '625cb26e4c2850be0463f945e6d7d80ae790f31ff39202994efd80963be0928c',
     standing: '505aa4f0ff16e7a6823a8c0e652b9178bfa488c5a1ef1a4eeeb406830387fb9a',
   }
   for (const [key, digest] of Object.entries(hashes)) {
@@ -90,8 +91,87 @@ test('The shipped kit uses self-contained Goosnav GLBs with independently tintab
     assert.equal(glb.readUint32LE(8), glb.length)
     const json = JSON.parse(glb.toString('utf8', 20, 20 + glb.readUint32LE(12)))
     assert.ok(![...json.buffers, ...(json.images ?? [])].some((item) => item.uri))
-    if (['employee', 'glasses', 'beady'].includes(key)) {
+    if (key === 'walk') {
+      for (let i = 0; i <= 12; i++)
+        for (const part of ['Body', 'Pullover', 'Head'])
+          assert.ok(json.nodes.some((n: { name: string }) => n.name === part + String(i).padStart(2, '0')))
+    }
+    if (['employee', 'glasses', 'beady', 'walk'].includes(key)) {
       assert.equal(json.materials.filter((m: { name: string }) => m.name === 'Shirt').length, 1)
     }
   }
+})
+
+import type { Company } from '../src/core/types'
+import {
+  gather,
+  positions,
+  milliseconds,
+  movement,
+  walkingPlan,
+  type Journey,
+} from '../src/views/spatialMovement'
+
+for (const size of [16, 32, 64] as const) {
+  test(`All hands gathers ${size} actors without wall, furniture or pair collisions and returns them`, () => {
+    const p = plan(size)
+    const expanded = walkingPlan(p)
+    const tracks = gather(
+      p,
+      p.stations.map((s) => ({ id: s.id, station: s.id })),
+    )
+    assert.equal(tracks.length, size)
+    const duration = Math.max(...tracks.map((t) => t.points.length + t.delay - 1))
+    const journey: Journey = { tracks, mode: 'gather', start: 0, duration }
+    let minGap = Infinity
+    for (let tick = 0; tick <= duration; tick += 0.5) {
+      const people = [...positions(journey, milliseconds(tick)).actors.values()]
+      for (let i = 0; i < people.length; i++) {
+        const a = people[i]
+        if (!canStand(expanded, a.x, a.z)) assert.fail(`Blocked actor at ${JSON.stringify(a)}`)
+        for (let j = 0; j < i; j++) {
+          const b = people[j]
+          minGap = Math.min(minGap, (a.x - b.x) ** 2 + (a.z - b.z) ** 2)
+        }
+      }
+    }
+    assert.ok(minGap >= 1.05 ** 2, `Bodies too close, ${Math.sqrt(minGap)}m`)
+    const full = positions(journey, milliseconds(duration) + 1)
+    assert.equal(full.active, false)
+    assert.equal(full.actors.size, size)
+    assert.equal(
+      [...full.actors.values()].every((a) => !a.walking),
+      true,
+    )
+    assert.equal(positions({ ...journey, mode: 'return' }, milliseconds(duration) + 1).actors.size, 0)
+  })
+}
+
+test('A move, mode change and mid-journey adjournment preserve identity without business writes', () => {
+  const p = plan(16)
+  const c = {
+    id: 'motion-test',
+    positions: 16,
+    employees: [{ id: 'Mina', station: 'C04', kind: 'ai' }],
+    allHands: false,
+  } as Company
+  assert.equal(movement(p, c, 0).tracks.length, 0)
+  c.employees[0].station = 'C09'
+  const next = movement(p, c, 100)
+  assert.equal(next.mode, 'move')
+  assert.deepEqual([...positions(next, 200).actors.keys()], ['Mina'])
+  assert.equal(positions(next, 100 + milliseconds(next.duration) + 1).actors.size, 0)
+  c.allHands = true
+  const joined = movement(p, c, 12000)
+  const before = positions(joined, 13000).actors.get('Mina')
+  assert.ok(before?.walking)
+  assert.equal(movement(plan(16), structuredClone(c), 13000), joined)
+  c.allHands = false
+  const original = structuredClone(c)
+  const leaving = movement(p, c, 13000)
+  const after = positions(leaving, 13000).actors.get('Mina')
+  assert.equal(after?.x, before.x)
+  assert.equal(after?.z, before.z)
+  assert.equal(positions(leaving, 14001).actors.size, 0)
+  assert.deepEqual(c, original)
 })

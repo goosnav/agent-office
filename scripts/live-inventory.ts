@@ -3,7 +3,7 @@ import {strict as assert} from 'node:assert'
 import {once} from 'node:events'
 import {spawn} from 'node:child_process'
 import {randomUUID} from 'node:crypto'
-import {mkdtempSync,rmSync} from 'node:fs'
+import {mkdtempSync,rmSync,readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {setTimeout as delay} from 'node:timers/promises'
@@ -15,8 +15,8 @@ const home=mkdtempSync(join(tmpdir(),'agent-office-live-'))
 const origin='http://127.0.0.1:43992'
 const id=randomUUID()
 let session='',revision=0
-const launch=()=>spawn(process.execPath,['build/runner.cjs'],{env:{AO_PORT:'43992',AO_HOME:home,AO_WEB:'public'},stdio:['ignore','pipe','inherit']})
-let proc=launch()
+const launch=(crash=false)=>spawn(process.execPath,[...(crash?['--require','./scripts/kill-after-report.cjs']:[]),'build/runner.cjs'],{env:{AO_TEST_KILL:crash?'after-report':'',AO_PORT:'43992',AO_HOME:home,AO_WEB:'public'},stdio:['ignore','pipe','inherit']})
+let proc=launch(true)
 async function call(path:string,payload:unknown={}){
  const response=await fetch(origin+'/api/'+path,{method:'POST',headers:{Origin:origin,Authorization:'Bearer '+session,'Content-Type':'application/json'},body:JSON.stringify(payload)})
  const data=await response.json()
@@ -34,13 +34,13 @@ async function send(command:Command){
  return c
 }
 async function wait(stage:string){
- for(let i=0;i<2200;i++){
+ for(let i=0;i<1250;i++){
   const c:Company=await call('snapshot?company='+id)
   revision=c.revision
   const j=c.jobs.at(-1)!
   assert(j.stage!=='blocked',j.reason+' '+JSON.stringify(c.turns.at(-1)))
   if(j.stage===stage)return c
-  await delay(10)
+  await delay(150)
  }
  throw Error('Timed out waiting for '+stage)
 }
@@ -63,16 +63,16 @@ try{
   const job=await send({type:'assign',title:'Air filters',csv,owner:'E-101',reviewer:'E-102',target:incoming===0?undefined:12})
   if(!incoming){
    await send({type:'reply',id:job.jobs.at(-1)!.id,target:12})
-   const staged=await wait('review')
-   assert(!staged.jobs[0].lease)
-   await kill()
+   const [,signal]=await once(proc,'exit',{signal:AbortSignal.timeout(110000)})
+   assert.equal(signal,'SIGKILL')
+   const staged=JSON.parse(readFileSync(join(home,'fault.json'),'utf8'))
    proc=launch()
    await signIn()
    // No client visits the company after restart until the reviewer has had time to work.
    await delay(10000)
    const reopened:Company=await call('snapshot?company='+id)
    assert.equal(reopened.name,'Depot')
-   assert.equal(file(reopened,reopened.jobs[0].report).digest,file(staged,staged.jobs[0].report).digest)
+   assert.equal(file(reopened,reopened.jobs[0].report).digest,staged.digest)
    assert(reopened.turns.length===2,'Reviewer never started while offline')
   }
   const c=await wait('complete')
@@ -85,6 +85,24 @@ try{
   assert(turns.every(t=>t.model===model&&t.input&&t.output&&t.status==='verified'&&JSON.parse(t.response!).shortfall===4-incoming))
   console.log({job:j.id,model,revision:c.revision,report:file(c,j.report).body,review:file(c,j.result).body,turns})
  }
+ await send({type:'ask',recipient:'E-101',body:'What SKU did you check and how many units are incoming? Quote the SKU and the incoming count.'})
+ async function queryAnswer(){
+  for(let i=0;i<500;i++){
+   const c:Company=await call('snapshot?company='+id)
+   if(c.memos[0].state==='failed')throw Error(c.memos[0].failure)
+   if(c.memos[1])return c
+   await delay(200)
+  }
+  throw Error('No reply in 100 seconds')
+ }
+ const answered=await queryAnswer()
+ assert.equal(answered.memos[1].replyTo,answered.memos[0].id)
+ assert.equal(answered.turns.length,5)
+ assert.equal(answered.jobs.length,2)
+ assert.equal(answered.spent,0)
+ console.log(answered.memos[1],answered.turns[4])
+ assert.match(answered.memos[1].body,/FILTER-87/i)
+ assert.match(answered.memos[1].body,/4|four/i)
 }finally{
  if(proc.exitCode===null&&!proc.signalCode)await kill()
  rmSync(home,{recursive:true,force:true})

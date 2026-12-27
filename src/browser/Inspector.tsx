@@ -1,3 +1,5 @@
+import Budget from './Budget'
+import { dialogue } from '../core/conversation'
 import { lazy, Suspense, useState } from 'react'
 import { seats } from '../core/seats'
 import { desktop, listModels } from './client'
@@ -71,6 +73,7 @@ function Connections() {
           </>
         )}
       </section>
+      {desktop && !c.example && !c.reviewOnly && <Budget />}
       <Heading>Usage · {c.turns.filter((t) => t.input !== undefined).length} metered turns</Heading>
       <section>
         {c.turns.reduce((n, t) => n + (t.input ?? 0) + (t.output ?? 0), 0)} confirmed tokens
@@ -98,7 +101,10 @@ function Notes() {
           ? 'board'
           : 'library'
   const [value, V] = useDraft(`${section}/${e.id}`)
-  const notes = c.memos.filter((m) => m.kind === kind && (kind !== 'message' || m.recipient === e.id))
+  const notes = kind === 'message' ? dialogue(c, e.id) : c.memos.filter((m) => m.kind === kind)
+  const available =
+    kind === 'message' && desktop && !c.example && c.models.includes(e.model) && e.kind === 'ai'
+  const pending = notes.find((m) => m.state === 'waiting' || m.state === 'running')
   const last = workFor(c, e.id)[0]
   return (
     <>
@@ -115,7 +121,16 @@ function Notes() {
       <section>
         {kind === 'message' && (
           <>
-            <p>Internal messages are saved in this workspace. No automatic replies.</p>
+            <p>
+              {available
+                ? 'Ask about this assignment. The model reads its latest report and up to four prior messages. Replies cannot authorize actions.'
+                : 'Internal messages are saved here. Choose a connected model for AI replies.'}
+            </p>
+            {pending && (
+              <button type="button" onClick={() => send({ type: 'cancelQuestion', id: pending.id })}>
+                Cancel question
+              </button>
+            )}
             {last && (
               <details>
                 <summary>Why this result?</summary>
@@ -158,8 +173,29 @@ function Notes() {
         >
           <label>
             {kind === 'message' ? 'Message' : 'Text'}
-            <textarea rows={5} value={value} required onChange={(ev) => V(ev.target.value)} />
+            <textarea
+              maxLength={4000}
+              rows={5}
+              value={value}
+              required
+              onChange={(ev) => V(ev.target.value)}
+            />
           </label>
+          {available && (
+            <button
+              type="button"
+              className="primary"
+              disabled={
+                !value.trim() || value.length > 1200 || !!pending || c.paused || e.paused || c.allHands
+              }
+              onClick={async () => {
+                if (await send({ type: 'ask', recipient: e.id, body: value })) V('')
+              }}
+            >
+              Ask {e.name} · 1 local turn
+            </button>
+          )}
+          {available && value.length > 1200 && <p>Use up to 1,200 characters for a question.</p>}
           <button type="submit">
             {kind === 'address' && !c.allHands
               ? 'Start all hands'
@@ -174,9 +210,17 @@ function Notes() {
           .map((m) => (
             <section key={m.id}>
               <p>
-                {when(m.at)} · {m.author}
+                {when(m.at)} · {c.employees.find((p) => p.id === m.author)?.name} {m.state}{' '}
+                {m.replyTo ? '· AI reply' : ''}
               </p>
               <pre>{m.body}</pre>
+              {m.replyTo && m.evidence && (
+                <details open>
+                  <summary>Check the cited file · {m.evidence}</summary>
+                  <pre>{c.files.find((f) => f.id === m.evidence)?.body}</pre>
+                </details>
+              )}
+              {m.failure && <p role="alert">{m.failure}</p>}
             </section>
           ))}
       </section>

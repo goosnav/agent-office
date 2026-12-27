@@ -1,3 +1,5 @@
+import { applyBudget, configureBudget } from './budget'
+import { ask, cancelQuestions } from './conversation'
 import { addFile, check, file, inventory, sample, report } from './inventory'
 import { seats, available } from './seats'
 import { analysts, ceo, checkTeam, colors, hire, human, offline, person, roster } from './team'
@@ -69,6 +71,7 @@ function northstar(id: string, at: number) {
   return c
 }
 function stop(c: Company, at: number, employee?: string) {
+  cancelQuestions(c, at, employee)
   for (const j of c.jobs)
     if (j.lease && (!employee || [j.owner, j.reviewer].includes(employee)))
       interrupt(c, j, 'Interrupted. Check the last attempt before retrying.', at)
@@ -80,6 +83,8 @@ function op(c: Company, x: Command, at: number, request: string): string {
     case 'example':
     case 'restore':
       throw Error('That company already exists.')
+    case 'budget':
+      return configureBudget(c, x, at)
     case 'rename':
       c.name = x.name
       return `Renamed company to ${x.name}`
@@ -138,6 +143,7 @@ function op(c: Company, x: Command, at: number, request: string): string {
           !c.workflows.slice(-1).some((w) => [w.owner, w.reviewer].includes(e.id)),
         'Reassign pending work and publish a replacement workflow first.',
       )
+      cancelQuestions(c, at, e.id)
       e.archived = true
       return `Retired ${e.name}`
     }
@@ -213,6 +219,18 @@ function op(c: Company, x: Command, at: number, request: string): string {
       const w = c.workflows.at(-1)
       check(w && w.revision === x.revision, 'Refresh this workflow before running.')
       return `Started ${createJob(c, w, at, request, 'Stock check', [], w.revision).id}`
+    }
+    case 'ask':
+      ask(c, x.recipient, x.body, at)
+      return `Asked ${person(c, x.recipient).name}`
+    case 'cancelQuestion': {
+      const m = c.memos.find((m) => m.id === x.id)
+      check(
+        m?.recipient && (m.state === 'waiting' || m.state === 'running'),
+        'This question has already closed.',
+      )
+      cancelQuestions(c, at, m.recipient)
+      return `Canceled question ${x.id}`
     }
     case 'memo':
       if (x.kind === 'message') person(c, x.recipient ?? '')
@@ -335,12 +353,14 @@ export function commit(
     check(previous.id === id && !previous.reviewOnly, 'Backups open in review mode.')
     c = structuredClone(previous)
     switch (x.type) {
+      case 'answer':
       case 'claim':
       case 'finish':
       case 'interrupt':
       case 'due':
         actor = 'runner'
         description = advance(c, x, at)
+        applyBudget(c, x, at)
         break
       default:
         actor = human(c).id

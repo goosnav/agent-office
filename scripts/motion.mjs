@@ -1,0 +1,111 @@
+// Run after npm run build. Always launch a separate runner and a fresh browser context.
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { createInterface } from 'node:readline'
+import { chromium } from 'playwright'
+
+const home = mkdtempSync(join(tmpdir(), 'agent-office-motion-'))
+const port = '43994'
+const runner = spawn(process.execPath, ['build/runner.cjs'], {
+  env: { AO_HOME: home, AO_PORT: port },
+  stdio: ['ignore', 'pipe', 'inherit'],
+})
+const closed = once(runner, 'close')
+let browser
+try {
+  const lines = createInterface({ input: runner.stdout })
+  const { value } = await lines[Symbol.asyncIterator]().next()
+  assert.ok(value, 'Could not start the disposable office')
+  const url = new URL(value.split(' ').at(-1))
+  assert.equal(url.origin, `http://127.0.0.1:${port}`)
+  browser = await chromium.launch()
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 860 },
+    reducedMotion: 'no-preference',
+    serviceWorkers: 'block',
+  })
+  await context.route('**/*', (route) =>
+    new URL(route.request().url()).origin === url.origin ? route.continue() : route.abort(),
+  )
+  const page = await context.newPage()
+  page.setDefaultTimeout(12000)
+  const errors = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  const click = (name) => page.getByRole('button', { name, exact: true }).first().click()
+  const side = page.getByRole('complementary')
+  const seen = (text) => side.getByText(text, { exact: false }).first().waitFor()
+  const office = async () => {
+    await click('Office')
+    await page.locator('.ao-spatial canvas').waitFor()
+    await page.getByText('Opening office…').waitFor({ state: 'hidden' })
+  }
+
+  // Count only frames on the walkable canvas, excluding offscreen employee portraits.
+  await page.addInitScript(() => {
+    const proto = WebGL2RenderingContext.prototype
+    const clear = proto.clear
+    window.walkFrames = 0
+    proto.clear = function (...args) {
+      if (this.canvas.closest?.('.ao-spatial')) window.walkFrames++
+      return clear.apply(this, args)
+    }
+  })
+  const verifyMotion = async () => {
+    const start = await page.evaluate(() => window.walkFrames)
+    await page.waitForFunction((n) => window.walkFrames >= n + 12, start)
+  }
+
+  await page.goto(url.href)
+  await seen('Awaiting approval')
+  await click('Floor')
+  await page.locator('[data-seat=C16]').click()
+  await seen('Mina')
+  await office()
+  await click('Manage')
+  await side.getByLabel('Move desk').selectOption('C09')
+  await click('Move to C09')
+  await verifyMotion()
+
+  // The same trip continues on Floor. The employee keeps the pending assignment.
+  await click('Floor')
+  const walker = page.locator('[data-walking=E-17]')
+  await walker.waitFor()
+  assert.equal(await walker.getAttribute('data-home'), 'C09')
+  const transform = await walker.getAttribute('transform')
+  assert.ok(transform)
+  await page.waitForFunction(
+    (initial) => document.querySelector('[data-walking=E-17]')?.getAttribute('transform') !== initial,
+    transform,
+  )
+  const newSeat = page.locator('[data-seat=C09]')
+  await newSeat.click()
+  await seen('Awaiting approval')
+  await click('Meetings')
+  await side.locator('textarea').fill('Our inventory review starts now.')
+  await click('Start all hands')
+  await seen('Adjourn')
+  const walkers = page.locator('[data-walking]:visible')
+  await walkers.nth(1).waitFor()
+  assert.equal(await walkers.count(), 2)
+  await office()
+  await click('See all hands')
+  await verifyMotion()
+  await click('Adjourn')
+  await click('Floor')
+  await walkers.first().waitFor({ state: 'hidden', timeout: 30000 })
+  await newSeat.locator('[data-seated=E-17]').waitFor()
+  await newSeat.click()
+  await seen('Mina')
+  await seen('Awaiting approval')
+  assert.deepEqual(errors, [])
+  console.log('Desk move, Office and Floor motion, all hands, return and pending work passed.')
+} finally {
+  runner.kill()
+  await closed
+  rmSync(home, { recursive: true, force: true })
+  await browser?.close()
+}

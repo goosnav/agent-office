@@ -75,6 +75,10 @@ export function walk(
   scene.fog = new T.FogExp2(0xcccfc0, 0.037)
   lighting(scene)
   const targets = colliders(plan, props)
+  const fixed = targets.length
+  const walkers = new Map(
+    props.company.employees.map((e) => [e.id, { name: e.name, employee: e.id, bounds: new T.Box3() }]),
+  )
   const aim = new T.Vector2()
   const ray = new T.Raycaster()
   const hit = new T.Vector3()
@@ -115,7 +119,14 @@ export function walk(
       }
     }
     if (!candidate?.name) candidate = undefined
-    if (candidate === current) return
+    if (candidate === current) {
+      if (current) {
+        highlight.box.copy(current.bounds).expandByScalar(0.07)
+        highlight.box.min.y = 0.015
+        highlight.box.max.y = 0.045
+      }
+      return
+    }
     current = candidate
     highlight.visible = !!current
     if (current) {
@@ -166,14 +177,22 @@ export function walk(
           status()
         }
       }
-      const moving = held.size > 0 || path.length > 0
+      camera.position.set(pose.x, 1.61, pose.z)
+      camera.rotation.set(pose.pitch, pose.yaw, 0, 'YXZ')
+      const motion = building.cull(camera, time)
+      targets.length = fixed
+      for (const [id, pos] of motion.actors) {
+        const actor = walkers.get(id)
+        if (!actor) continue
+        actor.bounds.min.set(pos.x - 0.32, 0, pos.z - 0.32)
+        actor.bounds.max.set(pos.x + 0.32, 1.68, pos.z + 0.32)
+        targets.push(actor)
+      }
+      const moving = held.size > 0 || path.length > 0 || motion.active
       if (moving !== reduced) {
         reduced = moving
         resize()
       }
-      camera.position.set(pose.x, 1.61, pose.z)
-      camera.rotation.set(pose.pitch, pose.yaw, 0, 'YXZ')
-      building.cull(camera)
       updateTarget()
       renderer.render(scene, camera)
       if (held.size || path.length || reduced) refresh()
@@ -202,7 +221,18 @@ export function walk(
     refresh()
   }
   function visit(id: string) {
-    const seat = getProps().company.employees.find((e) => e.id === id && !e.archived)?.station
+    const employee = getProps().company.employees.find((e) => e.id === id && !e.archived)
+    if (
+      employee &&
+      getProps().company.allHands &&
+      employee.kind === 'ai' &&
+      !employee.paused &&
+      !employee.avatar
+    ) {
+      location({ ...initial })
+      return
+    }
+    const seat = employee?.station
     const desk = plan.stations.find((s) => s.id === seat)
     if (!desk) return
     location(visitDesk(plan, desk))

@@ -1,3 +1,5 @@
+import {admission,budgetState,writingTokens} from '../core/budget'
+import { nextQuestion, questionPrompt } from '../core/conversation'
 import { randomUUID } from 'node:crypto'
 import { ready, dueDate, assignee } from '../core/work'
 import { writingLimits } from '../core/writing'
@@ -16,7 +18,8 @@ export class Scheduler {
   }
   fence() {
     for (const [id, { lease, controller }] of this.active)
-      if (!this.store.get(id).jobs.some((j) => j.lease === lease)) controller.abort()
+      if (!this.store.get(id).turns.some((t) => t.lease === lease && t.status === 'running'))
+        controller.abort()
   }
   async tick(now = Date.now()) {
     this.fence()
@@ -36,15 +39,20 @@ export class Scheduler {
         continue
       const date = checkSchedule && dueDate(c, now)
       if (date) c = this.store.step(c.id, { type: 'due', date }, now)
-      const work = ready(c)
-      if (!work) continue
-      const model = person(c, assignee(work)).model
+      const work = ready(c,now)
+      const question = work ? undefined : nextQuestion(c)
+      if(question && !admission(budgetState(c,now),writingTokens).ok) continue
+      const candidate = work || question
+      if (!candidate) continue
+      const model = work ? person(c, assignee(work)).model : question?.model
+      if (!model) continue
       if (model !== offline && this.active.size) continue
       this.cursor = (index + 1) % companies.length
       const lease = randomUUID()
-      const claimed = this.store.step(c.id, { type: 'claim', id: work.id, lease }, now)
+      const claimed = this.store.step(c.id, { type: work ? 'claim' : 'answer', id: candidate.id, lease }, now)
       const job = claimed.jobs.find((j) => j.lease === lease)
-      if (!job) return
+      if (!job && !claimed.turns.some((t) => t.lease === lease)) return
+      if(model!==offline && !claimed.turns.some(t=>t.lease===lease && t.hold)) throw Error('Missing token reservation.')
       const controller = new AbortController()
       this.active.set(c.id, { controller, lease })
       try {
@@ -53,16 +61,16 @@ export class Scheduler {
             ? {}
             : await infer(
                 model,
-                prompt(claimed, job, now),
+                job ? prompt(claimed, job, now) : questionPrompt(claimed, candidate.id),
                 AbortSignal.any([
                   controller.signal,
-                  AbortSignal.timeout(job.kind === 'writing' ? writingLimits.seconds * 1000 : 90000),
+                  AbortSignal.timeout(job?.kind === 'writing' ? writingLimits.seconds * 1000 : 90000),
                 ]),
-                job.kind === 'writing' ? job.stage : undefined,
+                !job ? 'prepare' : job.kind === 'writing' ? job.stage : undefined,
               )
         this.store.step(c.id, { type: 'finish', lease, ...result })
       } catch (e) {
-        if (this.store.get(c.id).jobs.some((j) => j.lease === lease)) {
+        if (this.store.get(c.id).turns.some((t) => t.lease === lease && t.status === 'running')) {
           this.store.step(c.id, {
             type: 'finish',
             lease,
@@ -77,7 +85,7 @@ export class Scheduler {
   }
   shutdown() {
     for (const [id, { lease, controller }] of this.active) {
-      if (this.store.get(id).jobs.some((j) => j.lease === lease))
+      if (this.store.get(id).turns.some((t) => t.lease === lease && t.status === 'running'))
         this.store.step(id, {
           type: 'interrupt',
           lease,

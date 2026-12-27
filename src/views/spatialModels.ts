@@ -10,6 +10,7 @@ export const models = [
   'beady',
   'desk',
   'standing',
+  'walk',
   'table',
   'rack',
   'board',

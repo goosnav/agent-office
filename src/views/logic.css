@@ -210,6 +210,9 @@
   padding: 2px 4px;
 }
 .lg-links th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   background: var(--chrome);
   font-weight: 400;
   text-transform: uppercase;
@@ -217,7 +220,14 @@
 .lg-links tr[data-taken="true"] {
   background: #d9e9df;
 }
+.lg-links td p {
+  background: #fff5d7;
+  padding: 4px;
+  margin: 1px;
+}
 .lg-links button {
+  overflow-wrap: anywhere;
+  max-width: 100%;
   text-align: left;
   background: transparent;
   box-shadow: none;
@@ -281,11 +291,21 @@
     font-size: 16px;
     min-height: 44px;
   }
-  .ao-logic button:not(.lg-title) {
+  .ao-logic button {
     min-height: 44px;
   }
   .lg-form label:has(textarea) {
     flex-basis: 100%;
+  }
+  .lg-switch img {
+    display: none;
+  }
+  .lg-switch button {
+    padding-inline: 5px;
+    min-width: 44px;
+  }
+  .lg-summary span {
+    min-width: 110px;
   }
   .lg-switch,
   .lg-toolbar {

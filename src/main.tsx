@@ -142,6 +142,8 @@ function App({ initial, list }: { initial: Company; list: Summary[] }) {
     active = useRef(c.id)
   const e = roster(c).find((p) => p.id === selected) ?? human(c)
   const count = pending(c).length
+  const locationKey = useRef('')
+  locationKey.current = [c.id, e.id, section].join('/')
   const update = useCallback((next: Company) => {
     if (next.id !== active.current) return
     setCompany((prev) => (prev.id !== next.id || prev.revision < next.revision ? next : prev))
@@ -180,7 +182,19 @@ function App({ initial, list }: { initial: Company; list: Summary[] }) {
     setGroup([])
   }
   async function write(command: Command, fresh = false) {
-    if (busy.current) return false
+    if (!fresh && (c.reviewOnly || !connected)) {
+      error(
+        c.reviewOnly
+          ? 'Backups are read-only. Switch to the working company to make changes.'
+          : 'Reconnect to the runner before making changes.',
+      )
+      return false
+    }
+    if (busy.current) {
+      error('Another change is saving. Try again when it finishes.')
+      return false
+    }
+    const writingFrom = locationKey.current
     busy.current = true
     error('')
     try {
@@ -190,10 +204,11 @@ function App({ initial, list }: { initial: Company; list: Summary[] }) {
         expected: fresh ? 0 : c.revision,
         command,
       })
+      if (!fresh && active.current !== next.id) return false
       if (fresh) load(next)
       else update(next)
       if (fresh || command.type === 'rename') setAll(await companies())
-      return true
+      return fresh || writingFrom === locationKey.current
     } catch (err) {
       error((err as Error).message)
       return false
@@ -511,7 +526,7 @@ function App({ initial, list }: { initial: Company; list: Summary[] }) {
                     : 'While open'
                   : 'Browser only'}
           </span>
-          <span>{c.jobs.filter((j) => j.lease).length} working</span>
+          <span>{c.turns.filter((t) => t.status === 'running').length} working</span>
           <span className="space" />
           <span>
             {c.example ? 'Simulated spend' : 'Spent'} ${(c.spent / 100).toFixed(2)}

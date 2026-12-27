@@ -1,7 +1,8 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { movement, positions } from './spatialMovement'
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { PointerEvent as Pointer, KeyboardEvent as Key } from 'react'
 import { seats } from '../core/seats'
-import { box, Desk, Furniture, Symbols, translate } from './spatialArt'
+import { box, Desk, Sprite, Furniture, Symbols, translate } from './spatialArt'
 import { contains, plan, readCamera, saveCamera, type Point, type Rect, type ViewProps } from './spatialPlan'
 import './spatial.css'
 
@@ -20,7 +21,7 @@ type Change = { owner: string; station: string; task: boolean }
 
 /** Remount the local camera and multiselection together when changing buildings. */
 export default function Floor(props: ViewProps) {
-  return <MapView key={props.company.id + '/' + props.company.positions} {...props} />
+  return <MapView key={`${props.company.id}/${props.company.positions}`} {...props} />
 }
 
 function MapView({ company, selected, select, open, move, task, assign, reassign, onError }: ViewProps) {
@@ -31,7 +32,7 @@ function MapView({ company, selected, select, open, move, task, assign, reassign
   )
   const roster = company.employees.filter((p) => !p.archived)
   const occupied = new Map(roster.map((p) => [p.station, p]))
-  const key = 'ao/floor/' + company.id + '/' + company.positions
+  const key = `ao/floor/${company.id}/${company.positions}`
   const [camera, setCamera] = useState(() => {
     const saved = readCamera(key, initial)
     return saved.zoom < 0.8 || saved.zoom > 8 || Math.max(Math.abs(saved.x), Math.abs(saved.z)) > map.half
@@ -58,6 +59,38 @@ function MapView({ company, selected, select, open, move, task, assign, reassign
   const owner = roster.find((p) => p.id === change?.owner)
   const selectedDesk = map.stations.find((s) => selected && occupied.get(s.id)?.id === selected)
 
+  // Move only the active sprites. Idle and paused views schedule no animation frames.
+  useLayoutEffect(() => {
+    const svg = canvas.current
+    if (!svg) return
+    const journey = movement(
+      map,
+      company,
+      performance.now(),
+      matchMedia('(prefers-reduced-motion: reduce)').matches,
+    )
+    const seated = new Map(
+      Array.from(svg.querySelectorAll<SVGGElement>('[data-seated]'), (el) => [el.dataset.seated, el]),
+    )
+    const walkers = svg.querySelectorAll<SVGGElement>('[data-walking]')
+    let frame = 0
+    function tick(time: number) {
+      const { actors, active } = positions(journey, time)
+      for (const walker of walkers) {
+        const id = walker.dataset.walking
+        if (!id) continue
+        const at = actors.get(id)
+        const desk = seated.get(id)
+        if (desk) desk.style.display = at ? 'none' : ''
+        walker.style.display = at ? '' : 'none'
+        if (at) walker.setAttribute('transform', `${translate(at)} rotate(${(-at.yaw * 180) / Math.PI})`)
+      }
+      if (active) frame = requestAnimationFrame(tick)
+    }
+    tick(performance.now())
+    return () => cancelAnimationFrame(frame)
+  }, [map, company])
+
   useEffect(() => {
     const svg = canvas.current
     if (!svg) return
@@ -78,7 +111,7 @@ function MapView({ company, selected, select, open, move, task, assign, reassign
   const sx = selectedDesk?.x
   const sz = selectedDesk?.z
   useEffect(() => {
-    const marker = key + '/focus'
+    const marker = `${key}/focus`
     try {
       const last = localStorage.getItem(marker)
       localStorage.setItem(marker, selected)
@@ -129,7 +162,7 @@ function MapView({ company, selected, select, open, move, task, assign, reassign
     const person = occupied.get(seat)
     if (person) choose(person.id, multi)
     else if (seat === 'R01') open('cases')
-    else if (!multi) open('hire:' + seat)
+    else if (!multi) open(`hire:${seat}`)
   }
   function keyboard(e: Key<HTMLDivElement>) {
     const step = 48 / scale
@@ -190,7 +223,10 @@ function MapView({ company, selected, select, open, move, task, assign, reassign
       setDrag(undefined)
       return
     }
-    const seat = target.closest('[data-seat]')?.getAttribute('data-seat') ?? undefined
+    const seat =
+      target.closest('[data-seat]')?.getAttribute('data-seat') ??
+      target.closest('[data-home]')?.getAttribute('data-home') ??
+      undefined
     gesture.current = {
       start: p,
       camera,
@@ -380,14 +416,14 @@ function MapView({ company, selected, select, open, move, task, assign, reassign
                       fontWeight="bold"
                     >
                       {r.name} · {staff.length}/{(company.positions * 3) / 16}
-                      {blocked ? '  ! ' + blocked : ''}
+                      {blocked ? `  ! ${blocked}` : ''}
                     </text>
                   </g>
                 )
               })}
               {map.fixtures.map((item) => (
                 <g
-                  key={item.x + '/' + item.z}
+                  key={`${item.x}/${item.z}`}
                   className={item.section ? 'ao-hit' : ''}
                   onPointerEnter={() => setHint(item.name)}
                 >
@@ -474,7 +510,7 @@ function MapView({ company, selected, select, open, move, task, assign, reassign
                 const width = s.island ? map.islands[0].w / 3 - 0.12 : s.id === 'R01' ? 3.12 : 2.58
                 const textSize = Math.min(font, !p && s.id === 'R01' ? 0.55 : 0.67)
                 const max = Math.floor(width / (textSize * 0.57))
-                const title = naming.length > max ? naming.slice(0, max - 1) + '…' : naming
+                const title = naming.length > max ? `${naming.slice(0, max - 1)}…` : naming
                 return (
                   <g
                     key={s.id}
@@ -560,6 +596,23 @@ function MapView({ company, selected, select, open, move, task, assign, reassign
                   </g>
                 )
               })}
+              {roster
+                .filter((p) => p.kind === 'ai' && !p.avatar)
+                .map((p) => (
+                  <g
+                    key={p.id}
+                    data-walking={p.id}
+                    data-home={p.station}
+                    className="ao-hit"
+                    onPointerEnter={() => setHint(`${p.name} · ${p.roles[0]}`)}
+                  >
+                    <title>{p.name}</title>
+                    <ellipse rx=".39" ry=".35" fill="#23383247" />
+                    <g transform="scale(.7) translate(0 .38)">
+                      <Sprite person={p} />
+                    </g>
+                  </g>
+                ))}
               {area && <rect {...box(area)} fill="#3363b62a" stroke="#274986" strokeWidth=".07" />}
               {drag && (
                 <circle cx={drag.x} cy={drag.z} r=".8" fill="#3363b62a" stroke="#274986" strokeWidth=".09" />
@@ -573,7 +626,7 @@ function MapView({ company, selected, select, open, move, task, assign, reassign
               <div key={person.id}>
                 <input
                   type="checkbox"
-                  aria-label={'Select ' + person.name}
+                  aria-label={`Select ${person.name}`}
                   checked={picked.includes(person.id)}
                   onChange={() => choose(person.id, true)}
                 />
@@ -595,7 +648,7 @@ function MapView({ company, selected, select, open, move, task, assign, reassign
             {map.stations
               .filter((s) => !occupied.has(s.id))
               .map((s) => (
-                <button key={s.id} type="button" onClick={() => open('hire:' + s.id)}>
+                <button key={s.id} type="button" onClick={() => open(`hire:${s.id}`)}>
                   Hire at {seatsById.get(s.id)}
                 </button>
               ))}

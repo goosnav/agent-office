@@ -63,14 +63,14 @@ export function AvatarPreview({ employee, overhead = false }: { employee: Employ
   if (failed && overhead) return null
   if (failed)
     return (
-      <span style={{ borderLeft: '12px solid ' + color, paddingInline: 5 }}>
+      <span style={{ borderLeft: `12px solid ${color}`, paddingInline: 5 }}>
         {name} · Portrait unavailable
       </span>
     )
   return (
     <canvas
       ref={canvas}
-      aria-label={name + ' portrait'}
+      aria-label={`${name} portrait`}
       style={{
         width: '100%',
         display: 'block',

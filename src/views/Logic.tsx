@@ -8,9 +8,9 @@ import {
   type Link,
   type Reading,
   type Trial,
-  workflowGraph,
   traceWorkflow,
   trialFor,
+  workflowGraph,
 } from '../core/graph'
 import { ceo, roster } from '../core/team'
 import type { Command, Company, Job } from '../core/types'
@@ -75,8 +75,9 @@ function Route({ graph, trace, focus, pick, inspect, selected, storage }: PathPr
   const cols = width >= 640 ? 3 : width >= 390 ? 2 : 1
   const gap = cols === 3 ? 74 : 70
   const w = Math.min(215, Math.max(125, Math.floor((width - 32 - gap * (cols - 1)) / cols)))
-  const h = 72
-  const rowGap = 52
+  const touch = window.matchMedia('(max-width: 600px), (pointer: coarse)').matches
+  const h = touch ? 96 : 72
+  const rowGap = touch ? 68 : 52
   const span = Math.max(width - 4, cols * w + (cols - 1) * gap + 24)
   const height = Math.ceil(blocks.length / cols) * (h + rowGap) - rowGap + 56
   const points = blocks.map((b, i) => {
@@ -213,6 +214,10 @@ function Route({ graph, trace, focus, pick, inspect, selected, storage }: PathPr
             .replace('approved and funded', 'funded')
             .replace('units supplied', 'units')
             .replace('blocked or failed', 'blocked')
+            .replace('proven failed', 'failed')
+            .replace('source invalidated before submission', 'source')
+            .replace('quote changed before submission', 'quote')
+            .replace('changed or expired', 'changed')
           return (
             <button
               type="button"
@@ -301,7 +306,7 @@ function Branches({ graph, trace, focus, pick, inspect }: PathProps) {
   )
 }
 
-function LinkTable({ graph, trace, pick, inspect }: PathProps) {
+function LinkTable({ graph, trace, focus, pick, inspect }: PathProps) {
   return (
     <table className="lg-links">
       <thead>
@@ -315,7 +320,9 @@ function LinkTable({ graph, trace, pick, inspect }: PathProps) {
         {graph.links.map(([from, when, to]) => {
           const a = find(graph, from),
             b = find(graph, to)
-          const taken = trace.some((t) => t.via?.[0] === from && t.via[1] === when)
+          const edge = trace.find((t) => t.via?.[0] === from)
+          const taken = edge?.via?.[1] === when
+          const active = focus.node === from && focus.port === when
           return (
             <tr key={from + when} data-taken={taken}>
               <td>
@@ -330,10 +337,19 @@ function LinkTable({ graph, trace, pick, inspect }: PathProps) {
                 </button>
               </td>
               <td>
-                <button type="button" onClick={() => pick(from, when)}>
+                <button type="button" aria-pressed={active} onClick={() => pick(from, when)}>
                   {taken && <Icon name="check" />}
                   {when}
                 </button>
+                {active && (
+                  <p>
+                    {taken
+                      ? edge.reason
+                      : edge
+                        ? `Took “${edge.via?.[1]}” instead.`
+                        : 'No recorded transition.'}
+                  </p>
+                )}
               </td>
               <td>
                 <button
@@ -412,7 +428,7 @@ function assignmentList(c: Company): Assignment[] {
     : [...recent, ...versions]
 }
 
-function WorkflowView(props: Props & { assignment: Assignment }) {
+function WorkflowView(props: Props & { assignment: Assignment; showLatest: () => void }) {
   const { company: c, selected, select, open, assignment: a, onError, send } = props
   const storage = `logic/${c.id}/${keyFor(a)}`
   const [table, setTable] = useState(() => preference('logic/table') === 'true')
@@ -509,7 +525,7 @@ function WorkflowView(props: Props & { assignment: Assignment }) {
             onClick={async () => {
               wait(true)
               try {
-                await send({ type: 'run', revision: version })
+                if (await send({ type: 'run', revision: version })) props.showLatest()
               } finally {
                 wait(false)
               }
@@ -577,6 +593,10 @@ function LogicView(props: Props) {
   const options = useMemo(() => assignmentList(c), [c])
   const key = `logic/${c.id}/selection`
   const [choice, choose] = useState(() => preference(key) ?? '')
+  function chooseView(value: string) {
+    choose(value)
+    preference(key, value)
+  }
   const a = options.find((a) => keyFor(a) === choice) ?? options[0]
   const staff = roster(c)
   const manager = ceo(c)
@@ -587,10 +607,7 @@ function LogicView(props: Props) {
         <select
           aria-label="Workflow or run"
           value={team ? 'team' : choice && a ? keyFor(a) : ''}
-          onChange={(e) => {
-            choose(e.target.value)
-            preference(key, e.target.value)
-          }}
+          onChange={(e) => chooseView(e.target.value)}
         >
           {options.length > 0 && <option value="">Latest · {keyFor(options[0])}</option>}
           {options.map((a) => (
@@ -607,10 +624,7 @@ function LogicView(props: Props) {
         <button
           type="button"
           aria-pressed={team}
-          onClick={() => {
-            choose(team ? '' : 'team')
-            preference(key, team ? '' : 'team')
-          }}
+          onClick={() => chooseView(team ? '' : 'team')}
           disabled={options.length === 0}
         >
           {team ? 'Workflow' : 'Employees'}
@@ -655,7 +669,7 @@ function LogicView(props: Props) {
           </div>
         </div>
       ) : (
-        <WorkflowView key={keyFor(a)} assignment={a} {...props} />
+        <WorkflowView key={keyFor(a)} assignment={a} showLatest={() => chooseView('')} {...props} />
       )}
     </div>
   )

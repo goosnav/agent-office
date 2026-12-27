@@ -113,29 +113,37 @@ export function hashFace(id: string) {
 }
 
 export function Desk({ station, person }: { station: Station; person?: { color: string; id: string } }) {
-  const face = person && hashFace(person.id)
   return (
     <g transform={`rotate(${(-station.yaw * 180) / Math.PI})`}>
       <use href="#ao-desk" />
       {person && (
-        <g stroke="#343d40" strokeWidth=".06">
-          <path
-            d="M-.61.07L-.59-.32Q-.53-.76 0-.73Q.53-.76.59-.32L.61.07H.31L.24-.18H-.24L-.31.07Z"
-            fill={person.color}
-          />
-          <path d="M-.58.09q.01.21.25.1V.05H-.58zM.58.09q-.01.21-.25.1V.05H.58z" fill="#f8e8ce" />
-          <circle cy="-.46" r=".4" fill="#f8e8ce" />
-          {[-0.15, 0.15].map((x) => (
-            <g key={x}>
-              {face !== 2 && (
-                <circle cx={x} cy="-.31" r=".14" fill="white" strokeWidth={face === 1 ? 0.085 : 0.04} />
-              )}
-              <circle cx={x} cy="-.27" r=".06" fill="#222" stroke="none" />
-            </g>
-          ))}
-          <path d="M-.1-.2Q-.14.14 0 .13Q.14.14.1-.2" fill="#f4debc" />
+        <g data-seated={person.id}>
+          <Sprite person={person} />
         </g>
       )}
+    </g>
+  )
+}
+
+export function Sprite({ person }: { person: { id: string; color: string } }) {
+  const face = hashFace(person.id)
+  return (
+    <g stroke="#343d40" strokeWidth=".06">
+      <path
+        d="M-.61.07L-.59-.32Q-.53-.76 0-.73Q.53-.76.59-.32L.61.07H.31L.24-.18H-.24L-.31.07Z"
+        fill={person.color}
+      />
+      <path d="M-.58.09q.01.21.25.1V.05H-.58zM.58.09q-.01.21-.25.1V.05H.58z" fill="#f8e8ce" />
+      <circle cy="-.46" r=".4" fill="#f8e8ce" />
+      {[-0.15, 0.15].map((x) => (
+        <g key={x}>
+          {face !== 2 && (
+            <circle cx={x} cy="-.31" r=".14" fill="white" strokeWidth={face === 1 ? 0.085 : 0.04} />
+          )}
+          <circle cx={x} cy="-.27" r=".06" fill="#222" stroke="none" />
+        </g>
+      ))}
+      <path d="M-.1-.2Q-.14.14 0 .13Q.14.14.1-.2" fill="#f4debc" />
     </g>
   )
 }

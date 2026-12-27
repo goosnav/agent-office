@@ -70,7 +70,10 @@ const artifact = z.strictObject({
   work: id.optional(),
 })
 const event = z.strictObject({ seq: count, at: count, request: id, actor: text, description: note })
+const tokenLimit = z.int().min(0).max(10_000_000)
+const tokenLimits = {daily:tokenLimit, reserve:tokenLimit, burst:tokenLimit, hours:z.int().min(1).max(24)}
 const turn = z.strictObject({
+  hold: z.strictObject({tokens:count, protected:count, at:count}).optional(),
   lease: id,
   work: id,
   employee: id,
@@ -93,6 +96,11 @@ const workflow = z.strictObject({
   published: count,
 })
 const memo = z.strictObject({
+  state: z.enum(['waiting', 'running', 'canceled', 'failed', 'answered']).optional(),
+  model: text.optional(),
+  replyTo: id.optional(),
+  evidence:id.optional(),
+  failure: note.optional(),
   id,
   kind: z.enum(['board', 'library', 'message', 'address']),
   author: id,
@@ -117,6 +125,7 @@ export const CompanySchema = z.strictObject({
   files: z.array(artifact),
   events: z.array(event),
   turns: z.array(turn),
+  budget: z.array(z.strictObject({...tokenLimits, at:count, from:count})).optional(),
   workflows: z.array(workflow),
   memos: z.array(memo),
   allHands: z.boolean(),
@@ -165,7 +174,10 @@ export const CommandSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('reassign'), id, owner: id }),
   z.strictObject({ type: z.literal('decide'), id, decision: z.enum(['approve', 'reject', 'change']) }),
   z.strictObject({ type: z.literal('memo'), kind: memo.shape.kind, body: note, recipient: id.optional() }),
+  z.strictObject({ type: z.literal('ask'), recipient: id, body: note.max(1200) }),
+  z.strictObject({ type: z.literal('cancelQuestion'), id }),
   z.strictObject({ type: z.literal('adjourn') }),
+  z.strictObject({type:z.literal('budget'),...tokenLimits}),
   z.strictObject({ type: z.literal('bind'), model: text, enabled: z.boolean() }),
   z.strictObject({ type: z.literal('restore'), snapshot: CompanySchema }),
 ])
@@ -184,6 +196,7 @@ export type Command = z.infer<typeof CommandSchema>
 export type Envelope = z.infer<typeof EnvelopeSchema>
 export type Profile = Omit<Employee, 'id' | 'station' | 'kind' | 'paused' | 'archived' | 'revision'>
 export type WorkerCommand =
+  | { type: 'answer'; id: string; lease: string }
   | { type: 'claim'; id: string; lease: string }
   | {
       type: 'finish'

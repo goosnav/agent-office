@@ -32,6 +32,7 @@ export function People({ hire }: { hire: boolean }) {
   const [station, S] = useState(hire ? (section.split(':')[1] ?? '') : e.station)
   const [swap, setSwap] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [revision] = useState(e.revision)
   const roleList = roles
     .split(',')
     .map((s) => s.trim())
@@ -77,6 +78,10 @@ export function People({ hire }: { hire: boolean }) {
         onSubmit={async (ev) => {
           ev.preventDefault()
           if (hire) await add([{ ...field, station: station || undefined }])
+          else if (e.revision !== revision)
+            error(
+              'The employee profile changed in another view. Return to Progress and reopen Manage to compare.',
+            )
           else if (await send({ type: 'edit', id: e.id, ...field })) open('progress')
         }}
       >
@@ -127,8 +132,7 @@ export function People({ hire }: { hire: boolean }) {
               setBusy(true)
               attempt(async () => {
                 if (f.size > 8500000) throw Error('Use a GLB smaller than 8.5 MB.')
-                const data =
-                  `data:model/gltf-binary;base64,${new Uint8Array(await f.arrayBuffer()).toBase64()}`
+                const data = `data:model/gltf-binary;base64,${new Uint8Array(await f.arrayBuffer()).toBase64()}`
                 const { validateAvatar } = await import('../views/spatialAvatar')
                 await validateAvatar(data)
                 A(data)

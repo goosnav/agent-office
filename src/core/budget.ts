@@ -1,0 +1,141 @@
+import { check } from './inventory'
+import { offline, person } from './team'
+import type { Command, Company, Job, WorkerCommand } from './types'
+import { writingLimits } from './writing'
+
+type Controls = Extract<Command, {type:'budget'}>
+type Limits = Omit<Controls, 'type'>
+type Turn = Company['turns'][number]
+const day = 86_400_000
+const period = (limits:Limits) => limits.hours * 3_600_000
+const ordinary = (limits:Limits) => limits.daily - limits.reserve
+const defaults:Limits = { daily: 240_000, reserve: 40_000, burst: 32_768, hours: 8 }
+
+// Match the two bounded num_ctx + num_predict pairs in the local adapter.
+export const stockTokens = 2048 + 200
+export const writingTokens = writingLimits.context + writingLimits.output
+export const sizeOf = (j?: Job) => !j || j.kind === 'writing' ? writingTokens : stockTokens
+function bound(c:Company, turn:Turn){
+  return turn.hold?.tokens ?? sizeOf(c.jobs.find(j=>j.id===turn.work))
+}
+
+function clock(c:Company, at:number){
+  const last=c.turns.at(-1)
+  return Math.max(at, c.budget?.at(-1)?.at ?? 0, last?.hold?.at ?? last?.started ?? 0)
+}
+
+/**
+ * Replay the same ledger that records attempts, including interrupted calls.
+ * A late receipt replaces its original reservation at admission time. Refunding
+ * an old hold at the current time could create an extra burst after a refill.
+ * Policy changes retain existing debt and only change the rate going forward.
+ */
+export function budgetState(c:Company, at:number){
+  const now=clock(c,at)
+  const start=now - now % day
+  let limits=defaults
+  let last=0, debt=0, index=0, spent=0, pending=0, essential=0
+  const unresolved: {work:string;lease:string;tokens:number; running:boolean}[]=[]
+  function refill(time:number) {
+    // Units are token-milliseconds per refill period. Keep sub-token credit.
+    debt=Math.max(0,debt-Math.max(0,time-last)*ordinary(limits))
+    last=Math.max(last,time)
+  }
+  const changes=c.budget ?? []
+  for(let i=0;i<=c.turns.length;i++){
+    while(changes[index]?.from===i){
+      const change=changes[index++]
+      refill(change.at)
+      if(change.hours!==limits.hours) debt=Math.ceil(debt / period(limits) * period(change))
+      limits=change
+    }
+    const t=c.turns[i]
+    if(!t || t.model===offline) continue
+    const time=t.hold?.at ?? t.started
+    refill(time)
+    const known=t.input!==undefined && t.output!==undefined
+    const tokens=known ? (t.input??0)+(t.output??0) : bound(c,t)
+    const protectedUse=Math.min(tokens,t.hold?.protected??0)
+    debt+=(tokens-protectedUse)*period(limits)
+    if(known && time<start) continue
+    essential+=protectedUse
+    if(known) spent+=tokens
+    else {
+      pending+=tokens
+      unresolved.push({work:t.work,lease:t.lease,tokens,running:t.status==='running'})
+    }
+  }
+  refill(now)
+  const remaining=Math.max(0, limits.daily-spent-pending)
+  const reserve=Math.min(remaining,Math.max(0,limits.reserve-essential))
+  const credit=limits.burst*period(limits)-debt
+  const burst=Math.max(0,Math.floor(credit/period(limits)))
+  const available=Math.min(remaining-reserve,burst)
+  return {now,reset:start+day,limits,spent,pending,unresolved,remaining,reserve,available,credit,burst}
+}
+
+type Decision = {
+  ok:boolean
+  reason:string
+  protected:number
+  eligibleAt?:number
+}
+
+/** Protected capacity pays for required independent reviews only. */
+export function admission(s:ReturnType<typeof budgetState>, tokens:number, review=false):Decision {
+  check(Number.isSafeInteger(tokens) && tokens > 0,'A bounded token reservation is required.')
+  const {limits}=s
+  const draw=review ? Math.min(tokens,s.reserve):0
+  const cost=tokens-draw
+  if(cost<=s.available) return {ok:true,protected:draw,reason:'Ready'}
+  const minimum=tokens-(review?limits.reserve:0)
+  if(minimum>Math.min(limits.burst,ordinary(limits))) {
+    return {ok:false,protected:0, reason:`Cannot fit. Allow at least ${tokens} daily tokens and ${minimum} in both the ordinary allocation and burst, or adjust the review reserve.`}
+  }
+  const insufficient=cost>s.remaining-s.reserve
+  const needed=cost*period(limits)-s.credit
+  const rate=ordinary(limits)
+  const refill=needed>0 && rate>0 ? s.now+Math.ceil(needed/rate) : s.now
+  // Midnight changes the reserve and daily room. Re-evaluate then instead of
+  // promising a start while an unresolved provider charge could still block it.
+  const eligibleAt=insufficient ? s.reset : Math.min(refill,s.reset)
+  const reason=insufficient ? 'Daily allowance unavailable.' : 'Waiting for burst refill.'
+  return {ok:false,protected:0,reason,eligibleAt}
+}
+
+export function allowsWork(c:Company,j:Job,at:number){
+  const review=j.stage==='review'
+  const employee=person(c,review?j.reviewer:j.owner)
+  return employee.model===offline || admission(budgetState(c,at),sizeOf(j),review).ok
+}
+
+export function configureBudget(c:Company,x:Controls,at:number){
+  check(!c.example,'Northstar is offline.')
+  const {daily,reserve,burst,hours}=x
+  check(reserve<=daily,'The review reserve cannot exceed the daily limit.')
+  const change={daily,reserve,burst,hours,from:c.turns.length,at:clock(c,at)}
+  c.budget ??= []
+  c.budget.push(change)
+  return `Token limits · ${daily} per UTC day · ${reserve} for review · ${burst} burst · ${hours}h refill`
+}
+
+/** Called after advance(), before the same transaction stores the new turn. */
+export function applyBudget(c:Company,x:WorkerCommand,at:number) {
+  if(x.type==='finish'){
+    for(const n of [x.inputTokens,x.outputTokens]){
+      check(n===undefined || (Number.isSafeInteger(n) && n>=0),'Invalid token receipt.')
+    }
+    return
+  }
+  if(x.type!=='claim' && x.type!=='answer') return
+  const t=c.turns.at(-1)
+  // A failed preflight can block a job without creating a turn.
+  if(!t || t.lease!==x.lease || t.model===offline) return
+  check(t.status==='running' && !t.hold,'Attempt already reserved.')
+  const j=c.jobs.find(job=>job.id===t.work)
+  const tokens=sizeOf(j)
+  const state=budgetState({...c,turns:c.turns.slice(0,-1)},at)
+  const result=admission(state,tokens,j?.stage==='review')
+  check(result.ok,result.reason)
+  t.hold={tokens,protected:result.protected,at:state.now}
+}
