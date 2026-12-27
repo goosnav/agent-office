@@ -4,6 +4,7 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -11,6 +12,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
+	"time"
 )
 
 func TestOwnerKey(t *testing.T) {
@@ -41,7 +44,7 @@ func TestNoDisclosureOnCollision(t *testing.T) {
 	}))
 	defer s.Close()
 	key := randomToken()
-	if _, err := openTicket(s.URL, payload{}, key); err == nil {
+	if _, err := openTicket(s.URL, payload{}, key, time.Now().Add(startupTimeout)); err == nil {
 		t.Fatal("accepted unrelated service")
 	}
 	if _, err := control(s.URL, key, "quit"); err == nil {
@@ -49,6 +52,80 @@ func TestNoDisclosureOnCollision(t *testing.T) {
 	}
 	if requests.Load() != 2 {
 		t.Fatal(requests.Load())
+	}
+}
+
+type transportFunc func(*http.Request) (*http.Response, error)
+
+func (f transportFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestBusyRunner(t *testing.T) {
+	const index = "<html>Agent Office</html>"
+	p := payload{indexHash: fmt.Sprintf("%x", sha256.Sum256([]byte(index))), runnerHash: "current"}
+	for _, tc := range []struct {
+		name          string
+		elapsed       time.Duration
+		slow          int
+		stall         string
+		probes, posts int
+		success       bool
+	}{
+		{"busy then available", 0, 2, "", 3, 1, true},
+		{"unresponsive", 0, 99, "", 4, 0, false},
+		{"cold startup after migration", 7 * time.Second, 2, "", 3, 1, true},
+		{"cold startup deadline", 9500 * time.Millisecond, 99, "", 2, 0, false},
+		{"expired before probe", 12 * time.Second, 0, "", 0, 0, false},
+		{"slow index", 9 * time.Second, 1, "/", 2, 0, false},
+		{"ambiguous ticket", 5 * time.Second, 3, "/api/launch", 4, 1, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				key := randomToken()
+				seen := map[string]bool{}
+				posts := 0
+				old := client.Transport
+				defer func() { client.Transport = old }()
+				client.Transport = transportFunc(func(r *http.Request) (*http.Response, error) {
+					path := r.URL.Path
+					nonce := r.URL.Query().Get("nonce")
+					header := http.Header{}
+					var body string
+					switch path {
+					case "/api/ready":
+						if r.Method != "GET" || r.Header.Get("Authorization") != "" || len(nonce) != 64 || seen[nonce] {
+							t.Fatal("invalid probe or repeated challenge")
+						}
+						seen[nonce] = true
+						salt := randomToken()
+						proof := proofFor(key, "ready:"+nonce+":"+salt+":current")
+						body = fmt.Sprintf(`{"product":"agent-office","protocol":2,"runner":"current","salt":"%s","challenge":"%s"}`, salt, proof)
+					case "/":
+						header.Set("Content-Type", "text/html")
+						header.Set("Cache-Control", "no-store")
+						header.Set("X-Content-Type-Options", "nosniff")
+						header.Set("Content-Security-Policy", "frame-ancestors 'none'")
+						body = index
+					case "/api/launch":
+						posts++
+						body = `{"ticket":"once"}`
+					default:
+						t.Fatal("unexpected endpoint")
+					}
+					if path == tc.stall || (path == "/api/ready" && len(seen) <= tc.slow) {
+						<-r.Context().Done()
+						return nil, r.Context().Err()
+					}
+					return &http.Response{StatusCode: 200, Header: header, Body: io.NopCloser(strings.NewReader(body))}, nil
+				})
+				start := time.Now()
+				time.Sleep(tc.elapsed)
+				address, err := openTicket("http://runner.test", p, key, start.Add(startupTimeout))
+				if tc.success != (err == nil) || tc.success != (address == "http://runner.test/#ticket=once") ||
+					len(seen) != tc.probes || posts != tc.posts || time.Since(start) > 12*time.Second {
+					t.Fatalf("probes=%d grants=%d elapsed=%v error=%v", len(seen), posts, time.Since(start), err)
+				}
+			})
+		})
 	}
 }
 
@@ -107,12 +184,12 @@ func TestTicketAndTray(t *testing.T) {
 		}
 	}))
 	defer s.Close()
-	address, err := openTicket(s.URL, p, key)
+	address, err := openTicket(s.URL, p, key, time.Now().Add(startupTimeout))
 	if err != nil || address != s.URL+"/#ticket=short-term" {
 		t.Fatal("launch failed", err)
 	}
 	p.runnerHash = "other"
-	if _, err := openTicket(s.URL, p, key); err == nil || !strings.Contains(err.Error(), "different version") {
+	if _, err := openTicket(s.URL, p, key, time.Now().Add(startupTimeout)); err == nil || !strings.Contains(err.Error(), "different version") {
 		t.Fatal("stale version unreported")
 	}
 	if active, err := control(s.URL, key, "status"); err != nil || active != 3 {

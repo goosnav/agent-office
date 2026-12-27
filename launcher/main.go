@@ -3,6 +3,7 @@
 package main
 
 import (
+	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
@@ -23,6 +24,7 @@ import (
 
 const port = "43851"
 const host = "127.0.0.1:" + port
+const startupTimeout = 12 * time.Second
 
 var client = &http.Client{
 	Transport:     &http.Transport{Proxy: nil, DisableKeepAlives: true},
@@ -38,8 +40,8 @@ type identity struct {
 	Runner    string
 }
 
-func request(method, endpoint, proof string) (*http.Response, error) {
-	req, err := http.NewRequest(method, endpoint, nil)
+func request(ctx context.Context, method, endpoint, proof string) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(ctx, method, endpoint, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -49,9 +51,9 @@ func request(method, endpoint, proof string) (*http.Response, error) {
 	return client.Do(req)
 }
 
-func authenticate(base, key string) (identity, string, error) {
+func authenticate(ctx context.Context, base, key string) (identity, string, error) {
 	nonce := randomToken()
-	ready, err := request("GET", base+"/api/ready?nonce="+nonce, "")
+	ready, err := request(ctx, "GET", base+"/api/ready?nonce="+nonce, "")
 	if err != nil {
 		return identity{}, "", err
 	}
@@ -72,12 +74,27 @@ func proofFor(key, message string) string {
 	return hex.EncodeToString(mac.Sum(nil))
 }
 
-func openTicket(base string, p payload, key string) (string, error) {
-	info, nonce, err := authenticate(base, key)
+func openTicket(base string, p payload, key string, deadline time.Time) (string, error) {
+	// The runner can bind before it finishes opening the company stores.
+	// Retry only the unauthenticated GET on transport timeout. Socket polling,
+	// the index check and the single ticket request share the original deadline.
+	ctx, cancel := context.WithDeadline(context.Background(), deadline)
+	defer cancel()
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+	info, nonce, err := authenticate(ctx, base, key)
+	for retry := 0; err != nil && retry < 3 && ctx.Err() == nil; retry++ {
+		var timeout net.Error
+		if !errors.As(err, &timeout) || !timeout.Timeout() {
+			break
+		}
+		info, nonce, err = authenticate(ctx, base, key)
+	}
 	if err != nil {
 		return "", err
 	}
-	entry, err := request("GET", base+"/", "")
+	entry, err := request(ctx, "GET", base+"/", "")
 	if err != nil {
 		return "", err
 	}
@@ -93,7 +110,7 @@ func openTicket(base string, p payload, key string) (string, error) {
 	}
 	// Authenticate each launch with a one-time challenge. Only the expiring
 	// ticket appears in a URL. Never pass the permanent key to an opener.
-	res, err := request("POST", base+"/api/launch?nonce="+nonce+"&salt="+url.QueryEscape(info.Salt), proofFor(key, "launch:"+nonce+":"+info.Salt))
+	res, err := request(ctx, "POST", base+"/api/launch?nonce="+nonce+"&salt="+url.QueryEscape(info.Salt), proofFor(key, "launch:"+nonce+":"+info.Salt))
 	if err != nil {
 		return "", err
 	}
@@ -149,7 +166,7 @@ func start(p payload) (string, error) {
 	// terminate it. The runner itself must exclusively bind before dispatch.
 	if conn, err := net.DialTimeout("tcp", host, time.Second); err == nil {
 		conn.Close()
-		return openTicket(base, p, key)
+		return openTicket(base, p, key, time.Now().Add(startupTimeout))
 	}
 	c, err := launchEngine(p, key)
 	if err != nil {
@@ -157,16 +174,17 @@ func start(p payload) (string, error) {
 	}
 	quit := make(chan error, 1)
 	go func() { quit <- c.Wait() }()
-	deadline := time.Now().Add(12 * time.Second)
+	deadline := time.Now().Add(startupTimeout)
+	dialer := net.Dialer{Timeout: 200 * time.Millisecond, Deadline: deadline}
 	for time.Now().Before(deadline) {
 		select {
 		case <-quit:
 			return "", fmt.Errorf("runner stopped during startup. Review %s", filepath.Join(p.home, "runner.log"))
-		case <-time.After(100 * time.Millisecond):
+		case <-time.After(min(100*time.Millisecond, time.Until(deadline))):
 		}
-		if conn, err := net.DialTimeout("tcp", host, 200*time.Millisecond); err == nil {
+		if conn, err := dialer.Dial("tcp", host); err == nil {
 			conn.Close()
-			address, err := openTicket(base, p, key)
+			address, err := openTicket(base, p, key, deadline)
 			if err != nil {
 				_ = c.Process.Kill()
 				<-quit

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -16,12 +17,13 @@ func control(base, key, action string) (int, error) {
 	if action != "status" && action != "stop" && action != "quit" {
 		return 0, errors.New("invalid tray action")
 	}
-	info, nonce, err := authenticate(base, key)
+	ctx := context.Background()
+	info, nonce, err := authenticate(ctx, base, key)
 	if err != nil {
 		return 0, err
 	}
 	proof := proofFor(key, "control:"+action+":"+nonce+":"+info.Salt)
-	res, err := request("POST", base+"/api/control?nonce="+nonce+"&salt="+url.QueryEscape(info.Salt)+"&action="+action, proof)
+	res, err := request(ctx, "POST", base+"/api/control?nonce="+nonce+"&salt="+url.QueryEscape(info.Salt)+"&action="+action, proof)
 	if err != nil {
 		return 0, err
 	}

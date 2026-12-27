@@ -4,6 +4,8 @@ Give work to named employees, inspect the evidence they use and reopen a result 
 
 **Development build** · [Launch and recovery](docs/launch.md) · [Build evidence](dev/progress.md) · [Roadmap](dev/roadmap.md) · [Requirements](dev/README.md) · [Acceptance](dev/acceptance.md)
 
+[Office view](docs/screenshots/office.png) · [Walk-up conversation](docs/screenshots/conversation.png) · [Floor plan](docs/screenshots/floor.png)
+
 ## Start locally
 
 Extract the entire customer ZIP or clone this repository. Keep the bundled launchers, runtime and application files together. No development tools are needed to open the example.
