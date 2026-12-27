@@ -151,7 +151,7 @@ async function writing(){
   const saved=join(home,'sample.office')
   await backup.saveAs(saved)
   assert.equal(readFileSync(saved).subarray(0,8).toString(),'OFFICE01')
-  await fileMenu('Open backup…')
+  await fileMenu('Open ZIP or backup…')
   await page.getByLabel('Company file').setInputFiles(saved)
   await page.locator('input[name=password]').fill(phrase)
   await btn('Open read-only').click()

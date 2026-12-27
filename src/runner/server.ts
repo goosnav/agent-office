@@ -186,6 +186,8 @@ async function route(req: IncomingMessage, res: ServerResponse) {
       const input = await body(req)
       return json(res, store.catalog(q.get('company') ?? '', input?.root, input?.parts))
     }
+    case '/api/portable':
+      return json(res, store.portable(q.get('company') ?? '', Number(q.get('revision'))))
     case '/api/workspace':
       return json(res, store.workspace(q.get('company') ?? ''))
     case '/api/list':

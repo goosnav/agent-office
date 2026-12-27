@@ -142,7 +142,8 @@ async function exercise(browser, orientation, viewport) {
     await start(aim)
     await lift(aim)
     await inspector.getByText('Message Miles', { exact: true }).first().waitFor()
-    await button('Back to office').tap()
+    await button('Close panel').tap()
+    await button('Office commands').tap()
     await button('Entrance').tap()
     const initial = await pose()
 
@@ -168,6 +169,7 @@ async function exercise(browser, orientation, viewport) {
     const look = { id: 2, x: room.x + room.width * 0.67, y: room.y + room.height * 0.37 }
     for (const stickFirst of [true, false]) {
       await office()
+      await button('Office commands').tap()
       await button('Entrance').tap()
       const sign = stickFirst ? 1 : -1
       const turn = offset(look, sign * 56, -sign * 28)

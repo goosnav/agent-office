@@ -1,4 +1,12 @@
 import { check } from '../core/inventory'
+import {
+  noteExtension,
+  notePart,
+  portableLimits,
+  activities as purposes,
+  validatePortable,
+} from '../core/portable'
+import { defaultPRL } from '../core/prl'
 import type { Company } from '../core/types'
 import profile from '../prompts/profile.json'
 import sustainability from '../prompts/sustainability.json'
@@ -6,16 +14,6 @@ import type { DeskDisk } from './disk'
 import { folderGuide } from './folderGuide'
 import { recordOutcome } from './library'
 
-const purposes = [
-  'profile',
-  'inventory',
-  'writing',
-  'talk',
-  'manager',
-  'interview',
-  'analysis',
-  'meeting',
-] as const
 export type Purpose = (typeof purposes)[number]
 const limit = 4096
 const advice = sustainability.join('\n')
@@ -97,6 +95,7 @@ export class Workspace {
       disk.seed([name, '.gitignore'], '# Private Agent Office workspace\n*\n')
       disk.seed([name, 'README.md'], readme(c))
       disk.seed([name, 'FOLDERS.md'], folderGuide)
+      disk.seed([name, 'PRL.csv'], defaultPRL)
       for (const dir of ['library', 'tools', 'inbox', 'receipts']) disk.mkdir(name, dir)
       for (const key of ['company', ...purposes] as const) {
         const initial = activityDefaults[key]
@@ -135,12 +134,21 @@ export class Workspace {
       at: number,
       body: string,
       topic: string,
+      mail?: Company['memos'][number]['mail'],
     ) {
       check(/^(M-\d+|D-\d+(-reply)?)$/.test(id), 'Invalid workspace message ID.')
-      const text = [new Date(at).toISOString(), topic, `From ${from}`, to && `To ${to}`]
+      const text = [
+        new Date(at).toISOString(),
+        mail ? 'Internal email' : topic,
+        `From ${from}`,
+        to && `To ${to}`,
+        mail?.cc.length && `Cc ${mail.cc.join(', ')}`,
+        mail?.parent && `Reply to ${mail.parent}`,
+        mail && `Subject: ${mail.subject}`,
+      ]
         .filter(Boolean)
         .join(' · ')
-      for (const participant of new Set(to ? [from, to] : [from])) {
+      for (const participant of new Set(to ? [from, to, ...(mail?.cc ?? [])] : [from])) {
         disk.seed([...desk(participant), 'messages', `${id}.txt`], `${text}\n\n${body}\n`)
       }
     }
@@ -154,6 +162,7 @@ export class Workspace {
         m.at,
         m.body,
         m.replyTo ? `Reply to ${m.replyTo}` : m.kind,
+        m.mail,
       )
     }
     for (const [i, m] of c.memos.entries()) {
@@ -205,6 +214,68 @@ export class Workspace {
       check(d?.action === 'escalate' && d.recipient === r.author, 'Invalid manager response.')
       deliver(`${d.id}-reply`, r.author, d.employee, r.at, r.body, `Reply to ${d.id} · ${d.work}`)
     }
+  }
+
+  portable(c: Company) {
+    const files: Record<string, string> = {}
+    const { disk, name } = this
+    let bytes = 0,
+      count = 0,
+      dirs = 0
+    function add(path: string, max: number, optional = false) {
+      let text: string
+      try {
+        text = disk.read([name, ...path.split('/')], max, true)
+      } catch (error) {
+        if (optional && (error as NodeJS.ErrnoException).code === 'ENOENT') return
+        throw Error(`Check ${path}. A transfer requires regular UTF-8 files within the size limit.`)
+      }
+      bytes += path.length + Buffer.byteLength(text)
+      check(
+        ++count <= portableLimits.count && bytes <= portableLimits.bytes,
+        'Transfer up to 512 files or 2 MiB of editable text.',
+      )
+      files[path] = text
+    }
+    function notes(path: string, depth = 0) {
+      check(++dirs <= 2048, 'Too many folders to transfer.')
+      const list = disk.list([name, ...path.split('/')], notePart, portableLimits.count, true)
+      check(!list.more, 'Too many entries in a transfer folder.')
+      for (const entry of list.entries) {
+        const file = `${path}/${entry.name}`
+        if (entry.kind === 'folder' && depth < 3) notes(file, depth + 1)
+        if (entry.kind === 'file' && noteExtension.test(entry.name)) add(file, portableLimits.note)
+      }
+    }
+    for (const key of ['company', ...purposes]) add(`prompts/${key}.md`, portableLimits.prompt)
+    for (const e of c.employees) {
+      check(/^E-\d+$/.test(e.id), 'Invalid transfer employee.')
+      const path = `desks/${e.id}`
+      add(`${path}/job.md`, portableLimits.prompt)
+      add(`${path}/context.md`, portableLimits.prompt)
+      if (e.kind === 'ai') add(`${path}/role.md`, portableLimits.role, true)
+      notes(`${path}/files`)
+    }
+    notes('library')
+    validatePortable(c, files)
+    return files
+  }
+
+  // Only for an exclusively allocated empty folder. Seed edits first so
+  // standard defaults and regenerated role briefs can never replace them.
+  importText(c: Company, files: Record<string, string>) {
+    validatePortable(c, files)
+    const put = (path: string, text: string) =>
+      this.disk.seed([this.name, ...path.split('/')], text, undefined, true)
+    put('.company-id', `${c.id}\n`)
+    put('.gitignore', '# Private Agent Office workspace\n*\n')
+    for (const [path, text] of Object.entries(files)) put(path, text)
+    this.sync(c)
+    for (const [path, text] of Object.entries(files))
+      check(
+        this.disk.read([this.name, ...path.split('/')], Buffer.byteLength(text), true) === text,
+        'Imported file changed.',
+      )
   }
 
   context(c: Company, employee: string, purpose: Purpose): string {

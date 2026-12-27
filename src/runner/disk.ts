@@ -18,11 +18,11 @@ import {
 } from 'node:fs'
 import { join, resolve } from 'node:path'
 import type { CatalogEntry } from '../core/catalog'
+import { device, privateName } from '../core/portable.ts'
 
 const big = { bigint: true } as const
 const optional = { bigint: true, throwIfNoEntry: false } as const
 const readOnly = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0)
-const device = /^(?:con|prn|aux|nul|conin\$|conout\$|com[0-9¹²³]|lpt[0-9¹²³]) *(?:\.|$)/i
 const numbered = /^company-(00[1-9]|0[1-9]\d|[1-9]\d{2,})$/
 
 function ensure(ok: unknown, message = 'Company folder or file changed. Check for links.'): asserts ok {
@@ -43,23 +43,27 @@ function segment(name: string) {
 function same(a: BigIntStats, b: BigIntStats) {
   return a.dev === b.dev && a.ino === b.ino && a.birthtimeNs === b.birthtimeNs
 }
+function repository(dir: string) {
+  return (
+    lstatSync(join(dir, '.git'), optional) ||
+    lstatSync(join(dir, '.hg'), optional) ||
+    lstatSync(join(dir, '.svn'), optional) ||
+    (lstatSync(join(dir, 'HEAD'), optional) && lstatSync(join(dir, 'objects'), optional))
+  )
+}
 function alreadyExists(error: unknown) {
   if ((error as NodeJS.ErrnoException)?.code !== 'EEXIST') throw error
 }
 
 // Private workspace markers are accessible only by their dedicated runner
 // routines. Filter both names supplied by callers and names returned by disk.
-const sensitive =
-  /(?:^|[^\p{L}\p{N}])(?:env|private|passwords?|passwd|passphrases?|credentials?|(?:api|client)?secrets?|(?:access|refresh|api|session|bearer|auth)?tokens?|auth|sessions?|cookies?|keystore|(?:private|secret|signing|access|api)?keys?|service[._ -]?accounts?(?:key)?|id_(?:dsa|rsa|ecdsa|ed25519)|ssh|node_modules|__pycache__|handles?)(?:$|[^\p{L}\p{N}])/iu
-const temporary =
-  /(?:~|^#.*#$|(?:^|\.)(?:tmp|temp|part|partial|crdownload|bak|old|orig|sw[op]|lock|sock|pid|log|pem|pfx|p12|p8|ppk|cer|crt|der|jks|kdbx|asc|gpg|key)(?:$|\.))/i
 export function visibleName(name: string) {
   try {
     segment(name)
   } catch {
     return false
   }
-  return !/^[. $]|[\p{Cf}\uFFFD]/u.test(name) && !sensitive.test(name) && !temporary.test(name)
+  return !/^[. $]|[\p{Cf}\uFFFD]/u.test(name) && !privateName(name)
 }
 
 /** The companies directory is provisioned by the runner. Only its numbered children are addressable. */
@@ -85,13 +89,21 @@ export class DeskDisk {
 
   // Pin each directory by descriptor on Linux. Native Node has no portable
   // openat, so also check the entire named chain before and after use.
-  private inside<T>(parts: string[], make: boolean, use: (dir: string, verify: () => void) => T): T {
+  private inside<T>(
+    parts: string[],
+    make: boolean,
+    use: (dir: string, verify: () => void) => T,
+    isolated = false,
+  ): T {
     if (parts.length) ensure(numbered.test(parts[0]), 'Invalid company folder.')
     parts.forEach(segment)
     const chain = new Map<string, BigIntStats>()
     const handles: number[] = []
     const verify = () => {
-      for (const [path, stat] of chain) ensure(same(stat, lstatSync(path, big)))
+      for (const [path, stat] of chain) {
+        ensure(same(stat, lstatSync(path, big)))
+        if (isolated && path !== this.root) ensure(!repository(path), 'Cannot transfer a repository.')
+      }
     }
     let path = this.root,
       dir = path
@@ -195,11 +207,16 @@ export class DeskDisk {
     parts: string[],
     include: (name: string) => boolean = () => true,
     limit = 256,
+    portable = false,
   ): { entries: CatalogEntry[]; more: boolean } {
     ensure(parts.length >= 2 && parts.length <= 36 && parts.every(visibleName))
-    ensure(Number.isInteger(limit) && limit > 0 && limit <= 256, 'Invalid folder listing limit.')
+    ensure(
+      Number.isInteger(limit) && limit > 0 && limit <= (portable ? 512 : 256),
+      'Invalid folder listing limit.',
+    )
     return this.inside(parts, false, (dir) => {
       const entries: CatalogEntry[] = []
+      if (portable && repository(dir)) return { entries, more: false }
       const cursor = opendirSync(dir)
       let more = false,
         visited = 0
@@ -253,84 +270,96 @@ export class DeskDisk {
     })
   }
 
-  seed(parts: string[], text: string, expectedLibrary?: string): void {
+  seed(parts: string[], text: string, expectedLibrary?: string, exclusive = false): void {
     const name = parts.at(-1)
     ensure(
       name && parts.length >= 2 && typeof text === 'string' && text.isWellFormed(),
       'Invalid company file.',
     )
     segment(name)
-    this.inside(parts.slice(0, -1), true, (dir, verify) => {
-      if (expectedLibrary)
-        ensure(this.stamp(parts.slice(0, 3)) === expectedLibrary, 'Library folder changed.')
-      const path = join(dir, name),
-        existing = lstatSync(path, optional)
-      if (existing) return this.plain(existing)
-      // Publish complete bytes with create-if-absent semantics. Rename could
-      // overwrite a document the owner just created in another application.
-      const temp = join(dir, `.${randomUUID()}.tmp`)
-      const fd = openSync(temp, 'wx', 0o600)
-      const created = fstatSync(fd, big)
-      try {
-        this.plain(created)
-        writeFileSync(fd, text)
-        fsyncSync(fd)
-        verify()
-        const ready = lstatSync(temp, big)
-        ensure(same(created, ready))
-        this.plain(ready)
+    this.inside(
+      parts.slice(0, -1),
+      true,
+      (dir, verify) => {
+        if (expectedLibrary)
+          ensure(this.stamp(parts.slice(0, 3)) === expectedLibrary, 'Library folder changed.')
+        const path = join(dir, name),
+          existing = lstatSync(path, optional)
+        ensure(!exclusive || !existing, 'An imported file already exists.')
+        if (existing) return this.plain(existing)
+        // Publish complete bytes with create-if-absent semantics. Rename could
+        // overwrite a document the owner just created in another application.
+        const temp = join(dir, `.${randomUUID()}.tmp`)
+        const fd = openSync(temp, 'wx', 0o600)
+        const created = fstatSync(fd, big)
         try {
-          linkSync(temp, path)
-        } catch (error) {
-          alreadyExists(error)
+          this.plain(created)
+          writeFileSync(fd, text)
+          fsyncSync(fd)
+          verify()
+          const ready = lstatSync(temp, big)
+          ensure(same(created, ready))
+          this.plain(ready)
+          try {
+            linkSync(temp, path)
+          } catch (error) {
+            if (exclusive) throw error
+            alreadyExists(error)
+          }
+        } finally {
+          closeSync(fd)
+          ensure(same(created, lstatSync(temp, big)))
+          unlinkSync(temp)
         }
-      } finally {
-        closeSync(fd)
-        ensure(same(created, lstatSync(temp, big)))
-        unlinkSync(temp)
-      }
-      this.plain(lstatSync(path, big))
-    })
+        this.plain(lstatSync(path, big))
+      },
+      exclusive,
+    )
   }
 
-  read(parts: string[], maxBytes: number): string {
+  read(parts: string[], maxBytes: number, portable = false): string {
     const name = parts.at(-1)
     ensure(
       name && parts.length >= 2 && Number.isSafeInteger(maxBytes) && maxBytes >= 0,
       'Invalid company file or byte limit.',
     )
     segment(name)
-    return this.inside(parts.slice(0, -1), false, (dir) => {
-      const path = join(dir, name),
-        before = lstatSync(path, big)
-      this.plain(before)
-      ensure(before.size <= maxBytes, `File exceeds ${maxBytes} bytes.`)
-      const unchanged = (stat: BigIntStats) => {
-        this.plain(stat)
-        ensure(
-          same(before, stat) &&
-            before.size === stat.size &&
-            before.mtimeNs === stat.mtimeNs &&
-            before.ctimeNs === stat.ctimeNs,
-        )
-      }
-      const fd = openSync(path, readOnly)
-      try {
-        unchanged(fstatSync(fd, big))
-        const bytes = Buffer.alloc(Number(before.size) + 1)
-        let offset = 0
-        while (offset < bytes.length) {
-          const n = readSync(fd, bytes, offset, bytes.length - offset, null)
-          if (!n) break
-          offset += n
+    return this.inside(
+      parts.slice(0, -1),
+      false,
+      (dir) => {
+        const path = join(dir, name),
+          before = lstatSync(path, big)
+        this.plain(before)
+        ensure(before.size <= maxBytes, `File exceeds ${maxBytes} bytes.`)
+        const unchanged = (stat: BigIntStats) => {
+          this.plain(stat)
+          ensure(
+            same(before, stat) &&
+              before.size === stat.size &&
+              before.mtimeNs === stat.mtimeNs &&
+              before.ctimeNs === stat.ctimeNs,
+          )
         }
-        ensure(offset === Number(before.size))
-        unchanged(fstatSync(fd, big))
-        unchanged(lstatSync(path, big))
-        return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes.subarray(0, offset))
-      } finally {
-        closeSync(fd)
-      }
-    })
+        const fd = openSync(path, readOnly)
+        try {
+          unchanged(fstatSync(fd, big))
+          const bytes = Buffer.alloc(Number(before.size) + 1)
+          let offset = 0
+          while (offset < bytes.length) {
+            const n = readSync(fd, bytes, offset, bytes.length - offset, null)
+            if (!n) break
+            offset += n
+          }
+          ensure(offset === Number(before.size))
+          unchanged(fstatSync(fd, big))
+          unchanged(lstatSync(path, big))
+          return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes.subarray(0, offset))
+        } finally {
+          closeSync(fd)
+        }
+      },
+      portable,
+    )
   }
 }

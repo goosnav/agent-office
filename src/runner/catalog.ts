@@ -1,18 +1,13 @@
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import type { CatalogRoot, CatalogView } from '../core/catalog'
+import { privateContent } from '../core/portable'
 import { type DeskDisk, visibleName } from './disk'
 
 const maxBytes = 128 * 1024
 const toolBytes = 32 * 1024
 const textFile =
   /^(?:readme|license|changelog|authors|contributors|notice|copying|makefile|dockerfile|.+\.(?:md|mdx|markdown|txt|rst|adoc|org|csv|tsv|json|jsonc|jsonl|xml|toml|ya?ml|ini|properties|html?|css|scss|less|[cm]?[jt]sx?|svelte|vue|pyi?|rb|rs|go|swift|java|kts?|cs|c|cc|cpp|h|hpp|sql|graphql|lua|php|sh|bash|ps1|bat|r|dart|zig))$/i
-const keyBlock =
-  /-----BEGIN [A-Z0-9 -]*(?:PRIVATE|SECRET) KEY(?: BLOCK)?-----|PuTTY-User-Key-File-\d+:|openssh-key-v1/i
-const assignment =
-  /(?:^|[^a-z0-9])(?:password|passwd|passphrase|credentials?|authorization|(?:api|private|signing|secret|access)[ _.-]?key|(?:client|api)?[ _.-]?secret|(?:access|refresh|auth|api|session|bearer)?[ _.-]?token)["']?\s*[:=]/i
-const credential =
-  /\b(?:bearer\s+[\w./+=-]{8,}|basic\s+[A-Za-z\d+/]{12,}={0,2}|(?:AKIA|ASIA)[A-Z0-9]{16}|github_pat_[\w-]{16,}|gh[pousr]_[\w-]{16,}|(?:sk-|glpat-|xox[baprs]-|AIza)[\w-]{16,}|eyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]{8,}|[a-z]{1,20}:\/\/[^/\s@:]{1,200}:[^/\s@]{1,200}@)/i
 const unavailable =
   'Choose a regular file or folder in this company. Hidden, private and linked items are excluded.'
 const invalidText = 'Choose a UTF-8 text or source file up to 128 KiB without credentials or private keys.'
@@ -32,9 +27,7 @@ export function checkReference(text: string): string {
     Buffer.byteLength(text) > maxBytes ||
     !text.isWellFormed() ||
     /[^\P{Cc}\t\r\n]/u.test(text) ||
-    keyBlock.test(text) ||
-    assignment.test(text) ||
-    credential.test(text)
+    privateContent(text)
   )
     throw Error(invalidText)
   return text

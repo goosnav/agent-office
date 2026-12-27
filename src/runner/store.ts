@@ -29,7 +29,25 @@ function unavailable(error: unknown) {
 }
 
 // Verify the snapshot against the independent journal before scheduling work.
-// Imported review copies retain events, but have only the local restore receipt.
+// Imports retain old events, but receipts apply only to requests issued here.
+function firstLocal(db: DatabaseSync, c: Company) {
+  const imported = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='local_origin'").get()
+  if (!imported) return c.reviewOnly ? c.revision : 1
+  const origin = db.prepare('SELECT seq,request FROM local_origin WHERE k=1').get()
+  const seq = Number(origin?.seq)
+  check(
+    !c.reviewOnly &&
+      !c.example &&
+      Number.isSafeInteger(seq) &&
+      seq > 1 &&
+      seq <= c.revision &&
+      c.events[seq - 1].request === origin?.request &&
+      c.events[seq - 1].actor !== 'runner',
+    damaged,
+  )
+  return seq
+}
+
 function load(db: DatabaseSync, id: string): Company {
   const integrity = db.prepare('PRAGMA quick_check').get()
   check(integrity?.quick_check === 'ok', damaged)
@@ -39,11 +57,12 @@ function load(db: DatabaseSync, id: string): Company {
   checkTeam(c)
   check(c.id === id && c.revision === c.events.length && c.revision > 0, damaged)
   let seq = 0
+  const local = firstLocal(db, c)
   const expected = new Map<string, number>()
   for (const event of db.prepare('SELECT seq,body FROM events ORDER BY seq').iterate()) {
     const saved = c.events[seq++]
     check(saved && event.seq === seq && saved.seq === seq && JSON.stringify(saved) === event.body, damaged)
-    if (saved.actor !== 'runner' && (!c.reviewOnly || seq === c.revision)) {
+    if (saved.actor !== 'runner' && seq >= local) {
       check(!expected.has(saved.request), damaged)
       expected.set(saved.request, seq)
     }
@@ -115,9 +134,19 @@ class Database {
     this.db.prepare('INSERT INTO desk_root VALUES (1,?)').run(name)
     return name
   }
-  save(next: Company, receipt?: Receipt) {
+  save(next: Company, receipt?: Receipt, importedFolder?: string) {
     this.db.exec('BEGIN IMMEDIATE')
     try {
+      if (importedFolder) {
+        check(!this.current && receipt && next.revision === receipt.revision, damaged)
+        this.db.exec(`
+          CREATE TABLE desk_root(k INTEGER PRIMARY KEY CHECK(k=1), name TEXT NOT NULL);
+          CREATE TABLE local_origin(k INTEGER PRIMARY KEY CHECK(k=1),seq INTEGER NOT NULL, request TEXT NOT NULL);`)
+        this.db.prepare('INSERT INTO desk_root VALUES (1,?)').run(importedFolder)
+        this.db
+          .prepare('INSERT INTO local_origin VALUES (1,?,?)')
+          .run(next.revision, next.events[next.revision - 1].request)
+      }
       const ev = this.db.prepare('INSERT INTO events VALUES (?,?)')
       for (const event of next.events.slice(this.current?.events.length ?? 0))
         ev.run(event.seq, JSON.stringify(event))
@@ -240,6 +269,15 @@ export class Store {
       return this.get(c.id)
     }
   }
+  portable(id: string, revision: number): Record<string, string> {
+    const c = this.get(id)
+    check(c.revision === revision, 'Company changed during export. Save the ZIP again.')
+    if (c.example || c.reviewOnly) return {}
+    const name = this.location(id)
+    const files = new Workspace(this.disk, name).portable(c)
+    check(name === this.location(id), 'Company folder changed during export.')
+    return files
+  }
   catalog(id: string, root: CatalogRoot, parts: string[]): CatalogView {
     const c = this.get(id)
     check(!c.reviewOnly && !c.example, 'Open a working company for local files.')
@@ -339,6 +377,23 @@ export class Store {
         ? this.resources(id, cmd.owner).references(cmd.brief)
         : ''
     const out = transact(db?.current, receipt, input, at, attachments)
+    if (!out.replay && cmd.type === 'importCompany') {
+      check(!db && /^[a-f0-9-]{36}$/.test(id), 'Open the ZIP as a new company.')
+      // Stage the editable files before publishing a database or acknowledging
+      // the command. A retry must never reuse a partially written folder.
+      const name = this.disk.allocate()
+      new Workspace(this.disk, name).importText(out.snapshot, cmd.files)
+      db = new Database(this.root, id, true)
+      try {
+        db.save(out.snapshot, out.receipt, name)
+      } catch (error) {
+        db.db.close()
+        throw error
+      }
+      this.companies.set(id, db)
+      this.folders.set(id, name)
+      return out
+    }
     if (!db) {
       db = new Database(this.root, id, true)
       this.companies.set(id, db)

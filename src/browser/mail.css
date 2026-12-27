@@ -1,0 +1,53 @@
+.inspector .mailBar {
+  position: sticky;
+  top: 0;
+  padding: 7px 9px;
+  border-bottom: 1px solid var(--line);
+  background: var(--fw-rail);
+  z-index: 1;
+}
+.mailBar button:last-child:nth-child(3) {
+  margin-left: auto;
+}
+.mailList button {
+  width: 100%;
+  display: grid;
+  text-align: left;
+  border: 0;
+  box-shadow: none;
+  border-bottom: 1px solid var(--line);
+  justify-content: stretch;
+  gap: 3px;
+  padding: 9px 11px;
+  background: #fff;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  grid-template-columns: minmax(0, 1fr);
+}
+.mailList button:hover,
+.mailList button:focus-visible {
+  background: #e1edeb;
+}
+.mailList button > small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mailList time {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+}
+.mailCopies {
+  max-height: 150px;
+  background: white;
+  padding: 6px;
+  border: 1px solid var(--line);
+  overflow: auto;
+}
+.inspector .mailRead pre {
+  font: inherit;
+  margin: 0;
+  padding: 10px;
+  line-height: 1.45;
+}

@@ -1,9 +1,10 @@
 import { applyBudget, configureBudget } from './budget'
-import { ask, cancelQuestions, developProfile } from './conversation'
+import { ask, cancelQuestions, developProfile, sendMail } from './conversation'
 import { addFile, check, digest, file, inventory, report, sample } from './inventory'
 import { cancelDispatches, configureManagement, observeOutcome } from './management'
 import { cancelMeetings, endMeeting, startMeeting } from './meetings'
 import { recordFollowUp } from './performance'
+import { validatePortable } from './portable'
 import { validateSnapshot } from './restore'
 import { available, seats } from './seats'
 import { item, recordTarget, reviseTarget, sameItem } from './targets'
@@ -88,6 +89,7 @@ function op(c: Company, x: Command, at: number, request: string): string {
   switch (x.type) {
     case 'create':
     case 'example':
+    case 'importCompany':
     case 'restore':
       throw Error('That company already exists.')
     case 'respond': {
@@ -285,6 +287,8 @@ function op(c: Company, x: Command, at: number, request: string): string {
     }
     case 'endMeeting':
       return endMeeting(c, x.id, at)
+    case 'mail':
+      return sendMail(c, x, at)
     case 'ask':
       ask(c, x.recipient, x.body, at)
       return `Asked ${person(c, x.recipient).name}`
@@ -418,17 +422,25 @@ export function commit(
         c.released = []
       }
     } else if (x.type === 'example') c = northstar(id, at)
-    else if (x.type === 'restore') {
+    else if (x.type === 'restore' || x.type === 'importCompany') {
       c = validateSnapshot(x.snapshot, request)
+      if (x.type === 'importCompany') {
+        check(!c.example && !c.reviewOnly && id !== c.id, 'Open a working company ZIP as a new company.')
+        validatePortable(c, x.files)
+      }
       c.id = id
-      c.reviewOnly = true
+      c.reviewOnly = x.type === 'restore'
       c.paused = true
       c.background = false
       c.models = []
       stop(c, at)
     } else throw Error('Company not found.')
     actor = human(c).id
-    description = c.reviewOnly ? 'Opened a read-only backup' : `Created ${c.name}`
+    description = c.reviewOnly
+      ? 'Opened a read-only backup'
+      : x.type === 'importCompany'
+        ? 'Opened a paused company from ZIP. Reconnect models before resuming.'
+        : `Created ${c.name}`
   } else {
     check(previous.id === id && !previous.reviewOnly, 'Backups open in review mode.')
     c = structuredClone(previous)

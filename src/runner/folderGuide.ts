@@ -6,6 +6,31 @@ the starting name and role. Keep the runner on. To work without a browser,
 enable background work for this company and start Agent Office with --headless.
 Use --list for company IDs and revisions or --help for other owner commands.
 
+## Choose required approvers
+
+Edit PRL.csv in a spreadsheet and save as UTF-8 comma-separated values.
+The initial rules require the human owner for email, payment and task.
+Each rule names everyone required. Nothing in this file approves an action.
+
+    Action,Target,UpToUSD,Approvers
+    email,*,,owner
+    email,example.com,,owner E-101
+    email,orders@example.com,,deny
+    payment,*,,owner
+    payment,"Supply, Inc.",50.00,owner E-102
+    payment,"Supply, Inc.",,deny
+    task,*,,owner
+
+Use current employee IDs from Manage, separated by spaces. Replace example
+IDs with your own. Use deny alone to block a request. Use plain text only.
+Exact targets take priority over an email domain and then the * fallback.
+Domains match only that domain. Payment ceilings include the stated amount.
+The smallest sufficient ceiling wins for the selected payee. Leave UpToUSD
+blank for an uncapped rule. Exceeding every ceiling blocks that payment.
+An invalid row or missing match stops routing. Keep PRL.csv under 128 KiB
+and use at most 512 rules. When moving computers, review these settings
+again. A company imported from ZIP starts with fresh owner-only defaults.
+
 ## Add reference material
 
 Clone a repository into library/brain, add a folder of notes to library/,

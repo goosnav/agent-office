@@ -25,11 +25,86 @@ export type Keys = typeof lookKeys
 export type Controls = {
   go: (destination: string) => void
   stop: () => void
+  capture: () => void
+  release: () => void
   enter: () => void
   visit: (id: string) => void
   back: () => void
   interact: () => void
   dispose: () => void
+}
+
+// A scene rebuild can reuse the same canvas while a previous lock request settles.
+const owners = new WeakMap<HTMLCanvasElement, AbortSignal>()
+export function mouseLook(
+  canvas: HTMLCanvasElement,
+  signal: AbortSignal,
+  turn: (dx: number, dy: number) => void,
+  onUnlock: () => void,
+) {
+  const doc = canvas.ownerDocument
+  owners.set(canvas, signal)
+  let engaged = false
+  let locked = false
+  let pending = false
+  const owns = () => doc.pointerLockElement === canvas
+  function release() {
+    engaged = locked = false
+    if (owners.get(canvas) === signal && owns()) doc.exitPointerLock()
+  }
+  function changed() {
+    if (owners.get(canvas) !== signal) return
+    if (owns()) {
+      pending = false
+      if (engaged) locked = true
+      else doc.exitPointerLock()
+    } else if (locked) {
+      engaged = locked = false
+      onUnlock()
+    }
+  }
+  function denied() {
+    // Keep canvas-relative motion available during the browser's Escape cooldown.
+    pending = false
+  }
+  function capture() {
+    if (signal.aborted || doc.hidden || !canvas.isConnected) return
+    canvas.focus({ preventScroll: true })
+    engaged = true
+    if (owns()) locked = true
+    else if (!pending && canvas.requestPointerLock) {
+      pending = true
+      try {
+        // Older browsers signal the result exclusively through document events.
+        canvas.requestPointerLock()?.then(changed, denied)
+      } catch {
+        denied()
+      }
+    }
+  }
+  function escapeLook() {
+    if (!engaged) return false
+    if (owns()) {
+      locked = true
+      doc.exitPointerLock()
+    } else {
+      engaged = locked = false
+      onUnlock()
+    }
+    return true
+  }
+  doc.addEventListener('pointerlockchange', changed, { signal })
+  doc.addEventListener('pointerlockerror', denied, { signal })
+  canvas.addEventListener(
+    'mousemove',
+    (e) => {
+      if (!engaged || doc.activeElement !== canvas || doc.hidden) return
+      if (e.movementX || e.movementY) turn(e.movementX, e.movementY)
+    },
+    { signal },
+  )
+  signal.addEventListener('abort', release, { once: true })
+  return { active: () => engaged, capture, release, escape: escapeLook }
 }
 
 function colliders(plan: Plan, props: ViewProps) {
@@ -60,6 +135,7 @@ export function walk(
   hud: (data: Hud) => void,
   fail: (message: string) => void,
   preferences: () => { keys: Keys; sound: boolean },
+  onUnlock?: () => void,
 ): Controls {
   const props = getProps()
   const scene = new T.Scene()
@@ -138,6 +214,34 @@ export function walk(
     held.clear()
     center()
     releaseLook()
+  }
+  function turn(dx: number, dy: number, sensitivity: number) {
+    aim.set(0, 0)
+    pose.yaw -= dx * sensitivity
+    pose.pitch = T.MathUtils.clamp(pose.pitch - dy * sensitivity, -1.28, 1.25)
+    refresh()
+  }
+  const mouse = mouseLook(
+    canvas,
+    signal,
+    (dx, dy) => turn(dx, dy, 0.004),
+    () => {
+      releaseInputs()
+      onUnlock?.()
+    },
+  )
+  function capture() {
+    if (!active) return
+    releaseLook()
+    hovering = false
+    aim.set(0, 0)
+    mouse.capture()
+    refresh()
+  }
+  // A commands popup frees the pointer without interrupting a planned walk.
+  function release() {
+    mouse.release()
+    releaseInputs()
   }
 
   function status() {
@@ -256,6 +360,7 @@ export function walk(
       if (held.size || path.length || reduced) refresh()
     } catch {
       active = false
+      release()
       fail('The 3D view stopped. Floor and Logic remain available.')
     }
   }
@@ -346,10 +451,6 @@ export function walk(
     held.add(k)
     refresh()
   }
-  function release(k: string) {
-    held.delete(k)
-  }
-
   function feedback() {
     if (!preferences().sound) return
     audio ??= new AudioContext()
@@ -365,7 +466,15 @@ export function walk(
     source.start()
   }
   function interact() {
+    if (mouse.active()) {
+      // A click can follow a mouse move before its requested frame is drawn.
+      aim.set(0, 0)
+      camera.rotation.set(pose.pitch, pose.yaw, 0, 'YXZ')
+      camera.updateMatrixWorld()
+      updateTarget()
+    }
     if (!current) return
+    mouse.release()
     stop()
     if (current.employee) getProps().select(current.employee)
     else if (current.section) getProps().open(current.section)
@@ -393,22 +502,23 @@ export function walk(
         ].includes(k)
       )
         press(k)
-      else if (k === 'Escape') {
-        stop()
-        canvas.blur()
-      } else return
+      else if (k !== 'Escape' || !mouse.escape()) return
       e.preventDefault()
       e.stopPropagation()
     },
     { signal },
   )
-  canvas.addEventListener('keyup', (e) => release(normalize(e.key)), { signal })
-  canvas.addEventListener('blur', () => held.clear(), { signal })
-  window.addEventListener('blur', stop, { signal })
+  canvas.addEventListener('keyup', (e) => held.delete(normalize(e.key)), { signal })
+  canvas.addEventListener('blur', release, { signal })
+  function suspend() {
+    mouse.release()
+    stop()
+  }
+  window.addEventListener('blur', suspend, { signal })
   document.addEventListener(
     'visibilitychange',
     () => {
-      if (document.hidden) stop()
+      if (document.hidden) suspend()
     },
     { signal },
   )
@@ -425,8 +535,22 @@ export function walk(
     'pointerdown',
     (e) => {
       if (e.button !== 0 || pointer) return
+      if (e.pointerType === 'mouse' && mouse.active()) {
+        e.preventDefault()
+        interact()
+        // An empty click can reacquire native lock after a temporary denial.
+        if (mouse.active() && !document.pointerLockElement) mouse.capture()
+        return
+      }
       if (path.length) stop()
       canvas.focus({ preventScroll: true })
+      if (e.pointerType === 'mouse') {
+        target(e)
+        if (!current) {
+          capture()
+          return
+        }
+      } else mouse.release()
       canvas.setPointerCapture(e.pointerId)
       const touch = e.pointerType === 'touch'
       pointer = {
@@ -448,14 +572,12 @@ export function walk(
     pointer.dragged = true
     pointer.x = e.clientX
     pointer.y = e.clientY
-    aim.set(0, 0)
-    pose.yaw -= dx * pointer.sensitivity
-    pose.pitch = T.MathUtils.clamp(pose.pitch - dy * pointer.sensitivity, -1.28, 1.25)
-    refresh()
+    turn(dx, dy, pointer.sensitivity)
   }
   canvas.addEventListener(
     'pointermove',
     (e) => {
+      if (mouse.active()) return
       if (!pointer && e.pointerType === 'mouse') target(e)
       else drag(e)
     },
@@ -499,6 +621,7 @@ export function walk(
     'webglcontextlost',
     () => {
       active = false
+      release()
       fail('Graphics connection lost. Switch views or reload the room.')
     },
     { signal },
@@ -516,7 +639,10 @@ export function walk(
       }
     })
     .catch(() => {
-      if (active) fail('A room model could not load. Reload the room or use Floor.')
+      if (active) {
+        release()
+        fail('A room model could not load. Reload the room or use Floor.')
+      }
     })
 
   function dispose() {
@@ -530,5 +656,5 @@ export function walk(
     audio?.close()
     renderer.dispose()
   }
-  return { go, stop, enter: () => location({ ...initial }), back, visit, interact, dispose }
+  return { go, stop, capture, release, enter: () => location({ ...initial }), back, visit, interact, dispose }
 }

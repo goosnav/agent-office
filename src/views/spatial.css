@@ -232,3 +232,45 @@
     --edge: 10px;
   }
 }
+
+.ao-spatial .officeMenu {
+  width: min(366px, 94vw);
+  text-align: left;
+}
+.ao-spatial .officeMenu .dialogBody {
+  gap: 10px;
+  padding: 12px;
+}
+.officeMenu .roomDirections,
+.officeMenu .roomActions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+}
+.officeMenu .roomActions {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.officeMenu .roomActions button {
+  justify-content: start;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.officeMenu .roomActions :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+.officeMenu .roomKeys {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  padding-top: 7px;
+}
+.officeMenu .roomKeys span {
+  color: var(--muted);
+}
+.officeMenu details {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+.officeMenu summary {
+  cursor: pointer;
+}

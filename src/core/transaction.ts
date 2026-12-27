@@ -14,9 +14,17 @@ function binding(c: Company, input: Envelope) {
   const cmd = input.command
   check(c.id === input.company && !actor.archived && c.reviewOnly === (cmd.type === 'restore'), denied)
   const admin =
-    ['create', 'example', 'restore', 'rename', 'bind', 'background', 'budget', 'transfer'].includes(
-      cmd.type,
-    ) ||
+    [
+      'create',
+      'example',
+      'restore',
+      'importCompany',
+      'rename',
+      'bind',
+      'background',
+      'budget',
+      'transfer',
+    ].includes(cmd.type) ||
     (cmd.type === 'pause' && (!cmd.id || cmd.id === actor.id)) ||
     (cmd.type === 'edit' && cmd.id === actor.id)
   const authority = admin

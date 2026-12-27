@@ -8,6 +8,7 @@ const marks = {
   pause: <path strokeWidth="3" d="M5 2v12m6-12v12" />,
   refresh: <path d="M14 2v5H9m5-1.5a6 6 0 1 0-.5 6" />,
   resume: <path stroke="none" fill="#247541" d="M3 1v14L14 8z" />,
+  mail: <path d="M1 3h14v10H1zM1 3l7 6 7-6M1 13l5-5m9 5-5-5" />,
   talk: <path d="M2 2.5h12V11H8l-4 3v-3H2zM4.5 6h7m-7 2.5H9" />,
   progress: <path d="M2 1v13h13M5.5 12V8m3.5 4V5m3.5 7V2" />,
   assign: <path d="M5 3H2v11h11V3h-3M5 1.5h5v3H5zM5 9l2 2 4-4" />,

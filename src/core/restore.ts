@@ -4,6 +4,7 @@
  * No model, scheduler, storage or external connector participates in this check.
  */
 import { sizeOf } from './budget'
+import { includesEmployee } from './conversation'
 import { readInterview } from './interview'
 import { check, digest, inventory, report, sample } from './inventory'
 import { authorized, dispatchDigest, judgment, outcomeKey } from './management'
@@ -448,6 +449,24 @@ function messages(c: Company, { employees, owner, turns, memos, files, jobs }: I
         (!m.recipient || employees.has(m.recipient)),
     )
     if (m.kind === 'message') valid(m.recipient)
+    if (m.mail) {
+      valid(
+        m.kind === 'message' &&
+          m.recipient &&
+          !m.profile &&
+          !m.evidence &&
+          m.body.isWellFormed() &&
+          !m.body.includes('\0'),
+      )
+      unique([m.author, m.recipient, ...m.mail.cc])
+      valid(m.mail.cc.every((id) => employees.get(id)?.kind === 'ai'))
+      if (!m.replyTo) valid(employees.get(m.recipient)?.kind === 'ai' && (!m.state || m.body.length <= 1200))
+      if (m.mail.parent) {
+        const prior = memos.get(m.mail.parent)
+        const employee = m.replyTo ? m.author : m.recipient
+        valid(prior && Number(prior.id.slice(2)) <= i && includesEmployee(prior, employee))
+      }
+    }
     if (m.profile) valid(m.state && !m.evidence && !m.replyTo)
     if (m.evidence) {
       const evidence = files.get(m.evidence)
@@ -465,8 +484,19 @@ function messages(c: Company, { employees, owner, turns, memos, files, jobs }: I
           m.kind === 'message' &&
           m.author === q.recipient &&
           m.recipient === owner.id &&
-          q.evidence === m.evidence,
+          q.evidence === m.evidence &&
+          !!q.mail === !!m.mail,
       )
+      if (m.mail) {
+        const attempt = turns.get(q.id)?.[0]
+        valid(
+          m.mail.parent === q.id &&
+            m.mail.subject === q.mail?.subject &&
+            !m.mail.cc.length &&
+            attempt?.response === m.body &&
+            attempt.ended === m.at,
+        )
+      }
     } else valid(m.author === owner.id)
     if (!m.state) {
       valid(!m.model && !m.failure && (!m.evidence || m.replyTo))
@@ -484,6 +514,7 @@ function messages(c: Company, { employees, owner, turns, memos, files, jobs }: I
     const attempts = turns.get(m.id) ?? [],
       t = attempts[0]
     valid(attempts.length <= 1 && (!t || (t.employee === m.recipient && t.model === m.model)))
+    if (m.mail && m.state !== 'answered') valid(!t?.response)
     valid((replies.get(m.id)?.length ?? 0) === (m.state === 'answered' ? 1 : 0))
     if (m.state === 'waiting' || m.state === 'running') {
       const employee = employees.get(m.recipient)

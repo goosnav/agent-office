@@ -20,6 +20,7 @@ import { Inspector } from './browser/Inspector'
 import { companyLabel, type OpenCompany, Setup, savedCompany } from './browser/Setup'
 import {
   attempt,
+  ClosePanel,
   escalations,
   Heading,
   Icon,
@@ -49,16 +50,17 @@ const places = [
   ['management', 'Management', 'tree'],
   ['files', 'File Room', 'folder'],
   ['library', 'Library', 'book'],
+  ['mail', 'Mail', 'mail'],
   ['meetings', 'Meetings', 'monitor'],
   ['board', 'Corkboard', 'star'],
   ['connections', 'Server Rack', 'settings'],
   ['tools', 'Supply Corner', 'grid'],
   ['cases', 'Reception', 'home'],
-  ['outbox', 'Outbox', 'forward'],
+
   ['activity', 'Activity', 'file'],
   ['plan', 'Floor plan', 'tree'],
 ]
-function Rail() {
+function Rail({ inOffice }: { inOffice: boolean }) {
   const { c, e, section, select, open } = useOffice()
   const [query, Q] = useState('')
   const shown = directory(c, query)
@@ -67,9 +69,7 @@ function Rail() {
     <nav className="panel rail" aria-label="Directory">
       <Heading>
         Directory · {roster(c).length}/{c.positions}
-        <button type="button" className="mobileOnly" onClick={() => open('canvas')}>
-          Back
-        </button>
+        <ClosePanel inOffice={inOffice} />
       </Heading>
       <div className="find">
         <Icon name="search" />
@@ -123,7 +123,9 @@ function Rail() {
             key={k}
             onClick={() => open(k)}
           >
-            {k === 'meetings' ? (
+            {k === 'mail' ? (
+              <Glyph name="mail" />
+            ) : k === 'meetings' ? (
               <Glyph name="meeting" />
             ) : k === 'plan' ? (
               <Glyph name="map" />
@@ -259,8 +261,8 @@ function App({
       setSwitching((current) => (current === token ? 0 : current))
     }
   }
-  async function write(command: Command, fresh = false) {
-    if (!fresh && (c.reviewOnly || !connected)) {
+  async function write(command: Command) {
+    if (c.reviewOnly || !connected) {
       error(
         c.reviewOnly
           ? 'Backups are read-only. Switch to the working company to make changes.'
@@ -277,16 +279,15 @@ function App({
     error('')
     try {
       const next = await send({
-        company: fresh ? uuid() : c.id,
+        company: c.id,
         request: uuid(),
-        expected: fresh ? 0 : c.revision,
+        expected: c.revision,
         command,
       })
-      if (!fresh && active.current !== next.id) return false
-      if (fresh) load(next)
-      else update(next)
-      if (fresh || command.type === 'rename') setAll(await companies())
-      return fresh || writingFrom === locationKey.current
+      if (active.current !== next.id) return false
+      update(next)
+      if (command.type === 'rename') setAll(await companies())
+      return writingFrom === locationKey.current
     } catch (err) {
       if (active.current === c.id) error((err as Error).message)
       return false
@@ -330,8 +331,17 @@ function App({
     function key(ev: KeyboardEvent) {
       if (dialog || closed) return
       if (ev.key === 'Escape') {
-        setMenu('')
-        show('canvas')
+        if (ev.repeat) return
+        if (menu) setMenu('')
+        else if (mode === 0 && panel === 'canvas') {
+          ev.preventDefault()
+          modal('Office commands')
+        } else show('canvas')
+        return
+      }
+      if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 's') {
+        ev.preventDefault()
+        if (!ev.repeat) modal('Save company')
         return
       }
       if (ev.target instanceof Element && ev.target.closest('input,select,textarea,[contenteditable=true]'))
@@ -404,6 +414,7 @@ function App({
       'New company…': () => modal('New company'),
       'Open company…': () => modal('Open company'),
       'Company details…': () => modal('Company details'),
+      'Save company…': () => modal('Save company'),
       'Save as template': () => {
         try {
           const filename =
@@ -420,7 +431,7 @@ function App({
         }
       },
       'Back up company…': () => modal('Back up company'),
-      'Open backup…': () => modal('Open backup'),
+      'Open ZIP or backup…': () => modal('Open backup'),
       'File Room': () => open('files'),
     },
     Edit: {
@@ -560,6 +571,15 @@ function App({
           >
             <Glyph name="add" />
           </button>
+          <button
+            type="button"
+            aria-label="Save company"
+            title="Save company ZIP (Ctrl+S)"
+            className="iconButton saveCompany"
+            onClick={() => modal('Save company')}
+          >
+            <Icon name="save" />
+          </button>
           <span className="rule" />
           <div className="tabs">
             {modes.map((label, i) => (
@@ -569,9 +589,25 @@ function App({
               </button>
             ))}
           </div>
-          <button className="mobileOnly" type="button" onClick={() => show('directory')}>
-            Directory
-          </button>
+          {mode === 0 ? (
+            <button
+              type="button"
+              className="iconButton officeCommands"
+              aria-label="Office commands"
+              aria-haspopup="dialog"
+              title="Office commands and controls (Esc)"
+              onClick={() => {
+                show('canvas')
+                modal('Office commands')
+              }}
+            >
+              <Glyph name="manage" />
+            </button>
+          ) : (
+            <button className="mobileOnly" type="button" onClick={() => show('directory')}>
+              Directory
+            </button>
+          )}
           <span className="space" />
           <button type="button" onClick={() => open('work')}>
             <Icon name="check" />
@@ -629,7 +665,7 @@ function App({
           </div>
         )}
         <main className="fw-canvas workbench" key={c.id}>
-          <Rail />
+          <Rail inOffice={mode === 0} />
           <div className="panel canvas" inert={mode === 0 && panel !== 'canvas'}>
             <Heading>
               <Icon name={['monitor', 'grid', 'tree'][mode]} />
@@ -655,7 +691,15 @@ function App({
                   }
                 >
                   {mode === 0 ? (
-                    <Office {...props} covered={panel !== 'canvas' || !!dialog || !!menu} />
+                    <Office
+                      {...props}
+                      covered={panel !== 'canvas' || (!!dialog && dialog !== 'Office commands') || !!menu}
+                      commands={dialog === 'Office commands'}
+                      onCommands={(value) => {
+                        if (!value || (!dialog && !menu && panel === 'canvas'))
+                          modal(value ? 'Office commands' : '')
+                      }}
+                    />
                   ) : mode === 1 ? (
                     <Floor {...props} />
                   ) : (
@@ -703,10 +747,10 @@ function App({
                 : `${c.example ? 'Simulated spend' : 'Spent'} $${(c.spent / 100).toFixed(2)}`}
           </span>
           <span className="wide">
-            {c.models.some(isHosted) || c.models.some(isPlan) ? 'Hosted AI' : 'External dispatch off'}
+            {c.models.some(isHosted) || c.models.some(isPlan) ? 'Hosted AI' : 'Local processing'}
           </span>
         </footer>
-        {dialog === 'New company' || dialog === 'Open company' ? (
+        {dialog === 'New company' || dialog === 'Open company' || dialog === 'Open backup' ? (
           <Setup
             start={dialog}
             list={all}
@@ -719,7 +763,7 @@ function App({
             }}
           />
         ) : (
-          dialog && <Dialogs dialog={dialog} close={() => modal('')} create={(x) => write(x, true)} />
+          dialog && dialog !== 'Office commands' && <Dialogs dialog={dialog} close={() => modal('')} />
         )}
       </div>
     </OfficeContext.Provider>

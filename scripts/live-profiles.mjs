@@ -260,7 +260,7 @@ async function run() {
     assert.equal(read(role(writer)), edited)
     const panel = await employee(page, team[writer].name, 'Talk')
     await label(panel, 'Message').fill(question)
-    await click(panel, 'Ask ' + team[writer].name + ' · 1 local turn')
+    await click(panel, 'Send')
     const last = await wait(false)
     const ask = last.memos.find((m) => m.body === question)
     assert.equal(ask.state, 'answered')

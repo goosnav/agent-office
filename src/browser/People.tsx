@@ -208,6 +208,11 @@ export function People({ hire }: { hire: boolean }) {
                   setDevelop(!isHosted(ev.target.value))
                 }}
               >
+                {model !== offline && !c.models.includes(model) && (
+                  <option disabled value={model}>
+                    {modelName(model)} · Disconnected
+                  </option>
+                )}
                 {[offline, ...c.models].map((m) => (
                   <option key={m} value={m}>
                     {modelName(m, c.models)}

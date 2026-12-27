@@ -124,16 +124,18 @@ export class Scheduler {
         const resources = this.store.resources(c.id, turn.employee)
         const objective =
           decision?.kind === 'judgment' ? claimed.management?.[decision.policy - 1]?.objective : ''
-        if (remote && question && /^\s*@"?tools\//m.test(question.body))
+        if (remote && question && !question.mail && /^\s*@"?tools\//m.test(question.body))
           throw Error('Local tools require an Ollama employee.')
         const refs = question?.profile
           ? ''
-          : resources.references([notes, objective, remote ? question?.body : ''].join('\n'))
+          : resources.references(
+              [notes, objective, remote && !question?.mail ? question?.body : ''].join('\n'),
+            )
         const signal = question
           ? AbortSignal.any([controller.signal, AbortSignal.timeout(90000)])
           : controller.signal
         const local =
-          question && !question.profile && !remote
+          question && !question.profile && !question.mail && !remote
             ? await resources.question(question.id, question.body, signal)
             : undefined
         controller.signal.throwIfAborted()

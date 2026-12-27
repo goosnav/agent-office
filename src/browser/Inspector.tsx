@@ -7,12 +7,13 @@ import Budget from './Budget'
 import Catalog from './Catalog'
 import { desktop, missingSources } from './client'
 import { Glyph } from './Glyph'
+import { Mail, Messages } from './Mail'
 import Management from './Management'
 import Meetings from './Meetings'
 import { ModelSource } from './ModelSource'
 import { People, Plan } from './People'
 import { Performance } from './Performance'
-import { Heading, modelName, status, useDraft, useOffice, when, workFor } from './shared'
+import { ClosePanel, Heading, modelName, status, useDraft, useOffice, when, workFor } from './shared'
 import Targets from './Targets'
 import { Assignment, Files, JobDetail, Progress } from './Work'
 
@@ -107,8 +108,11 @@ function Notes() {
   const notes = kind === 'message' ? dialogue(c, e.id) : c.memos.filter((m) => m.kind === kind)
   const available =
     kind === 'message' && desktop && !c.example && c.models.includes(e.model) && e.kind === 'ai'
-  const queue = notes.filter((m) => m.state === 'waiting' || m.state === 'running')
+  const queue = c.memos.filter(
+    (m) => m.recipient === e.id && (m.state === 'waiting' || m.state === 'running'),
+  )
   const pending = queue.find((m) => !m.profile) ?? queue[0]
+  const paused = c.paused || e.paused || c.allHands
   const last = workFor(c, e.id)[0]
   return (
     <>
@@ -126,14 +130,22 @@ function Notes() {
       <section>
         {kind === 'message' && (
           <>
-            <p>
+            <small>
               {available
-                ? 'Ask about this assignment. The model reads its latest report and up to four prior messages. Replies cannot authorize actions.'
-                : 'Internal messages are saved here. Choose a connected model for AI replies.'}
-            </p>
+                ? paused
+                  ? 'Resume work for a reply.'
+                  : pending && !pending.profile
+                    ? pending.mail
+                      ? 'Answering an email…'
+                      : 'Waiting for a reply…'
+                    : `One ${callType(e.model)} turn per reply.`
+                : e.kind === 'human'
+                  ? 'Saved to your own desk.'
+                  : 'Messages are saved. Connect a model for replies.'}
+            </small>
             {pending && (
               <button type="button" onClick={() => send({ type: 'cancelQuestion', id: pending.id })}>
-                {pending.profile ? 'Cancel role brief' : 'Cancel question'}
+                {pending.profile ? 'Cancel role brief' : pending.mail ? 'Cancel email reply' : 'Cancel reply'}
               </button>
             )}
             {last && (
@@ -166,12 +178,16 @@ function Notes() {
           onSubmit={async (ev) => {
             ev.preventDefault()
             if (
-              await send({
-                type: 'memo',
-                kind,
-                body: value,
-                recipient: kind === 'message' ? e.id : undefined,
-              })
+              await send(
+                available
+                  ? { type: 'ask', recipient: e.id, body: value }
+                  : {
+                      type: 'memo',
+                      kind,
+                      body: value,
+                      recipient: kind === 'message' ? e.id : undefined,
+                    },
+              )
             )
               V('')
           }}
@@ -179,39 +195,35 @@ function Notes() {
           <label>
             {kind === 'message' ? 'Message' : 'Text'}
             <textarea
-              maxLength={4000}
-              rows={5}
+              maxLength={available ? 1200 : 4000}
+              rows={kind === 'message' ? 3 : 5}
+              onKeyDown={(ev) => {
+                if (
+                  kind === 'message' &&
+                  ev.key === 'Enter' &&
+                  !ev.shiftKey &&
+                  !ev.nativeEvent.isComposing &&
+                  !matchMedia('(pointer: coarse)').matches
+                ) {
+                  ev.preventDefault()
+                  ev.currentTarget.form?.querySelector<HTMLButtonElement>('button[type="submit"]')?.click()
+                }
+              }}
               value={value}
               required
               onChange={(ev) => V(ev.target.value)}
             />
           </label>
-          {available && (
-            <button
-              type="button"
-              className="primary"
-              disabled={
-                !value.trim() ||
-                value.length > 1200 ||
-                (!!pending && !pending.profile) ||
-                c.paused ||
-                e.paused ||
-                c.allHands
-              }
-              onClick={async () => {
-                if (await send({ type: 'ask', recipient: e.id, body: value })) V('')
-              }}
-            >
-              Ask {e.name} · 1 {callType(e.model)} turn
-            </button>
-          )}
           {available && value.length > 1200 && <p>Use up to 1,200 characters for a question.</p>}
-          <button type="submit">
-            {kind === 'address' && !c.allHands
-              ? 'Start all hands'
-              : kind === 'message'
-                ? 'Send internally'
-                : 'Post'}
+          <button
+            type="submit"
+            className="primary"
+            disabled={
+              !value.trim() ||
+              (available && (value.length > 1200 || paused || (!!pending && !pending.profile)))
+            }
+          >
+            {kind === 'address' && !c.allHands ? 'Start all hands' : kind === 'message' ? 'Send' : 'Post'}
           </button>
         </form>
         {notes
@@ -303,13 +315,11 @@ function Content() {
           <section>Customer intake is disconnected. No inbound customer cases.</section>
         </>
       )
+    case 'messages':
+      return <Messages />
+    case 'mail':
     case 'outbox':
-      return (
-        <>
-          <Heading>Outbox</Heading>
-          <section>No external deliveries. Email, Drive and supplier dispatch are disabled.</section>
-        </>
-      )
+      return <Mail />
     case 'tools':
       return (
         <>
@@ -337,13 +347,7 @@ export function Inspector({ inOffice = false }: { inOffice?: boolean }) {
             ? `${e.name} · ${e.roles[0]}`
             : c.name
           : `Inspector · ${e.id}`}
-        <button
-          className={inOffice ? 'scene-close' : 'mobileOnly'}
-          type="button"
-          onClick={() => open('canvas')}
-        >
-          {inOffice ? 'Back to office' : 'Back'}
-        </button>
+        <ClosePanel inOffice={inOffice} />
       </Heading>
       <div className="inspectScroll" key={e.id + section}>
         {Object.hasOwn(labels, section) && (

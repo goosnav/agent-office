@@ -87,15 +87,21 @@ try{
    assert.equal(await page.evaluate(()=>window.framesSubmitted.length),before,'Rendering while idle')
    const start=await page.evaluate(seconds=>{
      const destinations=['Conference S','O01','Library','Conference W','Server Rack','Conference E','File Room','O05','Outbox','Conference N']
-     const select=document.querySelector('select[aria-label="Walk to"]')
+
      let i=0
      function walk(){
+       if(!document.querySelector('.officeMenu')) {
+         document.querySelector('[aria-label="Office commands"]').click()
+         return
+       }
+       const select=document.querySelector('select[aria-label="Walk to"]')
+       if(!select||document.querySelector('.ao-spatial[data-walking=true]'))return
        select.value=destinations[i++%destinations.length]
        if(!select.value)throw Error('Missing navigation destination')
        select.dispatchEvent(new Event('change',{bubbles:true}))
      }
      walk()
-     const timer=setInterval(()=>{if(!document.querySelector('.ao-mapbar button')||![...document.querySelectorAll('button')].some(b=>b.innerText==='Stop walking'))walk()},100)
+     const timer=setInterval(()=>{if(!document.querySelector('.ao-spatial[data-walking=true]'))walk()},100)
      setTimeout(()=>clearInterval(timer),seconds*1000)
      return performance.now()
    },seconds)

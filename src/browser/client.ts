@@ -117,7 +117,7 @@ export async function send(input: Envelope): Promise<Company> {
       if (
         !(error instanceof Error) ||
         error.message !== revisionConflict ||
-        !['background', 'hire', 'assign', 'write', 'ask'].includes(parsed.data.command.type)
+        !['background', 'hire', 'assign', 'write', 'ask', 'mail'].includes(parsed.data.command.type)
       )
         throw error
       const latest = await snapshot(parsed.data.company, parsed.data.expected)
@@ -142,6 +142,10 @@ export async function send(input: Envelope): Promise<Company> {
   if (!result.replay) {
     table.put(result.snapshot, input.company)
     receipts.add(result.receipt, key)
+    // Browser-only copies retain the desk documents for the next ZIP.
+    // A three-part key is disjoint from every two-part command receipt.
+    if (parsed.data.command.type === 'importCompany')
+      receipts.add(parsed.data.command.files, [input.company, 'workspace', 'files'])
   }
   await done(tx)
   return result.snapshot
@@ -189,3 +193,13 @@ export function testSource(
 
 export const missingSources = (company: string) =>
   rpc<string[]>(`source-missing?company=${encodeURIComponent(company)}`)
+
+export async function portableDocuments(c: Company): Promise<Record<string, string>> {
+  if (c.example || c.reviewOnly) return {}
+  if (desktop) return rpc(`portable?company=${encodeURIComponent(c.id)}&revision=${c.revision}`)
+  return (
+    (await get<Record<string, string> | undefined>(
+      db.transaction('receipts').objectStore('receipts').get([c.id, 'workspace', 'files']),
+    )) ?? {}
+  )
+}

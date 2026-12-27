@@ -4,7 +4,7 @@ import { callType, isHosted } from '../core/source'
 import { offline } from '../core/team'
 import type { Summary } from '../core/transaction'
 import { type Command, CommandSchema, type Company, type Positions, type Profile } from '../core/types'
-import { unlock } from './backup'
+import { openZip, unlock } from './backup'
 import { companies, send, snapshot, uuid } from './client'
 import { Glyph } from './Glyph'
 import { ModelSource } from './ModelSource'
@@ -61,6 +61,7 @@ export function Setup({
     setTeams((ts) => ts.map((t, i) => (i === template ? { ...t, ...change } : t)))
   const [size, setSize] = useState<Positions>(16)
   const [model, setModel] = useState(offline)
+  const [zip, setZip] = useState(false)
   const [finding, setFinding] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -139,12 +140,17 @@ export function Setup({
     setError('')
     if (mode === 'Open backup') {
       const data = new FormData(form)
-      void act(async () =>
-        create({
-          type: 'restore',
-          snapshot: await unlock(data.get('file') as File, String(data.get('password') ?? '')),
-        }),
-      )
+      void act(async () => {
+        const file = data.get('file') as File
+        const password = String(data.get('password') ?? '')
+        if (!file.name.toLowerCase().endsWith('.zip'))
+          return create({ type: 'restore', snapshot: await unlock(file, password) })
+        const { snapshot, files } = await openZip(file, password)
+        if (snapshot.example || snapshot.reviewOnly) return create({ type: 'restore', snapshot })
+        for (const avatar of new Set(snapshot.employees.map((e) => e.avatar)))
+          if (avatar) await (await import('../views/spatialAvatar')).validateAvatar(avatar)
+        return create({ type: 'importCompany', snapshot, files })
+      })
       return
     }
     if (!creating) return
@@ -185,7 +191,7 @@ export function Setup({
       className="setup"
       aria-busy={busy}
       ref={dialog}
-      aria-label={mode}
+      aria-label={mode === 'Open backup' ? 'Open ZIP or backup' : mode}
       onCancel={(ev) => {
         ev.preventDefault()
         if (!busy) close()
@@ -193,7 +199,7 @@ export function Setup({
     >
       <div className="titlebar">
         <Icon name={choosing ? 'folder-open' : 'home'} />
-        <strong>{creating ? steps[step] : mode}</strong>
+        <strong>{creating ? steps[step] : choosing ? mode : 'Open ZIP or backup'}</strong>
         {creating && (
           <span>
             Step {step + 1} of {steps.length}
@@ -231,13 +237,22 @@ export function Setup({
           )}
           {mode === 'Open backup' && (
             <>
-              <p>Open a separate, read-only copy. The working company stays unchanged.</p>
+              <p>Company ZIPs open as separate, paused companies. Reconnect models before resuming. Examples and .office backups open read-only.</p>
               <label>
                 Company file
-                <input type="file" name="file" required />
+                <input
+                  type="file"
+                  name="file"
+                  accept=".zip,.office"
+                  required
+                  onChange={(ev) => {
+                    setZip(!!ev.target.files?.[0]?.name.toLowerCase().endsWith('.zip'))
+                    setError('')
+                  }}
+                />
               </label>
               <label>
-                Passphrase
+                Passphrase · at least 12 characters
                 <input type="password" name="password" required minLength={12} />
               </label>
             </>
@@ -412,15 +427,18 @@ export function Setup({
               Demo
             </button>
           )}
-          {startup && (choosing || (creating && !step)) && (
+          {(choosing || (startup && creating && !step)) && (
             <button
               type="button"
-              aria-label="Open backup…"
-              title="Open backup"
+              aria-label="Open ZIP or backup…"
+              title="Open ZIP or backup"
               disabled={busy}
-              onClick={() => setMode('Open backup')}
+              onClick={() => {
+                setZip(false)
+                setMode('Open backup')
+              }}
             >
-              <Icon name="folder-open" /> Open backup
+              <Icon name="folder-open" /> Open file…
             </button>
           )}
           <div className="setupActions">
@@ -447,10 +465,17 @@ export function Setup({
                   if (creating) {
                     if (last) setModel(offline)
                     setStep(step - 1)
-                  } else setMode(start)
+                  } else if (start === 'Open backup') close()
+                  else setMode(start)
                 }}
               >
-                <Glyph name="back" /> Back
+                {start === 'Open backup' ? (
+                  'Cancel'
+                ) : (
+                  <>
+                    <Glyph name="back" /> Back
+                  </>
+                )}
               </button>
             )}
             {!choosing && (
@@ -458,7 +483,9 @@ export function Setup({
                 {busy
                   ? 'Opening…'
                   : mode === 'Open backup'
-                    ? 'Open read-only'
+                    ? zip
+                      ? 'Open ZIP'
+                      : 'Open read-only'
                     : last
                       ? 'Create company'
                       : 'Next'}

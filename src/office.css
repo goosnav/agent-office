@@ -611,3 +611,18 @@ html[data-layout="mobile"] [data-office] .inspector .inspectScroll {
 html[data-layout="mobile"] [data-office] .ao-visit {
   display: none;
 }
+
+[data-office] .fw-heading > .scene-close.titlebar {
+  display: inline-flex;
+  min-height: 0;
+  background: transparent;
+  border: none;
+  padding: 0;
+  margin-left: auto;
+}
+html[data-layout="mobile"] .mainbar .officeCommands {
+  order: 1;
+}
+html[data-layout="mobile"] .mainbar .saveCompany {
+  display: none;
+}

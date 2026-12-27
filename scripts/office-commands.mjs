@@ -1,0 +1,146 @@
+// Run node scripts/office-commands.mjs after building. Browser-only demo on loopback.
+import assert from 'node:assert/strict'
+import { chromium } from 'playwright'
+import { preview } from 'vite'
+
+const server = await preview({
+  configFile: false,
+  preview: { host: '127.0.0.1', port: 0, open: false },
+  logLevel: 'error',
+})
+const origin = 'http://127.0.0.1:' + server.httpServer.address().port
+
+async function exercise(browser, denied) {
+  const page = await browser.newPage({ viewport: { width: 1366, height: 800 } })
+  page.setDefaultTimeout(9500)
+  const errors = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.route('**/*', (route) =>
+    new URL(route.request().url()).origin === origin ? route.continue() : route.abort(),
+  )
+  if (denied) {
+    await page.addInitScript(() => {
+      HTMLCanvasElement.prototype.requestPointerLock = () =>
+        Promise.reject(new DOMException('Browser cooldown', 'NotAllowedError'))
+    })
+  }
+  const button = (name, scope = page) => scope.getByRole('button', { name, exact: true })
+  const click = (name, scope) => button(name, scope).click()
+  const menu = page.getByRole('dialog', { name: 'Office commands' })
+  const canvas = page.locator('.ao-map canvas')
+  const inspector = page.getByRole('complementary')
+  const aim = page.locator('.ao-identify')
+  const locked = () => page.waitForFunction(() => document.pointerLockElement?.matches('.ao-map canvas'))
+  const unlocked = () => page.waitForFunction(() => !document.pointerLockElement)
+  async function office() {
+    await click('Office')
+    await canvas.waitFor()
+    await page.locator('.ao-loading').waitFor({ state: 'hidden' })
+    assert.equal(await page.locator('.ao-recover').count(), 0)
+  }
+  async function commands() {
+    await page.keyboard.press('Escape')
+    await menu.waitFor()
+    await unlocked()
+  }
+  async function talk() {
+    await inspector.getByText('Message Miles', { exact: true }).first().waitFor()
+    await unlocked()
+    assert.equal(await menu.count(), 0, 'Selecting an employee must release the mouse silently')
+    await page.keyboard.press('Escape')
+    await page.waitForFunction(() => document.activeElement?.matches('.ao-map canvas'))
+  }
+  await page.goto(origin)
+  await click('Demo')
+  await page.getByRole('dialog').waitFor({ state: 'hidden' })
+  const company = await page.getByLabel('Company', { exact: true }).inputValue()
+  // A normal view change saves the actual camera. Do not inject a starting pose.
+  async function pose() {
+    await click('Floor')
+    await canvas.waitFor({ state: 'detached' })
+    return page.evaluate((id) => JSON.parse(localStorage.getItem('ao/walk/' + id + '/64')), company)
+  }
+
+  await office()
+  await aim.filter({ hasText: 'Miles' }).waitFor()
+  await canvas.click()
+  await talk()
+  const before = await pose()
+  await office()
+  const room = await canvas.boundingBox()
+  const x = room.x + 35, y = room.y + 22
+  await page.mouse.click(x, y)
+  if (denied) await unlocked()
+  else await locked()
+  await page.mouse.move(x + 78, y + 47)
+  await commands()
+  assert.equal(await menu.getByRole('button', {name: /Resume|Save company/}).count(), 0)
+  await page.keyboard.press('Escape')
+  await menu.waitFor({state:'hidden'})
+  const after = await pose()
+  assert(after.yaw < before.yaw - 0.08 && after.pitch < before.pitch - 0.05, 'Both look axes should move')
+  assert.equal(after.x, before.x)
+  assert.equal(after.z, before.z)
+
+  await office()
+  for (const action of ['mouse', 'keyboard']) {
+    await commands()
+    await click('Visit Miles', menu)
+    await aim.filter({ hasText: 'Miles' }).waitFor()
+    await click('Office commands')
+    await click('Close', menu)
+    if (!denied) await locked()
+    if (action === 'keyboard') await page.keyboard.press('e')
+    else {
+      // Use the existing pointer location. Crosshair targeting is independent of its screen coordinates.
+      await page.mouse.down()
+      await page.mouse.up()
+    }
+    await talk()
+  }
+
+  if (!denied) {
+    await commands()
+    await click('Close', menu)
+    await locked()
+    // Some browsers reserve Escape, emitting only the native lock-change event.
+    await page.evaluate(() => document.exitPointerLock())
+    await menu.waitFor()
+    await click('Entrance', menu)
+    await commands()
+    const destination = menu.getByLabel('Walk to')
+    const walking = page.locator('.ao-spatial[data-walking=true]')
+    await destination.selectOption('File Room')
+    await walking.waitFor()
+    await commands()
+    await button('Stop walking', menu).waitFor()
+    await walking.waitFor({ state: 'detached' })
+    await menu.waitFor()
+    await click('Close', menu)
+    await aim.filter({ hasText: 'File Room' }).waitFor()
+    await commands()
+    await destination.selectOption('Conference N')
+    await walking.waitFor()
+    await commands()
+    await click('Stop walking', menu)
+    await walking.waitFor({ state: 'detached' })
+    await commands()
+    await click('Organize a meeting', menu)
+    await inspector.getByText('Meetings · All hands', { exact: true }).waitFor()
+    assert.equal(await menu.count(), 0)
+    await unlocked()
+  }
+  assert.deepEqual(errors, [])
+  await page.close()
+  console.log('PASS', denied ? 'denied lock fallback' : 'native mouse lock, commands, navigation and meetings')
+}
+
+let browser
+try {
+  browser = await chromium.launch()
+  await exercise(browser, false)
+  await exercise(browser, true)
+} finally {
+  await browser?.close()
+  await server.close()
+}

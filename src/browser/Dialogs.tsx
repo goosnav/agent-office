@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { analysts } from '../core/team'
-import type { Command } from '../core/types'
-import { backup, download, unlock } from './backup'
-import { preference } from './client'
+import { backup, download, saveZip } from './backup'
+import { portableDocuments, preference } from './client'
 import { attempt, Icon, useOffice } from './shared'
 
 type Setting = Record<string, (value: string | boolean) => void>
@@ -41,15 +40,7 @@ export function Appearance() {
     </>
   )
 }
-export function Dialogs({
-  dialog,
-  close,
-  create,
-}: {
-  dialog: string
-  close: () => void
-  create: (command: Command) => Promise<boolean>
-}) {
+export function Dialogs({ dialog, close }: { dialog: string; close: () => void }) {
   const { c, stop, send } = useOffice()
   const ref = useRef<HTMLDialogElement>(null)
   const [err, error] = useState('')
@@ -58,13 +49,27 @@ export function Dialogs({
     ref.current?.showModal()
   }, [])
   const save = dialog === 'Back up company'
-  const restore = dialog === 'Open backup'
+  const zip = dialog === 'Save company'
   return (
-    <dialog aria-busy={busy} ref={ref} aria-label={dialog} onClose={close}>
+    <dialog
+      aria-busy={busy}
+      onCancel={(e) => {
+        if (busy) e.preventDefault()
+      }}
+      ref={ref}
+      aria-label={dialog}
+      onClose={close}
+    >
       <div className="titlebar">
         <Icon name="home" />
         {dialog}
-        <button className="fw-close" aria-label="Close" type="button" onClick={() => ref.current?.close()}>
+        <button
+          className="fw-close"
+          disabled={busy}
+          aria-label="Close"
+          type="button"
+          onClick={() => ref.current?.close()}
+        >
           ×
         </button>
       </div>
@@ -79,13 +84,18 @@ export function Dialogs({
             if (dialog === 'Company details') {
               if (!(await send({ type: 'rename', name: get('name'), purpose: get('purpose') })))
                 throw Error('Could not save company details. Please retry.')
-            } else if (save) {
+            } else if (save || zip) {
               if (get('password') !== get('confirm')) throw Error('Passphrases do not match.')
-              download(`${c.name}.office`, await backup(c, get('password')))
-            } else if (restore) {
-              const snapshot = await unlock(data.get('file') as File, get('password'))
-              if (!(await create({ type: 'restore', snapshot })))
-                throw Error('Backup failed validation. Existing records were kept.')
+              if (zip) {
+                const docs = await portableDocuments(c)
+                const blob = await saveZip(c, get('password'), docs)
+                const safeName =
+                  c.name
+                    .replace(/[^\p{L}\p{N}_ -]/gu, '_')
+                    .slice(0, 64)
+                    .trim() || 'Company'
+                download(`${safeName}.office.zip`, blob)
+              } else download(`${c.name}.office`, await backup(c, get('password')))
             }
             close()
           }, error)
@@ -105,24 +115,21 @@ export function Dialogs({
             <p>Employees receive this context on their next AI turn.</p>
           </>
         )}
-        {(restore || save) && (
+        {(zip || save) && (
           <>
             <p>
-              {save
-                ? 'Save an encrypted, read-only recovery copy. Keep this passphrase safe. There is no reset.'
-                : 'Open a separate read-only copy. This leaves all other companies unchanged.'}
+              {zip
+                ? c.example || c.reviewOnly
+                  ? 'This ZIP will open as a read-only copy.'
+                  : 'Encrypted ZIP with company records, prompts and supported desk and library notes. Accounts, code tools and repositories stay on this computer. Open the ZIP as a new, paused company.'
+                : 'Save an encrypted, read-only recovery copy.'}{' '}
+              Keep your passphrase safe. There is no reset.
             </p>
-            {restore && (
-              <label>
-                Company file
-                <input name="file" type="file" required accept=".office" />
-              </label>
-            )}
             <label>
               Passphrase · at least 12 characters
               <input required type="password" name="password" minLength={12} />
             </label>
-            {save && (
+            {(save || zip) && (
               <label>
                 Confirm passphrase
                 <input required type="password" name="confirm" />
@@ -135,21 +142,22 @@ export function Dialogs({
           <>
             <h2>Agent Office</h2>
             <p>
-              Use 1 for Office, 2 for Floor and 3 for Logic. Select a desk or find someone by name or role.
-              Shift+F10 opens employee commands.
+              Use 1 for Office, 2 for Floor and 3 for Logic. Select a desk or find someone by name or role. In
+              Office, click the room for mouse look. Press E to interact and Esc for commands. Shift+F10 opens
+              employee actions.
             </p>
             <p>
               Northstar runs offline. Select {analysts[0].name} to inspect stock.csv and review a simulated
               purchase. No supplier receives it.
             </p>
             <p>
-              Create a company, then connect a model in Server Rack for AI work on desktop.
-              Hire {analysts[0].name} and {analysts[1].name}, assign a stock check and upload inventory. Leave
+              Create a company, then connect a model in Server Rack for AI work on desktop. Hire{' '}
+              {analysts[0].name} and {analysts[1].name}, assign a stock check and upload inventory. Leave
               Target empty to answer it in My work. Local rules require no model.
             </p>
             <p>
-              Changes save automatically. File → Back up company saves an encrypted copy. Download individual
-              files in the File Room.
+              Changes save automatically. Ctrl+S saves a portable company ZIP. File → Back up company saves a
+              read-only copy. Download individual files in the File Room.
             </p>
             <p>Keyboard shortcuts are {preference('keys') === 'off' ? 'off' : 'on'}.</p>
             <button
@@ -169,11 +177,11 @@ export function Dialogs({
             Stop all
           </button>
           <span className="space" />
-          <button type="button" onClick={close}>
+          <button type="button" disabled={busy} onClick={close}>
             Cancel
           </button>
           <button className="primary" disabled={busy} type="submit">
-            {busy ? 'Working…' : save ? 'Save backup' : restore ? 'Open read-only' : 'Done'}
+            {busy ? 'Working…' : save ? 'Save backup' : zip ? 'Save ZIP' : 'Done'}
           </button>
         </div>
       </form>

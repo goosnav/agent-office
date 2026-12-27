@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { managementCommands, managementFields } from './managementTypes'
 import { meetingCommands, meetingFields } from './meetingTypes'
+import { portableFiles } from './portable'
 
 const text = z.string().trim().min(1).max(180)
 export const PurposeSchema = z
@@ -145,7 +146,22 @@ const workflow = z.strictObject({
   time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
   published: count,
 })
+const mailFields = {
+  cc: z.array(id).max(62),
+  subject: text.refine((s) => s.isWellFormed() && !/[\p{Cc}\p{Zl}\p{Zp}]/u.test(s)),
+  parent: id.optional(),
+}
+export const MailCommandSchema = z
+  .strictObject({
+    type: z.literal('mail'),
+    recipient: id,
+    ...mailFields,
+    body: note.refine((s) => s.isWellFormed() && !s.includes('\0')),
+    reply: z.boolean(),
+  })
+  .refine((m) => !m.reply || m.body.length <= 1200)
 const memo = z.strictObject({
+  mail: z.strictObject(mailFields).optional(),
   profile: z.literal(true).optional(),
   state: z.enum(['waiting', 'running', 'canceled', 'failed', 'answered']).optional(),
   model: text.optional(),
@@ -257,6 +273,7 @@ export const CommandSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('reassign'), id, owner: id }),
   z.strictObject({ type: z.literal('decide'), id, decision: z.enum(['approve', 'reject', 'change']) }),
   z.strictObject({ type: z.literal('memo'), kind: memo.shape.kind, body: note, recipient: id.optional() }),
+  MailCommandSchema,
   z.strictObject({ type: z.literal('ask'), recipient: id, body: note.max(1200) }),
   z.strictObject({ type: z.literal('cancelQuestion'), id }),
   z.strictObject({ type: z.literal('followUp'), ...followUp }),
@@ -264,6 +281,7 @@ export const CommandSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('budget'), ...tokenLimits }),
   z.strictObject({ type: z.literal('bind'), model: text, enabled: z.boolean() }),
   z.strictObject({ type: z.literal('restore'), snapshot: CompanySchema }),
+  z.strictObject({ type: z.literal('importCompany'), snapshot: CompanySchema, files: portableFiles }),
 ])
 export const EnvelopeSchema = z.strictObject({
   company: id,

@@ -9,7 +9,7 @@ type Context = {
   section: string
   send: (action: Command) => Promise<boolean>
   open: (section: string) => void
-  select: (id: string) => void
+  select: (id: string, destination?: string) => void
   switchEmployee: (id: string) => void
   error: (msg: string) => void
   stop: () => void
@@ -24,6 +24,26 @@ export function useOffice() {
 }
 export function Icon({ name }: { name: string }) {
   return <img alt="" height="16" width="16" src={`/icons/${name}.svg`} />
+}
+export function ClosePanel({ inOffice }: { inOffice: boolean }) {
+  const { open } = useOffice()
+  return inOffice ? (
+    <span className="scene-close titlebar">
+      <button
+        type="button"
+        aria-label="Close panel"
+        title="Close"
+        className="fw-close"
+        onClick={() => open('canvas')}
+      >
+        ×
+      </button>
+    </span>
+  ) : (
+    <button type="button" className="mobileOnly" onClick={() => open('canvas')}>
+      Back
+    </button>
+  )
 }
 export function Heading({ children }: { children: ReactNode }) {
   return <h2 className="fw-heading">{children}</h2>

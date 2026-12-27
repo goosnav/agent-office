@@ -1,0 +1,325 @@
+import { useState } from 'react'
+import { dialogue, type Message } from '../core/conversation'
+import { callType } from '../core/source'
+import { human, roster } from '../core/team'
+import { desktop } from './client'
+import { Glyph } from './Glyph'
+import { Heading, useOffice, when } from './shared'
+import './mail.css'
+
+export function Messages() {
+  const { c, select } = useOffice()
+  const people = roster(c)
+    .filter((p) => p.kind === 'ai')
+    .map((p) => {
+      const last = dialogue(c, p.id).findLast(
+        (m) => !m.profile && !(m.replyTo && c.memos[Number(m.replyTo.slice(2)) - 1]?.profile),
+      )
+      return { p, last }
+    })
+    .sort((a, b) => (b.last?.at ?? 0) - (a.last?.at ?? 0))
+  return (
+    <>
+      <Heading>Messages</Heading>
+      <div className="mailList">
+        {people.map(({ p, last }) => (
+          <button type="button" key={p.id} onClick={() => select(p.id, 'talk')}>
+            <span className="row">
+              <span className="shirt" style={{ backgroundColor: p.color }} />
+              <strong>{p.name}</strong>
+              <small>{p.roles[0]}</small>
+            </span>
+            {last && (
+              <small>
+                {last.author === p.id ? '' : 'You · '}
+                {last.body}
+              </small>
+            )}
+          </button>
+        ))}
+      </div>
+      {!people.length && <section>Hire an employee to start a conversation.</section>}
+    </>
+  )
+}
+
+type Letter = Pick<Message, 'id' | 'at' | 'recipient' | 'author' | 'body' | 'state' | 'failure' | 'mail'> & {
+  decision?: boolean
+}
+type View = { folder: 'Inbox' | 'Sent'; id?: string; compose?: boolean }
+
+function Compose({ parent, sent }: { parent?: Letter; sent: (id: string) => void }) {
+  const { c, e, send } = useOffice()
+  const staff = roster(c).filter((p) => p.kind === 'ai')
+  const [recipient, choose] = useState(
+    parent
+      ? parent.author === human(c).id
+        ? parent.recipient
+        : parent.author
+      : e.kind === 'ai'
+        ? e.id
+        : staff[0]?.id,
+  )
+  const [cc, copy] = useState<string[]>([])
+  const [subject, title] = useState(parent?.mail?.subject ?? '')
+  const [body, write] = useState('')
+  const [reply, ask] = useState(false)
+  const [busy, submitting] = useState(false)
+  const to = staff.find((p) => p.id === recipient)
+  const available = desktop && !c.example && to && c.models.includes(to.model)
+  const blocked =
+    !available ||
+    c.paused ||
+    c.allHands ||
+    to?.paused ||
+    c.memos.some(
+      (m) => !m.profile && m.recipient === recipient && (m.state === 'running' || m.state === 'waiting'),
+    )
+  const tooLong = reply && body.length > 1200
+  return (
+    <form
+      onSubmit={async (ev) => {
+        ev.preventDefault()
+        if (!recipient || busy) return
+        submitting(true)
+        const ok = await send({
+          type: 'mail',
+          recipient,
+          cc,
+          subject,
+          body,
+          reply,
+          ...(parent ? { parent: parent.id } : {}),
+        })
+        if (ok) sent(`M-${c.memos.length + 1}`)
+        else submitting(false)
+      }}
+    >
+      <label>
+        To
+        <select
+          aria-label="To"
+          required
+          value={recipient}
+          disabled={!!parent}
+          onChange={(ev) => {
+            const id = ev.target.value
+            choose(id)
+            copy(cc.filter((key) => key !== id))
+            ask(false)
+          }}
+        >
+          {staff.map((p) => (
+            <option value={p.id} key={p.id}>
+              {p.name} · {p.roles[0]} · {p.id}
+            </option>
+          ))}
+        </select>
+      </label>
+      {staff.length > 1 && (
+        <details>
+          <summary>Cc{cc.length ? ` · ${cc.length}` : ''}</summary>
+          <div className="mailCopies">
+            {staff.length > 2 && (
+              <label>
+                <input
+                  type="checkbox"
+                  checked={cc.length === staff.length - 1}
+                  onChange={(ev) =>
+                    copy(ev.target.checked ? staff.filter((p) => p !== to).map((p) => p.id) : [])
+                  }
+                />{' '}
+                All other employees
+              </label>
+            )}
+            {staff
+              .filter((p) => p !== to)
+              .map((p) => (
+                <label key={p.id}>
+                  <input
+                    type="checkbox"
+                    checked={cc.includes(p.id)}
+                    onChange={(ev) =>
+                      copy(ev.target.checked ? [...cc, p.id] : cc.filter((id) => id !== p.id))
+                    }
+                  />{' '}
+                  {p.name} · {p.id}
+                </label>
+              ))}
+          </div>
+        </details>
+      )}
+      <label>
+        Subject
+        <input required maxLength={180} value={subject} onChange={(ev) => title(ev.target.value)} />
+      </label>
+      <label>
+        Message
+        <textarea required rows={7} maxLength={4000} value={body} onChange={(ev) => write(ev.target.value)} />
+      </label>
+      {(available || reply) && (
+        <label>
+          <input
+            type="checkbox"
+            checked={reply}
+            disabled={blocked && !reply}
+            onChange={(ev) => ask(ev.target.checked)}
+          />{' '}
+          Request a reply {to && `· 1 ${callType(to.model)} turn from ${to.name}`}
+        </label>
+      )}
+      {tooLong && <small>Shorten the message to 1,200 characters to request a reply.</small>}
+      {available && blocked && (
+        <small>Replies are available when work resumes and the previous reply finishes.</small>
+      )}
+      <button
+        type="submit"
+        className="primary"
+        disabled={busy || !subject.trim() || !body.trim() || !to || tooLong || (reply && blocked)}
+      >
+        Send
+      </button>
+    </form>
+  )
+}
+
+export function Mail() {
+  const { c, section, open, send } = useOffice()
+  const [view, set] = useState<View>({ folder: section === 'outbox' ? 'Sent' : 'Inbox' })
+  const staff = roster(c).filter((p) => p.kind === 'ai')
+  const owner = human(c).id
+  const name = (id?: string) => {
+    const e = c.employees.find((p) => p.id === id)
+    return id === owner
+      ? 'You'
+      : !e
+        ? id
+        : c.employees.some((p) => p !== e && p.name === e.name)
+          ? `${e.name} · ${e.id}`
+          : e.name
+  }
+  const items: Letter[] = c.memos.filter((m) => m.mail && (m.recipient === owner || m.author === owner))
+  for (const d of c.dispatches ?? []) {
+    if (d.state === 'complete' && d.recipient === owner && d.action === 'escalate' && d.body)
+      items.push({
+        id: d.id,
+        author: d.employee,
+        recipient: owner,
+        at: d.updated,
+        body: d.body,
+        mail: { subject: `Decision requested · ${d.work}`, cc: [] },
+        decision: true,
+      })
+  }
+  const folder = view.folder
+  const list = items.filter((m) => (m.author === owner) === (folder === 'Sent')).sort((a, b) => b.at - a.at)
+  const current = items.find((m) => m.id === view.id)
+  const prior = items.find((m) => m.id === current?.mail?.parent)
+  const reply = items.find((m) => m.mail?.parent === current?.id)
+  const show = (m: Letter) => set({ folder: m.author === owner ? 'Sent' : 'Inbox', id: m.id })
+  const contact = current?.author === owner ? current?.recipient : current?.author
+  return (
+    <>
+      <Heading>Mail</Heading>
+      <div className="row mailBar">
+        {(['Inbox', 'Sent'] as const).map((f) => (
+          <button
+            type="button"
+            key={f}
+            aria-pressed={!view.compose && folder === f}
+            onClick={() => set({ folder: f })}
+          >
+            {f}
+          </button>
+        ))}
+        {!c.reviewOnly && (
+          <button
+            type="button"
+            disabled={!staff.length}
+            aria-pressed={!!view.compose}
+            onClick={() => set({ folder, compose: true })}
+          >
+            <Glyph name="add" /> New
+          </button>
+        )}
+      </div>
+      {view.compose ? (
+        <Compose key={current?.id ?? 'new'} parent={current} sent={(id) => set({ folder: 'Sent', id })} />
+      ) : current ? (
+        <section className="mailRead">
+          <strong>{current.mail?.subject}</strong>
+          <div>
+            From <b>{name(current.author)}</b>
+            <br />
+            To {name(current.recipient)}
+            {!!current.mail?.cc.length && <div>Cc {current.mail.cc.map(name).join(', ')}</div>}
+          </div>
+          <small>{when(current.at)}</small>
+          <pre>{current.body}</pre>
+          {current.failure && <p role="alert">{current.failure}</p>}
+          {current.state === 'canceled' && <small>Reply canceled</small>}
+          {(current.state === 'waiting' || current.state === 'running') && (
+            <div className="row">
+              Awaiting reply…{' '}
+              <button type="button" onClick={() => send({ type: 'cancelQuestion', id: current.id })}>
+                Cancel reply
+              </button>
+            </div>
+          )}
+          <div className="row">
+            {current.decision ? (
+              <button type="button" onClick={() => open('management')}>
+                View decision
+              </button>
+            ) : (
+              !c.reviewOnly &&
+              staff.some((p) => p.id === contact) && (
+                <button type="button" onClick={() => set({ ...view, compose: true })}>
+                  <Glyph name="back" /> Reply
+                </button>
+              )
+            )}
+            {prior && (
+              <button type="button" onClick={() => show(prior)}>
+                Earlier message
+              </button>
+            )}
+            {reply && (
+              <button type="button" onClick={() => show(reply)}>
+                View reply
+              </button>
+            )}
+          </div>
+        </section>
+      ) : (
+        <div className="mailList">
+          {!list.length && (
+            <section>
+              {!staff.length
+                ? 'Hire an employee to use company mail.'
+                : folder === 'Inbox'
+                  ? 'No mail yet. Replies and requests from employees will appear here.'
+                  : 'No sent mail.'}
+            </section>
+          )}
+          {list.map((m) => (
+            <button type="button" key={m.id} onClick={() => show(m)}>
+              <span className="row">
+                <b>{folder === 'Sent' ? `To ${name(m.recipient)}` : name(m.author)}</b>
+                <time title={when(m.at)}>
+                  {new Date(m.at).toLocaleDateString(undefined, {
+                    month: 'short',
+                    day: 'numeric',
+                    year: 'numeric',
+                  })}
+                </time>
+              </span>
+              <span>{m.mail?.subject}</span>
+              <small>{m.body}</small>
+            </button>
+          ))}
+        </div>
+      )}
+    </>
+  )
+}
