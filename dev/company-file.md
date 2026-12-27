@@ -1,0 +1,61 @@
+# Company continuity and the single-file transfer
+
+[Specification](README.md) / Persistence · AO-02, AO-09, AO-13–16
+
+**Owner promise.** Choose **Company → Move to another computer**. Save one encrypted `.office` file. Install Agent Office on the next computer, open the file, unlock it and see the same people, instructions, work, evidence, layout and obligations before connecting any service. The original application checkout is unnecessary. The extension is a proposed product convention.
+
+## Everyday continuity
+
+- Persist each accepted command before showing success. Store assets and evidence by content digest. Write and verify a new blob before committing references to it. Keep the last valid state through process crashes, disk exhaustion and interrupted upgrades. Never imply a lost write succeeded.
+- **Close window** keeps work running when background execution is enabled. **Quit runner** pauses dispatch, checkpoints workers and lists affected schedules. Show a tray or menu-bar indicator for active companies. Make auto-start opt-in. An asleep or powered-off local machine cannot execute jobs. A separately designated always-on runner can.
+- At start, acquire the writer lock, validate storage and schema, recover committed events, expire stale leases, reconcile uncertain actions and display missed duties. Restore unsent drafts locally, mark them as drafts and never auto-submit them. Show the source of each recovery decision.
+- Isolate companies by store, artifact root, credentials namespace, provider workspace, tool grants, queues, search index, audit stream and cache. Never rely only on a UI filter. A shared provider profile can impose shared rate limits without sharing messages. Switching companies cancels the prior view subscription and rejects late frames. Use per-company backups and retention settings.
+- Maintain automatic, encrypted, rotating local snapshots with age, size and **Test restore**. Show the last known good backup and unavailable evidence. A same-disk backup does not cover device loss. Offer a user-chosen second destination. Never start another live runner for a restore test.
+
+## Three distinct operations
+
+| Choice | Source | Destination |
+|---|---|---|
+| **Back up** | Remains active. Capture a consistent point in time. | Opens in review mode. Older state cannot silently overwrite newer state or reactivate spending. |
+| **Move** | Stop dispatch, checkpoint, drain or mark unknown effects, disable unattended activation and record a handoff. Leave a read-only recovery copy. | Restore the same company ID and history. Rebind and prove execution authority before activating. |
+| **Make a new company from this one** | Unchanged. | Assign a new company ID and new operational IDs. Copy selected role templates, workflows, layouts and allowed assets. Omit live work, personal data, sessions, spending history, secrets, decisions and active schedules. |
+
+The standard move includes the entire retained business record and all owned dependencies needed to inspect it. A template is intentionally a different operation.
+
+## File contract
+
+Use a documented versioned container with authenticated encryption from a maintained library and a portable passphrase or recovery key. Use the library’s supported password-hardening and randomness facilities. A device key alone cannot unlock a portable file. Ask the owner to confirm the unlock method and explain that a forgotten passphrase without a recovery mechanism prevents restore. Do not store the secret in the file. The owner transfers one file and remembers the unlock secret.
+
+| Section | Contents |
+|---|---|
+| Envelope and encrypted manifest | Format and schema versions, minimum reader, archive and company IDs, export kind, source generation, snapshot sequence and time, object counts, sizes, content digests, dependencies and exclusions. Authenticate the manifest and contents. |
+| Company snapshot | Objectives, employees, charters and prompt revisions, manager links, approved policies, graph versions and drafts, schedules with zone and consumed occurrences, workspace aliases, office layout, view preferences and selection. |
+| Work and memory | Assignments, checkpoints, recorded conversations, handoffs, sourced observations, corrections, open questions, decisions, evidence references and continuation summaries. Include pending drafts with their original status. |
+| Authority history | Approval and denial records, action IDs, business keys, dispatch history, holds, commitments, settlements, external references and deduplication state. Retain proof of past authority. Invalidate unconsumed approvals and live execution rights. |
+| Artifacts | Retained reports, restricted receipts, redacted screenshots, approved work products, pending patches, imported character models, textures and sprites that the owner can transfer. Deduplicate content. Include provenance and unresolved dependency markers. |
+| Reconnection map | Named provider, model and runner requirements, intended merchant and environment, expected scopes and repository identities with revisions. References are descriptive and confer no access. |
+
+**Excluded.** Passwords, provider tokens, cookies, browser profiles, SSH keys, live session credentials, native provider databases, executable plugins, running processes, machine paths, the application, full source checkouts, VM images and model weights. Do not export an entire home directory to recover context. Scan intended exports for embedded credentials, including logs and attachments. Block suspect files pending redaction or removal. Show exact omissions and consequences before export. If required business material is missing, require repair or explicitly label the backup incomplete. A normal complete move cannot silently omit it.
+
+For coding employees, capture permitted uncommitted changes as patches and required new work products with a base revision. Show conflicts or missing private repositories after import. Reattach a matching checkout or fetch it through the owner’s authorized connection before continuing. A company is inspectable offline even when a task cannot yet execute.
+
+## Making the file
+
+1. Show export type, roster and record counts, sensitive contents, unavailable files, approximate size, destination capacity, reconnections and in-flight work. For a move, block new execution first and obtain a durable handoff state. Ask the operator to resolve or explicitly carry uncertain effects as holds.
+2. Snapshot the database and associated immutable artifacts at one sequence. Pin referenced blobs until verification completes. A live backup must include committed transactions still in a write-ahead log. Use a supported [SQLite backup mechanism](https://www.sqlite.org/backup.html) or equivalent consistent snapshot.
+3. Stream a temporary encrypted file. Reopen, authenticate and validate manifest, sizes, counts, references and digests. Publish by atomic replacement only after verification. A cancelled or failed export leaves the previous file intact and reports whether the source remains paused.
+4. Display **Backup verified** or **Ready to move**, the capture time, snapshot sequence and the receiving steps. Never delete the source as a side effect of export.
+
+## Opening and activating
+
+1. **Inspect safely.** Treat the file as untrusted. Authenticate before interpreting records. Enforce supported versions, entry and expanded-size bounds, path confinement and unique names. Reject links, traversal, duplicate IDs, dangling mandatory references and invalid graphs. Never load startup hooks, provider configuration, scripts or unreviewed plugins. See [OWASP file processing guidance](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html).
+2. **Stage a separate copy.** Run versioned migrations in temporary storage, rebuild derived indexes and validate all counts, ledger totals, consumed occurrences and reachable records. For a newer unsupported format show the required app version. Corruption, a wrong key or a migration failure cannot modify an existing company.
+3. **Preview differences.** Show company identity, export time, current and imported sequence, missing assets, open decisions, unknown actions and required reconnections. Duplicate company IDs offer **Inspect**, **Restore with backup** or **Make new from template**. Never merge two histories implicitly. Preserve the original file and snapshot the destination before replacement.
+4. **Open paused.** All three views can inspect the same restored records. Show **Reconnect once** for each missing profile or integration. Verify provider account, shop identity, scopes and workspace revision. Recreate sessions from the recorded checkpoint where native resume is unavailable. Review imported prompts, capabilities, schedules and payment settings before trusting them.
+5. **Establish one live writer.** A move ends the old runner’s authority. With a shared controller, atomically advance a generation and reject stale generations at the dispatch boundary. For a standalone move require the old runner to be deactivated and old live credentials revoked or rotated where they could still act. Confirm the new machine holds the sole active grants. If this cannot be established, retain inspection and planning only. Copying a file cannot remotely disable another disconnected machine.
+6. **Reconcile before resume.** Look up external activity since the snapshot, including pending orders, recent sends, deployments and unsettled charges. Preserve holds and block affected operations until outcomes are known. An older backup needs an explicit review of the missing interval. Expired approvals cannot be replayed. Preview missed triggers and require **Activate company** with the selected schedules and limits.
+7. **Verify the move.** Report matching employee, task, policy, graph, evidence and ledger counts, explain any migration differences and run a no-effect connection check. The original recovery copy stays read-only. To roll back after activation, stop the new runner and perform a new handoff with the latest state.
+
+### Recovery criteria
+
+A fresh computer with no developer tools must be able to open the Northstar example file offline, locate Mina at B4, inspect `stock.csv`, explain the shortage and see any outstanding hold. Reconnecting a different store must fail the identity check. A lost native thread may change the session ID. It cannot change the employee, create a second work item or erase a supplier obligation.

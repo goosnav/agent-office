@@ -1,0 +1,115 @@
+{
+  "fixtureVersion": 1,
+  "purpose": "Synthetic acceptance data only. This is neither an executable workflow nor an importable company.",
+  "company": {
+    "id": "C-01",
+    "name": "Northstar",
+    "mode": "example",
+    "timeZone": "America/Los_Angeles",
+    "currency": "USD",
+    "dailyCapMinor": 7500,
+    "externalNetwork": false,
+    "realCredentials": false
+  },
+  "employee": {
+    "id": "E-17",
+    "name": "Mina",
+    "role": "Inventory analyst",
+    "manager": "owner",
+    "desk": "B4",
+    "node": "N-17",
+    "charterRevision": 3,
+    "objective": "Keep 12 cartons available or on order without duplicating an order.",
+    "instruction": "Check available units and distinct incoming orders. Propose only the shortfall. Attach source observations and the full quote. Escalate missing evidence.",
+    "grants": ["sample.inventory.read", "sample.orders.read", "sample.quote.read", "purchase.propose"],
+    "forbidden": ["purchase.approve", "purchase.submit", "employee.hire"]
+  },
+  "workflow": {
+    "id": "WF-2",
+    "revision": 4,
+    "trigger": { "id": "S-4", "weekdays": ["MO", "TU", "WE", "TH", "FR"], "localTime": "09:00" },
+    "nodes": [
+      { "id": "N-1", "type": "trigger", "schedule": "S-4" },
+      { "id": "N-17", "type": "employeeDuty", "employee": "E-17" },
+      { "id": "N-3", "type": "check", "rule": "verified shortage > 0" },
+      { "id": "N-4", "type": "decision", "authority": "owner" },
+      { "id": "N-5", "type": "effect", "operation": "sample.supplier.order" },
+      { "id": "N-6", "type": "outcome", "label": "No order needed" },
+      { "id": "N-7", "type": "outcome", "label": "Ordered, awaiting delivery" },
+      { "id": "N-8", "type": "outcome", "label": "Owner review required" },
+      { "id": "N-9", "type": "outcome", "label": "Reconcile before retry" }
+    ],
+    "edges": [
+      ["N-1", "due", "N-17"],
+      ["N-17", "report", "N-3"],
+      ["N-17", "blocked or failed", "N-8"],
+      ["N-3", "pass", "N-4"],
+      ["N-3", "fail", "N-6"],
+      ["N-3", "unknown", "N-8"],
+      ["N-4", "approved and funded", "N-5"],
+      ["N-4", "rejected, changed, expired or unfunded", "N-8"],
+      ["N-5", "verified", "N-7"],
+      ["N-5", "failed or preconditions changed", "N-8"],
+      ["N-5", "unknown", "N-9"]
+    ]
+  },
+  "work": {
+    "id": "W-42",
+    "employee": "E-17",
+    "occurrence": "S-4/2026-12-28T09:00:00-08:00",
+    "asOf": "2026-12-28T09:12:00-08:00",
+    "state": "awaiting_approval",
+    "activeNode": "N-4",
+    "inputs": {
+      "sku": "CARTON-1",
+      "location": "West",
+      "available": 8,
+      "distinctOutstanding": 0,
+      "target": 12,
+      "sources": ["sample.inventory/obs-51", "sample.orders/obs-52"]
+    },
+    "evidence": {
+      "file": "stock.csv",
+      "verified": true,
+      "content": "sku,location,available,distinct_outstanding,target,shortfall\nCARTON-1,West,8,0,12,4\n"
+    }
+  },
+  "proposal": {
+    "id": "A-9",
+    "revision": 1,
+    "work": "W-42",
+    "decision": "D-9",
+    "businessKey": "C-01/West/CARTON-1/shortage-51",
+    "supplier": "Sample Packaging",
+    "destination": "West",
+    "paymentAlias": "Example balance",
+    "quote": "sample.supplier/Q-33",
+    "expiresAt": "2026-12-28T09:30:00-08:00",
+    "quantity": 4,
+    "unitPriceMinor": 1200,
+    "shippingMinor": 0,
+    "taxMinor": 0,
+    "feesMinor": 0,
+    "totalMinor": 4800
+  },
+  "selectionByView": {
+    "Office": { "desk": "B4", "employee": "E-17", "work": "W-42", "action": "A-9" },
+    "Floor": { "desk": "B4", "employee": "E-17", "work": "W-42", "action": "A-9" },
+    "Logic": { "node": "N-17", "employee": "E-17", "work": "W-42", "action": "A-9" }
+  },
+  "expectedTrace": [
+    { "seq": 101, "event": "Requested", "reserved": 0, "committed": 0, "settled": 0, "remaining": 7500, "dispatches": 0 },
+    { "seq": 102, "event": "OwnerApprovedAndReserved", "reserved": 4800, "committed": 0, "settled": 0, "remaining": 2700, "dispatches": 0 },
+    { "seq": 103, "event": "Submitted", "reserved": 4800, "committed": 0, "settled": 0, "remaining": 2700, "dispatches": 1 },
+    { "seq": 104, "event": "OutcomeUnknown", "reserved": 4800, "committed": 0, "settled": 0, "remaining": 2700, "dispatches": 1 },
+    { "seq": 105, "event": "ReceiptVerified", "receipt": "sample.supplier/PO-90", "reserved": 0, "committed": 4800, "settled": 0, "remaining": 2700, "dispatches": 1 },
+    { "seq": 106, "event": "Settled", "reserved": 0, "committed": 0, "settled": 4800, "remaining": 2700, "dispatches": 1 }
+  ],
+  "nextCheck": { "available": 8, "distinctOutstanding": 4, "target": 12, "expectedShortfall": 0, "newProposals": 0 },
+  "alternateCasesFromRequest": [
+    { "change": "Quote expires before decision", "expected": "Request fresh quote", "dispatches": 0 },
+    { "change": "Total changes to 4900 after approval but before dispatch", "expected": "Release hold and request new approval", "dispatches": 0 },
+    { "change": "Current available quantity is unknown", "expected": "Block and refresh evidence", "dispatches": 0 },
+    { "change": "Stop wins race with submission", "expected": "Release hold and invalidate decision", "dispatches": 0 }
+  ]
+}

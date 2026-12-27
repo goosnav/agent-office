@@ -1,0 +1,175 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     viewBox="0 0 1020 638" width="1020" height="638" role="img" aria-labelledby="title desc">
+  <title id="title">Northstar • One stock check across Office, Floor and Logic</title>
+  <desc id="desc">Approach Mina's desk in 3D, click B4 on the overhead plan or select employee E-17 in the graph. All three open the same inspector for stock check W-42. At 09:12 stock.csv verified 8 cartons against a target of 12. The order for 4 cartons at USD 48.00 awaits approval. No money has been spent.</desc>
+  <defs>
+    <style>
+      text { font-family: Helvetica, Arial, 'Liberation Sans', sans-serif; fill: #172e37; font-size: 19px }
+      .mono { font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace; font-size: 17px }
+      .label { font-size: 15px; font-weight: bold; letter-spacing: 1.1px; fill: #48616a }
+      .heading { font-size: 27px; font-weight: bold; letter-spacing: -.6px }
+      .value { font-size: 23px; font-weight: bold; letter-spacing: -.4px }
+      .strong { font-weight: bold }
+      .white { fill: #fff }
+      .green { fill: #00695e }
+      .line { stroke: #172e37; fill: none; stroke-width: 2 }
+    </style>
+    <pattern id="dots" width="17" height="17" patternUnits="userSpaceOnUse">
+      <circle cx="8" cy="8" r="1.2" fill="#b5c8cb"/>
+    </pattern>
+    <pattern id="tiles" width="34" height="34" patternUnits="userSpaceOnUse">
+      <path d="M34 0H0V34" fill="none" stroke="#c5d3d5" stroke-width="1.5"/>
+    </pattern>
+    <g id="station" stroke-width="2" stroke="#597078">
+      <rect x="-22" y="27" width="44" height="42" rx="12" fill="#aabad0"/>
+      <path d="M-22 41V55H22V41" fill="none" stroke-width="4"/>
+      <rect x="-53" y="-26" width="106" height="57" rx="3" fill="#fafaf3"/>
+      <path d="M-12 -5H12M0 -5V-16" fill="none" stroke-width="4"/>
+      <rect x="-29" y="-17" width="58" height="7" rx="2" fill="#597078"/>
+      <path d="M-20 10H20V21H-20Z M28 14H33V20H28Z" fill="#c3d2d4"/>
+    </g>
+    <g id="arrow" fill="#385760">
+      <path d="M-1.5 0H1.5V17H7L0 25L-7 17H-1.5Z"/>
+    </g>
+  </defs>
+
+  <!-- All three viewports describe one selected work item. -->
+  <rect width="1020" height="638" fill="#fafbf9"/>
+  <rect width="1020" height="77" fill="#172e37"/>
+  <path d="M41 15L46 33L64 38L46 43L41 61L36 43L18 38L36 33Z" fill="#6be0c7"/>
+  <text x="78" y="48" class="heading white">Northstar</text>
+  <path d="M245 21L235 55" stroke="#82979a" stroke-width="2"/>
+  <text x="266" y="47" class="value white">Stock check</text>
+  <text x="438" y="46" class="mono" style="fill:#c2dadc">W-42</text>
+  <g transform="translate(779 39)">
+    <circle r="15" fill="#ffbf59"/>
+    <path d="M-4 -6V6M4 -6V6" stroke="#172e37" stroke-width="4"/>
+    <text x="27" y="7" class="strong" style="fill:#ffcf7d">Awaiting approval</text>
+  </g>
+
+  <text x="25" y="121" class="heading">Office</text>
+  <text x="315" y="119" text-anchor="end" class="label">3D WALKTHROUGH</text>
+  <text x="365" y="121" class="heading">Floor</text>
+  <text x="655" y="119" text-anchor="end" class="label">2D OVERHEAD</text>
+  <text x="705" y="121" class="heading">Logic</text>
+  <text x="995" y="119" text-anchor="end" class="label">SYSTEM GRAPH</text>
+
+  <!-- First person, viewed across the desk. The report remains the focal point. -->
+  <g transform="translate(0 143)">
+    <path fill="#c2d4d6" d="M0 0H340V244H0Z"/>
+    <path fill="#e5eef0" d="M0 0H274V111H0Z"/>
+    <path fill="#aec4ca" d="M274 0H340V117L274 93Z"/>
+    <path fill="#d4e5e9" d="M0 0H82V86H0Z"/>
+    <path fill="#b8cdd2" d="M0 48H17V18H34V62H51V36H80V85H0Z"/>
+    <path d="M40 0V83M80 0V83M0 74H80" stroke="#fff" stroke-width="6"/>
+    <path d="M286 9L340 0V63L286 69Z" fill="#ecf5f6"/>
+    <path d="M291 59L308 28L318 43L330 19L340 34V58Z" fill="#77989d"/>
+    <path d="M0 90H278L340 74V214H0Z" fill="#96b1b8"/>
+    <path d="M0 97H278L340 83" stroke="#607e88" stroke-width="5" fill="none"/>
+    <path d="M250 111H279V146H250ZM284 111L313 104V125L284 132Z" fill="#eaf2ee"/>
+    <path d="M0 108L64 129V216H0Z" fill="#6d8d98"/>
+    <rect x="64" y="91" width="108" height="97" rx="27" fill="#48626f"/>
+    <rect x="74" y="96" width="89" height="84" rx="20" fill="#354d58"/>
+    <!-- Mina, in the same green as the selected desk and graph node. -->
+    <circle cx="97" cy="43" r="26" fill="#172e37"/>
+    <path d="M82 104V73C82 15 168 16 168 76L165 114Z" fill="#172e37"/>
+    <path d="M111 82H139V126H111Z" fill="#bd7856"/>
+    <path d="M106 69Q128 70 140 48Q147 60 161 62V78Q161 104 137 104Q115 104 109 89Q97 92 97 79Q97 72 106 74Z" fill="#f2b990"/>
+    <path d="M125 70H133M146 70H154" stroke="#172e37" stroke-width="3" stroke-linecap="round"/>
+    <path d="M128 76V80M150 76V80" stroke="#172e37" stroke-width="4" stroke-linecap="round"/>
+    <path d="M133 90Q140 96 146 89" fill="none" stroke="#8a4e38" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M103 109Q124 121 145 109C171 109 183 135 191 167H53Q60 113 103 109" fill="#00796b"/>
+    <path d="M102 108L122 140L127 119L145 109L141 137L128 128L115 139Z" fill="#60c9b2"/>
+    <path d="M86 135L79 165H65Z" fill="#006258"/>
+    <!-- Desk, nameplate, keyboard and the actual report preview. -->
+    <path fill="#f6f3e8" d="M0 155H340V219H0Z"/>
+    <path fill="#c1ced0" d="M0 216H340V244H0Z"/>
+    <path d="M0 216H340" stroke="#38535d" stroke-width="3"/>
+    <path d="M143 169H216L233 180H153Z" fill="#637d85"/>
+    <path d="M153 172H210M162 176H218" stroke="#d5e4e4" stroke-width="2"/>
+    <path d="M205 192H318L301 183H217Z" fill="#59747e"/>
+    <path d="M257 157V188" stroke="#28434e" stroke-width="14"/>
+    <path d="M185 77L323 67V172L185 166Z" fill="#172e37"/>
+    <path d="M193 85L315 76V163L193 158Z" fill="#fafffc"/>
+    <text x="204" y="110" class="mono strong">stock.csv</text>
+    <path d="M205 122H302M205 135H302M205 148H302" stroke="#d1dedd" stroke-width="6"/>
+    <path d="M205 122H270" stroke="#00796b" stroke-width="6"/>
+    <path d="M205 135H245M205 148H287" stroke="#8ba7aa" stroke-width="6"/>
+    <path d="M28 178H151L166 218H17Z" fill="#00695e"/>
+    <text x="90" y="206" class="strong white" text-anchor="middle">B4 · Mina</text>
+    <path d="M32 178H149" stroke="#61d6bb" stroke-width="4"/>
+    <path d="M170 113V131M161 122H179" stroke="#183741" stroke-width="5"/>
+    <path d="M170 113V131M161 122H179" stroke="#fff" stroke-width="2"/>
+  </g>
+
+  <!-- Overhead office plan, with the pointer as the only user control. -->
+  <g transform="translate(340 143)">
+    <rect width="340" height="244" fill="#e8eeee"/>
+    <rect width="340" height="244" fill="url(#tiles)"/>
+    <path d="M17 6V95M17 149V237H323V6H17" stroke-width="7" stroke="#526c76" fill="none"/>
+    <path d="M17 95H69M69 95A52 52 0 0 1 17 147" stroke-width="2" stroke="#95aeb1" fill="none"/>
+    <path d="M171 7V85M171 161V237" stroke="#859ba2" stroke-width="4"/>
+    <use xlink:href="#station" transform="translate(94 42)"/>
+    <use xlink:href="#station" transform="translate(248 42)"/>
+    <use xlink:href="#station" transform="translate(94 202) rotate(180)"/>
+    <rect x="184" y="121" width="126" height="113" rx="6" fill="#cef1e8" stroke="#00695e" stroke-width="3"/>
+    <use xlink:href="#station" transform="translate(247 201) rotate(180)"/>
+    <path d="M221 163Q223 138 247 138Q271 138 273 163Q246 173 221 163Z" fill="#008070"/>
+    <circle cx="247" cy="150" r="16" fill="#172e37"/>
+    <circle cx="236" cy="141" r="10" fill="#172e37"/>
+    <path d="M238 162Q247 172 257 162" fill="#f2b990"/>
+    <rect x="196" y="178" width="102" height="45" rx="2" fill="#00695e"/>
+    <text x="247" y="207" text-anchor="middle" class="strong white">B4</text>
+    <path d="M276 160L310 180L295 183L305 203L296 207L286 186L276 197Z" fill="#172e37" stroke="#fff" stroke-width="2.5"/>
+  </g>
+
+  <!-- A business dependency is inspected independently of physical location. -->
+  <g transform="translate(680 143)">
+    <rect width="340" height="244" fill="#f1f5f5"/>
+    <rect width="340" height="244" fill="url(#dots)"/>
+    <use xlink:href="#arrow" transform="translate(170 75)"/>
+    <use xlink:href="#arrow" transform="translate(170 153)"/>
+    <rect x="53" y="19" width="234" height="55" rx="5" fill="#00695e"/>
+    <text x="71" y="54" class="value white">Mina</text>
+    <text x="269" y="53" class="mono white" text-anchor="end">E-17</text>
+    <rect x="53" y="101" width="234" height="51" rx="5" class="line" style="fill:#fff"/>
+    <text x="71" y="133" class="strong">Stock check</text>
+    <text x="269" y="133" class="mono" text-anchor="end">W-42</text>
+    <path d="M66 203L90 179H250L274 203L250 227H90Z" fill="#ffebc4" stroke="#965606" stroke-width="2"/>
+    <path d="M103 195V211M111 195V211" stroke="#965606" stroke-width="4"/>
+    <text x="128" y="210" class="strong" style="fill:#794505">Approval</text>
+  </g>
+
+  <!-- Three selection gestures converge on one inspector. -->
+  <path d="M0 143H1020M0 387H1020M340 77V439M680 77V439" fill="none" stroke="#a4b8bc" stroke-width="1.5"/>
+  <rect x="72" y="399" width="31" height="29" rx="4" class="line"/>
+  <text x="88" y="420" text-anchor="middle" class="mono strong">E</text>
+  <text x="114" y="420" class="strong">Inspect desk</text>
+  <text x="510" y="420" text-anchor="middle" class="strong">Click desk B4</text>
+  <text x="850" y="420" text-anchor="middle" class="strong">Select node E-17</text>
+  <path d="M170 440V451H850V440M510 440V463" fill="none" stroke="#00695e" stroke-width="2.5"/>
+  <path d="M502 460H518L510 469Z" fill="#00695e"/>
+
+  <g transform="translate(0 471)">
+    <rect width="1020" height="167" fill="#e9f4f0"/>
+    <path d="M0 0H1020" stroke="#00695e" stroke-width="3"/>
+    <text x="25" y="51" class="heading green">Mina</text>
+    <text x="114" y="49" class="strong">Inventory analyst</text>
+    <text x="324" y="49" class="mono">E-17 · B4</text>
+    <rect x="601" y="18" width="147" height="46" rx="5" class="line"/>
+    <text x="674" y="48" text-anchor="middle" class="strong">Ask Mina</text>
+    <rect x="764" y="18" width="231" height="46" rx="5" fill="#172e37"/>
+    <text x="787" y="48" class="strong white">Review order</text>
+    <path d="M945 41H972M963 32L972 41L963 50" stroke="#fff" stroke-width="2.5" fill="none"/>
+    <path d="M25 81H995" stroke="#abc9c2" stroke-width="1.5"/>
+    <text x="25" y="111" class="label">VERIFIED AT 09:12</text>
+    <text x="25" y="143" class="value">8 of 12 cartons</text>
+    <text x="280" y="111" class="label">REPORT</text>
+    <text x="280" y="143" class="value green" text-decoration="underline">stock.csv</text>
+    <text x="472" y="111" class="label">PROPOSED ORDER</text>
+    <text x="472" y="143" class="value">4 cartons · USD 48.00</text>
+    <text x="995" y="111" text-anchor="end" class="label">SPENT</text>
+    <text x="995" y="143" text-anchor="end" class="value">USD 0.00</text>
+  </g>
+  <rect x=".75" y=".75" width="1018.5" height="636.5" fill="none" stroke="#172e37" stroke-width="1.5"/>
+</svg>
