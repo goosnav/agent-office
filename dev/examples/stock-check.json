@@ -1,10 +1,12 @@
 {
-  "fixtureVersion": 1,
+  "fixtureVersion": 2,
   "purpose": "Synthetic acceptance data only. This is neither an executable workflow nor an importable company.",
   "company": {
     "id": "C-01",
     "name": "Northstar",
     "mode": "example",
+    "positions": 64,
+    "store": "sample-store",
     "timeZone": "America/Los_Angeles",
     "currency": "USD",
     "dailyCapMinor": 7500,
@@ -14,6 +16,7 @@
   "humanEmployee": {
     "id": "E-01",
     "name": "Alex",
+    "station": "O01",
     "kind": "human",
     "roles": ["CEO"],
     "job": "Set company outcomes and personally review simulated purchases."
@@ -23,6 +26,7 @@
     "name": "Mina",
     "role": "Inventory analyst",
     "manager": "E-01",
+    "station": "C16",
     "desk": "B4",
     "node": "N-17",
     "charterRevision": 3,
@@ -33,7 +37,7 @@
   },
   "workflow": {
     "id": "WF-2",
-    "revision": 4,
+    "revision": 5,
     "trigger": { "id": "S-4", "weekdays": ["MO", "TU", "WE", "TH", "FR"], "localTime": "09:00" },
     "nodes": [
       { "id": "N-1", "type": "trigger", "schedule": "S-4" },
@@ -43,8 +47,12 @@
       { "id": "N-5", "type": "effect", "operation": "sample.supplier.order" },
       { "id": "N-6", "type": "outcome", "label": "No order needed" },
       { "id": "N-7", "type": "outcome", "label": "Ordered, awaiting delivery" },
-      { "id": "N-8", "type": "outcome", "label": "Review required from Alex" },
-      { "id": "N-9", "type": "outcome", "label": "Reconcile before retry" }
+      { "id": "N-8", "type": "outcome", "label": "Repair source evidence", "workState": "blocked" },
+      { "id": "N-9", "type": "outcome", "label": "Reconciliation required", "terminalFor": "dispatchAttempt", "workState": "blocked", "retainHold": true },
+      { "id": "N-10", "type": "outcome", "label": "Declined", "terminalFor": "proposal" },
+      { "id": "N-11", "type": "outcome", "label": "Refresh quote and seek new decision", "workState": "blocked" },
+      { "id": "N-12", "type": "outcome", "label": "Insufficient capacity", "workState": "blocked" },
+      { "id": "N-13", "type": "outcome", "label": "Confirmed failure", "terminalFor": "dispatchAttempt" }
     ],
     "edges": [
       ["N-1", "due", "N-17"],
@@ -54,9 +62,13 @@
       ["N-3", "fail", "N-6"],
       ["N-3", "unknown", "N-8"],
       ["N-4", "approved and funded", "N-5"],
-      ["N-4", "rejected, changed, expired or unfunded", "N-8"],
+      ["N-4", "rejected", "N-10"],
+      ["N-4", "changed or expired", "N-11"],
+      ["N-4", "unfunded", "N-12"],
       ["N-5", "verified", "N-7"],
-      ["N-5", "failed or preconditions changed", "N-8"],
+      ["N-5", "proven failed", "N-13"],
+      ["N-5", "source invalidated before submission", "N-8"],
+      ["N-5", "quote changed before submission", "N-11"],
       ["N-5", "unknown", "N-9"]
     ]
   },
@@ -86,7 +98,7 @@
     "revision": 1,
     "work": "W-42",
     "decision": "D-9",
-    "businessKey": "C-01/West/CARTON-1/shortage-51",
+    "businessKey": "C-01/example/sample-store/West/CARTON-1",
     "supplier": "Sample Packaging",
     "destination": "West",
     "paymentAlias": "Example balance",
@@ -114,6 +126,7 @@
   ],
   "nextCheck": { "available": 8, "distinctOutstanding": 4, "target": 12, "expectedShortfall": 0, "newProposals": 0 },
   "alternateCasesFromRequest": [
+    { "change": "Owner rejects proposal", "expected": "Close as declined", "dispatches": 0 },
     { "change": "Quote expires before decision", "expected": "Request fresh quote", "dispatches": 0 },
     { "change": "Total changes to 4900 after approval but before dispatch", "expected": "Release hold and request new approval", "dispatches": 0 },
     { "change": "Current available quantity is unknown", "expected": "Block and refresh evidence", "dispatches": 0 },

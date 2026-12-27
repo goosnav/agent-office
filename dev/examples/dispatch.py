@@ -5,7 +5,7 @@ No network access, provider SDKs or billable work. A logged call is a simulated
 admission. Each cost is a conservative reservation in cents until reconciled.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from fractions import Fraction
 import unittest
 
@@ -48,7 +48,8 @@ class Work:
                 and route.effort <= cap.effort and route.cost <= cap.cost)
 
     def downgrade(self, route):
-        if not self.eligible(route) or route.level >= self.ceiling.level:
+        cap = self.ceiling
+        if not self.eligible(route) or (route.level == cap.level and route.effort == cap.effort):
             raise ValueError("Outside the approved downgrade range")
         self.ceiling = route
 
@@ -75,6 +76,8 @@ class Allowance:
 
 class Runner:
     def __init__(self, *work):
+        if len({job.key for job in work}) != len(work):
+            raise ValueError("Duplicate work key")
         self.queue = work  # Already ordered by urgency and objective
         self.exhausted = set()
         self.cooldown = {}
@@ -93,12 +96,14 @@ class Runner:
             for route in job.routes:
                 if not job.eligible(route) or route.pool in self.exhausted:
                     continue
-                if route.name in job.tried or job.attempts >= 3:
+                if route in job.tried or job.attempts >= 3:
                     continue
                 if now < self.cooldown.get(route.pool, 0):
                     continue
                 if not self.allowance.reserve(route.cost, now):
                     break  # A local budget limit is never a reason to switch
+                # Every admission, including fallback, bounds retries of this step.
+                job.ceiling = route
                 job.attempts += 1
                 self.calls.append((job.key, route.name, job.checkpoint))
                 self.active = (len(self.calls), job, route)
@@ -114,7 +119,7 @@ class Runner:
             raise ValueError("Stale attempt")
         _, job, route = self.active
         self.exhausted.add(route.pool)
-        job.tried.add(route.name)
+        job.tried.add(route)
         self.active = None
 
     def refill(self, pool):
@@ -123,15 +128,59 @@ class Runner:
         for job in self.queue:
             for route in job.routes:
                 if route.pool == pool:
-                    job.tried.discard(route.name)
+                    job.tried.discard(route)
 
-    def finish(self):
+    def finish(self, attempt):
+        if not self.active or self.active[0] != attempt:
+            return False  # Late or duplicate completion
         _, current, _ = self.active
         self.queue = tuple(w for w in self.queue if w is not current)
         self.active = None
+        return True
 
 
 class DispatchTests(unittest.TestCase):
+    def test_duplicate_work_key_rejected_before_admission(self):
+        with self.assertRaisesRegex(ValueError, "Duplicate work key"):
+            Runner(Work("deck", (PRIMARY,)), Work("deck", (BACKUP,)))
+
+    def test_late_and_duplicate_completion_cannot_finish_other_attempts(self):
+        job = Work("deck", (PRIMARY, BACKUP))
+        runner = Runner(job)
+        runner.dispatch()
+        runner.deplete(1)
+        runner.dispatch()
+        self.assertFalse(runner.finish(1))
+        self.assertEqual(runner.active, (2, job, BACKUP))
+        self.assertEqual(runner.queue, (job,))
+        self.assertTrue(runner.finish(2))
+        self.assertFalse(runner.finish(2))
+        self.assertFalse(runner.queue)
+
+    def test_fallback_prevents_cost_or_capability_increase_after_refill(self):
+        for alternative in (BACKUP, SMALL, replace(SMALL, cost=PRIMARY.cost)):
+            with self.subTest(alternative=alternative):
+                runner = Runner(Work("deck", (PRIMARY, alternative)))
+                for attempt in (1, 2):
+                    runner.dispatch()
+                    runner.deplete(attempt)
+                runner.refill(PRIMARY.pool)
+                runner.dispatch(400)  # Enough burst capacity for either route
+                self.assertEqual(len(runner.calls), 2)
+                runner.refill(alternative.pool)
+                runner.dispatch(400)
+                self.assertEqual(runner.active[2], alternative)
+
+    def test_effort_only_downgrade_keeps_same_model(self):
+        lower = replace(PRIMARY, effort=1)
+        job = Work("draft", (PRIMARY, lower))
+        job.downgrade(lower)
+        runner = Runner(job)
+        runner.dispatch()
+        self.assertEqual(runner.active[2], lower)
+        with self.assertRaises(ValueError):
+            job.downgrade(PRIMARY)
+
     def test_pool_exhaustion_resumes_same_step_and_fences_late_result(self):
         runner = Runner(Work("deck", (PRIMARY, ALIAS, BACKUP)))
         runner.dispatch()
@@ -155,7 +204,7 @@ class DispatchTests(unittest.TestCase):
         runner.deplete(1)
         runner.dispatch()
         self.assertEqual(runner.calls[-1][:2], ("sort", "routine"))
-        runner.finish()
+        runner.finish(2)
         runner.dispatch()
         self.assertEqual(len(runner.calls), 2)
 
@@ -208,7 +257,7 @@ class DispatchTests(unittest.TestCase):
         runner = Runner(job, Work("triage", (SMALL,)))
         runner.dispatch()
         self.assertEqual(runner.calls[0][:2], ("triage", "routine"))
-        runner.finish()
+        runner.finish(1)
         runner.answers.add("comparison:v1")
         for _ in range(100):
             runner.dispatch()

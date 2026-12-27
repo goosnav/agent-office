@@ -1,8 +1,8 @@
 """Executable example for one Northstar review. Run with Python 3.10+.
 
-This small state model tests routing and decision rules. File validation,
-identity, clock and provider events are simulated inputs. No agents, network,
-file creation, real authorization or integration tests run here.
+One review period and one output per slot. File validation, actor IDs, time
+and runner events are simulated inputs. No agents, network, file creation,
+real authentication or integration tests run here.
 """
 
 from dataclasses import asdict, dataclass, field
@@ -22,6 +22,7 @@ class Review:
     directory_revision: int = 1
     tasks: dict = field(default_factory=dict)
     decisions: dict = field(default_factory=dict)
+    cover_receipts: dict = field(default_factory=dict)
     required_art: bool = False
 
     def resolve(self, job):
@@ -57,25 +58,36 @@ class Review:
 
     def decide(self, chair, decision_id):
         # A single issue was raised about incompatible reporting periods.
-        if decision_id in self.decisions:
-            return self.decisions[decision_id]
         if chair != self.resolve("CEO"):
             raise PermissionError("Current CEO authority required")
+        if decision_id in self.decisions:
+            decision = self.decisions[decision_id]
+            if decision["chair"] != chair:
+                raise ValueError("Decision ID already used by another chair")
+            return decision
         self.request("comparison", self.directory_revision)
         self.decisions[decision_id] = {"chair": chair, "output": "comparison"}
         return self.decisions[decision_id]
 
-    def cover(self, event, actor=None, verified_png=None):
+    def cover(self, event, actor=None, verified_png=None, *, request_id=None):
         """Apply a serialized event from the assignee or the trusted runner."""
         task = self.tasks["cover"]
         status = task["status"]
-        if event in ("submit", "veto") and actor != task["to"]:
-            raise PermissionError("Wrong assignee")
-        if event == "submit" and verified_png and task.get("asset") == verified_png:
-            return  # Receipt of the same submission
+        if event in ("submit", "veto"):
+            if actor != task["to"] or actor != self.resolve("Designer"):
+                raise PermissionError("Current assignee required")
+        elif actor is not None:
+            raise PermissionError("Only the runner can submit check or clock events")
+        # One occurrence lets the example use the event name as a default ID.
+        key = request_id if request_id is not None else event
+        fingerprint = [event, actor, verified_png]
+        if key in self.cover_receipts:
+            if self.cover_receipts[key] != fingerprint:
+                raise ValueError("Conflicting request ID")
+            return
         if status == "submitted" and event == "deadline":
-            return  # On-time submission awaiting its own review cutoff
-        if status == "offered" and event == "submit":
+            pass  # On-time submission awaiting its own review cutoff
+        elif status == "offered" and event == "submit":
             if not verified_png:
                 raise ValueError("Supply a validated 1600 by 900 PNG")
             task.update(status="submitted", asset=verified_png)
@@ -89,6 +101,7 @@ class Review:
             task["status"] = "accepted"
         else:
             raise ValueError("Stale or incompatible event")
+        self.cover_receipts[key] = fingerprint
 
     def verify_period(self):
         self.tasks["comparison"]["status"] = "accepted"
@@ -121,6 +134,35 @@ class MarketingReviewTests(unittest.TestCase):
         self.assertEqual(self.r.my_work("E-01"), ["cover"])
         with self.assertRaises(PermissionError):
             self.r.decide("E-01", "correct-period")
+
+    def test_decision_replay_requires_same_current_chair(self):
+        first = self.r.decide("E-02", "correct-period")
+        self.assertEqual(self.r.decide("E-02", "correct-period"), first)
+        with self.assertRaises(PermissionError):
+            self.r.decide("E-03", "correct-period")
+        self.r.transfer_ceo("E-01")
+        with self.assertRaises(PermissionError):
+            self.r.decide("E-02", "correct-period")
+        with self.assertRaises(ValueError):
+            self.r.decide("E-01", "correct-period")
+        self.assertEqual(self.r.decisions["correct-period"]["chair"], "E-02")
+
+    def test_veto_replay_is_bound_to_actor_and_request_after_restore(self):
+        self.r.cover("veto", "E-01", request_id="R1")
+        restored = Review(**json.loads(json.dumps(asdict(self.r))))
+        restored.cover("veto", "E-01", request_id="R1")
+        with self.assertRaises(PermissionError):
+            restored.cover("veto", "E-03", request_id="R1")
+        with self.assertRaises(ValueError):
+            restored.cover("submit", "E-01", "cover-v1", request_id="R1")
+        self.assertEqual(restored.tasks["cover"]["status"], "vetoed")
+        self.assertEqual(len(restored.cover_receipts), 1)
+
+    def test_user_cannot_certify_own_submission(self):
+        self.r.cover("submit", "E-01", "cover-v1")
+        with self.assertRaises(PermissionError):
+            self.r.cover("check_passed", "E-01")
+        self.assertEqual(self.r.tasks["cover"]["status"], "submitted")
 
     def test_stale_directory_cannot_create_work(self):
         with self.assertRaises(ValueError):

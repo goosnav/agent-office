@@ -1,6 +1,8 @@
 # Agent Office · Software requirements specification
 
-**Design baseline 1.2 · 27 December 2026 · Proposed product, no implementation implied**
+**Design baseline 1.3 · 27 December 2026 · Proposed product, no implementation implied**
+
+[Build roadmap](roadmap.md) · [Quality review](quality-control.md) · [Acceptance matrix](acceptance.md)
 
 Run a company as one of its employees. Start as CEO, add a hands-on job, or put an AI in charge of operations and keep only the work you choose. Walk up to someone to see their work, direct a whole department from above, or edit the rules that route work between people. All three views address **one operating company**. Closing a window, changing an avatar or switching models must never erase a decision or create a second purchase.
 
@@ -26,7 +28,7 @@ If Alex vetoes the optional art request, Mara uses the agreed plain template. If
 
 ## How the office works under pressure
 
-If Mara’s credits run out mid-report, save her progress and continue on an approved, qualified model when one is available. Other staff keep working. A worker waiting on a colleague can pick up another task at the appropriate effort. When nothing is ready, the model sleeps.
+If Mara’s credits run out mid-report, save her progress and continue on an approved, qualified model when one is available. Other staff keep working. A worker waiting on a colleague can pick up another task at the appropriate effort. When nothing is ready, the model sleeps. With [Creative time](office.md) enabled, employees can use a measured share of their own time and the company’s tokens to make something of their choosing.
 
 The [square floor plan](figures/office-plan.svg) gives each department a place to work. The Library holds approved guidance. The File Room holds the work itself. Reception takes customer cases. The Outbox tracks what actually left the company. You can call **All hands**, address everyone once, then release the office back to its prior work.
 
@@ -60,44 +62,44 @@ The [square floor plan](figures/office-plan.svg) gives each department a place t
 | AO-03 | Switch among Office, Floor and Logic during a live task while retaining identity, selection, drafts and progress. Every view uses identical commands and permissions. | T04, T05 |
 | AO-04 | Walk a first-person 3D office, find a named employee, talk to them, inspect their actual work and use personally imported 3D characters. | T06 |
 | AO-05 | Manage a top-down 2D workplace by pointing, panning, zooming, selecting groups and assigning work, with no player character. | T07 |
-| AO-06 | Build, validate, simulate, publish and trace typed workflows in a purely informational graph. Creating an employee creates exactly one staffed position across the views. | T05, T08 |
+| AO-06 | Build, validate, simulate, publish and trace typed workflows in a purely informational graph. Creating an employee creates exactly one staffed position across the views. | T05, T08, T59 |
 | AO-07 | Set objectives, delegate hiring within limits, inspect proposed prompts and recurring duties, reassign staff and retire roles without losing work. | T09 |
 | AO-08 | Run one-off, scheduled, event-driven and continuous duties with explicit stop conditions, fair queues and downtime behavior. | T10, T11 |
 | AO-09 | Resume the right provider session, recall verified decisions over long periods, correct memory and change models without transferring authority. | T03, T12 |
 | AO-10 | Trace a claim to evidence, distinguish a blocked task from failure and correct drift before it propagates downstream. | T12, T13 |
 | AO-11 | Read a real Shopify store and make a narrowly scoped, approved change with a verifiable result. | T14 |
 | AO-12 | Watch, take over and immediately stop supervised work in an isolated computer or on an explicitly attached physical computer. | T15 |
-| AO-13 | Permit real purchases, control model usage and spend independently, enforce limits under concurrency and reconcile uncertain outcomes. | T16, T17 |
+| AO-13 | Permit real purchases, control model usage and spend independently, enforce limits under concurrency and reconcile uncertain outcomes. | T16, T17, T66 |
 | AO-14 | Pause one employee or the company, stop all companies in an emergency and reconstruct who authorized each effect. | T11, T18 |
 | AO-15 | Keep multiple companies isolated, close the UI, restart a runner and recover acknowledged state without duplicate actions. | T19, T20 |
-| AO-16 | Move a company in one file without copying the application, source repositories, passwords or provider installations. | T21, T22 |
+| AO-16 | Move a company in one file without copying the application, source repositories, passwords or provider installations. | T21, T22, T62 |
 | AO-17 | Operate by keyboard, on modest hardware and with a large roster, including when 3D rendering fails. | T23 |
 | AO-18 | Assess company results, exceptions, outstanding decisions and costs from any view without paying for an agent to narrate them. | T13, T24 |
 | AO-19 | Join as a named human CEO, hold multiple jobs or transfer leadership while retaining administrative recovery. | T25, T38 |
 | AO-20 | Find every colleague by name and function, describe every job and route work to an eligible employee with clear accountability. | T26, T36 |
-| AO-21 | Receive personal tasks in My work, provide requested files, complete no-file duties, request clarification and veto a task. | T27, T38 |
+| AO-21 | Receive personal tasks in My work, provide requested files, complete no-file duties, request clarification and veto a task. | T27, T38, T58 |
 | AO-22 | Talk, check progress, assign work, inspect files and manage staffing or change models through one short menu across views. | T28, T29 |
 | AO-23 | Add, test, rename, rotate and revoke scoped connections in the Server Rack without exposing credentials to employees. | T30, T38 |
 | AO-24 | Mix CLI, direct API and local employees. Select reasoning and task difficulty, verify capabilities and recover interrupted tool calls. | T29, T31 |
 | AO-25 | Register and qualify custom tools, let employees discover and use them in isolation and track temporary access. | T32 |
 | AO-26 | Request real files including a checked, editable PowerPoint, inspect revisions, download the result and ask for a presentation. | T33, T35 |
 | AO-27 | Let employees convene, speak, present and commit follow-ups without a human host. Join a live meeting from any view. | T34, T35, T38 |
-| AO-28 | Give employees standing outcomes and let them initiate, coordinate, verify and stop bounded work while the user is away. | T26, T34, T36 |
+| AO-28 | Give employees standing outcomes and let them initiate, coordinate, verify and stop bounded work while the user is away. | T26, T34, T36, T65 |
 | AO-29 | Set review by exception, define precise standing authority or opt into reviewing every action, with a preview of expected interruptions. | T16, T36, T37 |
-| AO-30 | Continue from a saved step when a provider runs out of credit, isolate the fault and recover without duplicating an action. | T39, T40 |
+| AO-30 | Continue from a saved step when a provider runs out of credit, isolate the fault and recover without duplicating an action. | T39, T40, T60 |
 | AO-31 | Set defaults by employee and work class, permit voluntary downgrades and prevent unapproved upgrades or loss of required capability. | T41 |
 | AO-32 | Wait for a real dependency, work on other ready tasks and resume once without model polling. | T42 |
 | AO-33 | Choose a square 16-, 32- or 64-position plan at setup and enforce its capacity across all views. | T44, T45 |
-| AO-34 | Allow optional breaks, creative tools and corkboard posts with zero additional creative inference by default. | T46 |
+| AO-34 | Switch genuine creative model use on or off, set time and token allowances, see actual charges and let employees share work on the corkboard. | T46, T56, T57 |
 | AO-35 | Store, find, version and share work, large files and inert code separately from executable tools. | T47 |
 | AO-36 | Exchange internal messages, mail, memos and reports with explicit ownership and no reply storms. | T48 |
-| AO-37 | Send final deliverables to approved Drive folders or email recipients and verify each delivery independently. | T49 |
+| AO-37 | Send final deliverables to approved Drive folders or email recipients and verify each delivery independently. | T49, T63 |
 | AO-38 | Assign a receptionist and track a customer case from intake through verified response or escalation. | T50 |
 | AO-39 | Inspect each employee’s cost, active and waiting time, output quality, rework and contribution to business goals. | T51 |
 | AO-40 | Authorize managers to remove unnecessary AI roles or replace underperforming agents with tested improvements. | T52 |
-| AO-41 | Pace inference across the working day, reserve capacity for essential work and bound sudden bursts. | T39, T43 |
+| AO-41 | Pace inference across the working day, reserve capacity for essential work and bound sudden bursts. | T39, T43, T61 |
 | AO-42 | Maintain an authoritative Library of operating documents and a wall poster tied to current principles. | T53 |
-| AO-43 | Call the whole company together, address everyone, then resume prior work without losing waits, controls or commitments. | T54, T55 |
+| AO-43 | Call the whole company together, address everyone, then resume prior work without losing waits, controls or commitments. | T54, T55, T64 |
 
 ## Design decisions that matter
 
@@ -110,4 +112,4 @@ The [square floor plan](figures/office-plan.svg) gives each department a place t
 
 ### First implementation milestone
 
-Start with a real read-only assignment, a saved decision and a verified handoff to a second employee. Restart halfway through. Prove all three views can explain the result using the same IDs. Then enable real writes, spending and computer control through the same checks. The [release plan](acceptance.md) defines the demonstration required at each stage.
+Build one read-only business cycle with a real provider, an independently checked file, a human decision and a handoff that survives a forced restart. The [roadmap](roadmap.md) lists the first changes in order, then defines when to add the other views, more autonomy and live effects.

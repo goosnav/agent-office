@@ -1,8 +1,8 @@
 """All-hands pause and resume contract, Python 3.10+.
 
-Serialized events, one work slot per listener. The runner records simulated
-model dispatches. No real inference, external actions or storage are involved.
-A bulletin enters a listener's context without generating a model response.
+Serialized events, one work slot per listener. A fixed concurrency limit
+stands in for the full scheduler. No real inference, external actions or
+storage are involved. Bulletin references cost no model turns.
 """
 
 from dataclasses import dataclass, field
@@ -11,8 +11,10 @@ import unittest
 
 @dataclass
 class Listener:
+    employee_id: int
     state: str = "idle"
     online: bool = True
+    can_listen: bool = True
     manual_pause: bool = False
     retired: bool = False
     checkpoint: str = "start"
@@ -22,18 +24,35 @@ class Listener:
 
 
 class Office:
-    def __init__(self, size=1):
-        self.staff = [Listener() for _ in range(size)]
+    def __init__(self, size=1, max_active=4):
+        if max_active < 1:
+            raise ValueError("At least one slot required")
+        self.max_active = max_active
+        self.staff = [Listener(i) for i in range(size)]
+        self.next_id = size
         self.meeting = None
+        self.audience = set()
         self.closed = set()
         self.bulletins = {}
         self.stopped = False
         self.model_calls = []
 
+    def hire(self):
+        person = Listener(self.next_id)
+        self.next_id += 1
+        self.staff.append(person)
+        return person
+
+    def eligible(self):
+        return {p.employee_id for p in self.staff if p.can_listen and not p.retired}
+
     def dispatch(self):
         if self.meeting is not None or self.stopped:
             return
-        for index, person in enumerate(self.staff):
+        slots = self.max_active - sum(p.state == "running" for p in self.staff)
+        for person in self.staff:
+            if slots <= 0:
+                return
             if person.retired or person.manual_pause or not person.online:
                 continue
             if person.state != "ready" or person.submitted is not None:
@@ -42,12 +61,14 @@ class Office:
             self.catch_up(person)
             person.state = "running"
             person.lease += 1
-            self.model_calls.append((index, person.checkpoint, tuple(person.context)))
+            self.model_calls.append((person.employee_id, person.checkpoint, tuple(person.context)))
+            slots -= 1
 
     def catch_up(self, person):
-        for key in self.bulletins:
-            if key not in person.context:
-                person.context.append(key)
+        # Rebuild the visible references from original and current rights.
+        person.context = [key for key, (_, audience) in self.bulletins.items()
+                          if person.can_listen and not person.retired
+                          and person.employee_id in audience]
 
     def save(self, person, lease, checkpoint):
         if person.state != "running" or lease != person.lease:
@@ -60,6 +81,7 @@ class Office:
         if self.meeting is not None or self.stopped:
             raise ValueError("Cannot open another meeting")
         self.meeting = meeting
+        self.audience = self.eligible()
         for person in self.staff:
             if person.state == "running":
                 # Fence the old attempt and retain its last committed checkpoint.
@@ -69,12 +91,12 @@ class Office:
     def announce(self, meeting, message_id, text):
         key = (meeting, message_id)
         if key in self.bulletins:
-            if self.bulletins[key] != text:
+            if self.bulletins[key][0] != text:
                 raise ValueError("Conflicting bulletin")
             return
         if meeting != self.meeting or meeting is None or self.stopped:
             raise ValueError("No matching live meeting")
-        self.bulletins[key] = text
+        self.bulletins[key] = (text, self.audience & self.eligible())
         for person in self.staff:
             if person.online and not person.retired:
                 self.catch_up(person)
@@ -91,10 +113,53 @@ class Office:
             raise ValueError("Wrong meeting")
         self.closed.add(meeting)
         self.meeting = None
+        self.audience.clear()
         self.dispatch()
 
 
 class AllHandsTests(unittest.TestCase):
+    def test_adjournment_releases_only_available_slots(self):
+        office = Office(64, max_active=3)
+        office.begin("A")
+        for person in office.staff:
+            person.state = "ready"
+        office.end("A")
+        office.dispatch()
+        self.assertEqual(len(office.model_calls), 3)
+        self.assertEqual(sum(p.state == "ready" for p in office.staff), 61)
+        office.staff[0].state = "idle"
+        office.dispatch()
+        self.assertEqual([call[0] for call in office.model_calls], [0, 1, 2, 3])
+
+    def test_new_hires_cannot_read_past_or_in_progress_meetings(self):
+        office = Office()
+        office.begin("A")
+        during = office.hire()
+        office.announce("A", 1, "Original audience only")
+        office.end("A")
+        after = office.hire()
+        during.state = after.state = "ready"
+        office.dispatch()
+        self.assertEqual(office.staff[0].context, [("A", 1)])
+        self.assertEqual([call[2] for call in office.model_calls], [(), ()])
+
+    def test_permissions_checked_at_start_publication_and_use(self):
+        office = Office(3)
+        original, late_grant, pending = office.staff
+        late_grant.can_listen = False
+        pending.online = False
+        office.begin("A")
+        late_grant.can_listen = True
+        pending.can_listen = False
+        office.announce("A", 1, "Restricted")
+        self.assertEqual(original.context, [("A", 1)])
+        original.can_listen = False
+        pending.can_listen = pending.online = True
+        for person in office.staff:
+            person.state = "ready"
+        office.end("A")
+        self.assertEqual([call[2] for call in office.model_calls], [(), (), ()])
+
     def test_64_listeners_need_no_inference(self):
         office = Office(64)
         office.begin("A")
