@@ -2,6 +2,8 @@ import { check } from '../core/inventory'
 import type { Company } from '../core/types'
 import sustainability from '../prompts/sustainability.json'
 import type { DeskDisk } from './disk'
+import { folderGuide } from './folderGuide'
+import { recordOutcome } from './library'
 
 const purposes = ['inventory', 'writing', 'talk', 'manager', 'interview', 'analysis', 'meeting'] as const
 export type Purpose = (typeof purposes)[number]
@@ -15,11 +17,12 @@ function readme(c: Company) {
 Company at setup · ${c.name.replace(/[^\p{L}\p{N} .,&_-]/gu, ' ')}
 This folder belongs to company ${c.id}. Its owner is ${c.employees.find((e) => e.kind === 'human')?.id}.
 Keep .company-id unchanged. The app stores the official records separately.
+Read FOLDERS.md for inbox requests, Library references, tools and results.
 
 ## Edit instructions
 
 Write plain UTF-8 Markdown below the comments or replace the file. For each
-model turn the app reads just four files, with a combined limit of 4096 UTF-8
+model turn the app reads four instruction files, with a combined limit of 4096 UTF-8
 bytes including labels and formatting. Keep instructions brief. The task
 itself also needs room within the model's input limit.
 
@@ -66,12 +69,14 @@ export class Workspace {
     check(/^company-\d{3,}$/.test(name), 'Invalid company folder.')
   }
 
-  sync(c: Company, previous?: Company) {
+  sync(c: Company, previous?: Company, before = previous) {
     if (c.example || c.reviewOnly) return
     check(!previous || c.id === previous.id, 'Workspace company mismatch.')
     const { disk, name } = this
     if (!previous) {
       disk.seed([name, 'README.md'], readme(c))
+      disk.seed([name, 'FOLDERS.md'], folderGuide)
+      for (const dir of ['library', 'tools', 'inbox', 'receipts']) disk.mkdir(name, dir)
       for (const key of ['company', ...purposes] as const) {
         const initial = activityDefaults[key]
         const text = initial
@@ -90,6 +95,11 @@ export class Workspace {
       const parts = desk(e.id)
       disk.mkdir(...parts, 'files')
       disk.mkdir(...parts, 'messages')
+      if (e.kind === 'ai')
+        disk.seed(
+          [...parts, 'tools.txt'],
+          '# Approved tools for this desk. One SHA-256 and tool name per line.\n',
+        )
       disk.seed([...parts, 'job.md'], hint(`${e.name} · ${e.roles[0]} at setup. Add job instructions below.`))
       disk.seed([...parts, 'context.md'], hint('Add background for this employee below.'))
     }
@@ -123,6 +133,22 @@ export class Workspace {
         m.replyTo ? `Reply to ${m.replyTo}` : m.kind,
       )
     }
+    for (const [i, m] of c.memos.entries()) {
+      if (!['failed', 'canceled'].includes(m.state ?? '') || previous?.memos[i]?.state === m.state) continue
+      check(/^M-\d+$/.test(m.id), 'Invalid message ID.')
+      disk.seed([name, 'receipts', `${m.id}.txt`], `${[m.state, m.failure].filter(Boolean).join(' · ')}\n`)
+    }
+    // Only a new transition may write into a Library checkout. Never replay
+    // an old delivery into a different repository after restarting.
+    if (before)
+      for (const [i, j] of c.jobs.entries()) {
+        if (
+          j.kind === 'writing' &&
+          before.jobs[i]?.stage !== j.stage &&
+          ['complete', 'blocked', 'vetoed'].includes(j.stage)
+        )
+          recordOutcome(disk, name, c, j)
+      }
     // A dispatch can finish well after its creation. Project its public body
     // once, never a raw turn (which may contain a private report).
     for (const [i, d] of (c.dispatches ?? []).entries()) {

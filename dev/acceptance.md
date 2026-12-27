@@ -187,3 +187,9 @@ Validate on a recorded reference laptop with four CPU cores, 16 GB RAM, SSD, int
 | First-use study | At least four of five new users can create the example duty, locate the report and correctly say whether money has moved within five minutes without coaching. |
 
 A fast animation cannot compensate for a failed safety assertion. A performance miss requires optimization or a narrower published hardware claim. A safety failure disables the affected live capability until corrected.
+
+### Desktop folder checks for T19
+
+1. Start two companies with identical employee IDs. Clone the same test repository into only one Library. Add a loose text file to an employee’s desk, a pointer note to tools and a second checkout with an executable entry. Verify live addition, edits and removal in the existing panels. Confirm no cross-company lookup, recursion through references, linked files, automatic execution or implicit grants.
+2. With a connected local employee and background permission, close every tab for longer than the visit grace period. Edit a fact in the checkout, write a question to the inbox and verify the actual metered answer on disk. Approve one tool version, verify the exact output receipt and reject a different desk, changed source, replacement approval or missing sandbox.
+3. In a separate native terminal trial create two connected employees without opening the UI. Submit a writing brief with a named source and an explicit Library destination. Verify shared source bytes, author, independent editor, exact accepted Markdown, unchanged Git index and history, and no repeat after restart. Repeat with a replaced destination, refusal and existing file. Keep original files and expose the blocked delivery.

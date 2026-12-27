@@ -1,8 +1,9 @@
+import type { CatalogRoot, CatalogView } from '../core/catalog'
 import { commit } from '../core/company'
 import { check } from '../core/inventory'
 import { offline, person, refreshExampleNames } from '../core/team'
-import { summary, transact, type Receipt, type Summary } from '../core/transaction'
-import { EnvelopeSchema, type Company, type Envelope } from '../core/types'
+import { type Receipt, type Summary, summary, transact } from '../core/transaction'
+import { type Company, type Envelope, EnvelopeSchema } from '../core/types'
 import { assignee, ready } from '../core/work'
 
 export const uuid = () => crypto.randomUUID()
@@ -132,4 +133,6 @@ export async function stopAll() {
 export const listModels = () => rpc<{ model: string; bytes: number }[]>('models')
 export const workspace = (company: string) =>
   rpc<{ path?: string; error?: string }>(`workspace?company=${encodeURIComponent(company)}`)
+export const catalog = (company: string, root: CatalogRoot, parts: string[]) =>
+  rpc<CatalogView>(`catalog?company=${encodeURIComponent(company)}`, { root, parts })
 export const quit = () => rpc('quit')

@@ -5,6 +5,7 @@ import { offline, person, roster } from '../core/team'
 import type { Artifact, Command, Job } from '../core/types'
 import { isOpen } from '../core/work'
 import { download } from './backup'
+import Catalog from './Catalog'
 import { desktop, workspace } from './client'
 import { Glyph } from './Glyph'
 import { ReportLink } from './Performance'
@@ -87,7 +88,11 @@ export function Files() {
       <Heading>{section === 'files' ? 'File Room' : `${e.name} · Files`}</Heading>
       <section>
         {section === 'workspace' && desktop && !c.example && !c.reviewOnly && (
-          <DeskFolder key={c.id} company={c.id} employee={e.id} />
+          <>
+            <DeskFolder key={c.id} company={c.id} employee={e.id} />
+            <Catalog root="desk" />
+            <strong>Assignment files</strong>
+          </>
         )}
         {list.length === 0
           ? 'No files yet.'

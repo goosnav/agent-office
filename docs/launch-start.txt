@@ -13,6 +13,8 @@ Your only live company opens automatically. If you have several, choose one from
 
 Closing a tab leaves the local runner active. Use the Agent Office tray menu to reopen, pause every company or quit. Choose File > Quit runner before replacing the application folder. Scheduled work requires a running computer.
 
+For terminal access, run the launcher with --headless. It prints the companies directory. Open the numbered folder for your company and read FOLDERS.md. Use --help for other commands.
+
 Your data stays in your user account, outside this folder. Keep temporary sign-in links and launcher.key private. An archive of this application does not contain your company records.
 
 If the browser does not open, set your default browser and choose Retry. If another application uses port 43851, close the conflicting application and retry. If files are damaged, extract the whole download into a fresh folder. Keep your prior installation until the new one works.

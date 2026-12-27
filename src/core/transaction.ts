@@ -40,7 +40,13 @@ function binding(c: Company, input: Envelope) {
   return `v2:${digest(payload)}`
 }
 
-export function transact(old: Company | undefined, prior: Receipt | undefined, input: Envelope, at: number) {
+export function transact(
+  old: Company | undefined,
+  prior: Receipt | undefined,
+  input: Envelope,
+  at: number,
+  attachments = '',
+) {
   const { command, company, expected, request } = input
   if (prior) {
     const event = old?.events[prior.revision - 1]
@@ -60,7 +66,13 @@ export function transact(old: Company | undefined, prior: Receipt | undefined, i
     (old?.revision ?? 0) === expected,
     'Another view changed the company. Review the latest version and retry.',
   )
-  const snapshot = commit(old, company, command, at, request)
+  // Preserve the original request binding for retries. Both writer and
+  // reviewer see exactly the same excerpt even if the working tree changes.
+  const work =
+    command.type === 'write' && attachments
+      ? { ...command, brief: `${command.brief}\n\n${attachments}` }
+      : command
+  const snapshot = commit(old, company, work, at, request)
   const receipt = { binding: binding(old ?? snapshot, input), revision: snapshot.revision }
   return { snapshot, receipt, replay: false }
 }

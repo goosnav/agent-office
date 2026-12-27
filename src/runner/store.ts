@@ -2,13 +2,18 @@ import { randomUUID } from 'node:crypto'
 import { closeSync, lstatSync, mkdirSync, openSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { DeskDisk } from './disk'
-import { type Purpose, Workspace } from './workspace'
+import type { CatalogRoot, CatalogView } from '../core/catalog'
 import { commit } from '../core/company'
 import { check, digest } from '../core/inventory'
 import { checkTeam, refreshExampleNames } from '../core/team'
 import { type Receipt, summary, transact } from '../core/transaction'
 import { type Company, CompanySchema, type Envelope, type WorkerCommand } from '../core/types'
+import { catalog } from './catalog'
+import { DeskDisk } from './disk'
+import { Inbox } from './inbox'
+import { deliveryPath, destination } from './library'
+import { Resources } from './resources'
+import { type Purpose, Workspace } from './workspace'
 
 const newer = 'A newer version of Agent Office saved this company. Update the app before opening it.'
 const damaged =
@@ -134,6 +139,7 @@ class Database {
 export class Store {
   private companies = new Map<string, Database>()
   private failures = new Map<string, string>()
+  private inbox = new Inbox()
   private disk: DeskDisk
   private folders = new Map<string, string>()
   private pendingProjection = new Set<string>()
@@ -196,7 +202,7 @@ export class Store {
         this.folders.set(c.id, db.bind(this.disk))
       }
       const desk = new Workspace(this.disk, this.location(c.id))
-      desk.sync(c, this.pendingProjection.has(c.id) ? undefined : previous)
+      desk.sync(c, this.pendingProjection.has(c.id) ? undefined : previous, previous)
       this.pendingProjection.delete(c.id)
     } catch {
       this.pendingProjection.add(c.id)
@@ -220,6 +226,44 @@ export class Store {
           'Company folder missing or mismatched. Restore the original folder and .company-id before continuing.',
       }
     }
+  }
+  receive(c: Company, at: number) {
+    if (c.example || c.reviewOnly || c.paused || c.allHands || !this.inbox.due(c.id, at)) return c
+    try {
+      return (
+        this.inbox.poll(this.disk, this.location(c.id), c, at, (input) => this.apply(input, at).snapshot) ?? c
+      )
+    } catch {
+      // Missing or inaccessible inboxes must not block other scheduled work.
+      return this.get(c.id)
+    }
+  }
+  catalog(id: string, root: CatalogRoot, parts: string[]): CatalogView {
+    const c = this.get(id)
+    check(!c.reviewOnly && !c.example, 'Open a working company for local files.')
+    check(root === 'library' || root === 'tools' || root === 'desk', 'Choose a workspace folder.')
+    check(
+      Array.isArray(parts) &&
+        parts.length <= 32 &&
+        parts.every((p) => typeof p === 'string' && p.length <= 255),
+      'Invalid workspace path.',
+    )
+    if (root === 'desk')
+      check(
+        c.employees.some((e) => e.id === parts[0]),
+        'Unknown employee.',
+      )
+    return catalog(this.disk, this.location(id), root, parts)
+  }
+  resources(id: string, employee: string) {
+    const c = this.get(id)
+    check(
+      !c.example &&
+        !c.reviewOnly &&
+        c.employees.some((e) => e.id === employee && e.kind === 'ai' && !e.archived),
+      'Choose an active employee.',
+    )
+    return new Resources(this.disk, this.location(id), employee, id)
   }
   context(id: string, employee: string, purpose: Purpose) {
     const location = this.workspace(id)
@@ -251,13 +295,31 @@ export class Store {
     const receipt = db?.db.prepare('SELECT binding, revision FROM receipts WHERE id=?').get(input.request) as
       | Receipt
       | undefined
-    const out = transact(db?.current, receipt, input, at)
+    const cmd = input.command
+    let destinationStamp: string | undefined
+    if (!receipt && cmd.type === 'write' && cmd.brief.startsWith('@save/')) {
+      destinationStamp = destination(this.disk, this.location(id), cmd.brief)?.stamp
+      check(
+        cmd.brief.split(/\r?\n/).slice(1).join('').trim(),
+        'Write the instructions below the @save/ line.',
+      )
+    }
+    const attachments =
+      !receipt && cmd.type === 'write' && cmd.brief.includes('@')
+        ? this.resources(id, cmd.owner).references(cmd.brief)
+        : ''
+    const out = transact(db?.current, receipt, input, at, attachments)
     if (!db) {
       db = new Database(this.root, id, true)
       this.companies.set(id, db)
     }
     if (!out.replay) {
       const previous = db.current
+      if (destinationStamp) {
+        const path = deliveryPath(this.location(id), input.request)
+        this.disk.seed(path, destinationStamp)
+        check(this.disk.read(path, 256) === destinationStamp, 'Destination changed. Submit a new request.')
+      }
       db.save(out.snapshot, out.receipt)
       this.project(out.snapshot, previous)
     }

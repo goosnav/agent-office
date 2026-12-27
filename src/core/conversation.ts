@@ -58,7 +58,7 @@ export function cancelQuestions(c: Company, at: number, employee?: string) {
     }
   }
 }
-export function questionPrompt(c: Company, id: string, desk = '') {
+export function questionPrompt(c: Company, id: string, desk = '', tools: string[] = []) {
   const question = c.memos.find((m) => m.id === id)
   check(question?.recipient && question.state === 'running', 'Question absent.')
   const e = person(c, question.recipient)
@@ -110,6 +110,11 @@ export function questionPrompt(c: Company, id: string, desk = '') {
     `Latest assignment record:\n${context}`,
     ...(desk ? [desk] : []),
     'Answer only the current question in one sentence. Copy exact values from your notes or the record above.',
+    ...(tools.length
+      ? [
+          `For a calculation or text transformation you may instead return just one listed local tool followed by a space and its input on one line. Use only if relevant. Available: ${tools.join(', ')}.`,
+        ]
+      : []),
     `Current question: ${question.body}`,
     'Answer:',
   ].join('\n')

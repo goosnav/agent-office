@@ -1,13 +1,13 @@
-import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { readFileSync, realpathSync, statSync } from 'node:fs'
-import { extname, join, sep } from 'node:path'
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { homedir } from 'node:os'
-import { Store } from './store'
-import { Scheduler } from './scheduler'
+import { extname, join, sep } from 'node:path'
 import { check } from '../core/inventory'
 import { EnvelopeSchema } from '../core/types'
 import { models, validateModelSelection } from './ollama'
+import { Scheduler } from './scheduler'
+import { Store } from './store'
 
 const port = Number(process.env.AO_PORT ?? 43851)
 const host = `127.0.0.1:${port}`,
@@ -149,6 +149,10 @@ async function route(req: IncomingMessage, res: ServerResponse) {
       return json(res, await models())
     case '/api/issues':
       return json(res, store.issues())
+    case '/api/catalog': {
+      const input = await body(req)
+      return json(res, store.catalog(q.get('company') ?? '', input?.root, input?.parts))
+    }
     case '/api/workspace':
       return json(res, store.workspace(q.get('company') ?? ''))
     case '/api/list':

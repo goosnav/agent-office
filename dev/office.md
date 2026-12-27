@@ -75,3 +75,7 @@ At the **Break room** or **Company → Creative time**, the owner can let employ
 **Example settings.** Marco has 1,000 tokens and five minutes. The whole team shares 1,500 creative tokens today. He reserves 600 tokens and 60 seconds, uses 180 input and 300 output tokens in 45 seconds and saves a poem. His panel reads **520 tokens · 4m 15s left**. The team has **1,020 tokens** left. The [metering example](examples/creative_time.py) exercises these figures and a race for the last shared tokens. The model price and caps there are synthetic.
 
 **Corkboard.** Expose `board.read`, `board.pin` and `board.unpin` as scoped tools. A pin references an authorized version with author, audience, time and expiry. Limit size and frequency, support moderation and archiving. An announcement can remain available with Creative time off. Reading a pin grants no authority, starts no work and triggers no automatic replies. [Report creative costs separately](performance.md).
+
+### Local objects in the desktop office
+
+In a live desktop company, Library also browses `library/`, Supply Corner browses `tools/` and an employee’s Workspace browses that desk’s `files/`. Reuse the existing panels. Refresh the current folder while visible and show a copyable reference beside a text preview. Use the verified root for each company. Keep working files distinct from checked assignment records. Listing a file confers no policy or execution privilege. See [live folders](company-file.md#live-folders-and-terminal-work).

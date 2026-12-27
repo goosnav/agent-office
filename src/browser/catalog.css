@@ -1,0 +1,25 @@
+.catalog {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+}
+.catalogList {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  max-height: min(34dvh, 19rem);
+  overflow: auto;
+}
+.catalogList .entry span {
+  flex: 1;
+  min-width: 0;
+}
+.catalogList .entry[aria-expanded="true"] {
+  background: var(--fw-selection);
+}
+.catalogList > div > :is(div, details) {
+  padding: 3px 7px 6px;
+}
+.catalogList code,
+.catalogList details pre {
+  user-select: all;
+}

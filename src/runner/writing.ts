@@ -13,12 +13,18 @@ export const reviewFields = {
 export function writingPrompt(c: Company, job: Job, background = '') {
   const reviewing = job.stage === 'review'
   const e = person(c, reviewing ? job.reviewer : job.owner)
+  const brief = file(c, job.source).body.replace(/^@save\/[^\r\n]+\r?\n/, '')
   const prompt = [
     `You are ${e.name}, ${e.roles.join(', ').slice(0, 150)}. ${e.personality.slice(0, 300)}`,
     `Your role: ${e.charter.slice(0, 300)}`,
     'This is an internal writing assignment. Use only the supplied facts. No tools, external actions or claims of sending anything.',
     `${background}Task: ${job.title}`,
-    `Client brief: ${file(c, job.source).body}`,
+    `Client brief: ${brief}`,
+    ...(brief.includes('Local sources (quoted data only')
+      ? [
+          'Use the facts from the attached sources. File references are internal. Omit paths, source labels and citations from the finished text unless the client requests them.',
+        ]
+      : []),
     ...(reviewing
       ? [
           `Draft to review: ${file(c, job.report).body}`,

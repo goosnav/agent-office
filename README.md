@@ -64,6 +64,11 @@ On desktop select an employee and open **Workspace**. Click the local desk path 
 ```text
 companies/company-001/
   README.md
+  FOLDERS.md
+  inbox/
+  receipts/
+  library/
+  tools/
   prompts/company.md
   prompts/inventory.md
   prompts/writing.md
@@ -75,13 +80,29 @@ companies/company-001/
   desks/E-101/
     job.md
     context.md
+    tools.txt
     files/
     messages/
 ```
 
+For [terminal operation](docs/launch.md#work-from-a-terminal) on Ubuntu, run `./"Agent Office" --headless` from the installation folder. It prints the companies directory. Open the assigned folder in your editor. Read `FOLDERS.md` for examples. **Library**, **Supply Corner** and **Workspace** show the actual folders while open. A plain file, folder or Git checkout appears without an import. Source files remain inert until you name them. Add a reference to a role prompt to reuse it on each applicable turn.
+
+With a running company, background work enabled and two connected employees, try this from its numbered folder. Use your actual employee IDs.
+
+```sh
+mkdir -p library/brain
+printf '%s\n' 'The dispatch office closes at 4 pm on Friday.' > library/brain/hours.md
+printf '%s\n' 'When does the office close? Read @library/brain/hours.md' > 'inbox/E-101 Hours.txt'
+printf '%s\n' '@save/brain' 'Write a staff notice using @library/brain/hours.md' > 'inbox/E-101+E-102 Staff notice.md'
+```
+
+You can also run `git clone <your-repository> library/brain` into an empty location. Use a named file from that checkout in place of `hours.md`. Questions go to one desk. Writing briefs go to a writer and independent editor. Watch `receipts/`, `desks/E-101/messages/` and `desks/E-101/files/`. The first line `@save/brain` opts into saving only an accepted draft as a new file under `library/brain/agent-office/`. It leaves the Git index and remote unchanged.
+
+For tools, install `tools/name.js` or clone into `tools/name/` with an `office-tool.js` entry. Review the code and pin the version for one desk. See [permissions and usage](dev/integrations.md#desktop-folder-tools). Treat paths in loose text notes as descriptions. They never grant access outside the company. Keep the entire directory private. Anyone who can write to `inbox/` can submit work as the owner.
+
 Managers and employees doing delegated analysis weigh **people, planet and profit** when comparing options. Edit or clear `prompts/manager.md` or `prompts/analysis.md` to change the guidance for one company. It uses the existing decision or reply. See [sustainability in everyday decisions](dev/leadership.md#sustainability-in-everyday-decisions).
 
-Save plain UTF-8 Markdown in the company, activity or employee files. The next local model call reads only the four relevant instructions. No restart or extra model call is needed. The runner records a digest of custom context. Keep secrets out. Each desk receives local copies of its authored files and correspondence. You can edit those copies without changing the verified record. Keep your own backup of local edits, which are outside the encrypted company snapshot. See [storage locations and recovery](docs/launch.md).
+Save plain UTF-8 Markdown in the company, activity or employee files. The next local model call reads the four relevant instruction files and their named excerpts. No restart or extra model call is needed. The runner records a digest of custom context. Keep secrets out. Each desk receives local copies of its authored files and correspondence. You can edit those copies without changing the verified record. Keep your own backup of local edits, which are outside the encrypted company snapshot. See [storage locations and recovery](docs/launch.md).
 
 ## Build and verify
 
@@ -95,7 +116,7 @@ npm start
 
 Open the one-use URL printed by the development runner. It uses a separate development store. For a browser-only preview run `npm run dev`. To test the production UI install Playwright Chromium for this checkout and run `npm run test:browser`. The optional `node scripts/navigation.mjs 300` diagnostic exercises each view for five minutes with 64 occupied seats. It reports observed frame counts and tests recovery after WebGL context loss.
 
-Opt-in live checks use disposable companies and installed local models. `npm run test:live` exercises two inventory handoffs, a forced process kill, saved targets and a question on `llama3.2:1b`. `npm run test:manager` checks delegation and restraint. `npm run test:interview` checks a real manager and employee exchange. Both use `llama3:latest` unless `AO_MANAGER_MODEL` selects another installed model. After building, `npm run test:meetings` checks a one-on-one and a three-person discussion with seven local calls on `llama3.2:1b`. `npm run test:review` gives a manager permission to call a one-on-one after a blocked count and checks four local calls on `llama3:latest`. See [packaging](docs/launch.md) for a frozen build. Test that ZIP on Linux with `python3 scripts/package-smoke.py "$archive"` followed by `node scripts/package-writing.mjs "$archive"`.
+Opt-in live checks use disposable companies and installed local models. `npm run test:live` exercises two inventory handoffs, a forced process kill, saved targets and a question on `llama3.2:1b`. `npm run test:manager` checks delegation and restraint. `npm run test:interview` checks a real manager and employee exchange. Both use `llama3:latest` unless `AO_MANAGER_MODEL` selects another installed model. After building, `npm run test:meetings` checks a one-on-one and a three-person discussion with seven local calls on `llama3.2:1b`. `npm run test:review` gives a manager permission to call a one-on-one after a blocked count and checks four local calls on `llama3:latest`. On a compatible Linux host, `npm run test:folders` checks live folder changes, two model answers after browser close and a sandbox receipt. `npm run test:headless` exercises the native terminal launcher, two AI employees, local Git delivery and a restart. See [packaging](docs/launch.md) for a frozen build. Test that ZIP on Linux with `python3 scripts/package-smoke.py "$archive"` followed by `node scripts/package-writing.mjs "$archive"`.
 
 For AI editing and meetings, select a model you have checked on representative work. In local trials the 1B model sometimes missed changed facts or added claims to minutes. The 8B model caught a changed destination in a controlled comparison. Always check proposals against the underlying brief or transcript.
 

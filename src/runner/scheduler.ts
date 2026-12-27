@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import { admission, budgetState, preflightFailure, writingTokens } from '../core/budget'
 import { nextQuestion, questionPrompt } from '../core/conversation'
-import { dispatchFields, dispatchPrompt, nextDispatch } from '../core/management'
-import { nextMeeting, meetingPrompt, isMeetingOpen, meetingDeadline } from '../core/meetings'
 import { check, digest } from '../core/inventory'
+import { dispatchFields, dispatchPrompt, nextDispatch } from '../core/management'
+import { isMeetingOpen, meetingDeadline, meetingPrompt, nextMeeting } from '../core/meetings'
 import { offline, person } from '../core/team'
 import { assignee, dueDate, ready } from '../core/work'
 import { writingLimits } from '../core/writing'
@@ -58,6 +58,7 @@ export class Scheduler {
         (!c.background && now - (this.seen.get(c.id) ?? 0) > 8000)
       )
         continue
+      c = this.store.receive(c, now)
       const date = checkSchedule && dueDate(c, now)
       if (date) c = this.store.step(c.id, { type: 'due', date }, now)
       const work = ready(c, now)
@@ -103,7 +104,18 @@ export class Scheduler {
             : kind === 'judgment'
               ? 'manager'
               : (kind ?? 'talk')
-        const desk = this.store.context(c.id, turn.employee, activity)
+        const notes = this.store.context(c.id, turn.employee, activity)
+        const resources = this.store.resources(c.id, turn.employee)
+        const decision = dispatch && claimed.dispatches?.find((d) => d.id === dispatch.id)
+        const objective =
+          decision?.kind === 'judgment' ? claimed.management?.[decision.policy - 1]?.objective : ''
+        const refs = resources.references([notes, objective].join('\n'))
+        const signal = question
+          ? AbortSignal.any([controller.signal, AbortSignal.timeout(90000)])
+          : controller.signal
+        const local = question ? await resources.question(question.id, question.body, signal) : undefined
+        controller.signal.throwIfAborted()
+        const desk = notes + refs + (local?.notes ?? '')
         const writing = !job || job.kind === 'writing'
         // Assume up to one token per byte and reserve response and template space.
         const room = writing ? writingLimits.context - writingLimits.output - 256 : 2048 - 200 - 160
@@ -114,7 +126,7 @@ export class Scheduler {
             ? desk + prompt(claimed, job, now)
             : dispatch
               ? desk + dispatchPrompt(claimed, dispatch.id, taskRoom)
-              : questionPrompt(claimed, candidate.id, desk)
+              : questionPrompt(claimed, candidate.id, desk, local?.tools)
         const background = companyContext(claimed.purpose, room - Buffer.byteLength(task))
         const input =
           job?.kind === 'writing' && background
@@ -136,7 +148,7 @@ export class Scheduler {
         const result = await infer(
           model,
           input,
-          AbortSignal.any([controller.signal, AbortSignal.timeout(timeout)]),
+          AbortSignal.any([signal, AbortSignal.timeout(timeout)]),
           () => {
             generating = true
           },
@@ -144,6 +156,32 @@ export class Scheduler {
           dispatch ? dispatchFields(claimed, dispatch.id) : undefined,
           job?.kind === 'writing' && job.stage === 'prepare',
         )
+        if (
+          local &&
+          'output' in result &&
+          result.output &&
+          !signal.aborted &&
+          result.inputTokens > 0 &&
+          result.inputTokens <= writingLimits.context &&
+          result.outputTokens > 0 &&
+          result.outputTokens <= writingLimits.output &&
+          Date.now() - turn.started <= 90000 &&
+          this.store.get(c.id).turns.some((t) => t.lease === lease && t.status === 'running')
+        ) {
+          try {
+            result.output = await local.reply(result.output)
+          } catch (error) {
+            // Keep the original token counts even when a chosen tool fails.
+            this.store.step(c.id, {
+              type: 'finish',
+              lease,
+              ...result,
+              output: undefined,
+              error: error instanceof Error ? error.message : 'Tool unavailable.',
+            })
+            return
+          }
+        }
         this.store.step(c.id, {
           type: 'finish',
           lease,

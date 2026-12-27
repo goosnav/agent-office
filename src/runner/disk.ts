@@ -8,6 +8,7 @@ import {
   linkSync,
   lstatSync,
   mkdirSync,
+  opendirSync,
   openSync,
   readdirSync,
   readSync,
@@ -16,6 +17,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { join, resolve } from 'node:path'
+import type { CatalogEntry } from '../core/catalog'
 
 const big = { bigint: true } as const
 const optional = { bigint: true, throwIfNoEntry: false } as const
@@ -41,11 +43,23 @@ function segment(name: string) {
 function same(a: BigIntStats, b: BigIntStats) {
   return a.dev === b.dev && a.ino === b.ino && a.birthtimeNs === b.birthtimeNs
 }
-function plain(file: BigIntStats) {
-  ensure(file.isFile() && file.nlink === 1n, 'Use a regular file without links.')
-}
 function alreadyExists(error: unknown) {
   if ((error as NodeJS.ErrnoException)?.code !== 'EEXIST') throw error
+}
+
+// Private workspace markers are accessible only by their dedicated runner
+// routines. Filter both names supplied by callers and names returned by disk.
+const sensitive =
+  /(?:^|[^\p{L}\p{N}])(?:env|private|passwords?|passwd|passphrases?|credentials?|(?:api|client)?secrets?|(?:access|refresh|api|session|bearer|auth)?tokens?|auth|sessions?|cookies?|keystore|(?:private|secret|signing|access|api)?keys?|service[._ -]?accounts?(?:key)?|id_(?:dsa|rsa|ecdsa|ed25519)|ssh|node_modules|__pycache__|handles?)(?:$|[^\p{L}\p{N}])/iu
+const temporary =
+  /(?:~|^#.*#$|(?:^|\.)(?:tmp|temp|part|partial|crdownload|bak|old|orig|sw[op]|lock|sock|pid|log|pem|pfx|p12|p8|ppk|cer|crt|der|jks|kdbx|asc|gpg|key)(?:$|\.))/i
+export function visibleName(name: string) {
+  try {
+    segment(name)
+  } catch {
+    return false
+  }
+  return !/^[. $]|[\p{Cf}\uFFFD]/u.test(name) && !sensitive.test(name) && !temporary.test(name)
 }
 
 /** The companies directory is provisioned by the runner. Only its numbered children are addressable. */
@@ -60,6 +74,13 @@ export class DeskDisk {
     this.root = realpathSync.native(root)
     ensure(same(original, lstatSync(this.root, big)))
     this.anchors.set(this.root, original)
+  }
+
+  private plain(file: BigIntStats) {
+    ensure(
+      file.isFile() && file.nlink === 1n && file.dev === this.anchors.get(this.root)?.dev,
+      'Use a regular file without links on the company drive.',
+    )
   }
 
   // Pin each directory by descriptor on Linux. Native Node has no portable
@@ -150,6 +171,88 @@ export class DeskDisk {
     this.inside(parts, true, () => {})
   }
 
+  stamp(parts: string[]) {
+    ensure(parts.length === 3 && parts[1] === 'library' && parts.every(visibleName))
+    return this.inside(parts, false, (dir) => {
+      const stat = lstatSync(`${dir}/.`, big)
+      return [stat.dev, stat.ino, stat.birthtimeNs].join('-')
+    })
+  }
+
+  isFile(parts: string[]): boolean {
+    const name = parts.at(-1)
+    ensure(name && parts.length >= 2 && parts.length <= 36 && parts.every(visibleName))
+    return this.inside(parts.slice(0, -1), false, (dir) => {
+      const stat = lstatSync(join(dir, name), big)
+      if (stat.isDirectory()) return false
+      this.plain(stat)
+      return true
+    })
+  }
+
+  /** One level per request. Bound work even when most children are excluded. */
+  list(
+    parts: string[],
+    include: (name: string) => boolean = () => true,
+    limit = 256,
+  ): { entries: CatalogEntry[]; more: boolean } {
+    ensure(parts.length >= 2 && parts.length <= 36 && parts.every(visibleName))
+    ensure(Number.isInteger(limit) && limit > 0 && limit <= 256, 'Invalid folder listing limit.')
+    return this.inside(parts, false, (dir) => {
+      const entries: CatalogEntry[] = []
+      const cursor = opendirSync(dir)
+      let more = false,
+        visited = 0
+      try {
+        for (let child = cursor.readSync(); child; child = cursor.readSync()) {
+          if (++visited > 2048) {
+            more = true
+            break
+          }
+          const name = child.name
+          if (!visibleName(name) || !include(name)) continue
+          let entry: CatalogEntry
+          try {
+            const path = join(dir, name)
+            const stat = lstatSync(path, big)
+            if (stat.isDirectory()) {
+              // Linked worktrees have a regular .git marker. Never open it,
+              // traverse the metadata directory or run a repository command.
+              const repo = this.inside([...parts, name], false, (childDir) => {
+                const marker = lstatSync(join(childDir, '.git'), optional)
+                return (
+                  marker &&
+                  marker.dev === stat.dev &&
+                  (marker.isDirectory() || (marker.isFile() && marker.nlink === 1n))
+                )
+              })
+              ensure(same(stat, lstatSync(path, big)))
+              entry = { name, kind: repo ? 'repository' : 'folder' }
+            } else {
+              this.plain(stat)
+              entry = { name, kind: 'file', size: Number(stat.size) }
+            }
+          } catch {
+            continue
+          } // A removed, linked or unreadable child is not a reference.
+          if (entries.length === limit) {
+            more = true
+            break
+          }
+          entries.push(entry)
+        }
+      } finally {
+        cursor.closeSync()
+      }
+      entries.sort(
+        (a, b) =>
+          Number(a.kind === 'file') - Number(b.kind === 'file') ||
+          a.name.localeCompare(b.name, 'en', { numeric: true }),
+      )
+      return { entries, more }
+    })
+  }
+
   seed(parts: string[], text: string): void {
     const name = parts.at(-1)
     ensure(
@@ -160,20 +263,20 @@ export class DeskDisk {
     this.inside(parts.slice(0, -1), true, (dir, verify) => {
       const path = join(dir, name),
         existing = lstatSync(path, optional)
-      if (existing) return plain(existing)
+      if (existing) return this.plain(existing)
       // Publish complete bytes with create-if-absent semantics. Rename could
       // overwrite a document the owner just created in another application.
       const temp = join(dir, `.${randomUUID()}.tmp`)
       const fd = openSync(temp, 'wx', 0o600)
       const created = fstatSync(fd, big)
       try {
-        plain(created)
+        this.plain(created)
         writeFileSync(fd, text)
         fsyncSync(fd)
         verify()
         const ready = lstatSync(temp, big)
         ensure(same(created, ready))
-        plain(ready)
+        this.plain(ready)
         try {
           linkSync(temp, path)
         } catch (error) {
@@ -184,7 +287,7 @@ export class DeskDisk {
         ensure(same(created, lstatSync(temp, big)))
         unlinkSync(temp)
       }
-      plain(lstatSync(path, big))
+      this.plain(lstatSync(path, big))
     })
   }
 
@@ -198,10 +301,10 @@ export class DeskDisk {
     return this.inside(parts.slice(0, -1), false, (dir) => {
       const path = join(dir, name),
         before = lstatSync(path, big)
-      plain(before)
+      this.plain(before)
       ensure(before.size <= maxBytes, `File exceeds ${maxBytes} bytes.`)
       const unchanged = (stat: BigIntStats) => {
-        plain(stat)
+        this.plain(stat)
         ensure(
           same(before, stat) &&
             before.size === stat.size &&

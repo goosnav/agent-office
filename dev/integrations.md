@@ -134,3 +134,15 @@ Key a native binding by company, employee, acting role and assignment revision, 
 - Anthropic [CLI](https://code.claude.com/docs/en/cli-reference), [programmatic use](https://code.claude.com/docs/en/headless), [SDK sessions](https://code.claude.com/docs/en/agent-sdk/sessions), [credential rules](https://code.claude.com/docs/en/legal-and-compliance) and [computer use](https://platform.claude.com/docs/en/agents-and-tools/tool-use/computer-use-tool)
 - OpenCode [commands](https://opencode.ai/docs/cli/commands/), [local providers](https://opencode.ai/docs/providers/) and [permissions](https://opencode.ai/docs/permissions/)
 - Shopify [access tokens](https://shopify.dev/docs/apps/build/authentication-authorization/access-tokens), [organization-owned apps](https://shopify.dev/docs/apps/build/authentication-authorization/client-credentials-grant), [inventory levels](https://shopify.dev/docs/api/admin-graphql/latest/objects/InventoryLevel) and [product updates](https://shopify.dev/docs/api/admin-graphql/latest/mutations/productUpdate)
+
+### Desktop folder tools
+
+[Discovery](company-file.md#live-folders-and-terminal-work) has no dispatch privilege. A cloned directory may carry `office-tool.js` at its root. A single top-level `.js` file also works. Both use the same small interface, a synchronous JavaScript function body taking a string named `input` and returning a nonblank string. For example, save `return input.trim().toUpperCase()` in `tools/upcase.js`. Review the code and copy its SHA-256 plus filename from Supply Corner into the relevant desk's `tools.txt` or use the following from the company directory.
+
+```sh
+(cd tools && sha256sum upcase.js) >> desks/E-101/tools.txt
+```
+
+For a directory use the digest of `office-tool.js` and the name of its parent. A question can start a line with `@tools/upcase.js hello`. Without an explicit call the employee may select a listed tool and supply one line of input instead of a prose response. Offer up to eight current approved names. Permit a maximum of one computation per question. Recheck identity, permission and exact bytes at dispatch and return. A changed version needs new approval. Removing the corresponding lines revokes it. Keep approvals under 8 KiB. Check `receipts/M-1-tool.json` for the worker, question, tool version, input hash and actual return value. The model's interpretation is separate from that result.
+
+The Ubuntu x64 adapter requires Node 24, glibc, `/usr/bin/bwrap`, enabled user namespaces and `/usr/bin/prlimit`. Missing isolation blocks execution. Give a new process only its runtime and libraries, an empty environment and isolated namespaces. No workspace, host network, imports, package installation, general shell or recursive tool calls. Limit source to 32 KiB, input to 8 KiB, output to 4 KiB, time to two CPU seconds and three elapsed seconds. The question, model context and 4,000-character reply limits also apply. Other platforms still support folder discovery and text references. Generic repositories are browsable material until a compatible entry is present and approved.

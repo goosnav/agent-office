@@ -1,0 +1,64 @@
+// Seed separately so upgrades also reach companies with a customized README.
+export const folderGuide = `# Use the company from a terminal
+
+Each desk belongs to a stable employee ID. Open desks/E-101/job.md to see
+the starting name and role. Keep the runner on. To work without a browser,
+enable background work for this company and start Agent Office with --headless.
+Use --list for company IDs and revisions or --help for other owner commands.
+
+## Add reference material
+
+Clone a repository into library/brain, add a folder of notes to library/,
+or put a file directly in desks/E-101/files/. Use ordinary, non-secret UTF-8
+text. A text file containing paths or URLs is a note. The runner never
+opens its links. Hidden files, links and common secret files are excluded.
+
+In a question, a writing brief or one of the four instruction files, refer
+to @library/brain/README.md or @desk/notes.txt. Quote paths with spaces
+like @"library/Stock rules.md". Use @guide/example/README.md for a file
+inside tools/. Three files share 1,800 UTF-8 bytes of excerpts. For writing,
+the owner shares the writer's named excerpts with the editor in the brief.
+Use an excerpt that can be shared with everyone working on the assignment.
+
+## Give work
+
+Save a complete UTF-8 file in inbox/ using one of these example filenames.
+
+- E-101 Question.txt asks that employee a question of up to 1,200 characters.
+  Try "What is the delivery day in @library/brain/README.md?"
+- E-101+E-102 Notice.md sends E-101 a writing brief with E-102 as editor.
+  Allow 4,000 characters including source excerpts. To save the accepted
+  draft in the existing library/brain folder, put @save/brain alone on
+  the first line. A new file appears under brain/agent-office/ after review.
+  A local save leaves the Git index, history and remote untouched.
+
+These work with employees connected to local Ollama. Save elsewhere then
+move the complete file into inbox/. Two matching scans submit one request.
+A change of name or trimmed text submits new work. Archive processed files
+outside inbox/ before reaching 256 items. Keep the whole company folder
+private, especially inbox/, which acts as the owner.
+
+Open receipts/ for work IDs, failures, tool results and review outcomes.
+Look in desks/E-101/messages/ for answers and files/ for drafts. Edits
+to those copies leave the official evidence unchanged. Back up your local
+edits and repositories separately from the app's company backup.
+
+## Use local tools
+
+Add tools/upcase.js or clone a repository with office-tool.js at its root.
+For example, the entire file could be this JavaScript function body.
+
+    return input.trim().toUpperCase()
+
+Review the code, then add its exact lowercase SHA-256, one space and its
+filename or folder name on one line in desks/E-101/tools.txt. For example,
+after checking the code, run this from the company folder on Ubuntu.
+
+    (cd tools && sha256sum upcase.js) >> desks/E-101/tools.txt
+
+Use @tools/upcase.js hello on its own line in a question. An employee can
+also choose a listed tool in a reply. The sandbox accepts a single string
+and returns one string. No packages, host files or network. Linux x64 with
+Bubblewrap, user namespaces and prlimit is required. A clone or code edit
+never approves itself. Delete the approval line to revoke access.
+`

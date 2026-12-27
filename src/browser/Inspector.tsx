@@ -2,6 +2,7 @@ import { lazy, Suspense, useState } from 'react'
 import { dialogue } from '../core/conversation'
 import { seats } from '../core/seats'
 import Budget from './Budget'
+import Catalog from './Catalog'
 import { desktop, listModels } from './client'
 import { Glyph } from './Glyph'
 import Management from './Management'
@@ -113,6 +114,11 @@ function Notes() {
   const last = workFor(c, e.id)[0]
   return (
     <>
+      {section === 'library' && desktop && !c.example && !c.reviewOnly && (
+        <section>
+          <Catalog root="library" />
+        </section>
+      )}
       {kind === 'library' && <Targets />}
       {kind !== 'address' && (
         <Heading>
@@ -306,6 +312,7 @@ function Content() {
         <>
           <Heading>Supply Corner</Heading>
           <section>
+            <Catalog root="tools" />
             <p>Inventory reader · One SKU per CSV. Counts distinct order IDs.</p>
             <p>Stock checker · Verifies file structure, units and source calculations.</p>
             <p>File Room · Saves output by content digest.</p>
