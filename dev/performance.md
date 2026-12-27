@@ -12,6 +12,29 @@ Open **Progress → Performance** from an employee in any view. Show accepted wo
 
 Staffing reviews concern **AI employees only**. A workflow can show that it needs a human contribution and when it is due. The system must never score a human for termination, recommend removing the user or let a manager fire the human account holder.
 
+## Task mood and follow-up
+
+Mood is one optional observation about how an AI employee reports a particular task is going. It can help a manager spot a useful working arrangement or find where to offer help. The word describes the model’s response on that turn. It establishes no psychological fact about an employee.
+
+| Optional `mood` value | Meaning for this assignment |
+|---|---|
+| `happy` | The work is going well. |
+| `steady` | The next step is clear and work is proceeding normally. |
+| `frustrated` | Something is making the work difficult, but there is still a way forward. |
+| `stuck` | The employee sees no clear way forward. |
+
+**Collect one word during work.** Allow the field in an existing structured inventory response or editorial review. Keep the instruction short and count its tokens and the reply in the existing allowance. Never request an explanation, start another call, poll idle staff or retry to fill the field. Leave writing drafts, manager decisions and delegated analyses untouched. An omitted field, `unknown` or an unrecognized value leaves mood unknown and cannot invalidate an otherwise valid deliverable.
+
+**Keep the source.** Accept a self-report once, only from a verified turn. Link it to the company, AI employee, assignment, attempt and verification time. A verified editor can report their own mood while returning a draft for correction. Failed or interrupted turns and late results from expired attempts contribute no mood. Never infer mood from tone, messages, drafts, delays, activity or a human’s behavior. Local rules and older records without a field have no self-report.
+
+**Read the two reports together.** In **Progress → Performance** and **Company → Performance**, show the latest self-report for each relevant employee and task. Include its date and link to the work. Mark it **Historical** once seven days have elapsed. If there is no recent report, show that plainly. Do not fill a gap with `steady` or carry a previous task’s mood into a new assignment.
+
+Show an observed blocker and an explicit request for help separately, each with its own source. For example, Mina may report `happy` after checking a count. If a later count is missing, show the missing input on that job even when no model ran. Neither a blocked job nor a request for help establishes frustration. A `stuck` report alone cannot block work or open a help request.
+
+**Leave room for judgment.** Give a [delegated manager](runtime.md#delegated-management) the authorized observation alongside the task, evidence, constraints and previous attempts during a business review. A reviewer who reports `frustrated` might already have found a fix. A colleague reporting `happy` might still need a missing source. The manager chooses whether and how to help. Never map a word or threshold to a prescribed response.
+
+The account owner can record a short [follow-up note](people.md#following-up-on-a-task). A manager’s own notes, questions and analysis requests follow the [internal communication rules](communications.md#manager-decisions). Keep mood and follow-up outside scores, rankings, staffing comparisons and automatic decisions. No model call solely to assess morale, automatic personnel change or external send results from a mood. [T51](acceptance.md#task-mood-checks-for-t51) defines the release checks. See [implementation evidence](progress.md) for the current scope.
+
 ## How to measure the work
 
 The [runner](runtime.md) records events at assignment, dispatch, tool use, handoff, wait, resume, verification, acceptance, correction and closure. Include company, employee, acting role revision, objective, work and attempt IDs, event time and sequence. Pin the actual provider, model, effort, tool and pricing versions used for each segment, including fallbacks. Store the cause of each change. Derive metrics from those events and independent checks. An employee cannot edit their own results.

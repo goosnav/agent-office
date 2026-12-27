@@ -39,7 +39,7 @@ The [square floor plan](figures/office-plan.svg) gives each department a place t
 | Where does everything go? | [Office plans, Library, Principles poster and break room](office.md) |
 | What happens when credit, time or a dependency runs out? | [Model selection, recovery, waiting and pacing](routing.md) |
 | How do people share files, communicate and serve customers? | [File Room, messages, Reception and Outbox](communications.md) |
-| How does a manager judge the work? | [Quality, cost, time and staffing decisions](performance.md) |
+| How does a manager review work and offer help? | [Quality, cost, time, AI task reports and staffing decisions](performance.md) |
 | How do I interact with someone in any view? | [Employee menu, shared rooms and walkthrough](experience.md) |
 | What is my job and how do colleagues find me? | [People, Directory, handoffs and My work](people.md) |
 | How do employees produce files and decide things together? | [Deliverables, live meetings and all hands](meetings.md) |
@@ -84,7 +84,7 @@ The [square floor plan](figures/office-plan.svg) gives each department a place t
 | AO-25 | Register and qualify custom tools, let employees discover and use them in isolation and track temporary access. | T32 |
 | AO-26 | Request real files including a checked, editable PowerPoint, inspect revisions, download the result and ask for a presentation. | T33, T35 |
 | AO-27 | Let employees convene, speak, present and commit follow-ups without a human host. Join a live meeting from any view. | T34, T35, T38 |
-| AO-28 | Give employees standing outcomes and let them initiate, coordinate, verify and stop bounded work while the user is away. | T26, T34, T36, T65 |
+| AO-28 | Give employees standing outcomes and let them initiate, coordinate, verify and stop bounded work while the user is away. Delegate a manager’s objective and limits while leaving the response to their judgment. | T26, T34, T36, T65 |
 | AO-29 | Set review by exception, define precise standing authority or opt into reviewing every action, with a preview of expected interruptions. | T16, T36, T37 |
 | AO-30 | Continue from a saved step when a provider runs out of credit, isolate the fault and recover without duplicating an action. | T39, T40, T60 |
 | AO-31 | Set defaults by employee and work class, permit voluntary downgrades and prevent unapproved upgrades or loss of required capability. | T41 |
@@ -95,7 +95,7 @@ The [square floor plan](figures/office-plan.svg) gives each department a place t
 | AO-36 | Exchange internal messages, mail, memos and reports with explicit ownership and no reply storms. | T48 |
 | AO-37 | Send final deliverables to approved Drive folders or email recipients and verify each delivery independently. | T49, T63 |
 | AO-38 | Assign a receptionist and track a customer case from intake through verified response or escalation. | T50 |
-| AO-39 | Inspect each employee’s cost, active and waiting time, output quality, rework and contribution to business goals. | T51 |
+| AO-39 | Inspect each employee’s cost, active and waiting time, output quality, rework and contribution to business goals. See optional AI task mood in employee and manager reports, distinguish blockers from self-reports and record a follow-up without extra model calls. | T51 |
 | AO-40 | Authorize managers to remove unnecessary AI roles or replace underperforming agents with tested improvements. | T52 |
 | AO-41 | Pace inference across the working day, reserve capacity for essential work and bound sudden bursts. | T39, T43, T61 |
 | AO-42 | Maintain an authoritative Library of operating documents and a wall poster tied to current principles. | T53 |

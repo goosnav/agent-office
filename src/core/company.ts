@@ -1,7 +1,9 @@
+import { configureManagement, cancelDispatches, observeOutcome } from './management'
+import { recordFollowUp } from './performance'
 import { item, recordTarget, reviseTarget, sameItem } from './targets'
 import { applyBudget, configureBudget } from './budget'
 import { ask, cancelQuestions } from './conversation'
-import { addFile, check, file, inventory, sample, report } from './inventory'
+import { addFile, check, digest, file, inventory, sample, report } from './inventory'
 import { seats, available } from './seats'
 import { analysts, ceo, checkTeam, colors, hire, human, offline, person, roster } from './team'
 import { checkWriters, admitWriting } from './writing'
@@ -73,6 +75,7 @@ function northstar(id: string, at: number) {
   return c
 }
 function stop(c: Company, at: number, employee?: string) {
+  cancelDispatches(c, at, employee)
   cancelQuestions(c, at, employee)
   for (const j of c.jobs)
     if (j.lease && (!employee || [j.owner, j.reviewer].includes(employee)))
@@ -85,6 +88,24 @@ function op(c: Company, x: Command, at: number, request: string): string {
     case 'example':
     case 'restore':
       throw Error('That company already exists.')
+    case 'respond': {
+      const d = c.dispatches?.find((item) => item.id === x.dispatch)
+      check(
+        d && d.action === 'escalate' && d.state === 'complete' && d.recipient === owner.id,
+        'This decision was not assigned to the company owner.',
+      )
+      check(!c.responses?.some((n) => n.dispatch === d.id), 'A response has already been recorded.')
+      check(x.body.trim() && at >= d.updated, 'Enter a response and check the local clock.')
+      c.responses ??= []
+      c.responses.push({ dispatch: d.id, author: owner.id, body: x.body.trim(), at })
+      return `Answered ${d.employee} · ${d.id} · ${d.work}`
+    }
+    case 'management':
+    case 'retryDispatch':
+    case 'cancelDispatch':
+      return configureManagement(c, x, at)
+    case 'followUp':
+      return recordFollowUp(c, x, at)
     case 'budget':
       return configureBudget(c, x, at)
     case 'rename':
@@ -145,6 +166,7 @@ function op(c: Company, x: Command, at: number, request: string): string {
           !c.workflows.slice(-1).some((w) => [w.owner, w.reviewer].includes(e.id)),
         'Reassign pending work and publish a replacement workflow first.',
       )
+      cancelDispatches(c, at, e.id)
       cancelQuestions(c, at, e.id)
       e.archived = true
       return `Retired ${e.name}`
@@ -227,6 +249,7 @@ function op(c: Company, x: Command, at: number, request: string): string {
       let affected = 0
       for (const j of c.jobs) {
         if (!isOpen(j) || j.targetVersion !== x.version) continue
+        cancelDispatches(c, at, undefined, j.id)
         interrupt(c, j, 'Target changed', at)
         j.targetVersion = x.units === undefined ? undefined : next.version
         j.target = x.units
@@ -276,6 +299,8 @@ function op(c: Company, x: Command, at: number, request: string): string {
     default: {
       const j = c.jobs.find((j) => j.id === x.id)
       check(j && isOpen(j), 'This job has already closed or is unavailable.')
+      if (['veto', 'repair', 'reassign', 'retryWriting'].includes(x.type))
+        cancelDispatches(c, at, undefined, j.id)
       j.updated = at
       switch (x.type) {
         case 'reply':
@@ -373,6 +398,7 @@ export function commit(
     check(previous.id === id && !previous.reviewOnly, 'Backups open in review mode.')
     c = structuredClone(previous)
     switch (x.type) {
+      case 'dispatch':
       case 'answer':
       case 'claim':
       case 'finish':
@@ -381,6 +407,11 @@ export function commit(
         actor = 'runner'
         description = advance(c, x, at)
         applyBudget(c, x, at)
+        if (x.type === 'finish' || x.type === 'claim') {
+          const updated = x.type === 'claim' ? x.id : previous.jobs.find((j) => j.lease === x.lease)?.id
+          const job = updated && c.jobs.find((j) => j.id === updated)
+          if (job && (job.stage === 'complete' || job.stage === 'blocked')) observeOutcome(c, job, at)
+        }
         break
       default:
         actor = human(c).id
@@ -388,6 +419,16 @@ export function commit(
     }
   }
   checkTeam(c)
-  c.events.push({ seq: ++c.revision, at, request, actor, description })
+  const followUp =
+    x.type === 'followUp'
+      ? {
+          employee: x.employee,
+          work: x.work,
+          source: x.source,
+          observed: x.observed,
+          digest: digest(x.body.trim()),
+        }
+      : undefined
+  c.events.push({ seq: ++c.revision, at, request, actor, description, ...(followUp ? { followUp } : {}) })
   return c
 }

@@ -40,12 +40,20 @@ export const stages: Record<Job['stage'], string> = {
 export function workFor(c: Company, id: string) {
   return c.jobs.filter((j) => [j.owner, j.reviewer, ...j.collaborators].includes(id)).reverse()
 }
+export function escalations(c: Company) {
+  return (c.dispatches ?? []).filter(
+    (d) =>
+      d.action === 'escalate' && d.state === 'complete' && !c.responses?.some((n) => n.dispatch === d.id),
+  )
+}
 export function pending(c: Company) {
   return c.jobs.filter((j) => ['target', 'approval', 'blocked'].includes(j.stage))
 }
 export function status(c: Company, e: Employee) {
   if (c.paused || e.paused) return 'Paused'
   if (c.allHands) return 'All hands'
+  const handling = c.dispatches?.find((d) => d.employee === e.id && d.state === 'running')
+  if (handling) return handling.kind === 'analysis' ? 'Preparing analysis' : 'Reviewing team work'
   const j = workFor(c, e.id)[0]
   if (!j) return e.kind === 'human' ? 'Owner' : 'Available'
   return j.lease ? 'Working' : stages[j.stage]

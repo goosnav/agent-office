@@ -1,3 +1,5 @@
+import Management from './Management'
+import { Performance } from './Performance'
 import Targets from './Targets'
 import Budget from './Budget'
 import { dialogue } from '../core/conversation'
@@ -6,7 +8,7 @@ import { seats } from '../core/seats'
 import { desktop, listModels } from './client'
 import { attempt, Heading, modelName, status, useDraft, useOffice, when, workFor } from './shared'
 import { People, Plan } from './People'
-import { Assignment, Files, Progress } from './Work'
+import { Assignment, Files, Progress, JobDetail } from './Work'
 
 const Portrait = lazy(() => import('../views/spatialPreview'))
 function Connections() {
@@ -239,6 +241,13 @@ const labels = {
 function Content() {
   const { section, c } = useOffice()
   switch (section.split(':')[0]) {
+    case 'management':
+      return <Management />
+    case 'staff':
+    case 'performance':
+      return <Performance />
+    case 'assignment':
+      return <JobDetail />
     case 'hire':
       return <People hire />
     case 'manage':

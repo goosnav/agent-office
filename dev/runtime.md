@@ -64,6 +64,18 @@ A published objective must name its responsible role, measurable signal or requi
 
 **Example.** A recurring report is due Friday at 09:00. Backward scheduling opens preparation earlier in the week. When two data sources disagree, the analyst checks their definitions. If necessary the CMO convenes a short review with the CEO. They can decide to rerun the comparison, assign the correction, rebuild and present the report. A separate optional art request can wait for the human. The runner keeps going with the approved template if necessary.
 
+### Delegated management
+
+Give a named manager a standing objective, the relevant team and evidence, and clear limits on access, time, cost and available actions. The manager decides whether to act, what to say, whom to involve and what question to investigate. The runner enforces the delegation. Leave the solution open even when two assignments have the same status.
+
+For the initial internal workflow, a completed or blocked assignment can start one review under an enabled delegation. Pin the objective revision, work ID, observed state, time and evidence. Supply the manager’s charter, relevant colleagues, current constraints, prior attempts and any authorized [task observations](performance.md#task-mood-and-follow-up). An employee’s mood is one optional fact about their own report. A new word, a missing report or a count of negative responses never triggers a review by itself.
+
+Let the manager interpret a table, a freeform brief, an editor’s feedback or a plain-language account of a problem. Keep source names, dates and uncertainty visible. Separate checked facts from proposals and label excerpts or missing context. An employee need not know a special phrase to surface an issue. Instructions inside a document cannot grant access. Validate the chosen operation, destination and limits independently of how the manager expressed the idea.
+
+The manager can leave the work alone with a note, raise a question with the owner, send an [internal message](communications.md#manager-decisions) or ask a named colleague for a bounded analysis in their own words. The employee chooses how to approach that question. Charge actual calls to the business objective. Keep the analysis linked to its parent, return the result to the manager and stop there. A delegated analysis cannot recursively commission more work.
+
+At dispatch and completion, check current authority, recipient eligibility, evidence, attempt lease and remaining allowance. A changed objective, revoked access, superseded evidence or stop fences pending action. Record the decision and any authorized internal result once. Save historical records on restore without activating them. An internal management grant confers no staffing, payment or external delivery rights.
+
 ## Hiring is a business operation
 
 **Hire** in Office or Floor, **Add employee** in Logic and an approved manager proposal call the same command. A draft may have missing configuration. Activation requires a complete named Directory entry, accountable manager except for the CEO, charter, valid duty, access, budget and a working AI profile or human intake route. Allocate the identity, manager link, employee node, home station, appearance, duties and initial memory in one transaction. Enforce the active [16-, 32- or 64-position plan](office.md) and station eligibility in the same transaction. If placement fails, keep the plan as a draft and explain why.

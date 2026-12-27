@@ -289,3 +289,301 @@ test('authenticated files round-trip, reject wrong keys, damaged bytes and embed
   const secret = send(c, { type: 'memo', kind: 'board', body: '-----BEGIN PRIVATE KEY-----' })
   await assert.rejects(backup(secret, password), /credential/i)
 })
+
+const counted = (mood: string) =>
+  JSON.stringify({ available: 8, incoming: 0, target: 12, shortfall: 4, note: 'Check receipts.', mood })
+const note = {
+  type: 'followUp',
+  employee: pair.owner,
+  work: 'W-1',
+  source: 'reported',
+  observed: at,
+  body: 'Retain the warehouse checklist.',
+} as const
+
+test('only verified inventory and editor responses can supply the restored task mood', () => {
+  const stock = complete(complete(send(company(local), assign), counted('happy')), counted('unknown'))
+  assert.deepEqual(
+    restore(stock).turns.map((t) => t.mood),
+    ['happy', undefined],
+  )
+  reject(
+    stock,
+    (b) => (b.turns[0].mood = 'stuck'),
+    (b) => (b.turns[1].mood = 'steady'),
+    (b) => (b.turns[0].response = counted('frustrated')),
+    (b) => (b.turns[0].interrupted = true),
+  )
+  const writing = send(company(local), {
+    ...pair,
+    type: 'write',
+    title: 'Announcement',
+    brief: 'Write an example JSON payload.',
+  })
+  const draft = complete(writing, '{"mood":"happy"}')
+  const edited = complete(
+    draft,
+    JSON.stringify({ decision: 'accept', reason: 'The JSON is valid.', mood: 'steady' }),
+  )
+  assert.deepEqual(
+    restore(edited).turns.map((t) => t.mood),
+    [undefined, 'steady'],
+  )
+  reject(
+    edited,
+    (b) => (b.turns[0].mood = 'happy'),
+    (b) => (b.turns[1].mood = 'stuck'),
+  )
+  const rules = complete(send(company(), assign), counted('happy'))
+  reject(rules, (b) => (b.turns[0].mood = 'happy'))
+  const failed = complete(send(company(local), assign), '{"mood":"stuck"}')
+  reject(failed, (b) => (b.turns[0].mood = 'stuck'))
+  const pending = send(company(local), { type: 'ask', recipient: pair.owner, body: 'Any update?' })
+  const active = send(pending, { type: 'answer', id: 'M-1', lease: 'chat' })
+  const replied = send(active, {
+    type: 'finish',
+    lease: 'chat',
+    inputTokens: 18,
+    outputTokens: 5,
+    output: 'Ready.',
+  })
+  reject(replied, (b) => {
+    b.turns[0].response = counted('happy')
+    b.turns[0].mood = 'happy'
+  })
+  reject(send(active, { type: 'pause', value: true }), (b) => (b.turns[0].mood = 'frustrated'))
+})
+
+test('notes bind the original observation, owner and bytes after repair, reassignment and retirement', () => {
+  let c = send(company(local), { type: 'hire', people: [{ ...analysts[0], name: 'Mara', model: local }] })
+  c = send(complete(send(c, assign), counted('happy')), note, at + 1)
+  c = send(c, { type: 'claim', id: 'W-1', lease: 'review' }, at + 2)
+  c = send(c, { type: 'interrupt', lease: 'review', reason: 'Provider unavailable.' }, at + 3)
+  c = send(
+    c,
+    { ...note, employee: pair.reviewer, source: 'blocked', observed: at + 3, body: 'Repair provider.' },
+    at + 4,
+  )
+  c = send(c, { type: 'repair', id: 'W-1', csv: sample.replace(',8,', ',9,') }, at + 5)
+  c = send(c, { type: 'reassign', id: 'W-1', owner: 'E-103' }, at + 6)
+  c = send(c, { type: 'veto', id: 'W-1', reason: 'New count required.' }, at + 7)
+  c = send(c, { type: 'retire', id: pair.owner }, at + 8)
+  assert.deepEqual(restore(c).followUps, c.followUps)
+  for (const patch of [
+    { employee: 'E-103' },
+    { employee: 'E-01' },
+    { work: 'W-2' },
+    { author: pair.owner },
+    { body: 'Altered.' },
+    { body: ' ' },
+    { body: 'a'.repeat(401) },
+    { observed: at - 1 },
+    { observed: at + 2 },
+    { source: 'blocked' as const },
+  ])
+    reject(c, (b) => {
+      if (b.followUps) Object.assign(b.followUps[0], patch)
+    })
+  reject(
+    c,
+    (b) => b.followUps?.pop(),
+    (b) => delete b.followUps,
+    (b) => {
+      const e = b.events.find((e) => e.followUp)
+      if (e) delete e.followUp
+    },
+    (b) => {
+      const event = b.events.find((e) => e.followUp)
+      assert(event && b.followUps)
+      b.events.push({ ...event, request: randomUUID(), seq: ++b.revision })
+      b.followUps.push(b.followUps[0])
+    },
+    (b) => {
+      const event = b.events.find((e) => e.followUp)
+      assert(event?.followUp && b.followUps)
+      event.followUp.observed = b.followUps[0].observed = at + 1
+    },
+  )
+})
+
+test('a blocked assignment with no model turn can keep its note after the input is corrected', () => {
+  const task = send(company(), { ...assign, csv: 'invalid' })
+  const blocked = send(task, { type: 'claim', id: 'W-1', lease: 'bad' }, at + 1)
+  const saved = send(blocked, { ...note, source: 'blocked', observed: at + 1, body: 'Update CSV.' }, at + 2)
+  const fixed = send(saved, { type: 'repair', id: 'W-1', csv: sample }, at + 3)
+  assert.equal(fixed.turns.length, 0)
+  assert.deepEqual(restore(fixed).followUps, saved.followUps)
+  reject(fixed, (b) => {
+    const e = b.events.find((e) => e.followUp)
+    assert(e?.followUp && b.followUps)
+    e.followUp.observed = b.followUps[0].observed = at - 1
+  })
+})
+
+const delegation = {
+  type: 'management',
+  manager: pair.owner,
+  objective: 'Improve our internal reporting.',
+  enabled: true,
+} as const
+function managed() {
+  const team = send(company(local), delegation)
+  return complete(complete(send(team, assign), counted('happy')), counted('frustrated'))
+}
+function decision(c: Company, action: string, recipient = '') {
+  const next = send(c, { type: 'dispatch', id: 'D-1', lease: 'lead' })
+  return send(next, {
+    type: 'finish',
+    lease: 'lead',
+    inputTokens: 325,
+    outputTokens: 42,
+    output: JSON.stringify({ action, recipient, body: 'Compare the receiving log with the count.' }),
+  })
+}
+test('review copies fence waiting and active manager work without releasing token holds', () => {
+  const waiting = managed()
+  assert.equal(waiting.dispatches?.[0].state, 'waiting')
+  assert.equal(restore(waiting).dispatches?.[0].state, 'canceled')
+  const active = send(waiting, { type: 'dispatch', id: 'D-1', lease: 'mgr' })
+  const held = active.turns.at(-1)?.hold
+  assert.equal(held?.tokens, 8704)
+  const copy = restore(active)
+  assert.equal(copy.dispatches?.[0].state, 'canceled')
+  assert.equal(copy.dispatches?.[0].lease, undefined)
+  assert.equal(copy.turns.at(-1)?.status, 'unknown')
+  assert.deepEqual(copy.turns.at(-1)?.hold, held)
+  assert.deepEqual(restore(copy).management, active.management)
+  assert.throws(() => send(copy, { type: 'retryDispatch', id: 'D-1' }))
+  reject(
+    active,
+    (b) => delete b.dispatches,
+    (b) => delete b.management,
+    (b) => {
+      if (b.dispatches) b.dispatches[0].lease = 'other'
+    },
+    (b) => {
+      b.turns[2].hold = undefined
+    },
+    (b) => (b.turns[2].employee = pair.reviewer),
+  )
+})
+test('delegated analysis keeps its parent, evidence, recipient and independently metered response', () => {
+  const delegated = decision(managed(), 'delegate', pair.reviewer)
+  assert.equal(delegated.dispatches?.[1].parent, 'D-1')
+  const active = send(delegated, { type: 'dispatch', id: 'D-2', lease: 'child' })
+  assert.equal(restore(active).dispatches?.[1].state, 'canceled')
+  const closed = send(active, {
+    type: 'finish',
+    lease: 'child',
+    inputTokens: 240,
+    outputTokens: 28,
+    output: 'The receiving log mentions a second delivery. Please request an updated count.',
+  })
+  assert.equal(closed.dispatches?.[1].state, 'complete')
+  const historical = send(closed, { ...delegation, enabled: false })
+  assert.deepEqual(restore(historical).dispatches, closed.dispatches)
+  reject(
+    historical,
+    (b) => b.dispatches?.pop(),
+    (b) => b.turns.pop(),
+    (b) => {
+      if (b.management) b.management[0].objective = 'Different instructions.'
+    },
+    (b) => {
+      if (b.management) b.management[0].author = pair.reviewer
+    },
+    (b) => {
+      if (b.dispatches) b.dispatches[0].id = 'D-2'
+    },
+    (b) => {
+      if (b.dispatches) b.dispatches[0].action = 'hold'
+    },
+    (b) => {
+      if (b.dispatches) b.dispatches[0].recipient = pair.owner
+    },
+    (b) => {
+      if (b.dispatches) b.dispatches[0].evidence.reverse()
+    },
+    (b) => {
+      if (b.dispatches) b.dispatches[1].parent = 'D-2'
+    },
+    (b) => {
+      if (b.dispatches) b.dispatches[1].body = 'Altered answer.'
+    },
+    (b) => {
+      if (b.dispatches) b.dispatches[1].recipient = 'E-01'
+    },
+    (b) => (b.turns[2].mood = 'stuck'),
+    (b) => (b.turns[3].mood = 'steady'),
+    (b) => (b.turns[3].output = 513),
+    (b) => (b.turns[3].work = 'D-7'),
+  )
+})
+test('internal notes, escalations and messages retain only the chosen audience', () => {
+  const team = managed()
+  for (const [action, recipient] of [
+    ['hold', ''],
+    ['escalate', ''],
+    ['message', pair.reviewer],
+  ]) {
+    const c = decision(team, action, recipient)
+    assert.equal(c.dispatches?.[0].action, action)
+    assert.deepEqual(restore(c).dispatches, c.dispatches)
+    reject(
+      c,
+      (b) => {
+        if (b.dispatches) b.dispatches[0].recipient = pair.owner
+      },
+      (b) => (b.turns[2].response = JSON.stringify({ action, recipient, body: 'Changed message.' })),
+    )
+  }
+})
+
+test('one owner response is retained per delivered escalation without a new turn', () => {
+  const escalated = decision(managed(), 'escalate')
+  const reply = { type: 'respond', dispatch: 'D-1', body: 'Please use the signed receiving log.' } as const
+  const answered = send(escalated, reply, at + 2)
+  const opened = restore(answered)
+  assert.deepEqual(opened.responses, answered.responses)
+  assert.equal(opened.turns.length, escalated.turns.length)
+  assert.throws(() => send(answered, reply))
+  assert.throws(() => send(opened, reply))
+  reject(
+    answered,
+    (b) => b.responses?.push(b.responses[0]),
+    (b) => {
+      if (b.responses) b.responses[0].author = pair.owner
+    },
+    (b) => {
+      if (b.responses) b.responses[0].dispatch = 'D-2'
+    },
+    (b) => {
+      if (b.responses) b.responses[0].at = at - 1
+    },
+  )
+  const held = decision(managed(), 'hold')
+  reject(held, (b) => (b.responses = answered.responses))
+})
+
+test('superseded work and unsuccessful management attempts keep their evidence without resuming', () => {
+  const team = send(company(local), delegation)
+  const invalid = send(team, { ...assign, csv: 'Missing count.' })
+  const blocked = send(invalid, { type: 'claim', id: 'W-1', lease: 'bad' })
+  assert.equal(blocked.dispatches?.[0].state, 'waiting')
+  const repaired = send(blocked, { type: 'repair', id: 'W-1', csv: sample }, at + 1)
+  assert.equal(restore(repaired).dispatches?.[0].state, 'canceled')
+  reject(repaired, (b) => {
+    const d = b.dispatches?.[0]
+    assert(d)
+    d.state = 'waiting'
+    d.failure = undefined
+  })
+  const failed = decision(managed(), 'message', pair.owner)
+  assert.equal(restore(failed).dispatches?.[0].state, 'failed')
+  const reopened = send(failed, { type: 'retryDispatch', id: 'D-1' })
+  const busy = send(reopened, { type: 'dispatch', id: 'D-1', lease: 'second' })
+  const canceled = send(busy, { type: 'cancelDispatch', id: 'D-1' })
+  const settled = send(canceled, { type: 'finish', lease: 'second', inputTokens: 150, outputTokens: 10 })
+  assert.equal(restore(settled).dispatches?.[0].state, 'canceled')
+  assert.equal(restore(settled).turns.at(-1)?.input, 150)
+})

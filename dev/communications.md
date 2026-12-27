@@ -38,6 +38,19 @@ A request for labor becomes a linked assignment with an accountable recipient an
 
 **Avoid conversational loops.** Route and batch notifications without inference. A copied recipient, reaction, status change or automatic acknowledgment never triggers a reply by itself. Combine pending questions on the same work before waking the responder. Suppress automatic replies to automatic replies. Bound exchanges by the parent budget and escalate repetitive disagreements once. While waiting, [run other eligible assignments](routing.md) or sleep until a matching answer or deadline arrives.
 
+### Manager decisions
+
+An authorized [manager](runtime.md#delegated-management) can act within the standing objective without asking the owner to approve routine internal work. Record the original work, manager, delegation revision, audience, decision and time. The manager writes the substance of the response. The following options describe the effect of the choice.
+
+| Choice | Result |
+|---|---|
+| Leave a note | Preserve the manager’s assessment with the work. No one owes a reply. |
+| Escalate | Put the issue and the decision needed in front of the account owner. Only the owner can answer. Save one reply with the escalation. The reply alone cannot authorize an action or start a new model turn. |
+| Message a colleague | Deliver the manager’s own words to one eligible teammate. Do not start a reply turn. |
+| Delegate analysis | Send an original, scoped question to one eligible teammate. Return their written analysis to the requesting manager once, with its source work and usage. |
+
+Check access before sharing context. A manager can ask for evidence or offer help without copying private performance observations into a message. Never forward an internal decision externally or interpret the recipient’s text as permission to act.
+
 ## AO-37 · Outbox
 
 An employee can send an accepted deliverable to a configured Google Drive folder, email it or do both in order. Set up each route once through the Server Rack. Show the sending account, destination, permitted content, approval rule and last verified result. A recurring assignment can specify a route and naming rule. Writing a file and distributing it are distinct operations.

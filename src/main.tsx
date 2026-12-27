@@ -16,7 +16,17 @@ import {
   stopAll,
   uuid,
 } from './browser/client'
-import { attempt, Heading, Icon, OfficeContext, pending, status, useOffice, workFor } from './browser/shared'
+import {
+  attempt,
+  Heading,
+  Icon,
+  OfficeContext,
+  escalations,
+  pending,
+  status,
+  useOffice,
+  workFor,
+} from './browser/shared'
 import { Inspector } from './browser/Inspector'
 import { Dialogs } from './browser/Dialogs'
 import Floor from './views/Floor'
@@ -29,6 +39,8 @@ const modes = ['Office', 'Floor', 'Logic']
 const places = [
   ['work', 'My work', 'check'],
   ['history', 'Assignments', 'copy'],
+  ['performance', 'Performance', 'grid'],
+  ['management', 'Management', 'tree'],
   ['files', 'File Room', 'folder'],
   ['library', 'Library', 'book'],
   ['meetings', 'Meetings', 'monitor'],
@@ -82,6 +94,7 @@ function Rail() {
             <span className="shirt" style={{ backgroundColor: p.color }} />
             <span>
               {p.name}
+              {shown.some((other) => other !== p && other.name === p.name) && ` · ${p.id}`}
               <small>{p.roles.join(', ')}</small>
             </span>
             <span>{p.station}</span>
@@ -151,7 +164,7 @@ function App({
   const busy = useRef(false),
     active = useRef(c.id)
   const e = roster(c).find((p) => p.id === selected) ?? human(c)
-  const count = pending(c).length
+  const count = pending(c).length + escalations(c).length
   const locationKey = useRef('')
   locationKey.current = [c.id, e.id, section].join('/')
   const update = useCallback((next: Company) => {

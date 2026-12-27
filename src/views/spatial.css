@@ -71,6 +71,11 @@
   font-family: var(--face);
   pointer-events: none;
 }
+.ao-spatial .ao-map text[data-section],
+.ao-spatial .ao-map [data-section] > text {
+  pointer-events: auto;
+  cursor: pointer;
+}
 .ao-spatial .ao-hit {
   cursor: pointer;
 }

@@ -38,12 +38,18 @@ Use a small dialogue panel anchored to the employee with their name, role, one c
 | Choice | First thing it does |
 |---|---|
 | **Talk** | Address the employee in context. Ask a question without interrupting their current job. |
-| **Progress** | Show the last verified change, current work, next action and blocker. Open evidence or [Performance](performance.md) for costs, time, quality and delays. |
+| **Progress** | Show the last verified change, current work, next action and blocker. Open evidence or [Performance](performance.md) for costs, time, quality, delays and optional AI task reports. |
 | **Assign** | Enter an outcome. Choose a requested file or other deliverable, due date, recurrence and acceptance rule. Preview only the choices needing attention. |
 | **Workspace** | Show the employee’s queue, correspondence, versioned files and tools in use. Open, download or present a completed report. |
 | **Manage ▾** | One staffing menu for promotion, demotion, model changes and firing. Review the [impact on duties and access](people.md) before committing. |
 
 Omit choices unavailable to the acting role. An authorized manager can pause or reassign work from Progress. Inside Workspace, show job description, memory and access on demand. Opening a folder exposes only authorized company records. Inspecting the human’s own station opens **My work** and **My job**. Presence follows the signed-in user. No AI impersonates that user when they are away.
+
+### Checking how a task is going
+
+From **Progress → Performance**, show the AI employee’s [task mood](performance.md#task-mood-and-follow-up) as one quiet line beside the assignment and date. **Company → Performance** gives a manager the same observation and a route to its evidence. Distinguish **AI self-report**, **Observed blocker** and **Help requested** in text. Keep the next action visible even if mood is unknown. Label self-reports **Historical** once seven days have elapsed.
+
+Let the authorized manager or owner save a short follow-up against the selected employee and task. Keep the note beside the evidence. Opening a report, changing views or saving a note never wakes an employee. No extra menu choice, pop-up, badge count or automatic message is needed.
 
 ## Shared rooms
 
@@ -126,7 +132,7 @@ Talk and Progress share the employee inspector. Its header shows name, active ro
 | Change standing instructions | “Make twelve the new target.” | Show old and new values, author, start date and affected jobs. Require confirmation of a charter revision. |
 | Delegate | “Hire two people to check late orders.” | Return a structured staffing plan with responsibilities and limits. Apply the [hiring rules](runtime.md). |
 
-An **Ask** message runs against a read-only snapshot in a separate context. It cannot steer an executing worker or invoke a write tool. Turning an answer into an assignment requires a separate confirmation. A work instruction sent during a run shows **Queued**, **Delivered** or **Needs attention**. Deliver at the next safe checkpoint or offer an explicit interruption. Do not let competing sessions change the same work. A project review can gather the current evidence and blockers for selected staff without calling every model. A follow-up becomes an assigned, traceable task.
+An **Ask** message runs against a read-only snapshot in a separate context. It cannot steer an executing worker or invoke a write tool. Turning an answer into an assignment requires a separate confirmation. A work instruction sent during a run shows **Queued**, **Delivered** or **Needs attention**. Deliver at the next safe checkpoint or offer an explicit interruption. Do not let competing sessions change the same work. A project review can gather the current evidence and blockers for selected staff without calling every model. Use **Assign** to turn a proposed follow-up into a traceable task.
 
 ## Running the business
 

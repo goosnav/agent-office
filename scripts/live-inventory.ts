@@ -8,6 +8,7 @@ import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {setTimeout as delay} from 'node:timers/promises'
 import type {Company,Command} from '../src/core/types'
+import {performanceReport} from '../src/core/performance'
 import {budgetState} from '../src/core/budget'
 import {file} from '../src/core/inventory'
 import {analysts} from '../src/core/team'
@@ -114,6 +115,18 @@ try{
  assert.equal(answered.turns[4].hold?.tokens,8704)
  assert.equal(budgetState(answered,Date.now()).pending,0)
  revision=answered.revision
+ const recent=['E-101','E-102'].flatMap(employee=>performanceReport(answered,employee,Date.now()).signals.map(s=>({employee,...s})))
+ console.log('Verified task check-ins',recent)
+ assert(recent.length>0,'The model supplied no check-in on any of its four structured stock turns.')
+ const signal=recent[0]
+ const noted=await send({type:'followUp',employee:signal.employee,work:signal.work,observed:signal.at,source:signal.source,body:'Compared the incoming stock with the receiving log.'})
+ assert.equal(noted.turns.length,5)
+ assert.equal(noted.followUps?.length,1)
+ assert(performanceReport(noted,signal.employee,Date.now()).signals.some(s=>s.reviewed))
+ const copy=(await call('command',{company:randomUUID(),expected:0,request:randomUUID(),command:{type:'restore',snapshot:noted}})).snapshot
+ assert(copy.reviewOnly && copy.paused)
+ assert.deepEqual(copy.turns,noted.turns)
+ assert.deepEqual(copy.followUps,noted.followUps)
  const fields={owner:'E-101',reviewer:'E-102',title:'Missing count',target:12}
  await send({type:'assign',...fields,csv:'sku,location,available,order_id,incoming\nFILTER-87,East,,PO22,4'})
  for(let i=0;i<100;i++){

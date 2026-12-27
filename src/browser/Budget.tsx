@@ -32,7 +32,7 @@ export default function Budget() {
     const result = admission(state, sizeOf(j), review)
     if (!result.ok) waiting.push({ id: j.id, ...result })
   }
-  for (const m of c.memos) {
+  for (const m of [...c.memos, ...(c.dispatches ?? [])]) {
     if (m.state !== 'waiting') continue
     const result = admission(state, writingTokens)
     if (!result.ok) waiting.push({ id: m.id, ...result })

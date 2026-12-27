@@ -1,3 +1,4 @@
+import { checkIn, moodField } from '../core/mood'
 import { z } from 'zod'
 import { check, file, readEvidence } from '../core/inventory'
 import { person } from '../core/team'
@@ -41,18 +42,25 @@ const fields = {
   target: numberField,
   shortfall: numberField,
   note: { type: 'string' },
+  mood: moodField,
 }
-export async function infer(model: string, prompt: string, signal: AbortSignal, writing?: Job['stage']) {
+export async function infer(
+  model: string,
+  prompt: string,
+  signal: AbortSignal,
+  writing?: Job['stage'],
+  structure?: Record<string, unknown>,
+) {
   check(
     (await models(signal)).some((m) => m.model === model),
     'This exact model is no longer installed. Rebind in Server Rack.',
   )
-  const properties = writing === 'review' ? reviewFields : fields
+  const properties = structure ?? (writing === 'review' ? reviewFields : fields)
   const body = {
     model: model.split('@')[0],
     stream: false,
     format:
-      writing === 'prepare'
+      !structure && writing === 'prepare'
         ? undefined
         : {
             type: 'object',
@@ -104,5 +112,6 @@ export function prompt(c: Company, j: Job, at: number) {
       ? `Check this CSV against the observation and explain the exception: ${file(c, j.report).body}`
       : 'Prepare the figures and recommend the next check.',
     'Return JSON with available, incoming, target, shortfall and note. In note suggest one concrete follow-up check for a warehouse worker. Do not speculate or repeat numbers. No external actions.',
+    checkIn,
   ].join('\n')
 }

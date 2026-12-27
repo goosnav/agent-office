@@ -1,3 +1,4 @@
+import { ReportLink } from './Performance'
 import { citation, item, savedTarget } from '../core/targets'
 import { useState } from 'react'
 import { file, inventory, sample } from '../core/inventory'
@@ -10,6 +11,7 @@ import {
   Heading,
   Icon,
   modelName,
+  escalations,
   pending,
   stages,
   useDraft,
@@ -251,8 +253,21 @@ function Report({ j }: { j: Job }) {
     </>
   )
 }
+export function JobDetail() {
+  const { section, c, open } = useOffice()
+  const job = c.jobs.find((j) => section === `assignment:${j.id}`)
+  return (
+    <>
+      <button type="button" onClick={() => open('performance')}>
+        Team reports
+      </button>
+      {job ? <Report j={job} /> : <p>Assignment unavailable.</p>}
+    </>
+  )
+}
 export function Progress() {
   const { c, e, section, open, send } = useOffice()
+  const decisions = escalations(c)
   const personal = section === 'work'
   const jobs = personal ? pending(c) : section === 'history' ? [...c.jobs].reverse() : workFor(c, e.id)
   if (section === 'decision') {
@@ -270,10 +285,40 @@ export function Progress() {
   }
   return (
     <>
-      {personal && <Heading>My work · {jobs.length}</Heading>}
+      {personal && <Heading>My work · {jobs.length + decisions.length}</Heading>}
+      {personal &&
+        decisions.map((d) => (
+          <section key={d.id}>
+            <strong>{c.employees.find((p) => p.id === d.employee)?.name} requests a decision</strong>
+            <p>{d.body}</p>
+            <button type="button" onClick={() => open(`assignment:${d.work}`)}>
+              Inspect {d.work}
+            </button>
+            <button type="button" onClick={() => open('management')}>
+              Management
+            </button>
+            {!c.reviewOnly && (
+              <form
+                onSubmit={(ev) => {
+                  ev.preventDefault()
+                  const body = String(new FormData(ev.currentTarget).get('body'))
+                  void send({ type: 'respond', dispatch: d.id, body })
+                }}
+              >
+                <label>
+                  Your response
+                  <textarea required name="body" maxLength={4000} rows={3} />
+                </label>
+                <small>Internal guidance. This does not authorize a purchase or start a new turn.</small>
+                <button type="submit">Send response</button>
+              </form>
+            )}
+          </section>
+        ))}
       {!personal && section !== 'history' && (
         <section>
           <p>{e.charter}</p>
+          {e.kind === 'ai' && <ReportLink />}
           <details>
             <summary>Personality and access</summary>
             <p>{e.personality}</p>
@@ -292,7 +337,7 @@ export function Progress() {
       )}
       {jobs.length ? (
         jobs.map((j) => <Report key={j.id} j={j} />)
-      ) : (
+      ) : personal && decisions.length ? null : (
         <section>
           {personal ? 'You’re caught up.' : 'No assignments yet.'}
           <p>
@@ -344,7 +389,7 @@ export function Assignment() {
   const turns = models.filter((m) => m !== offline).length
   const options = staff.map((p) => (
     <option key={p.id} value={p.id}>
-      {p.name} · {modelName(p.model)}
+      {p.name} · {p.id} · {modelName(p.model)}
     </option>
   ))
   const command: Command = publish

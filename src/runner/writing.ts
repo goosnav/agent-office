@@ -1,3 +1,4 @@
+import { checkIn, moodField } from '../core/mood'
 import { check, file } from '../core/inventory'
 import { person } from '../core/team'
 import type { Company, Job } from '../core/types'
@@ -6,6 +7,7 @@ import { writingLimits } from '../core/writing'
 export const reviewFields = {
   decision: { type: 'string', enum: ['accept', 'revise', 'block'] },
   reason: { type: 'string' },
+  mood: moodField,
 }
 
 export function writingPrompt(c: Company, job: Job) {
@@ -24,6 +26,7 @@ export function writingPrompt(c: Company, job: Job) {
           'Check the draft against the brief for accuracy, missing details and suitability for the intended reader.',
           'Return JSON. Set decision to accept for a usable draft, revise if the writer must correct it, or block if essential facts are unavailable.',
           'In the reason cite a concrete fact from this particular draft, such as an exact name, place or number. Explain what must change, if anything.',
+          checkIn,
         ]
       : [
           ...(job.firstDraft

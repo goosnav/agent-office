@@ -7,9 +7,27 @@ import { attempt, Heading, modelName, useOffice } from './shared'
 
 const Preview = lazy(() => import('../views/spatialPreview'))
 function freeColor(used: string[]) {
-  return (
-    colors.find((color) => !used.includes(color)) ?? `#${crypto.getRandomValues(new Uint8Array(3)).toHex()}`
-  )
+  const palette = colors.find((color) => !used.includes(color))
+  if (palette) return palette
+  const hue = crypto.getRandomValues(new Uint8Array(3))
+  // Prefer a visible shade against the bright desk. Avoid repeating another employee's shirt.
+  const occupied = new Set(used.map((v) => v.toLowerCase()))
+  for (let i = 0; i <= used.length; i++) {
+    const hex = Array.from(hue, (v, channel) =>
+      (43 + ((v + (channel === 0 ? i : 0)) % 166)).toString(16).padStart(2, '0'),
+    ).join('')
+    if (!occupied.has(`#${hex}`)) return `#${hex}`
+  }
+  return colors[0]
+}
+function avatarURI(file: File) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onerror = () => reject(Error('Could not read the character file.'))
+    reader.onload = () =>
+      resolve(String(reader.result).replace(/^data:[^,]*,/, 'data:model/gltf-binary;base64,'))
+    reader.readAsDataURL(file)
+  })
 }
 export function People({ hire }: { hire: boolean }) {
   const { c, e, send, select, open, section, error } = useOffice()
@@ -65,7 +83,19 @@ export function People({ hire }: { hire: boolean }) {
             {roster(c).length === 1 && (
               <>
                 <p>For a stock check, Mina prepares the file and Jules independently reviews it.</p>
-                <button type="button" onClick={() => add(analysts.map((p) => ({ ...p, model })))}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const used = roster(c).map((p) => p.color)
+                    void add(
+                      analysts.map((p) => {
+                        const shade = used.includes(p.color) ? freeColor(used) : p.color
+                        used.push(shade)
+                        return { ...p, model, color: shade }
+                      }),
+                    )
+                  }}
+                >
                   Hire Mina and Jules
                 </button>
               </>
@@ -132,7 +162,7 @@ export function People({ hire }: { hire: boolean }) {
               setBusy(true)
               attempt(async () => {
                 if (f.size > 8500000) throw Error('Use a GLB smaller than 8.5 MB.')
-                const data = `data:model/gltf-binary;base64,${new Uint8Array(await f.arrayBuffer()).toBase64()}`
+                const data = await avatarURI(f)
                 const { validateAvatar } = await import('../views/spatialAvatar')
                 await validateAvatar(data)
                 A(data)

@@ -1,3 +1,5 @@
+import { startDispatch, finishDispatch, cancelDispatches } from './management'
+import { reportedMood } from './mood'
 import { citation, savedTarget } from './targets'
 import { allowsWork } from './budget'
 import { startQuestion, finishQuestion, cancelQuestions } from './conversation'
@@ -89,6 +91,7 @@ export function interrupt(c: Company, j: Job, reason: string, at: number) {
   if (t?.status !== 'running') return
   t.ended = at
   t.status = t.model === offline ? 'failed' : 'unknown'
+  if (t.status === 'unknown') t.interrupted = true
   j.lease = undefined
   j.reason = reason
   j.updated = at
@@ -115,6 +118,7 @@ function verifyResponse(f: ReturnType<typeof readEvidence>, result?: string) {
   )
 }
 export function advance(c: Company, x: WorkerCommand, at: number) {
+  if (x.type === 'dispatch') return startDispatch(c, x.id, x.lease, at)
   if (x.type === 'answer') return startQuestion(c, x.id, x.lease, at)
   if (x.type === 'due') {
     check(dueDate(c, at) === x.date, 'This check is no longer due.')
@@ -168,6 +172,14 @@ export function advance(c: Company, x: WorkerCommand, at: number) {
       return `Recorded late usage only · ${t.work}`
     }
   }
+  if (t.work.startsWith('D-')) {
+    if (x.type === 'interrupt') {
+      check(t.status === 'running', 'Management turn already closed.')
+      cancelDispatches(c, at, t.employee)
+      return `Interrupted ${t.work}`
+    }
+    return finishDispatch(c, t, at, x.output, x.error)
+  }
   if (t.work.startsWith('M-')) {
     if (x.type === 'interrupt') {
       check(t.status === 'running', 'Question already closed.')
@@ -202,8 +214,10 @@ export function advance(c: Company, x: WorkerCommand, at: number) {
           at - t.started <= writingLimits.seconds * 1000,
         'Writing turn exceeded its time or token limit.',
       )
+      const editor = j.stage === 'review'
       const outcome = finishWriting(c, j, x.output, at)
       t.status = 'verified'
+      if (editor) t.mood = reportedMood(t.response)
       return outcome
     }
     const f = readEvidence(c, j, at)
@@ -247,9 +261,11 @@ export function advance(c: Company, x: WorkerCommand, at: number) {
       j.reason = `${f.shortage} units short. No order placed.`
     }
     t.status = 'verified'
+    if (t.model !== offline) t.mood = reportedMood(t.response)
     return `${e.name} verified ${j.result ?? j.report} · ${j.id}`
   } catch (err) {
     t.status = t.model !== offline && t.input === undefined ? 'unknown' : 'failed'
+    if (t.status === 'unknown') t.interrupted = true
     j.reason = (err as Error).message
     j.stage = 'blocked'
     return `${e.name} blocked · ${j.reason}`

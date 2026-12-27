@@ -1,7 +1,60 @@
-# agent-office
+# Agent Office
 
-A local-first company run by people and AI employees, with one operating record shared by a 3D office, a top-down floor plan and a workflow editor.
+Give work to named employees, inspect the evidence they use and reopen a result after the browser closes. **Floor** is a walkable top-down plan. **Office** is a low-poly 3D view of the same building. **Logic** shows the selected workflow and the decisions it took. All three share the same employee, task and file records.
 
-[Build roadmap](dev/roadmap.md) · [Requirements](dev/README.md) · [Quality review](dev/quality-control.md) · [Acceptance tests](dev/acceptance.md)
+**Development build** · [Launch and recovery](docs/launch.md) · [Build evidence](dev/progress.md) · [Roadmap](dev/roadmap.md) · [Requirements](dev/README.md) · [Acceptance](dev/acceptance.md)
 
-This repository currently contains the design and executable reference examples. Run the local checks with `python3 -B dev/check_spec.py` using Python 3.10 or later.
+## Start locally
+
+Extract the entire customer ZIP or clone this repository. Keep the bundled launchers, runtime and application files together. No development tools are needed to open the example.
+
+| System | Open | Alternative |
+| --- | --- | --- |
+| Ubuntu x64 | **Agent Office** | `./run.sh` |
+| Windows x64 | **Agent Office.exe** | `run.cmd` or `run.ps1` |
+| macOS on Apple silicon | **Agent Office.app** | `run.command` or `./run.sh` |
+
+These launchers are unsigned. Linux has been exercised on the build host. The Windows and macOS builds still require native system checks. Keep normal OS protections enabled.
+
+The launcher opens the default browser and keeps a local SQLite runner on this computer. Keep the temporary launch link private. To reopen a window, use the launcher or the tray menu. **File → Keep working after close** lets this company continue while its tab is closed and the computer is awake. **Stop all** pauses work. **File → Quit runner** stops the service. Back up companies separately with **File → Back up company**. A backup opens as a separate, paused review copy. Keep its passphrase safe.
+
+## Try an assignment
+
+Northstar is an isolated offline example with a simulated order. No supplier receives it. Create a new company for your own data.
+
+1. Choose **New…**, enter your name and select a 16, 32 or 64 position plan.
+2. For AI, start an installed local Ollama model service on the same computer. Use **Server Rack → Find local models → Connect**. The app pins the selected model digest and records usage. No API key is needed. **Local rules** runs the stock calculation without inference.
+3. Choose **+ Hire… → Hire Mina and Jules**. Use **Manage** to edit each employee’s roles, personality, clothing and execution profile.
+4. Select Mina, choose **Assign**, and upload a read-only CSV or paste the rows below. Leave the target blank. In **My work**, enter 12 and optionally save it for this item and location. After the handoff, download the checked report and review from **File Room**.
+
+```csv
+sku,location,available,order_id,incoming
+FILTER-87,East,8,,0
+```
+
+This input is four units short. Try two identical rows with `PO22,4` in the last two columns. The checker counts that outstanding order once and finds zero shortfall. Supply one item and location per file. Counts expire after 24 hours. Correct reusable targets in **Library**.
+
+With two connected employees, **Assign → AI writing** produces a text draft and separate editorial review with at most one revision. **Talk** can request a metered answer about the employee’s work. Generated commentary can be wrong, including when the stock calculation is correct. Verify important claims against the source.
+
+## Run the office
+
+- Press **1**, **2** or **3** to switch between Office, Floor and Logic. Walk with WASD or arrows, drag to look and press **E** to inspect. On Floor, pan and zoom, select desks or use the list. Built-in AI staff walk to reassigned desks and all hands. Movement never holds up work.
+- **Performance** shows results, usage, current blockers and recent task check-ins. Each check-in is an optional word from a structured work response. There is no extra mood call or staffing score. Follow-up notes stay internal.
+- **Management** lets the owner designate a connected AI employee and describe an objective in their own words. New completed or blocked work can lead to a private note, an internal message, an owner question or one delegated analysis. The manager chooses. Review the source records and decisions in Management. Answer escalations in **My work**. Enabling management authorizes extra local inference under the company budget. It is off by default.
+- Browser-only hosting uses a separate IndexedDB store, local rules and the example. It has no desktop model connection or unattended runner. Browser site-data removal can erase its records. External mail, payments and supplier writes are disabled. Hosted Codex dispatch remains [unqualified](dev/codex.md).
+
+## Build and verify
+
+Use Node 24, npm and Python 3.10+ for development. The committed launcher consumes the same production build as the customer ZIP.
+
+```sh
+npm ci
+npm run check
+npm start
+```
+
+Open the one-use URL printed by the development runner. It uses a separate development store. For a browser-only preview run `npm run dev`. To test the production UI install Playwright Chromium for this checkout and run `npm run test:browser`. The optional `node scripts/navigation.mjs 300` diagnostic exercises each view for five minutes with 64 occupied seats. It reports observed frame counts and tests recovery after WebGL context loss.
+
+Opt-in live checks use disposable companies and installed local models. `npm run test:live` exercises two inventory handoffs, a forced process kill, saved targets and a question on `llama3.2:1b`. `npm run test:manager` uses `llama3:latest` unless `AO_MANAGER_MODEL` selects another installed model. See [packaging](docs/launch.md) for a frozen build. Test that ZIP on Linux with `python3 scripts/package-smoke.py "$archive"` followed by `node scripts/package-writing.mjs "$archive"`.
+
+The interface uses [Goosnav Fieldwork](https://github.com/goosnav/goosnav-labs-design). The [Goosnav 3D kit](https://github.com/goosnav/goosnav-3D-assets/tree/main/environments/agent-office) contains the layouts, rig sources and supporting models. The application loads local GLBs and renders on demand.

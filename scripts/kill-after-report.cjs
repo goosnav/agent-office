@@ -7,7 +7,9 @@ const exec=DatabaseSync.prototype.exec
 DatabaseSync.prototype.exec=function(sql){
  const result=exec.call(this,sql)
  if(sql==='COMMIT'&&process.env.AO_TEST_KILL==='after-report'){
-  const snapshot=JSON.parse(this.prepare('SELECT snapshot FROM state').get().snapshot)
+  const row=this.prepare('SELECT snapshot FROM state').get()
+  if(!row)return result
+  const snapshot=JSON.parse(row.snapshot)
   const job=snapshot.jobs[0]
   if(job?.stage==='review'&&!job.lease&&job.report){
    const report=snapshot.files.find(f=>f.id===job.report)

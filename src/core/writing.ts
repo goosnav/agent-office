@@ -5,6 +5,7 @@ import type { Company, Job } from './types'
 
 export const writingLimits = { turns: 4, seconds: 90, context: 8192, output: 512 } as const
 const verdict = z.strictObject({
+  mood: z.unknown().optional(),
   decision: z.enum(['accept', 'revise', 'block']),
   reason: z.string().trim().min(10).max(1200),
 })

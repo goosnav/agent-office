@@ -42,7 +42,9 @@ From the south doors, Reception is ahead. The Outbox sits beside it. Turn left f
 | Conference rooms | Join one active discussion or inspect a scheduled presentation. | Meetings |
 | Shared hall | Start or join a [companywide announcement](meetings.md). | Meetings → All hands |
 
-**Interaction rule.** One selection opens the underlying record or action. The same permission, command and audit entry apply in every view. Use Find for direct access. A tool checkout may show a worker retrieving a cassette. The real operation proceeds independently of the animation. No supply inventory game, room maintenance, morale meter or extra confirmations.
+**Interaction rule.** One selection opens the underlying record or action. The same permission, command and audit entry apply in every view. Use Find for direct access. A tool checkout may show a worker retrieving a cassette. The real operation proceeds independently of the animation. No supply inventory game, room maintenance or extra confirmations.
+
+Keep [task mood](performance.md#task-mood-and-follow-up) inside the authorized performance reports. Leave desks, nameplates, sprites and avatars free of morale meters or mood badges. Clothing, movement, time in the break room and idle poses say nothing about how an assignment is going. A real blocker remains visible through the usual work status.
 
 A physical conference room can host one visible meeting at a time. Reserve a free room atomically, release it on closure and show the next available slot. If four are busy, offer an asynchronous handoff, later booking or a clearly labeled remote session. Never merge unrelated conversations or expose their contents to free a room.
 

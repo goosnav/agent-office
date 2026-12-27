@@ -46,6 +46,12 @@ An employee asks the Directory for a deliverable, constraints and due time. For 
 
 A duty may require an original from a specific human. An AI cannot silently generate a substitute. If a cover is optional, the requesting lead can proceed with a previously approved plain template. If an original is mandatory, the dependent release waits while analysis and copy can continue.
 
+### Following up on a task
+
+An authorized manager or the account owner can inspect the [AI employee’s task report](performance.md#task-mood-and-follow-up), check the evidence and save a short internal note. For example, “Mina needs the West warehouse count before the next stock check.” Bind the owner’s note to the exact self-report or observed blocker. Record the author, time, company, employee and work ID. Check current access on both read and save. Preserve the original author after a leadership change and keep history with the original employee after reassignment.
+
+Saving a note records the follow-up once. It cannot change the employee’s account of the work, send a message, create a task or clear a blocker. A [delegated manager](runtime.md#delegated-management) chooses any further action within their grant. A manager must never use the presence, absence or content of a mood report to grade, rank or replace an employee. Human employees do not receive mood labels.
+
 ## My work
 
 The top-right **My work** button shows the number of distinct items needing this human now, across all their roles in the current company. The same drawer opens over Office, Floor and Logic. A small role label explains why each item arrived. An item can be an assignment, a decision, a question or a review. Keep informational updates in activity history. Sort by blocked deadlines and urgency, then due time. Group repeat notifications under the same item. Respect quiet hours and show the next reminder.

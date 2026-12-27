@@ -5,6 +5,9 @@
  */
 import { sizeOf } from './budget'
 import { check, digest, inventory, report, sample } from './inventory'
+import { authorized, dispatchDigest, judgment, outcomeKey } from './management'
+import type { Dispatch } from './managementTypes'
+import { reportedMood } from './mood'
 import { seats } from './seats'
 import { sameItem } from './targets'
 import { checkTeam, human, offline } from './team'
@@ -65,7 +68,8 @@ function index(c: Company) {
   )
   const turns = Map.groupBy(c.turns, (t) => t.work)
   const workflows = new Map(c.workflows.map((w) => [w.revision, w]))
-  return { employees, owner, jobs, files, memos, turns, outputs, workflows }
+  const dispatches = new Map((c.dispatches ?? []).map((d) => [d.id, d]))
+  return { employees, owner, jobs, files, memos, turns, outputs, workflows, dispatches }
 }
 type Index = ReturnType<typeof index>
 function targetHistory(c: Company, { files, owner, jobs }: Index) {
@@ -131,7 +135,7 @@ function targetHistory(c: Company, { files, owner, jobs }: Index) {
   }
 }
 
-function ledger(c: Company, { jobs, employees, memos }: Index) {
+function ledger(c: Company, { jobs, employees, memos, dispatches }: Index) {
   let from = 0
   for (const limit of c.budget ?? []) {
     valid(
@@ -147,7 +151,7 @@ function ledger(c: Company, { jobs, employees, memos }: Index) {
   for (const t of c.turns) {
     const j = jobs.get(t.work),
       employee = employees.get(t.employee)
-    valid(employee?.kind === 'ai' && (j || memos.get(t.work)?.state))
+    valid(employee?.kind === 'ai' && (j || memos.get(t.work)?.state || dispatches.has(t.work)))
     valid(
       time(t.started) &&
         (t.status === 'running' ? t.ended === undefined : t.ended !== undefined && time(t.ended)),
@@ -157,6 +161,13 @@ function ledger(c: Company, { jobs, employees, memos }: Index) {
         (!c.example || t.model === offline) &&
         (t.status !== 'unknown' || t.input === undefined),
     )
+    if (t.interrupted) valid(t.model !== offline && (t.status === 'unknown' || t.status === 'failed'))
+    const structured =
+      j &&
+      t.status === 'verified' &&
+      t.model !== offline &&
+      (j.kind !== 'writing' || j.reviewer === t.employee)
+    valid(t.mood === (structured ? reportedMood(t.response) : undefined))
     if (t.hold)
       valid(
         t.model !== offline &&
@@ -180,6 +191,206 @@ function ledger(c: Company, { jobs, employees, memos }: Index) {
         valid(j.lease === t.lease && assignee(j) === employee.id && ['prepare', 'review'].includes(j.stage))
     }
   }
+}
+
+function dispatchResult(d: Dispatch, t: Turn | undefined, { owner, employees }: Index) {
+  valid(
+    t?.status === 'verified' &&
+      t.ended === d.updated &&
+      t.input &&
+      t.output &&
+      t.response &&
+      !t.response.includes('\0') &&
+      t.input <= writingLimits.context &&
+      t.output <= writingLimits.output &&
+      t.ended >= t.started &&
+      t.ended - t.started <= writingLimits.seconds * 1000,
+  )
+  if (d.kind === 'analysis') {
+    valid(
+      !d.action &&
+        d.body === t.response.trim() &&
+        /\p{L}/u.test(d.body) &&
+        !/^(?:done|finished|completed|ok)[.!\s]*$/i.test(d.body),
+    )
+    return
+  }
+  const proposal = judgment.parse(JSON.parse(t.response))
+  valid(d.action === proposal.action && d.body === proposal.body)
+  if (d.action === 'hold') valid(!d.recipient)
+  else if (d.action === 'escalate') valid(d.recipient === owner.id)
+  else
+    valid(
+      d.recipient &&
+        d.recipient !== d.employee &&
+        employees.get(d.recipient)?.kind === 'ai' &&
+        proposal.recipient === d.recipient,
+    )
+}
+
+function management(c: Company, ix: Index) {
+  const { jobs, owner, employees, files, turns, dispatches } = ix
+  for (const [i, p] of (c.management ?? []).entries()) {
+    const manager = employees.get(p.manager)
+    valid(
+      !c.example &&
+        p.revision === i + 1 &&
+        p.author === owner.id &&
+        time(p.at) &&
+        manager?.kind === 'ai' &&
+        p.profile > 0 &&
+        p.profile <= manager.revision,
+    )
+    if (!p.enabled) {
+      const previous = c.management?.[i - 1]
+      valid(
+        previous?.enabled &&
+          p.manager === previous.manager &&
+          p.profile === previous.profile &&
+          p.objective === previous.objective,
+      )
+    }
+  }
+  const delegated = new Set<string>()
+  const outcomes = new Set<string>()
+  for (const [i, d] of (c.dispatches ?? []).entries()) {
+    const policy = c.management?.[d.policy - 1],
+      job = jobs.get(d.work),
+      actor = employees.get(d.employee)
+    valid(
+      d.id === `D-${i + 1}` &&
+        policy?.enabled &&
+        job &&
+        actor?.kind === 'ai' &&
+        d.profile > 0 &&
+        d.profile <= actor.revision &&
+        d.model !== offline &&
+        time(d.created) &&
+        time(d.updated) &&
+        time(d.observed),
+    )
+    unique(d.evidence)
+    for (const [k, id] of d.evidence.entries()) {
+      const f = files.get(id)
+      valid(
+        f &&
+          (k === 0
+            ? (!f.work || f.work === d.work) && f.name === (job.kind ? 'brief.txt' : 'inventory.csv')
+            : f.work === d.work && f.author !== owner.id),
+      )
+    }
+    if (d.kind === 'judgment') {
+      valid(
+        !d.parent &&
+          d.employee === policy.manager &&
+          d.profile === policy.profile &&
+          d.created === d.observed &&
+          d.created >= policy.at,
+      )
+      const key = `${policy.revision}/${outcomeKey(c, d)}`
+      valid(!outcomes.has(key))
+      outcomes.add(key)
+      if (d.action === 'delegate') delegated.add(d.id)
+    } else {
+      const parent = d.parent && dispatches.get(d.parent)
+      valid(
+        parent &&
+          delegated.delete(parent.id) &&
+          parent.recipient === d.employee &&
+          d.recipient === parent.employee &&
+          parent.work === d.work &&
+          parent.policy === d.policy &&
+          parent.stage === d.stage &&
+          parent.observed === d.observed &&
+          parent.outcome === d.outcome &&
+          parent.evidence.join('/') === d.evidence.join('/'),
+      )
+    }
+    // Historical decisions retain their original evidence after a repair or
+    // policy change. Pending work must still match the live assignment.
+    if (d.state === 'waiting' || d.state === 'running') authorized(c, d)
+    else valid(d.digest === dispatchDigest(c, d))
+    const attempts = turns.get(d.id) ?? [],
+      last = attempts.at(-1)
+    valid(
+      attempts.length <= 3 &&
+        attempts.every(
+          (t) =>
+            t.employee === d.employee &&
+            t.model === d.model &&
+            t.hold &&
+            (t === last || t.status === 'failed' || t.status === 'unknown'),
+        ),
+    )
+    valid(
+      (last?.status === 'running') === (d.state === 'running') &&
+        (last?.status === 'verified') === (d.state === 'complete') &&
+        (d.state !== 'failed' || last) &&
+        (d.state !== 'waiting' || attempts.length < 3) &&
+        (d.state === 'failed' || d.state === 'canceled') === Boolean(d.failure) &&
+        (d.state === 'running' ? d.lease === last?.lease : !d.lease),
+    )
+    if (d.state === 'complete') dispatchResult(d, last, ix)
+    else valid(!d.action && !d.body && (d.kind === 'analysis' || !d.recipient))
+  }
+  valid(!delegated.size)
+  const responses = c.responses ?? []
+  unique(responses.map((r) => r.dispatch))
+  for (const reply of responses) {
+    const d = dispatches.get(reply.dispatch)
+    valid(
+      d?.state === 'complete' &&
+        d.action === 'escalate' &&
+        d.recipient === owner.id &&
+        reply.author === owner.id &&
+        time(reply.at) &&
+        reply.at >= d.updated &&
+        reply.body.trim(),
+    )
+  }
+}
+
+function followUps(c: Company, { jobs, employees, owner }: Index) {
+  const notes = c.followUps ?? []
+  const reported = new Set(c.turns.filter((t) => t.mood).map((t) => `${t.employee}/${t.work}/${t.ended}`))
+  const reviewed = new Set<string>()
+  const observed = new Set<number>()
+  let index = 0
+  for (const event of c.events) {
+    const evidence = event.followUp
+    if (!evidence) {
+      observed.add(event.at)
+      continue
+    }
+    const note = notes[index++]
+    valid(
+      note &&
+        event.actor === owner.id &&
+        note.author === owner.id &&
+        note.at === event.at &&
+        note.employee === evidence.employee &&
+        note.work === evidence.work &&
+        note.source === evidence.source &&
+        note.observed === evidence.observed &&
+        note.observed <= note.at &&
+        digest(note.body) === evidence.digest,
+    )
+    const job = jobs.get(note.work)
+    valid(
+      job &&
+        job.created <= note.at &&
+        employees.get(note.employee)?.kind === 'ai' &&
+        observed.has(note.observed),
+    )
+    // A blocker may predate dispatch entirely. Its saved audit entry survives
+    // repair or reassignment, while a self-report must also match a verified turn.
+    const key = `${note.employee}/${note.work}/${note.observed}`
+    if (note.source === 'reported') valid(reported.has(key))
+    const observation = `${key}/${note.source}`
+    valid(!reviewed.has(observation))
+    reviewed.add(observation)
+  }
+  valid(index === notes.length)
 }
 
 function messages(c: Company, { employees, owner, turns, memos, files, jobs }: Index) {
@@ -467,6 +678,8 @@ export function validateSnapshot(input: unknown, request?: string) {
   )
   targetHistory(c, ix)
   ledger(c, ix)
+  management(c, ix)
+  followUps(c, ix)
   messages(c, ix)
   assignments(c, ix)
   return c

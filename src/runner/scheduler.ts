@@ -1,3 +1,4 @@
+import { dispatchFields, dispatchPrompt, nextDispatch } from '../core/management'
 import { randomUUID } from 'node:crypto'
 import { admission, budgetState, writingTokens } from '../core/budget'
 import { nextQuestion, questionPrompt } from '../core/conversation'
@@ -41,15 +42,20 @@ export class Scheduler {
       if (date) c = this.store.step(c.id, { type: 'due', date }, now)
       const work = ready(c, now)
       const question = work ? undefined : nextQuestion(c)
-      if (question && !admission(budgetState(c, now), writingTokens).ok) continue
-      const candidate = work || question
+      const dispatch = work || question ? undefined : nextDispatch(c, now)
+      if ((dispatch || question) && !admission(budgetState(c, now), writingTokens).ok) continue
+      const candidate = work || question || dispatch
       if (!candidate) continue
-      const model = work ? person(c, assignee(work)).model : question?.model
+      const model = work ? person(c, assignee(work)).model : (question?.model ?? dispatch?.model)
       if (!model) continue
       if (model !== offline && this.active.size) continue
       this.cursor = (index + 1) % companies.length
       const lease = randomUUID()
-      const claimed = this.store.step(c.id, { type: work ? 'claim' : 'answer', id: candidate.id, lease }, now)
+      const claimed = this.store.step(
+        c.id,
+        { type: work ? 'claim' : dispatch ? 'dispatch' : 'answer', id: candidate.id, lease },
+        now,
+      )
       const job = claimed.jobs.find((j) => j.lease === lease)
       if (!job && !claimed.turns.some((t) => t.lease === lease)) return
       if (model !== offline && !claimed.turns.some((t) => t.lease === lease && t.hold))
@@ -62,12 +68,17 @@ export class Scheduler {
             ? {}
             : await infer(
                 model,
-                job ? prompt(claimed, job, now) : questionPrompt(claimed, candidate.id),
+                job
+                  ? prompt(claimed, job, now)
+                  : dispatch
+                    ? dispatchPrompt(claimed, dispatch.id)
+                    : questionPrompt(claimed, candidate.id),
                 AbortSignal.any([
                   controller.signal,
                   AbortSignal.timeout(job?.kind === 'writing' ? writingLimits.seconds * 1000 : 90000),
                 ]),
                 !job ? 'prepare' : job.kind === 'writing' ? job.stage : undefined,
+                dispatch ? dispatchFields(claimed, dispatch.id) : undefined,
               )
         this.store.step(c.id, { type: 'finish', lease, ...result }, model === offline ? now : Date.now())
       } catch (e) {

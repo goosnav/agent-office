@@ -1,3 +1,4 @@
+import { managementCommands, managementFields } from './managementTypes'
 import { z } from 'zod'
 
 const text = z.string().trim().min(1).max(180)
@@ -70,7 +71,22 @@ const artifact = z.strictObject({
   author: id,
   work: id.optional(),
 })
-const event = z.strictObject({ seq: count, at: count, request: id, actor: text, description: note })
+const event = z.strictObject({
+  seq: count,
+  at: count,
+  request: id,
+  actor: text,
+  description: note,
+  followUp: z
+    .strictObject({
+      employee: id,
+      work: id,
+      source: z.enum(['reported', 'blocked']),
+      observed: count,
+      digest: text,
+    })
+    .optional(),
+})
 const tokenLimit = z.int().min(0).max(10_000_000)
 const tokenLimits = {
   daily: tokenLimit,
@@ -78,7 +94,17 @@ const tokenLimits = {
   burst: tokenLimit,
   hours: z.int().min(1).max(24),
 }
+export const MoodSchema = z.enum(['happy', 'steady', 'frustrated', 'stuck'])
+const followUp = {
+  employee: id,
+  work: id,
+  body: note.max(400),
+  observed: count,
+  source: z.enum(['reported', 'blocked']),
+}
 const turn = z.strictObject({
+  mood: MoodSchema.optional(),
+  interrupted: z.literal(true).optional(),
   hold: z.strictObject({ tokens: count, protected: count, at: count }).optional(),
   lease: id,
   work: id,
@@ -116,6 +142,8 @@ const memo = z.strictObject({
 })
 export const CompanySchema = z.strictObject({
   schema: z.literal(1),
+  ...managementFields,
+  responses: z.array(z.strictObject({ dispatch: id, author: id, body: note, at: count })).optional(),
   id,
   name: text,
   positions,
@@ -145,6 +173,7 @@ export const CompanySchema = z.strictObject({
   files: z.array(artifact),
   events: z.array(event),
   turns: z.array(turn),
+  followUps: z.array(z.strictObject({ ...followUp, author: id, at: count })).optional(),
   budget: z.array(z.strictObject({ ...tokenLimits, at: count, from: count })).optional(),
   workflows: z.array(workflow),
   memos: z.array(memo),
@@ -155,6 +184,8 @@ export const CompanySchema = z.strictObject({
 })
 const assignFields = { owner: id, reviewer: id, title: text, target: count.optional(), csv: source }
 export const CommandSchema = z.discriminatedUnion('type', [
+  ...managementCommands,
+  z.strictObject({ type: z.literal('respond'), dispatch: id, body: note }),
   z.strictObject({ type: z.literal('create'), name: text, positions, owner: text, zone: text }),
   z.strictObject({ type: z.literal('example') }),
   z.strictObject({ type: z.literal('rename'), name: text }),
@@ -197,6 +228,7 @@ export const CommandSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('memo'), kind: memo.shape.kind, body: note, recipient: id.optional() }),
   z.strictObject({ type: z.literal('ask'), recipient: id, body: note.max(1200) }),
   z.strictObject({ type: z.literal('cancelQuestion'), id }),
+  z.strictObject({ type: z.literal('followUp'), ...followUp }),
   z.strictObject({ type: z.literal('adjourn') }),
   z.strictObject({ type: z.literal('budget'), ...tokenLimits }),
   z.strictObject({ type: z.literal('bind'), model: text, enabled: z.boolean() }),
@@ -217,6 +249,7 @@ export type Command = z.infer<typeof CommandSchema>
 export type Envelope = z.infer<typeof EnvelopeSchema>
 export type Profile = Omit<Employee, 'id' | 'station' | 'kind' | 'paused' | 'archived' | 'revision'>
 export type WorkerCommand =
+  | { type: 'dispatch'; id: string; lease: string }
   | { type: 'answer'; id: string; lease: string }
   | { type: 'claim'; id: string; lease: string }
   | {
