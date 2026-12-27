@@ -27,7 +27,7 @@ try {
   const model = (await models()).find((m) => m.model.startsWith(name + '@'))?.model
   assert(model, 'Install the selected local model first.')
   console.log({ model })
-  send({ type: 'create', name: 'West receiving', positions: 16, zone: 'UTC', owner: 'Jess' })
+  send({ type: 'create', name: 'West receiving', positions: 16, zone: 'UTC', owner: 'Jack' })
   send({ type: 'bind', model, enabled: true })
   send({ type: 'background', value: true })
   send({
@@ -38,7 +38,7 @@ try {
       {
         ...analysts[1],
         model,
-        name: 'Robin',
+        name: 'Robert',
         roles: ['HR manager'],
         charter: 'Help the team communicate about obstacles to their work.',
         personality: 'Curious, tactful and concise.',
@@ -52,7 +52,7 @@ try {
     manager,
     enabled: true,
     objective:
-      'Interview Mina about how doing this count felt and what support, if any, would help. Learn whether she is able and willing to finish when the missing data arrives.',
+      'Interview Miles about how doing this count felt and what support, if any, would help. Learn whether he is able and willing to finish when the missing data arrives.',
   })
   send({
     type: 'assign',

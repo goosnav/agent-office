@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
      viewBox="0 0 1020 638" width="1020" height="638" role="img" aria-labelledby="title desc">
   <title id="title">Northstar • One stock check across Office, Floor and Logic</title>
-  <desc id="desc">Approach Mina's desk in 3D, click B4 on the overhead plan or select employee E-17 in the graph. All three open the same inspector for stock check W-42. At 09:12 stock.csv verified 8 cartons against a target of 12. The order for 4 cartons at USD 48.00 awaits approval. No money has been spent.</desc>
+  <desc id="desc">Approach Miles in 3D, click B4 on the overhead plan or select employee E-17 in the graph. All three lead to the same employee and stock check W-42. At 09:12 stock.csv verified 8 cartons against a target of 12. The order for 4 cartons at USD 48.00 awaits approval. No money has been spent.</desc>
   <defs>
     <style>
       text { font-family: Helvetica, Arial, 'Liberation Sans', sans-serif; fill: #172e37; font-size: 19px }
@@ -70,7 +70,7 @@
     <path d="M0 108L64 129V216H0Z" fill="#6d8d98"/>
     <rect x="64" y="91" width="108" height="97" rx="27" fill="#48626f"/>
     <rect x="74" y="96" width="89" height="84" rx="20" fill="#354d58"/>
-    <!-- Mina, in the same green as the selected desk and graph node. -->
+    <!-- Miles, in the same green as the selected desk and graph node. -->
     <circle cx="97" cy="43" r="26" fill="#172e37"/>
     <path d="M82 104V73C82 15 168 16 168 76L165 114Z" fill="#172e37"/>
     <path d="M111 82H139V126H111Z" fill="#bd7856"/>
@@ -96,7 +96,7 @@
     <path d="M205 122H270" stroke="#00796b" stroke-width="6"/>
     <path d="M205 135H245M205 148H287" stroke="#8ba7aa" stroke-width="6"/>
     <path d="M28 178H151L166 218H17Z" fill="#00695e"/>
-    <text x="90" y="206" class="strong white" text-anchor="middle">B4 · Mina</text>
+    <text x="90" y="206" class="strong white" text-anchor="middle">B4 · Miles</text>
     <path d="M32 178H149" stroke="#61d6bb" stroke-width="4"/>
     <path d="M170 113V131M161 122H179" stroke="#183741" stroke-width="5"/>
     <path d="M170 113V131M161 122H179" stroke="#fff" stroke-width="2"/>
@@ -130,7 +130,7 @@
     <use xlink:href="#arrow" transform="translate(170 75)"/>
     <use xlink:href="#arrow" transform="translate(170 153)"/>
     <rect x="53" y="19" width="234" height="55" rx="5" fill="#00695e"/>
-    <text x="71" y="54" class="value white">Mina</text>
+    <text x="71" y="54" class="value white">Miles</text>
     <text x="269" y="53" class="mono white" text-anchor="end">E-17</text>
     <rect x="53" y="101" width="234" height="51" rx="5" class="line" style="fill:#fff"/>
     <text x="71" y="133" class="strong">Stock check</text>
@@ -140,11 +140,11 @@
     <text x="128" y="210" class="strong" style="fill:#794505">Approval</text>
   </g>
 
-  <!-- Three selection gestures converge on one inspector. -->
+  <!-- Three selection gestures converge on one record. -->
   <path d="M0 143H1020M0 387H1020M340 77V439M680 77V439" fill="none" stroke="#a4b8bc" stroke-width="1.5"/>
   <rect x="72" y="399" width="31" height="29" rx="4" class="line"/>
   <text x="88" y="420" text-anchor="middle" class="mono strong">E</text>
-  <text x="114" y="420" class="strong">Inspect desk</text>
+  <text x="114" y="420" class="strong">Talk to Miles</text>
   <text x="510" y="420" text-anchor="middle" class="strong">Click desk B4</text>
   <text x="850" y="420" text-anchor="middle" class="strong">Select node E-17</text>
   <path d="M170 440V451H850V440M510 440V463" fill="none" stroke="#00695e" stroke-width="2.5"/>
@@ -153,11 +153,11 @@
   <g transform="translate(0 471)">
     <rect width="1020" height="167" fill="#e9f4f0"/>
     <path d="M0 0H1020" stroke="#00695e" stroke-width="3"/>
-    <text x="25" y="51" class="heading green">Mina</text>
+    <text x="25" y="51" class="heading green">Miles</text>
     <text x="114" y="49" class="strong">Inventory analyst</text>
     <text x="324" y="49" class="mono">E-17 · B4</text>
     <rect x="601" y="18" width="147" height="46" rx="5" class="line"/>
-    <text x="674" y="48" text-anchor="middle" class="strong">Ask Mina</text>
+    <text x="674" y="48" text-anchor="middle" class="strong">Ask Miles</text>
     <rect x="764" y="18" width="231" height="46" rx="5" fill="#172e37"/>
     <text x="787" y="48" class="strong white">Review order</text>
     <path d="M945 41H972M963 32L972 41L963 50" stroke="#fff" stroke-width="2.5" fill="none"/>

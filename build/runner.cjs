@@ -21902,9 +21902,10 @@ function available(c, roles, except) {
 // src/core/team.ts
 var colors = ["#417692", "#b75132", "#438465", "#bd8829", "#785491", "#955074", "#31878d", "#536439"];
 var offline = "Local rules";
+var exampleOwner = "Adam";
 var analysts = [
   {
-    name: "Mina",
+    name: "Miles",
     roles: ["Inventory analyst"],
     color: colors[1],
     personality: "Methodical and curious. Points out missing evidence before drawing a conclusion.",
@@ -21912,7 +21913,7 @@ var analysts = [
     model: offline
   },
   {
-    name: "Jules",
+    name: "Julian",
     roles: ["Operations reviewer"],
     color: colors[2],
     personality: "Skeptical and concise. Double-checks assumptions and explains the exception first.",
@@ -21920,6 +21921,15 @@ var analysts = [
     model: offline
   }
 ];
+function refreshExampleNames(c) {
+  if (!c.example || c.reviewOnly) return;
+  for (const e of c.employees) {
+    if (e.revision !== 1) continue;
+    if (e.id === "E-01" && e.name === "Alex") e.name = exampleOwner;
+    if (e.id === "E-17" && e.name === "Mina") e.name = analysts[0].name;
+    if (e.id === "E-02" && e.name === "Jules") e.name = analysts[1].name;
+  }
+}
 function person(c, id3) {
   const e = c.employees.find((e2) => !e2.archived && e2.id === id3);
   check(e, "This employee is no longer active.");
@@ -22264,7 +22274,7 @@ function reviewedExamples(c, job2, at) {
 // src/prompts/interview.json
 var interview_default = [
   "Speak for yourself only. In body, answer the question directly in under 30 words.",
-  "In report, write up to 45 words for your work record. Separate task feelings and working relationships, including positives and negatives. Mention ability, willingness, confidence or needed support if relevant.",
+  "In report, use up to 45 words. Separate task feelings and working relationships, positive or negative. Omit relationships unless you can cite an actual exchange with someone else. Mention ability, willingness, confidence or needed support if relevant.",
   "Only for an actual disagreement, describe its subject (task, process or relationships), active or passive behavior, constructive or destructive aspects and positive or negative impact. Omit unknowns. Never invent interactions, motives or team dynamics."
 ];
 
@@ -22737,6 +22747,14 @@ ${p.guidance}`] : [],
   ].join("\n");
   const previous = task ? {} : history(c, p, d, j);
   const staff2 = task ? [] : directory(c, p);
+  const assignment = d.kind === "interview" ? {
+    yourID: e.id,
+    yourPart: e.id === j.owner ? "owner" : e.id === j.reviewer ? "reviewer" : "collaborator"
+  } : {
+    owner: j.owner,
+    reviewer: j.reviewer,
+    collaborators: j.collaborators.length ? j.collaborators : void 0
+  };
   const examples = canObserve(c, d, p) ? reviewedExamples(c, j, d.observed) : void 0;
   const extracts = records.flatMap((f) => {
     if (f.name === "stock.csv") {
@@ -22760,9 +22778,7 @@ ${p.guidance}`] : [],
       work: j.id,
       title: j.title,
       stage: j.stage,
-      owner: j.owner,
-      reviewer: j.reviewer,
-      collaborators: j.collaborators.length ? j.collaborators : void 0,
+      ...assignment,
       target: j.target,
       outcome: d.outcome.slice(0, Math.min(size, 600)),
       checkIns: moods.size && !task ? Object.fromEntries(moods) : void 0,
@@ -24017,7 +24033,7 @@ function start(id3, name, owner, positions2, zone) {
   };
 }
 function northstar(id3, at) {
-  const c = start(id3, "Northstar", "Alex", 64, "America/Los_Angeles");
+  const c = start(id3, "Northstar", exampleOwner, 64, "America/Los_Angeles");
   c.example = true;
   hire(c, { ...analysts[0], station: "C16" }, "E-17");
   hire(c, { ...analysts[1], station: "O02", roles: ["Operations manager"] }, "E-02");
@@ -24464,6 +24480,7 @@ function load(db, id3) {
   const evidence2 = db.prepare("SELECT body FROM evidence WHERE digest=?");
   for (const f of c.files)
     check(digest(f.body) === f.digest && evidence2.get(f.digest)?.body === f.body, damaged);
+  refreshExampleNames(c);
   return c;
 }
 var Database = class {

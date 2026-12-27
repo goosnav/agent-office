@@ -84,7 +84,7 @@ At dispatch and completion, check current authority, recipient eligibility, evid
 
 A useful manager request is “Cover late shipments every weekday. Hire at most two people. No customer contact.” The manager must check for existing capacity first and submit an editable plan.
 
-| Field | Sam · Shipment analyst | Ren · Fulfillment reviewer |
+| Field | Samuel · Shipment analyst | Robert · Fulfillment reviewer |
 |---|---|---|
 | Outcome | Identify late, still-open shipments by 09:15 | Confirm each exception by 09:30 |
 | Instructions | Compare promised ship date with fulfillment status. Cite order IDs and source time. Exclude closed orders. | Re-read flagged orders. Remove fulfilled items. Escalate conflicts with both observations. |

@@ -82,7 +82,10 @@ export function People({ hire }: { hire: boolean }) {
             </div>
             {roster(c).length === 1 && (
               <>
-                <p>For a stock check, Mina prepares the file and Jules independently reviews it.</p>
+                <p>
+                  For a stock check, {analysts[0].name} prepares the file and {analysts[1].name} independently
+                  reviews it.
+                </p>
                 <button
                   type="button"
                   onClick={() => {
@@ -96,7 +99,7 @@ export function People({ hire }: { hire: boolean }) {
                     )
                   }}
                 >
-                  Hire Mina and Jules
+                  Hire {analysts[0].name} and {analysts[1].name}
                 </button>
               </>
             )}

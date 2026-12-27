@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
      viewBox="0 0 1020 638" width="1020" height="638" role="img" aria-labelledby="title desc">
-  <title id="title">Northstar • Alex’s design assignment in My work</title>
-  <desc id="desc">The Floor view stays visible while Alex, the human designer, opens the only task in My work. Mara, the CMO, requests a 1600 × 900 PNG cover for the Weekly marketing review by Thursday at 14:00. Alex has attached cover.png and can submit it or veto the task.</desc>
+  <title id="title">Northstar • Adam’s design assignment in My work</title>
+  <desc id="desc">The Floor view stays visible while Adam, the human designer, opens the only task in My work. Marco, the CMO, requests a 1600 × 900 PNG cover for the Weekly marketing review by Thursday at 14:00. Adam has attached cover.png and can submit it or veto the task.</desc>
   <defs>
     <style>
       text { font-family: Helvetica, Arial, 'Liberation Sans', sans-serif; fill: #172e37; font-size: 19px }
@@ -51,7 +51,7 @@
   <text x="378" y="46" class="strong mint">Floor</text>
   <path d="M366 74H437" stroke="#6be0c7" stroke-width="5"/>
   <text x="474" y="46" class="light">Logic</text>
-  <text x="788" y="46" text-anchor="end" class="white">Alex · Designer</text>
+  <text x="788" y="46" text-anchor="end" class="white">Adam · Designer</text>
   <rect x="830" y="16" width="166" height="46" rx="5" fill="#e9f4f0"/>
   <text x="848" y="46" class="strong">My work</text>
   <circle cx="967" cy="39" r="15" fill="#00695e"/>
@@ -107,7 +107,7 @@
   <!-- The request carries its own deadline, file contract and submission controls. -->
   <path d="M561 77V638" stroke="#859ba2" stroke-width="2"/>
   <path d="M898 77L912 64L926 77Z" fill="#fafbf9"/>
-  <text x="591" y="119" class="label">FROM MARA · CMO</text>
+  <text x="591" y="119" class="label">FROM MARCO · CMO</text>
   <text x="591" y="162" class="heading">Weekly marketing review</text>
   <text x="591" y="198">Create the cover art for slide 1.</text>
   <path d="M591 223H990" stroke="#b5c8cb" stroke-width="1.5"/>

@@ -37,7 +37,7 @@ try {
   const model = (await models()).find((m) => m.model.startsWith(name + '@'))?.model
   console.log({ model })
   assert(model, 'Install the selected local model first.')
-  send({ type: 'create', name: 'Trial', positions: 16, zone: 'UTC', owner: 'Jess' })
+  send({ type: 'create', name: 'Trial', positions: 16, zone: 'UTC', owner: 'Jack' })
   send({ type: 'bind', model, enabled: true })
   send({ type: 'background', value: true })
   send({
@@ -47,7 +47,7 @@ try {
       {
         ...analysts[1],
         model,
-        name: 'Robin',
+        name: 'Robert',
         roles: ['Manager'],
         charter: 'Coordinate the warehouse team and meet the current objective.',
         personality: 'Practical. Respects the roles of colleagues.',

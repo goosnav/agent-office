@@ -6,24 +6,24 @@ A department can finish a report, present it to another department and act on th
 
 ## Ask for a result
 
-At Mara’s desk, choose **Assign** and enter “Bring me a PowerPoint on marketing progress every Friday. Show what changed, explain the largest gap and recommend what to do next.” The same form opens from Floor and Logic.
+At Marco’s desk, choose **Assign** and enter “Bring me a PowerPoint on marketing progress every Friday. Show what changed, explain the largest gap and recommend what to do next.” The same form opens from Floor and Logic.
 
 | Field | Weekly marketing review |
 |---|---|
-| Accountable employee | Mara, CMO |
+| Accountable employee | Marco, CMO |
 | Deliverable | Editable `Weekly-marketing-review.pptx`, speaker notes, slide previews and linked source evidence |
 | Coverage | Previous complete week in company time, comparison week, target, actual, gaps and proposed next actions |
 | Due and audience | Fridays at 09:00 company time, internal recipients listed on the assignment |
 | Acceptance | File opens, slides render, reported figures reconcile to dated sources, missing inputs are identified and the recommendation names its assumptions |
-| Delivery | Save in Mara’s workspace, notify the requester and offer **Present**. Convene a meeting only when needed or explicitly scheduled. |
+| Delivery | Save in Marco’s workspace, notify the requester and offer **Present**. Convene a meeting only when needed or explicitly scheduled. |
 
 Work backward from delivery. Schedule preparation early enough for contributor deadlines, revision and verification. Show inferred values before saving the recurring duty once. Subsequent occurrences reuse the contract. Each gets a distinct period and work ID. A request for one deck defaults to a single assignment. Merely asking a question cannot create a recurring duty.
 
 ### Production and delivery
 
 1. **Plan.** Resolve authorized sources, contributors and reviewers through the Directory. Pin the brief, period and input versions. Check that a tool in the Supply Corner can produce and validate the requested format. If missing, route that dependency to the responsible employee. A text outline cannot satisfy a PowerPoint request.
-2. **Build.** Mara requests the source comparison from Mina. Each reported metric carries its definition, units, time window, observation time and source reference. Recompute differences from those inputs. Separate observed results, hypotheses and recommendations. Missing required data keeps the result in draft unless the contract expressly permits an incomplete section.
-3. **Check.** Write an actual `.pptx` with editable headings and figures. Reopen the saved bytes with an independent reader, check slide count, embedded assets and notes, then render every slide in isolation. Reject unexpected active content, external fetches, broken references, empty slides and unreadable clipping. Verify the figures against the source table. A failed check returns the slide number and reason to Mara for bounded correction.
+2. **Build.** Marco requests the source comparison from Miles. Each reported metric carries its definition, units, time window, observation time and source reference. Recompute differences from those inputs. Separate observed results, hypotheses and recommendations. Missing required data keeps the result in draft unless the contract expressly permits an incomplete section.
+3. **Check.** Write an actual `.pptx` with editable headings and figures. Reopen the saved bytes with an independent reader, check slide count, embedded assets and notes, then render every slide in isolation. Reject unexpected active content, external fetches, broken references, empty slides and unreadable clipping. Verify the figures against the source table. A failed check returns the slide number and reason to Marco for bounded correction.
 4. **Stage.** Save a private immutable candidate revision with file name, type, byte count, digest, author, work ID, audience, validation results and source links. Give reviewers previews from that exact revision. Requesting changes creates a linked revision with feedback. Keep rejected bytes out of final delivery.
 5. **Accept and deliver.** Apply the specified checks and any required independent review. Atomically record acceptance and publish the pinned revision to its authorized audience. Expose **Open**, **Download**, **Present** and **Request changes** on the result. Older files remain tied to the meetings that used them. Routine internal delivery closes automatically on success. Only a contract that requires human judgment creates a review task in **My work**. Receiving a file, opening a preview and agreeing to a recommendation are separate events. External distribution follows the [action rules](actions.md).
 
@@ -86,10 +86,10 @@ An all-hands is one broadcast with a temporary company-wide pause. It has no rou
 
 [Inspect the all-hands model and checks](examples/all_hands.py) for checkpoint fencing, duplicate messages, late arrivals and safe return to work.
 
-## Northstar while Alex is away
+## Northstar while Adam is away
 
-Mina also holds a Reporting analyst role with explicit access to campaign data. In that role she finds that two reports use different attribution periods. Mara’s draft deck highlights the mismatch. Jules, the AI CEO, joins Mara and Mina to decide whether to change campaign direction. Mina presents the definitions on a clearly labeled draft slide. Jules defers the change pending a comparable analysis, assigns Mina the corrected comparison and asks Mara to revise the affected slides.
+Miles also holds a Reporting analyst role with explicit access to campaign data. In that role he finds that two reports use different attribution periods. Marco’s draft deck highlights the mismatch. Julian, the AI CEO, joins Marco and Miles to decide whether to change campaign direction. Miles presents the definitions on a clearly labeled draft slide. Julian defers the change pending a comparable analysis, assigns Miles the corrected comparison and asks Marco to revise the affected slides.
 
-Alex has relinquished CEO duties and works as Designer. No executive approval goes to Alex. For the optional new cover, Alex receives one **My work** item with the brief, a 1600 × 900 PNG requirement and a Thursday 14:00 deadline in company time. Everyone else continues working. If Alex submits a valid cover on time and it passes review, Mara includes that revision. On veto, a missed submission deadline or an unresolved review at its own cutoff, Mara uses the preapproved plain template. A veto prevents a repeat request. The team cannot substitute synthetic artwork for a human-only assignment.
+Adam has relinquished CEO duties and works as Designer. No executive approval goes to Adam. For the optional new cover, Adam receives one **My work** item with the brief, a 1600 × 900 PNG requirement and a Thursday 14:00 deadline in company time. Everyone else continues working. If Adam submits a valid cover on time and it passes review, Marco includes that revision. On veto, a missed submission deadline or an unresolved review at its own cutoff, Marco uses the preapproved plain template. A veto prevents a repeat request. The team cannot substitute synthetic artwork for a human-only assignment.
 
-On Friday Mara delivers the verified deck and presents it internally without waiting for Alex. If the source comparison still fails, she reports the unresolved discrepancy and keeps the affected deck in draft. The meeting can close with real work assigned and no claim that the campaign improved.
+On Friday Marco delivers the verified deck and presents it internally without waiting for Adam. If the source comparison still fails, he reports the unresolved discrepancy and keeps the affected deck in draft. The meeting can close with real work assigned and no claim that the campaign improved.

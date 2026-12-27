@@ -118,7 +118,7 @@ test('published workflow, target reply, employee handoff, evidence and version r
 
 test('a writing graph follows one correction, then acceptance or a bounded stop', () => {
   const model = 'local-test@digest'
-  let c = send(undefined, { type: 'create', name: 'Station', owner: 'June', positions: 16, zone: 'UTC' })
+  let c = send(undefined, { type: 'create', name: 'Station', owner: 'John', positions: 16, zone: 'UTC' })
   c = send(c, { type: 'bind', model, enabled: true })
   c = send(c, { type: 'hire', people: analysts.map((e) => ({ ...e, model })) })
   c = send(c, {

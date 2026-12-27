@@ -513,6 +513,19 @@ export function dispatchPrompt(c: Company, id: string): string {
       ].join('\n')
   const previous = task ? {} : history(c, p, d, j)
   const staff = task ? [] : directory(c, p)
+  // An assigned reviewer may never have interacted with the respondent.
+  // Identify the speaker without suggesting a relationship with each assignee.
+  const assignment =
+    d.kind === 'interview'
+      ? {
+          yourID: e.id,
+          yourPart: e.id === j.owner ? 'owner' : e.id === j.reviewer ? 'reviewer' : 'collaborator',
+        }
+      : {
+          owner: j.owner,
+          reviewer: j.reviewer,
+          collaborators: j.collaborators.length ? j.collaborators : undefined,
+        }
   const examples = canObserve(c, d, p) ? reviewedExamples(c, j, d.observed) : undefined
   // Name each checked figure. Keep hashes in the receipt instead of spending
   // model context on long identifiers. Free-form files remain quoted data.
@@ -541,9 +554,7 @@ export function dispatchPrompt(c: Company, id: string): string {
       work: j.id,
       title: j.title,
       stage: j.stage,
-      owner: j.owner,
-      reviewer: j.reviewer,
-      collaborators: j.collaborators.length ? j.collaborators : undefined,
+      ...assignment,
       target: j.target,
       outcome: d.outcome.slice(0, Math.min(size, 600)),
       checkIns: moods.size && !task ? Object.fromEntries(moods) : undefined,

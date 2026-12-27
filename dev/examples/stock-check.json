@@ -15,7 +15,7 @@
   },
   "humanEmployee": {
     "id": "E-01",
-    "name": "Alex",
+    "name": "Adam",
     "station": "O01",
     "kind": "human",
     "roles": ["CEO"],
@@ -23,7 +23,7 @@
   },
   "employee": {
     "id": "E-17",
-    "name": "Mina",
+    "name": "Miles",
     "role": "Inventory analyst",
     "manager": "E-01",
     "station": "C16",

@@ -239,24 +239,24 @@ test('A move, mode change and mid-journey adjournment preserve identity without 
   const c = {
     id: 'motion-test',
     positions: 16,
-    employees: [{ id: 'Mina', station: 'C04', kind: 'ai' }],
+    employees: [{ id: 'Miles', station: 'C04', kind: 'ai' }],
     allHands: false,
   } as Company
   assert.equal(movement(p, c, 0).tracks.length, 0)
   c.employees[0].station = 'C09'
   const next = movement(p, c, 100)
   assert.equal(next.mode, 'move')
-  assert.deepEqual([...positions(next, 200).actors.keys()], ['Mina'])
+  assert.deepEqual([...positions(next, 200).actors.keys()], ['Miles'])
   assert.equal(positions(next, 100 + milliseconds(next.duration) + 1).actors.size, 0)
   c.allHands = true
   const joined = movement(p, c, 12000)
-  const before = positions(joined, 13000).actors.get('Mina')
+  const before = positions(joined, 13000).actors.get('Miles')
   assert.ok(before?.walking)
   assert.equal(movement(plan(16), structuredClone(c), 13000), joined)
   c.allHands = false
   const original = structuredClone(c)
   const leaving = movement(p, c, 13000)
-  const after = positions(leaving, 13000).actors.get('Mina')
+  const after = positions(leaving, 13000).actors.get('Miles')
   assert.equal(after?.x, before.x)
   assert.equal(after?.z, before.z)
   assert.equal(positions(leaving, 14001).actors.size, 0)

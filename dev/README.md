@@ -6,7 +6,7 @@
 
 Run a company as one of its employees. Start as CEO, add a hands-on job, or put an AI in charge of operations and keep only the work you choose. Walk up to someone to see their work, direct a whole department from above, or edit the rules that route work between people. All three views address **one operating company**. Closing a window, changing an avatar or switching models must never erase a decision or create a second purchase.
 
-![Three views of Mina at desk B4 share a stock check, a report and a pending purchase decision](figures/one-company.svg)
+![Three views of Miles at desk B4 share a stock check, a report and a pending purchase decision](figures/one-company.svg)
 
 ## The first five minutes
 
@@ -14,21 +14,21 @@ Choose **16, 32 or 64 positions** when you create a company. Your own desk count
 
 ![The new company setup offers 16, 32 or 64 positions](figures/choose-size.svg)
 
-Connect one provider or open an isolated example. Hire Mina to check carton stock every weekday. Give her a data source, a target and a rule for when to ask for help. Run the check now. Click her desk, inspect the count and decide what she may do next. Tomorrow she should remember the decision, check for an outstanding order and tell you **what changed**.
+Connect one provider or open an isolated example. Hire Miles to check carton stock every weekday. Give him a data source, a target and a rule for when to ask for help. Run the check now. Click his desk, inspect the count and decide what he may do next. Tomorrow he should remember the decision, check for an outstanding order and tell you **what changed**.
 
-The example company is Northstar. At 09:12 Mina has verified eight cartons against a target of twelve. Her report is ready. Four cartons would cost USD 48.00. **The company has spent USD 0.00.** Her screen, the floor plan and the approval node must agree on all four facts. A supplier receipt can establish that an order was placed. Only a later inventory observation can establish that the cartons arrived.
+The example company is Northstar. At 09:12 Miles has verified eight cartons against a target of twelve. His report is ready. Four cartons would cost USD 48.00. **The company has spent USD 0.00.** His screen, the floor plan and the approval node must agree on all four facts. A supplier receipt can establish that an order was placed. Only a later inventory observation can establish that the cartons arrived.
 
 ## What happens when you leave
 
-Alex gives the CEO job to Jules and stays on as Designer. Mara, the CMO, needs cover art for Friday’s PowerPoint. She finds Alex in the Directory and sends one request. Meanwhile, the analyst spots incompatible reporting periods. The team meets, assigns a correction, rebuilds the deck and presents it without asking Alex to manage the process.
+Adam gives the CEO job to Julian and stays on as Designer. Marco, the CMO, needs cover art for Friday’s PowerPoint. He finds Adam in the Directory and sends one request. Meanwhile, the analyst spots incompatible reporting periods. The team meets, assigns a correction, rebuilds the deck and presents it without asking Adam to manage the process.
 
-If Alex vetoes the optional art request, Mara uses the agreed plain template. If original artwork is mandatory, that delivery waits. No agent gets to reinterpret silence as permission. [Follow the meeting](meetings.md) or [inspect the runnable example](examples/marketing_review.py).
+If Adam vetoes the optional art request, Marco uses the agreed plain template. If original artwork is mandatory, that delivery waits. No agent gets to reinterpret silence as permission. [Follow the meeting](meetings.md) or [inspect the runnable example](examples/marketing_review.py).
 
 ![The human’s My work panel with a cover assignment from the CMO, a staged upload and a veto](figures/my-work.svg)
 
 ## How the office works under pressure
 
-If Mara’s credits run out mid-report, save her progress and continue on an approved, qualified model when one is available. Other staff keep working. A worker waiting on a colleague can pick up another task at the appropriate effort. When nothing is ready, the model sleeps. With [Creative time](office.md) enabled, employees can use a measured share of their own time and the company’s tokens to make something of their choosing.
+If Marco’s credits run out mid-report, save his progress and continue on an approved, qualified model when one is available. Other staff keep working. A worker waiting on a colleague can pick up another task at the appropriate effort. When nothing is ready, the model sleeps. With [Creative time](office.md) enabled, employees can use a measured share of their own time and the company’s tokens to make something of their choosing.
 
 The [square floor plan](figures/office-plan.svg) gives each department a place to work. The Library holds approved guidance. The File Room holds the work itself. Reception takes customer cases. The Outbox tracks what actually left the company. You can call **All hands**, address everyone once, then release the office back to its prior work.
 

@@ -8,7 +8,7 @@ import { Store } from '../src/runner/store'
 import { commit } from '../src/core/company'
 import { inventory, file, sample } from '../src/core/inventory'
 import { available, seats } from '../src/core/seats'
-import { analysts, ceo, directory } from '../src/core/team'
+import { analysts, ceo, directory, refreshExampleNames } from '../src/core/team'
 import { dueDate, ready } from '../src/core/work'
 import { CommandSchema, type Company, type Command, type WorkerCommand } from '../src/core/types'
 
@@ -26,6 +26,32 @@ function run(c: Company | undefined, command: Command | WorkerCommand) {
   return commit(c, 'c', command, at, randomUUID())
 }
 const team = () => run(run(undefined, create), hire)
+test('only untouched Northstar profiles pick up the current example names', () => {
+  const c = run(undefined, { type: 'example' })
+  const names = (co: Company) => co.employees.map((e) => e.name)
+  const cast = ['Adam', 'Miles', 'Julian']
+  const original = ['Alex', 'Mina', 'Jules']
+  assert.deepEqual(names(c), cast)
+  c.employees.forEach((e, i) => {
+    e.name = original[i]
+  })
+  for (const protectedCopy of [
+    { ...c, reviewOnly: true },
+    { ...c, example: false },
+  ]) {
+    refreshExampleNames(protectedCopy)
+    assert.deepEqual(names(protectedCopy), original)
+  }
+  const edited = structuredClone(c)
+  edited.employees[1].revision++
+  edited.employees[2].name = 'David'
+  refreshExampleNames(edited)
+  assert.deepEqual(names(edited), ['Adam', 'Mina', 'David'])
+  refreshExampleNames(c)
+  assert.deepEqual(names(c), cast)
+  assert.equal(c.jobs[0].owner, 'E-17')
+  assert.equal(c.revision, 1)
+})
 test('capacity, reservation and one human across all plans', () => {
   for (const positions of [16, 32, 64] as const) {
     const c = run(undefined, { ...create, positions })
@@ -39,7 +65,7 @@ test('capacity, reservation and one human across all plans', () => {
   assert.throws(() => run(c, { type: 'hire', people: Array(11).fill(analysts[0]) }), /Needs space/)
   assert.equal(c.employees.length, 3)
   assert.equal(directory(c, 'analyst')[0].id, 'E-101')
-  assert.equal(directory(c, 'A2')[0].name, 'Jules')
+  assert.equal(directory(c, 'A2')[0].name, 'Julian')
   assert.throws(() => run(c, { type: 'move', id: 'E-102', station: 'R01' }))
   const moved = run(run(c, { type: 'release', station: 'R01' }), {
     type: 'move',

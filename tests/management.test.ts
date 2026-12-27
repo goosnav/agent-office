@@ -105,6 +105,8 @@ test('A manager can ask one participating employee and retain a dated answer onl
   assert.deepEqual(dispatchFields(c, 'D-2'), interviewFields)
   const prompt = dispatchPrompt(c, 'D-2')
   assert(prompt.includes(question))
+  assert(prompt.includes('"yourID":"E-101","yourPart":"owner"'))
+  assert(!prompt.includes('"reviewer":"E-102"'))
   assert(!prompt.includes(policy.objective) && !prompt.includes('frustrated'))
   c = finish(c, answer, 'answer')
   c = CompanySchema.parse(JSON.parse(JSON.stringify(c)))
@@ -168,6 +170,7 @@ test('The interview roster excludes the manager, human, offline and unrelated st
   assert.notEqual(dispatchDigest(c, { ...d, participants: [owner, reviewer] }), d.digest)
   assert.equal(nextDispatch(c, now(c))?.id, d.id)
   const running = start(c, 'staff')
+  assert(dispatchPrompt(running, 'D-2').includes(`"yourID":"${fourth}","yourPart":"collaborator"`))
   c.jobs[0].collaborators = []
   assert.equal(nextDispatch(c, now(c)), undefined)
   running.jobs[0].collaborators = []
@@ -176,6 +179,7 @@ test('The interview roster excludes the manager, human, offline and unrelated st
 
 test('Interview cancellation, malformed and belated answers never start another turn or gain authority', () => {
   const active = start(finish(start(count(enabled())), action('interview', reviewer, question)), 'staff')
+  assert(dispatchPrompt(active, 'D-2').includes('"yourID":"E-102","yourPart":"reviewer"'))
   const invalid = finish(active, JSON.stringify({ action: 'delegate', recipient: owner }), 'staff')
   assert.equal(invalid.dispatches?.[1].state, 'failed')
   assert(!invalid.turns.at(-1)?.response)
@@ -438,7 +442,7 @@ test('A manager can step straight back or use a different method without changin
   assert(text.includes(guide))
   assert(!text.includes(defaultGuide))
   assert(!text.includes('reviewedWorkWithSameTitle'))
-  const note = 'Mina checked the count with Jules. She can run the next count independently.'
+  const note = 'Miles checked the count with Julian. He can run the next count independently.'
   const result = JSON.stringify({
     action: 'message',
     recipient: owner,

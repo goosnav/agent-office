@@ -2,7 +2,7 @@
 
 [Specification](README.md) / Internal management · AO-28, AO-36, AO-39
 
-Mina reports that preparing a stock count was frustrating. The manager has the count, order log and reviewer’s comments. They might already explain what happened. The manager can proceed directly, ask Mina about the handoff, commission an analysis or leave a note. The word *frustrated* decides none of this.
+Miles reports that preparing a stock count was frustrating. The manager has the count, order log and reviewer’s comments. They might already explain what happened. The manager can proceed directly, ask Miles about the handoff, commission an analysis or leave a note. The word *frustrated* decides none of this.
 
 **Keep observations in the employee’s written performance report.** A manager can write about the evidence. An AI participant can describe the assignment in their own words. Keep both accounts attributed and distinct. The leadership ideas below are optional references for agents. They supply no validated scores or psychological facts. Do not build a metrics panel, stage tracker, questionnaire, leadership controls or generated recommendations.
 
@@ -14,7 +14,7 @@ Give the manager a useful starting point in the existing review turn. Keep the o
 
 Limit comparisons to two recent examples from the same employee and model on work of the same kind and title within 30 days. Require a checked deliverable and an independent review. Preserve the date, reviewer, review reference and any request for revisions. A shared title alone cannot establish equivalent difficulty.
 
-Suppose Mina’s last two reconciliations passed independent review. Her manager can go straight to delegation and let her choose the method for the next comparison. A later review might show a new order format and an unclear handoff. The manager can explain the change, ask how it affected the work, request a second opinion or leave the arrangement alone.
+Suppose Miles’s last two reconciliations passed independent review. His manager can go straight to delegation and let him choose the method for the next comparison. A later review might show a new order format and an unclear handoff. The manager can explain the change, ask how it affected the work, request a second opinion or leave the arrangement alone.
 
 Keep reusable advice in the [manager prompt](../src/prompts/manager.json) and [interview prompt](../src/prompts/interview.json). Bind the manager’s guidance to the saved management policy. Changing the default leaves existing policies intact. Changing the guidance never alters evidence, grants access, overrides limits or starts an independent call. No separate editor or setup step is needed in the app.
 
@@ -23,7 +23,7 @@ Keep reusable advice in the [manager prompt](../src/prompts/manager.json) and [i
 During an authorized [management review](runtime.md#delegated-management), the manager decides what information is missing and writes the question. The owner can designate an AI employee in HR for this role. An interview seeks a participant’s own account. An analysis asks a colleague to investigate an issue. The manager can choose either one or neither.
 
 1. **Choose a participant.** Interview one eligible AI owner, reviewer or collaborator on this work. Exclude the manager, human staff, unrelated employees and other companies. A broad job title or a shared desk gives no access.
-2. **Ask in context.** Supply the question, work ID and permitted evidence. For example, “What helped you check the incoming orders, and what made the handoff harder?” Let the employee disagree, explain what changed or leave uncertainty open.
+2. **Ask in context.** Supply the question, work ID, respondent’s own ID and part in the work, and permitted evidence. A shared assignment alone says nothing about a relationship. Leave relationship comments out unless the respondent can point to an exchange with another person. For example, “What helped you check the incoming orders, and what made the handoff harder?” Let the employee disagree, explain what changed or leave uncertainty open.
 3. **Return one answer.** Use the same two-turn limit as delegated analysis. One manager decision can open at most one employee response. Charge both to the business budget. The response cannot start another interview, trigger a manager recap or issue instructions. A mood report or missing detail never justifies another call.
 4. **Preserve the record.** Keep the manager, respondent, original assignment, question, source references, verified response, times and usage linked. Recheck access, participant identity and evidence before dispatch and acceptance. Fenced or failed attempts supply no answer. Reassignment preserves the original respondent. A restored copy opens for review without a live request.
 
@@ -31,7 +31,7 @@ During an authorized [management review](runtime.md#delegated-management), the m
 
 A manager can include a brief private observation in the decision. The responding employee can include their own report in the interview reply. Both use free text in their existing turns. Attribute each entry to the writer, employee, assignment and date. Keep private observations out of the outgoing question, message or delegated instructions.
 
-For example, Mina might write, “I found the new order format difficult. Jules helped me check two shipments and we caught a duplicate.” Her manager might write, “Mina reconciled the duplicate before sign-off. I’ll leave the next count to her and make the supplier’s format available.” Check the arithmetic independently.
+For example, Miles might write, “I found the new order format difficult. Julian helped me check two shipments and we caught a duplicate.” His manager might write, “Miles reconciled the duplicate before sign-off. I’ll leave the next count to him and make the supplier’s format available.” Check the arithmetic independently.
 
 Work and relationships can feel different. An employee might enjoy a difficult assignment but struggle with the handoff, or find the task frustrating and the collaboration positive. If a disagreement matters, the writer can describe its subject, whether it concerned the task, process or relationship, how the employee responded and what changed. An active or passive response can be constructive or destructive. The impact can be positive or negative independently of the approach. Silence proves none of these.
 

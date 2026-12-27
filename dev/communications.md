@@ -67,7 +67,7 @@ An employee can send an accepted deliverable to a configured Google Drive folder
 
 **Email.** Bind sender, To, Cc, Bcc, subject, body, message identifier and attachment digests. Retain the provider message and thread IDs when returned. Distinguish **Provider accepted**, **Sent copy verified**, **Bounced** and **Receipt confirmed**. A successful API response alone cannot establish delivery. If authorized, search sent mail by message identifier and compare the actual envelope and payload. A message identifier is a correlation aid, never a duplicate-send guarantee. Without sufficient evidence, preserve uncertainty.
 
-**Example.** Mara’s Friday deck uploads to the approved Marketing folder. Only after verification may the Outbox mail its link to the authorized audience. If mail fails, the verified file stays in place. Show the two receipts separately and repair only the incomplete step.
+**Example.** Marco’s Friday deck uploads to the approved Marketing folder. Only after verification may the Outbox mail its link to the authorized audience. If mail fails, the verified file stays in place. Show the two receipts separately and repair only the incomplete step.
 
 ## AO-38 · Reception
 

@@ -5,7 +5,7 @@ import { applyBudget, configureBudget } from './budget'
 import { ask, cancelQuestions } from './conversation'
 import { addFile, check, digest, file, inventory, sample, report } from './inventory'
 import { seats, available } from './seats'
-import { analysts, ceo, checkTeam, colors, hire, human, offline, person, roster } from './team'
+import { analysts, ceo, checkTeam, colors, exampleOwner, hire, human, offline, person, roster } from './team'
 import { checkWriters, admitWriting } from './writing'
 import { advance, createJob, interrupt, isOpen, pair } from './work'
 import type { Company, Command, WorkerCommand } from './types'
@@ -60,7 +60,7 @@ function start(
   }
 }
 function northstar(id: string, at: number) {
-  const c = start(id, 'Northstar', 'Alex', 64, 'America/Los_Angeles')
+  const c = start(id, 'Northstar', exampleOwner, 64, 'America/Los_Angeles')
   c.example = true
   hire(c, { ...analysts[0], station: 'C16' }, 'E-17')
   hire(c, { ...analysts[1], station: 'O02', roles: ['Operations manager'] }, 'E-02')

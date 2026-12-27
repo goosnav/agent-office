@@ -25,7 +25,7 @@ function send(c: Company | undefined, x: Command | WorkerCommand, time = at) {
   return commit(c, 'c', x, time, randomUUID())
 }
 function company() {
-  let c = send(undefined, { type: 'create', name: 'June', positions: 16, owner: 'Lee', zone: 'UTC' })
+  let c = send(undefined, { type: 'create', name: 'John', positions: 16, owner: 'Lee', zone: 'UTC' })
   c = send(c, { type: 'bind', model, enabled: true })
   return send(c, { type: 'hire', people: analysts.map((a) => ({ ...a, model })) })
 }

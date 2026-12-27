@@ -26,8 +26,8 @@ Northstar is an isolated offline example with a simulated order. No supplier rec
 
 1. Choose **New…**, enter your name and select a 16, 32 or 64 position plan.
 2. For AI, start an installed local Ollama model service on the same computer. Use **Server Rack → Find local models → Connect**. The app pins the selected model digest and records usage. No API key is needed. **Local rules** runs the stock calculation without inference.
-3. Choose **+ Hire… → Hire Mina and Jules**. Use **Manage** to edit each employee’s roles, personality, clothing and execution profile.
-4. Select Mina, choose **Assign**, and upload a read-only CSV or paste the rows below. Leave the target blank. In **My work**, enter 12 and optionally save it for this item and location. After the handoff, download the checked report and review from **File Room**.
+3. Choose **+ Hire… → Hire Miles and Julian**. Use **Manage** to edit each employee’s roles, personality, clothing and execution profile.
+4. Select Miles, choose **Assign**, and upload a read-only CSV or paste the rows below. Leave the target blank. In **My work**, enter 12 and optionally save it for this item and location. After the handoff, download the checked report and review from **File Room**.
 
 ```csv
 sku,location,available,order_id,incoming

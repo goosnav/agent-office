@@ -25,14 +25,14 @@ const model = 'local-test@digest'
 const create = {
   type: 'create',
   name: 'Local writing live test',
-  owner: 'Alex',
+  owner: 'Adam',
   positions: 16,
   zone: 'UTC',
 } as const
 const staff = (profile: string) => [
   {
     ...analysts[0],
-    name: 'Mara',
+    name: 'Marco',
     roles: ['Writer'],
     charter: 'Write internal communications for the team.',
     personality: 'Friendly, concise and warm.',
@@ -40,7 +40,7 @@ const staff = (profile: string) => [
   },
   {
     ...analysts[1],
-    name: 'Jules',
+    name: 'Julian',
     roles: ['Editor'],
     charter: 'Check staff communications against the supplied facts.',
     personality: 'Practical and concise.',

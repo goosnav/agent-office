@@ -4,9 +4,10 @@ import { check } from './inventory'
 
 export const colors = ['#417692', '#b75132', '#438465', '#bd8829', '#785491', '#955074', '#31878d', '#536439']
 export const offline = 'Local rules'
+export const exampleOwner = 'Adam'
 export const analysts: Profile[] = [
   {
-    name: 'Mina',
+    name: 'Miles',
     roles: ['Inventory analyst'],
     color: colors[1],
     personality: 'Methodical and curious. Points out missing evidence before drawing a conclusion.',
@@ -14,7 +15,7 @@ export const analysts: Profile[] = [
     model: offline,
   },
   {
-    name: 'Jules',
+    name: 'Julian',
     roles: ['Operations reviewer'],
     color: colors[2],
     personality: 'Skeptical and concise. Double-checks assumptions and explains the exception first.',
@@ -22,6 +23,16 @@ export const analysts: Profile[] = [
     model: offline,
   },
 ]
+// Only untouched Northstar profiles use the current sample cast. Leave authored text as written.
+export function refreshExampleNames(c: Company) {
+  if (!c.example || c.reviewOnly) return
+  for (const e of c.employees) {
+    if (e.revision !== 1) continue
+    if (e.id === 'E-01' && e.name === 'Alex') e.name = exampleOwner
+    if (e.id === 'E-17' && e.name === 'Mina') e.name = analysts[0].name
+    if (e.id === 'E-02' && e.name === 'Jules') e.name = analysts[1].name
+  }
+}
 export function person(c: Company, id: string) {
   const e = c.employees.find((e) => !e.archived && e.id === id)
   check(e, 'This employee is no longer active.')

@@ -2,9 +2,9 @@
 
 [Specification](README.md) / Organization · AO-19–22, AO-28, AO-33, AO-36, AO-39–43
 
-**The person using Agent Office is on the team.** On Monday Alex can be CEO and Designer. On Tuesday Alex can hand the CEO role to Jules and keep only design work. On Wednesday a request for a cover illustration should still reach Alex. A question about allocating an analyst’s time should go to Jules.
+**The person using Agent Office is on the team.** On Monday Adam can be CEO and Designer. On Tuesday Adam can hand the CEO role to Julian and keep only design work. On Wednesday a request for a cover illustration should still reach Adam. A question about allocating an analyst’s time should go to Julian.
 
-![Alex opens a design request from Mara in the My work panel while the office continues operating](figures/my-work.svg)
+![Adam opens a design request from Marco in the My work panel while the office continues operating](figures/my-work.svg)
 
 ## One person, several jobs
 
@@ -12,9 +12,9 @@ Keep three independent records. Changing one must never silently change the othe
 
 | Record | Example | What it controls |
 |---|---|---|
-| Account owner | Alex’s authenticated account | Recovery, security settings, credentials, hard limits, emergency stop and the power to restore leadership. These capabilities are outside normal business routing. |
-| Employee | Alex · Human · E-01 | Identity, display name, contact route, availability, assigned work, desk, history and one **My work** queue. Human work does not launch a model. |
-| Role assignment | Alex holds Designer. Jules holds CEO. | Job description, outcomes, manager, allowed decisions, intake rules, tools, workload and escalation. Each assignment has its own effective dates and revision. |
+| Account owner | Adam’s authenticated account | Recovery, security settings, credentials, hard limits, emergency stop and the power to restore leadership. These capabilities are outside normal business routing. |
+| Employee | Adam · Human · E-01 | Identity, display name, contact route, availability, assigned work, desk, history and one **My work** queue. Human work does not launch a model. |
+| Role assignment | Adam holds Designer. Julian holds CEO. | Job description, outcomes, manager, allowed decisions, intake rules, tools, workload and escalation. Each assignment has its own effective dates and revision. |
 
 **Company → My job** starts with a named human CEO. Offer **Add role**, **Edit responsibilities** and **Transfer CEO**. Accept a suggested job description, edit it or start empty. Specify “What I do”, “What to send me”, “What I don't do”, hours, capacity, required lead time, substitutes and examples of good inputs and finished work. Preview three sample requests and their destinations before saving. Show fields that still need a decision. An employee may hold several roles while using one desk, identity and total capacity. A request to a person with no matching role stays with its original lead.
 
@@ -35,7 +35,7 @@ Every employee can find every active colleague in a company-scoped **Directory**
 
 ### How a worker finds the right colleague
 
-An employee asks the Directory for a deliverable, constraints and due time. For example, Mara requests original cover art, PNG, 1600 × 900, by Thursday 14:00 in the company zone. A lookup returns eligible employee and role IDs, the rule that matched, required inputs, earliest available time, Directory revision and a reason for any gap. Search can suggest skills. Only a valid role assignment can accept work.
+An employee asks the Directory for a deliverable, constraints and due time. For example, Marco requests original cover art, PNG, 1600 × 900, by Thursday 14:00 in the company zone. A lookup returns eligible employee and role IDs, the rule that matched, required inputs, earliest available time, Directory revision and a reason for any gap. Search can suggest skills. Only a valid role assignment can accept work.
 
 1. **Filter** by company, active assignment, ownership of that service, required skills, data clearance, human-only restrictions, accepted scope, separation of duties, availability and capacity. Respect an explicit named recipient. Ask before substituting where no fallback was authorized.
 2. **Choose** the named eligible recipient, otherwise the designated service lead, then a qualified backup. Within a shared pool use earliest feasible completion, then least committed capacity and a stable ID tie-break. Conflicting exclusive owners require a decision by their common manager. A requester cannot invent an employee or grant access to make a match.
@@ -48,7 +48,7 @@ A duty may require an original from a specific human. An AI cannot silently gene
 
 ### Following up on a task
 
-An authorized manager or the account owner can inspect the [AI employee’s task report](performance.md#task-mood-and-follow-up), check the evidence and save a short internal note. For example, “Mina needs the West warehouse count before the next stock check.” Bind the owner’s note to the exact self-report or observed blocker. Record the author, time, company, employee and work ID. Check current access on both read and save. Preserve the original author after a leadership change and keep history with the original employee after reassignment.
+An authorized manager or the account owner can inspect the [AI employee’s task report](performance.md#task-mood-and-follow-up), check the evidence and save a short internal note. For example, “Miles needs the West warehouse count before the next stock check.” Bind the owner’s note to the exact self-report or observed blocker. Record the author, time, company, employee and work ID. Check current access on both read and save. Preserve the original author after a leadership change and keep history with the original employee after reassignment.
 
 Saving a note records the follow-up once. It cannot change the employee’s account of the work, send a message, create a task or clear a blocker. A [delegated manager](runtime.md#delegated-management) chooses any further action within their grant. A manager must never use the presence, absence or content of a mood report to grade, rank or replace an employee. Human employees do not receive mood labels.
 
@@ -58,7 +58,7 @@ The top-right **My work** button shows the number of distinct items needing this
 
 | On the card | What the employee can do |
 |---|---|
-| **Provide cover art** · Mara, CMO · for Designer · due Thu 14:00 | Inspect the brief, intended use, source material, acceptance checks, time zone, affected work and whether the art is optional. Ask Mara for clarification in context. |
+| **Provide cover art** · Marco, CMO · for Designer · due Thu 14:00 | Inspect the brief, intended use, source material, acceptance checks, time zone, affected work and whether the art is optional. Ask Marco for clarification in context. |
 | **Upload** or drop a file | Stage a new version, show preview, name, size, type and validation results. Preserve failed uploads for retry. Replace or remove the staged file before submission. |
 | **Submit** | Bind the selected bytes, digest, uploader, task revision and note. A repeated click returns the same submission. Show **In review** until the named reviewer or check accepts. Reach **Done** only after acceptance. |
 | **Complete** | Available for a no-file duty. Capture the required answer, checklist, link or evidence. A file-required assignment cannot be closed with an empty acknowledgment. |

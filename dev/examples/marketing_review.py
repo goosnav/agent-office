@@ -14,10 +14,10 @@ import unittest
 class Review:
     # IDs stand in for named employees. One Directory entry per employee.
     people: dict = field(default_factory=lambda: {
-        "E-01": {"name": "Alex", "kind": "human", "jobs": ["CEO", "Designer"]},
-        "E-02": {"name": "Jules", "kind": "AI", "jobs": ["Operations"]},
-        "E-03": {"name": "Mara", "kind": "AI", "jobs": ["CMO"]},
-        "E-17": {"name": "Mina", "kind": "AI", "jobs": ["Inventory analyst", "Reporting analyst"]},
+        "E-01": {"name": "Adam", "kind": "human", "jobs": ["CEO", "Designer"]},
+        "E-02": {"name": "Julian", "kind": "AI", "jobs": ["Operations"]},
+        "E-03": {"name": "Marco", "kind": "AI", "jobs": ["CMO"]},
+        "E-17": {"name": "Miles", "kind": "AI", "jobs": ["Inventory analyst", "Reporting analyst"]},
     })
     directory_revision: int = 1
     tasks: dict = field(default_factory=dict)

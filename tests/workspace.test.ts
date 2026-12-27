@@ -34,7 +34,7 @@ function setup(t: TestContext) {
   const owner = send(undefined, { type: 'create', positions: 16, owner: 'Lee', name: 'Office', zone: 'UTC' })
   const c = send(send(owner, { type: 'bind', model, enabled: true }), {
     type: 'hire',
-    people: [...analysts, { ...analysts[1], name: 'Robin' }].map((e) => ({ ...e, model })),
+    people: [...analysts, { ...analysts[1], name: 'Robert' }].map((e) => ({ ...e, model })),
   })
   return { c, owner, disk, name, ws, file, read }
 }
@@ -95,7 +95,7 @@ test('Sync extends the workspace on hire and only repairs gaps at startup, prese
   const { c, owner, disk, name, ws, file, read } = setup(t)
   ws.sync(owner)
   ws.sync(c, owner)
-  assert.match(read('desks/E-101/job.md'), /Mina/)
+  assert.match(read('desks/E-101/job.md'), /Miles/)
   const prompt = file('prompts/writing.md')
   const context = file('desks/E-101/context.md')
   writeFileSync(context, 'Local context.')

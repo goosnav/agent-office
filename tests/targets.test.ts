@@ -16,7 +16,7 @@ function send(c: Company | undefined, x: Command | WorkerCommand, time = at) {
   return commit(c, 'c', x, time, randomUUID())
 }
 function setup() {
-  return send(send(undefined, { type: 'create', name: 'Depot', positions: 16, owner: 'June', zone: 'UTC' }), {
+  return send(send(undefined, { type: 'create', name: 'Depot', positions: 16, owner: 'John', zone: 'UTC' }), {
     type: 'hire',
     people: analysts,
   })

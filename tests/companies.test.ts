@@ -20,7 +20,7 @@ import type { Command } from '../src/core/types'
 import { Scheduler } from '../src/runner/scheduler'
 import { Store } from '../src/runner/store'
 
-const create = { type: 'create', name: 'Same name', owner: 'Alex', positions: 16, zone: 'UTC' } as const
+const create = { type: 'create', name: 'Same name', owner: 'Adam', positions: 16, zone: 'UTC' } as const
 const assignment = {
   type: 'assign',
   owner: 'E-101',

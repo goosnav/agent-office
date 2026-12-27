@@ -6,7 +6,7 @@ import { DeskDisk } from './disk'
 import { type Purpose, Workspace } from './workspace'
 import { commit } from '../core/company'
 import { check, digest } from '../core/inventory'
-import { checkTeam } from '../core/team'
+import { checkTeam, refreshExampleNames } from '../core/team'
 import { type Receipt, summary, transact } from '../core/transaction'
 import { type Company, CompanySchema, type Envelope, type WorkerCommand } from '../core/types'
 
@@ -55,6 +55,7 @@ function load(db: DatabaseSync, id: string): Company {
   const evidence = db.prepare('SELECT body FROM evidence WHERE digest=?')
   for (const f of c.files)
     check(digest(f.body) === f.digest && evidence.get(f.digest)?.body === f.body, damaged)
+  refreshExampleNames(c)
   return c
 }
 

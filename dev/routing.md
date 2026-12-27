@@ -2,7 +2,7 @@
 
 [Specification](README.md) / Execution · AO-30–32, AO-39, AO-41
 
-Mara is assembling the Friday deck when her provider reports that its credits are gone. Her verified comparison and four completed slides stay in the File Room. The runner checks for a qualified alternative. If one is available, it resumes at the next unfinished step under Mara’s name. If none is available, her work remains saved and she can still run independent tasks on an eligible route. The user sees one clear incident with a repair action.
+Marco is assembling the Friday deck when his provider reports that its credits are gone. His verified comparison and four completed slides stay in the File Room. The runner checks for a qualified alternative. If one is available, it resumes at the next unfinished step under Marco’s name. If none is available, his work remains saved and he can still run independent tasks on an eligible route. The user sees one clear incident with a repair action.
 
 ## Who chooses the model?
 

@@ -109,63 +109,63 @@ class Day:
 class CreativeTimeTests(unittest.TestCase):
     def test_toggle_and_actual_usage(self):
         day = Day()
-        self.assertFalse(day.admit("poem", "Mara"))
+        self.assertFalse(day.admit("poem", "Marco"))
         self.assertFalse(day.orders)
         day.preempt(enabled=True)
-        self.assertTrue(day.admit("poem", "Mara"))
-        self.assertEqual(day.remaining("Mara"), (400, 240, 900, 3800))
+        self.assertTrue(day.admit("poem", "Marco"))
+        self.assertEqual(day.remaining("Marco"), (400, 240, 900, 3800))
         self.assertTrue(day.settle("poem", 180, 300, 45))
-        self.assertEqual(day.remaining("Mara"), (520, 255, 1020, 4220))
-        self.assertFalse(day.admit("poem", "Mara"))
+        self.assertEqual(day.remaining("Marco"), (520, 255, 1020, 4220))
+        self.assertFalse(day.admit("poem", "Marco"))
         self.assertFalse(day.settle("poem", 180, 300, 45))
         with self.assertRaises(ValueError):
             day.settle("poem", 180, 290, 45)
-        self.assertEqual(day.remaining("Mara"), (520, 255, 1020, 4220))
+        self.assertEqual(day.remaining("Marco"), (520, 255, 1020, 4220))
 
     def test_personal_and_general_limits(self):
-        day = Day(enabled=True, personal={"Mara": (500, 30)}, general_micros=1150)
-        self.assertFalse(day.admit("a", "Mara", 501, 1))
-        self.assertFalse(day.admit("b", "Mara", 1, 31))
-        self.assertFalse(day.admit("c", "Mina"))  # Worst-case cost exceeds headroom.
-        self.assertTrue(day.admit("d", "Mara", 500, 30))
+        day = Day(enabled=True, personal={"Marco": (500, 30)}, general_micros=1150)
+        self.assertFalse(day.admit("a", "Marco", 501, 1))
+        self.assertFalse(day.admit("b", "Marco", 1, 31))
+        self.assertFalse(day.admit("c", "Miles"))  # Worst-case cost exceeds headroom.
+        self.assertTrue(day.admit("d", "Marco", 500, 30))
         day.settle("d", 250, 250, 30)
-        self.assertFalse(day.admit("e", "Mara", 1, 1))
+        self.assertFalse(day.admit("e", "Marco", 1, 1))
 
     def test_simultaneous_requests_cannot_overbook_pool(self):
         day = Day(enabled=True)
         with ThreadPoolExecutor(3) as workers:
             results = list(workers.map(lambda name: day.admit(name, name),
-                                       ("Mara", "Mina", "Jules")))
+                                       ("Marco", "Miles", "Julian")))
         self.assertEqual(sum(results), 2)
-        self.assertEqual(day.remaining("Mara")[2], 300)
+        self.assertEqual(day.remaining("Marco")[2], 300)
 
     def test_stop_or_priority_interrupts_without_free_usage(self):
-        for change in (dict(enabled=False), dict(paused=True), dict(busy=["Mara"])):
+        for change in (dict(enabled=False), dict(paused=True), dict(busy=["Marco"])):
             with self.subTest(change=change):
                 day = Day(enabled=True)
-                self.assertTrue(day.admit("art", "Mara"))
+                self.assertTrue(day.admit("art", "Marco"))
                 day.preempt(**change)
-                self.assertEqual(day.remaining("Mara")[0], 400)
+                self.assertEqual(day.remaining("Marco")[0], 400)
                 self.assertFalse(day.settle("art", 100, 50, 8))
-                self.assertEqual(day.remaining("Mara"), (850, 292, 1350, 4800))
-                self.assertFalse(day.admit("again", "Mara"))
+                self.assertEqual(day.remaining("Marco"), (850, 292, 1350, 4800))
+                self.assertFalse(day.admit("again", "Marco"))
 
     def test_restart_preserves_unknown_charge_without_resending(self):
         day = Day(enabled=True)
-        day.admit("draft", "Mina")
+        day.admit("draft", "Miles")
         restored = day.restart()
-        self.assertFalse(restored.admit("draft", "Mina"))
-        self.assertFalse(restored.admit("new", "Mina", 200, 30))
-        self.assertEqual(restored.remaining("Mina"), (400, 240, 900, 3800))
+        self.assertFalse(restored.admit("draft", "Miles"))
+        self.assertFalse(restored.admit("new", "Miles", 200, 30))
+        self.assertEqual(restored.remaining("Miles"), (400, 240, 900, 3800))
         self.assertFalse(restored.settle("draft", 100, 100, 20))
-        self.assertEqual(restored.remaining("Mina"), (800, 280, 1300, 4700))
+        self.assertEqual(restored.remaining("Miles"), (800, 280, 1300, 4700))
 
     def test_unexpected_overrun_is_counted_and_stops_creative_work(self):
         day = Day(enabled=True)
-        day.admit("draft", "Mina")
+        day.admit("draft", "Miles")
         self.assertFalse(day.settle("draft", 300, 310, 61))
-        self.assertEqual(day.remaining("Mina"), (390, 239, 890, 4080))
-        self.assertFalse(day.admit("new", "Jules"))
+        self.assertEqual(day.remaining("Miles"), (390, 239, 890, 4080))
+        self.assertFalse(day.admit("new", "Julian"))
 
 
 if __name__ == "__main__":

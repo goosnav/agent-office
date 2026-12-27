@@ -44,7 +44,7 @@ function fixture() {
 function request(company: string, expected: number, command: Command, key: string = randomUUID()): Envelope {
   return { company, expected, command, request: key }
 }
-const create = { type: 'create', name: 'Depot', owner: 'June', positions: 16, zone: 'UTC' } as const
+const create = { type: 'create', name: 'Depot', owner: 'John', positions: 16, zone: 'UTC' } as const
 const hire = { type: 'hire', people: analysts } as const
 const approve = { type: 'decide', decision: 'approve', id: 'W-42' } as const
 
@@ -54,7 +54,7 @@ test('T58 · veto replay survives restart and unrelated changes, remains local t
   const veto = request(f.id, 1, { type: 'veto', id: 'W-42', reason: 'Duplicate order.' })
   for (const id of [f.id, other]) f.store.apply(request(id, 0, { type: 'example' }))
   const saved = f.store.apply(veto)
-  f.store.apply(request(f.id, 2, { type: 'rename', name: 'June' }))
+  f.store.apply(request(f.id, 2, { type: 'rename', name: 'John' }))
   f.reopen()
   const result = f.store.apply({ ...veto, command: { reason: 'Duplicate order.', id: 'W-42', type: 'veto' } })
   assert(result.replay)

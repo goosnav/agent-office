@@ -20,7 +20,7 @@ Keep the state directory private. It contains the company databases under `compa
 
 In a live desktop company, select the employee and choose **Workspace**. Click **Local desk folder** to select the path. Copy it into the address bar of your file manager or use **Go to Folder** in Finder. The web edition, example and read-only backups have no local desk folders.
 
-For example, Mina’s folder might end in `companies/company-001/desks/E-101`. Moving a desk or changing a name keeps the same folder. Go up two levels to the numbered company folder for its `README.md` and shared `prompts/`. Leave the numbered folder and its hidden `.company-id` in place.
+For example, Miles’s folder might end in `companies/company-001/desks/E-101`. Moving a desk or changing a name keeps the same folder. Go up two levels to the numbered company folder for its `README.md` and shared `prompts/`. Leave the numbered folder and its hidden `.company-id` in place.
 
 | To change or inspect | Open |
 |---|---|

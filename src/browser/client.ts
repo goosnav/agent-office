@@ -1,6 +1,6 @@
 import { commit } from '../core/company'
 import { check } from '../core/inventory'
-import { offline, person } from '../core/team'
+import { offline, person, refreshExampleNames } from '../core/team'
 import { summary, transact, type Receipt, type Summary } from '../core/transaction'
 import { EnvelopeSchema, type Company, type Envelope } from '../core/types'
 import { assignee, ready } from '../core/work'
@@ -77,6 +77,7 @@ export async function snapshot(id: string, revision = -1): Promise<Company | nul
   const table = tx.objectStore('companies')
   let c: Company = await get(table.get(id))
   check(c, 'This company no longer exists.')
+  refreshExampleNames(c)
   const j = ready(c, Date.now())
   if (j && person(c, assignee(j)).model === offline) {
     const lease = uuid()
@@ -97,6 +98,7 @@ export async function send(input: Envelope): Promise<Company> {
     receipts = tx.objectStore('receipts')
   const key = [input.company, input.request]
   const old: Company | undefined = await get(table.get(input.company))
+  if (old) refreshExampleNames(old)
   const prior: Receipt | undefined = await get(receipts.get(key))
   const result = transact(old, prior, parsed.data, Date.now())
   if (!result.replay) {

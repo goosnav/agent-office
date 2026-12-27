@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Command, Positions } from '../core/types'
+import { analysts } from '../core/team'
 import { attempt, Icon, useOffice } from './shared'
 import { backup, download, unlock } from './backup'
 import { preference } from './client'
@@ -215,13 +216,13 @@ export function Dialogs({
               Shift+F10 opens employee commands.
             </p>
             <p>
-              Northstar runs offline. Select Mina to inspect stock.csv and review a simulated purchase. No
-              supplier receives it.
+              Northstar runs offline. Select {analysts[0].name} to inspect stock.csv and review a simulated
+              purchase. No supplier receives it.
             </p>
             <p>
               Create a company, then connect an installed Ollama model in Server Rack for AI work on desktop.
-              Hire Mina and Jules, assign a stock check and upload inventory. Leave Target empty to answer it
-              in My work. Local rules require no model.
+              Hire {analysts[0].name} and {analysts[1].name}, assign a stock check and upload inventory. Leave
+              Target empty to answer it in My work. Local rules require no model.
             </p>
             <p>
               Changes save automatically. File → Back up company saves an encrypted copy. Download individual

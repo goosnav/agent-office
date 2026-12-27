@@ -50,8 +50,8 @@ class SetupTests(unittest.TestCase):
             with self.subTest(size=size):
                 plan = stations(size)
                 self.assertEqual(tuple(map(len, plan.values())), counts)
-                initial = allocate(size, [("Alex", "leadership")])
-                self.assertEqual(initial, {"Alex": "O01"})
+                initial = allocate(size, [("Adam", "leadership")])
+                self.assertEqual(initial, {"Adam": "O01"})
                 self.assertEqual(size - len(initial), size - 1)
                 staff = [(seat, kind) for kind, seats in plan.items()
                          for seat in seats if seat != "O01"]
@@ -61,14 +61,14 @@ class SetupTests(unittest.TestCase):
                     allocate(size, [("extra", "general")], filled)
 
     def test_reserved_seats_and_rollback(self):
-        initial = allocate(16, [("Alex", "leadership")])
+        initial = allocate(16, [("Adam", "leadership")])
         too_many = [(str(i), "general") for i in range(13)]
         with self.assertRaisesRegex(ValueError, "Needs space"):
             allocate(16, too_many, initial)
-        self.assertEqual(initial, {"Alex": "O01"})
+        self.assertEqual(initial, {"Adam": "O01"})
 
     def test_resize_preserves_identity_or_refuses(self):
-        staff = [("Alex", "leadership")] + [(str(i), "general") for i in range(18)]
+        staff = [("Adam", "leadership")] + [(str(i), "general") for i in range(18)]
         current = allocate(32, staff)
         self.assertEqual(set(allocate(64, staff)), set(current))
         with self.assertRaisesRegex(ValueError, "Needs space"):

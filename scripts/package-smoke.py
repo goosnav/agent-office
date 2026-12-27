@@ -184,7 +184,7 @@ def test(root):
         company = str(uuid.uuid4())
         state = call('command', {'company': company, 'expected': 0, 'request': str(uuid.uuid4()),
                                  'command': {'type': 'create', 'name': 'Launch QA', 'positions': 16,
-                                             'owner': 'Alex', 'zone': 'UTC'}}, session)['snapshot']
+                                             'owner': 'Adam', 'zone': 'UTC'}}, session)['snapshot']
         require(state['positions'] == 16 and len(state['employees']) == 1, 'Initial company was not saved')
         until(tray)
         until(lambda: '1 active company' in menu('GetLayout', '0', '2', '[]'))

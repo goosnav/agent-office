@@ -55,7 +55,7 @@ try{
  await signIn()
  const model=(await call('models')).find((m:{model:string})=>m.model.startsWith('llama3.2:1b@'))?.model
  assert(model,'Install llama3.2:1b first.')
- await send({type:'create',positions:16,zone:'UTC',owner:'June',name:'Real model regression'})
+ await send({type:'create',positions:16,zone:'UTC',owner:'John',name:'Real model regression'})
  await send({type:'rename',name:'Depot'})
  await send({type:'background',value:true})
  await send({type:'bind',model,enabled:true})

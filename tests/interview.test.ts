@@ -4,7 +4,7 @@ import { interviewBrief, interviewRequest, readInterview } from '../src/core/int
 
 const body = 'The work was difficult, but I got a useful handoff.'
 const report =
-  'Task — I can handle the count alone.\nPeople — Jules and I disagreed on the process and found a duplicate.'
+  'Task — I can handle the count alone.\nPeople — Julian and I disagreed on the process and found a duplicate.'
 test('A personal account can change format without changing the employee harness', () => {
   for (const value of [
     report,

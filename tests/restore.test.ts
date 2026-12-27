@@ -52,7 +52,7 @@ function reject(c: Company, ...changes: Array<(bad: Company) => unknown>) {
 
 test('valid transfers preserve old identities, completed proof, old names, all hands and stale inputs', () => {
   let c = complete(complete(send(company(), assign)))
-  c = send(c, { ...analysts[1], type: 'edit', id: pair.reviewer, name: 'June' })
+  c = send(c, { ...analysts[1], type: 'edit', id: pair.reviewer, name: 'John' })
   c = send(c, { type: 'transfer', id: pair.owner, swap: true })
   c = send(c, { type: 'retire', id: pair.reviewer })
   c = send(c, { type: 'memo', kind: 'address', body: 'Shift change.' })
@@ -358,7 +358,7 @@ test('only verified inventory and editor responses can supply the restored task 
 })
 
 test('notes bind the original observation, owner and bytes after repair, reassignment and retirement', () => {
-  let c = send(company(local), { type: 'hire', people: [{ ...analysts[0], name: 'Mara', model: local }] })
+  let c = send(company(local), { type: 'hire', people: [{ ...analysts[0], name: 'Marco', model: local }] })
   c = send(complete(send(c, assign), counted('happy')), note, at + 1)
   c = send(c, { type: 'claim', id: 'W-1', lease: 'review' }, at + 2)
   c = send(c, { type: 'interrupt', lease: 'review', reason: 'Provider unavailable.' }, at + 3)
@@ -651,7 +651,7 @@ test('guidance and the observed task owner stay with the decision, including whe
   })
   const assigned = send(send(staff, policy), assign)
   const ready = complete(complete(assigned, counted('happy')), counted('steady'))
-  const observation = 'Mina checked the count before submitting the report.'
+  const observation = 'Miles checked the count before submitting the report.'
   const delegated = decision(ready, 'delegate', pair.owner, observation)
   const closed = send(delegated, { ...policy, enabled: false })
   const copy = restore(closed)

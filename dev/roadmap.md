@@ -40,7 +40,7 @@ The table assigns each test to one gate. Run the applicable parts earlier and re
 
 **Active.** Linux now runs the paired inventory job through local Ollama. See [evidence](progress.md) and [Codex qualification](codex.md). The desktop runner now provisions [separate company and employee folders](company-file.md) with editable prompt inputs and write-once copies of work. The prototype uses a native launcher with an authenticated loopback browser client in place of the proposed Electron shell. Saved targets, restart and the Ubuntu archive have local evidence. Validate the remaining access, isolation and recovery cases before closing the gate.
 
-**Start with one reference desktop and one permitted Codex connection.** Work against a user-selected read-only inventory export in a new company. Keep the [Northstar example](examples/stock-check.json) offline. Use its numbers as a control, never as the live adapter’s response. The human supplies one missing target in My work. Mina prepares the report. A second named employee evaluates the evidence and returns a sourced exception note. Code independently recomputes the numbers.
+**Start with one reference desktop and one permitted Codex connection.** Work against a user-selected read-only inventory export in a new company. Keep the [Northstar example](examples/stock-check.json) offline. Use its numbers as a control, never as the live adapter’s response. The human supplies one missing target in My work. Miles prepares the report. A second named employee evaluates the evidence and returns a sourced exception note. Code independently recomputes the numbers.
 
 ### First five changes, in merge order
 
@@ -66,7 +66,7 @@ Build on the M1 job. Add due-time and event triggers, unique occurrence IDs, mis
 2. Add the [shared employee controls](experience.md). Implement Floor from the actual seat plan. Then bring up Office with simple original geometry, walking, selection and the same inspector. Add imported GLB rigs, matching sprites and reduced detail only after event identity and command parity pass.
 3. Exercise the same hire, scope change, assignment, human upload and veto from each view. Save camera, selection and drafts locally. Keep role changes, acceptance, permissions and budget decisions in the runner.
 
-**Exit demonstration.** Publish Mina from Logic, assign from Floor and walk to her desk in Office. Disconnect a view, change a decision and reconnect. All three must name the same employee, work, artifact and revision. Kill the 3D renderer mid-edit. Finish the task from Logic. No model calls arise from these switches.
+**Exit demonstration.** Publish Miles from Logic, assign from Floor and walk to his desk in Office. Disconnect a view, change a decision and reconnect. All three must name the same employee, work, artifact and revision. Kill the 3D renderer mid-edit. Finish the task from Logic. No model calls arise from these switches.
 
 ## M4 · A department operates without a host
 
@@ -76,7 +76,7 @@ Use the [Friday review](meetings.md) to introduce each capability exactly once. 
 
 Add [Creative time](office.md) now that admission, metering and cancellation exist. Reuse the scheduler with a separate purpose, allowance and scratch space. Require a real metered creation and optional board pin. Interrupt another with a real assignment. A break cannot create a second task engine or inflate an employee’s performance.
 
-**Exit demonstration.** Alex transfers CEO to Jules and remains Designer. Close every view. Mara requests artwork, obtains corrected data, holds a decision meeting and delivers an independently opened deck. Run the variants with an upload, veto, missed optional art and missing mandatory art. Only the last one must block delivery for the artwork. A second run on unchanged signals should introduce no needless conversation or approvals.
+**Exit demonstration.** Adam transfers CEO to Julian and remains Designer. Close every view. Marco requests artwork, obtains corrected data, holds a decision meeting and delivers an independently opened deck. Run the variants with an upload, veto, missed optional art and missing mandatory art. Only the last one must block delivery for the artwork. A second run on unchanged signals should introduce no needless conversation or approvals.
 
 ## M5 · Prove recovery before enabling real effects
 

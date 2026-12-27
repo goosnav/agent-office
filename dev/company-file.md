@@ -101,4 +101,4 @@ When the missing interval cannot be reconstructed, keep the affected connections
 
 ### Recovery criteria
 
-A fresh computer with no developer tools must be able to open the Northstar example file offline, locate Mina at B4, inspect `stock.csv`, explain the shortage and see any outstanding hold. Reconnecting a different store must fail the identity check. A lost native thread may change the session ID. It cannot change the employee, create a second work item or erase a supplier obligation.
+A fresh computer with no developer tools must be able to open the Northstar example file offline, locate Miles at B4, inspect `stock.csv`, explain the shortage and see any outstanding hold. Reconnecting a different store must fail the identity check. A lost native thread may change the session ID. It cannot change the employee, create a second work item or erase a supplier obligation.
