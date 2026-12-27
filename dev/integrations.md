@@ -1,20 +1,40 @@
 # Installation, agent harnesses and connectors
 
-[Specification](README.md) / Integrations · AO-01–02, AO-08–12, AO-15–16
+[Specification](README.md) / Integrations · AO-01–02, AO-08–12, AO-15–16, AO-22–25
 
-Use existing agent runtimes for model communication, coding tools, native authentication, session storage and streaming. Agent Office owns company obligations, authorization, evidence, scheduling and recovery. Do not build a second general-purpose coding agent.
+An employee has a name, job and history. An AI employee also has an execution profile. A human employee receives work through **My work** and requires no model. In one company the CMO can use an API while a maintainer uses Codex, a reviewer uses Claude Code and an analyst runs OpenCode with a local model. They exchange assignments and verified files without sharing transcripts, secrets or a common provider.
 
 ## Install and connect
 
 Target packaged builds for macOS on Apple silicon, Windows 11 x64 and Ubuntu 24.04 x64. This is a proposed support matrix. Publish tested OS, GPU, provider and model combinations with each release. Bring up the company browser and Logic without GPU acceleration, a developer checkout, API keys, a container engine or a hosted account.
 
-1. Use a signed installer or verified package. Check disk, renderer and OS permissions. Create a writable application data directory separate from application files. Register optional background execution with the owner’s permission. A failed upgrade restores the prior working version and company snapshot.
+1. Use a signed installer or verified package. Check disk, renderer and OS permissions. Create a writable application data directory separate from application files. Register optional background execution with the account owner’s permission. A failed upgrade restores the prior working version and company snapshot.
 2. Detect installed provider tools and report path, version, health, available models, login status, billing route and supported operations. Never execute provider binaries or hooks from an untrusted company file or working directory. Provide a guided official installation path and **Check again**. Require no manual editing of configuration files for a supported path.
-3. Create a named provider profile on this runner for the operator’s account. A company owner explicitly binds a profile to a company and authorizes selected roles. Profiles can reuse one authorized login for many workers. Each company keeps separate sessions, working directories and tool grants. Sharing a provider login never shares a merchant login.
-4. Distinguish **Signed out**, **Ready**, **Limited**, **Rate limited**, **Service offline** and **Unsupported version**. Explain what still works. Verify a harmless structured turn, session identity and resume before claiming readiness. Disclose any test charge in advance. An unsupported tool-capable model can still serve explicitly marked text-only duties.
-5. On expiry, suspend affected dispatches and show one **Reconnect** action per profile with the affected workers. Keep unaffected providers working. Reauthenticate through the provider, verify the original account, workspace and scope, then continue safe work once. An account change requires explicit rebinding, invalidates pending approvals and cannot inherit prior session access. Rate limits trigger a shared backoff with a visible retry time.
+3. Bind a named connection in the **Server Rack** to this company and permitted roles. Many profiles may reuse one authorized connection. Each company keeps separate sessions, working directories and tool grants. Sharing a provider login never shares a merchant login.
+4. Distinguish **Signed out**, **Ready**, **Limited**, **Rate limited**, **Service offline** and **Unsupported version**. Show the duties each route can actually perform. Disclose any test charge in advance. A text-only model may serve a writing duty if the assignment requires no other capability.
+5. On expiry, suspend affected dispatches and show one **Reconnect** action per connection listing all affected employees. Keep unrelated work running. Reauthenticate through the provider, verify the original account, workspace and scope, then continue safe work once. An account change requires explicit rebinding, invalidates affected pending approvals and cannot inherit prior session access. Rate limits trigger a shared backoff with a visible retry time.
 
-An owner can inspect, restrict, disconnect and revoke connections. Store secrets in the provider’s supported store or the OS credential vault. Trusted adapters receive only the credentials needed for their own service. Never copy refresh tokens into prompts, employee files, process arguments, logs or company exports. Keep shell tools and model-controlled code outside the credential boundary.
+## Server Rack · Connections
+
+The rack in Office and Floor and the Connections page in Logic open the same searchable list. Separate model accounts, business services and local engines. A row shows alias, provider, environment, masked identifier, scope, health, expiry, last use and affected employees. Restrict credential management to the account owner. Employees discover only capabilities granted to them. Even an AI CEO cannot retrieve the keys.
+
+| Operation | Contract |
+|---|---|
+| Add and test | Choose native sign-in, paste a key in a protected field or select a local endpoint. Verify the intended provider, endpoint, account, environment and available scopes. Show unknown properties explicitly. Never send a saved key to a newly entered URL. |
+| Bind or rename | Assign a stable connection ID. Grant specific roles or employees use for defined purposes. Renaming a label never edits credentials, grants, jobs or model settings. |
+| Rotate | Stage and test a new secret against the same service and identity. Atomically activate its version and refresh trusted clients. On failure keep the working version where possible. If the provider invalidates it first, pause affected work. |
+| Disable, revoke or remove | Preview dependencies. Block subsequent calls immediately, invalidate cached access and reconcile in-flight effects. Report local disconnection and provider-side revocation separately. Provide provider instructions when remote revocation is unavailable. Preserve the audit ID. |
+
+Use the provider’s supported credential store or OS vault. Persist only opaque references and safe metadata in company records. Keep raw secrets out of model input, process arguments, worker environments, screenshots, logs and exports. Never add a pasted key to application history. Resolve each secret inside the trusted adapter at use time. Record who changed or used a connection, which version and for which work. Rebind imported references before use.
+
+## Execution profiles and staff changes
+
+Version profiles by harness, rack connection ID, model and revision, permitted data classes, reasoning setting, required tools, context and output limits, time, spend and allowed alternatives. Pin the resolved version per attempt. Editing an employee creates a personal override by default. Editing a shared profile previews every affected person.
+
+- **Task difficulty** selects a company preset. For example, Routine uses a short bounded turn and deterministic checks. Complex permits a larger budget and requires an independent reviewer. Resolve the preset to actual settings before dispatch. A worker cannot raise its own limits by reclassifying work.
+- **Reasoning** exposes only supported settings for the active model. For compatible direct APIs map to OpenAI Responses `reasoning.effort` or Claude Messages `output_config.effort`. Show **Provider default** where control is unavailable. Reject unsupported combinations and display the actual resolved setting.
+- **Promote or demote** previews separate changes to the job, model, evaluation, tool access and cost ceiling. Allow a model-only change. A stronger model receives no extra authority. Checkpoint and fence the previous attempt, reconcile effects, recheck pending duties and apply the new revision at a safe boundary. Tightened rights take effect immediately. Keep identity, assignments, relationships and verified memory. Reverting creates another revision. A role change may preserve verified work while forcing a fresh, more restricted session.
+- **Fallback** requires a preapproved ordered list. Check data destination, capabilities, available budget and policy again before trying another route. A cap, denied tool or rejected action is never a reason to switch providers. No eligible route means pause the affected duty and notify the responsible role once. A new provider gets a fresh scoped context.
 
 ## Adapter contract
 
@@ -28,6 +48,8 @@ An owner can inspect, restrict, disconnect and revoke connections. Store secrets
 
 Use a versioned event envelope with company, employee, work, attempt, native event ID or stream offset, sequence, timestamp, type and typed payload. Deduplicate repeated frames. Malformed or unknown permission requests fail closed. Treat a model’s final text and a successful process exit as proposals for verification.
 
+**Prove each route.** Cache a dated capability report per adapter version, model, endpoint, identity and scope. In a disposable workspace test structured output, one harmless tool with a known result, rejection of a forbidden call, interruption, continuity after restart and usage metering. For file duties verify actual file creation and retrieval. Test native resume only where advertised. Reprobe on version, identity, grant or endpoint changes. Match each duty against proven capabilities at scheduling and dispatch. Failed or unknown checks disable the dependent capability.
+
 ### Provider mapping
 
 The following are integration starting points checked on 27 December 2026. Pin and test concrete versions at implementation time. The installed runtime and the provider’s current terms determine available modes. The interface examples below still require explicit permission settings.
@@ -37,23 +59,55 @@ The following are integration starting points checked on 27 December 2026. Pin a
 | Codex | Start the official `codex app-server` over private stdio. Initialize the protocol, inspect `account/read` and use `account/login/start` with the supported browser or device flow. Await completion. Offer user-owned API credentials for automation. | Use `thread/start`, persist `thread.id`, then `thread/resume` and `turn/start`. Surface approval and interrupt events. For scheduled CLI work support `codex exec --json` and `codex exec --json resume <SESSION_ID>`. Verify restored roots, sandbox, tools and model before continuing. |
 | Claude Code | A user may sign into the unmodified CLI in its own native flow where permitted. Detect with `claude auth status` and guide to `claude auth login`. For embedded Agent SDK use the customer’s API key or supported cloud provider. Never offer an imitation Claude.ai login or route a third-party service through subscription tokens. | Prefer the official Agent SDK for programmatic tool permissions, streaming and cancellation. For eligible local CLI execution support `claude -p --output-format stream-json --verbose`. Record `session_id` and use the SDK’s `resume` or CLI `--resume <id>` in the matching workspace. |
 | OpenCode with local inference | Select a local engine and installed model. For example, detect Ollama on loopback, list available models, show disk and memory requirements, then test structured output and tool use. A local model requires no cloud login. Downloads require an explicit choice. | Where supported use `opencode run --standalone --format json --model <provider/model>` and resume with `--session <id>`. Isolate configuration, home and session data. Explicitly restrict external directories, tools, plugins and outbound traffic. |
+| Direct API | Bind an authorized API connection to an official OpenAI or Anthropic SDK client. No coding CLI is required. | Use Responses or Messages with the bounded tool loop below. Keep a portable checkpoint even if the service supports remote continuation. |
 
 **Local-only mode** pins the engine endpoint and model identity. Block remote inference, fallback, telemetry, external embeddings and remote helper models. Test with the network disabled. Distinguish local inference from network access by separately authorized business connectors. Offer a fully offline mode that disables those too. If the machine cannot run the model, offer a smaller installed model or stay paused. Never switch to a paid provider on failure.
 
 **Provider limitations.** Do not infer permission to use a hosted API, background automation or a computer-use model from an interactive subscription. Use only supported, user-authorized modes. Preserve native login options where required. If a provider cannot enforce tool isolation or expose reliable cancellation, restrict it to a contained workspace with no direct live access, or mark that duty unavailable. Show costs as estimates when the provider does not report exact charges. Normalize cumulative session counters into per-turn deltas without counting previous runs twice.
 
+### Company tools exposed to each harness
+
+Route these operations through one authenticated company service. A supported CLI can use a restricted MCP bridge. A direct API adapter can expose equivalent function schemas. Neither receives database access. A text-only integration that cannot invoke these operations cannot run an autonomous manager job.
+
+| Operation | Request | Valid result |
+|---|---|---|
+| `directory.find` | Service, required output, constraints, deadline | Eligible role and employee IDs, capacity, coverage and Directory revision, or a specific gap |
+| `work.request` | Parent ID, output slot, occurrence, recipient role, Directory revision, brief, acceptance and fallback | Existing or newly committed assignment ID, or a typed conflict |
+| `work.submit` | Assignment revision, authorized artifact IDs, evidence and answer | Validation status and submission ID. Only the receiver or declared checks can accept. |
+| `tools.checkout` | Required operation, schemas, work ID and tool version | Scoped lease and allowed operations, or a missing-capability record |
+| `meeting.propose` | Unresolved question, evidence, required roles, budget and deadline | Existing meeting, new agenda, written handoff or named blocker |
+| `action.propose` | Operation, target, business key, exact inputs and evidence | Policy result and action ID. A request cannot supply its own authorization. |
+
+Bind every call to the trusted runner’s company, actor, acting role, work lease and request ID. Reject unknown fields and attempts to supply the caller’s identity or authority. Validate access again when returning each file or result. A queued handoff returns immediately. Persist the continuation condition and wake it on the matching event. Do not keep a model polling for a human response. Directory, work and meeting events use the [same transaction rules](runtime.md) as the desktop.
+
+### Direct API tool loop
+
+1. Acquire the attempt lease. Check the work budget and assemble scoped context and approved tool definitions. Use the provider SDK to stream a turn. Buffer partial arguments until a complete typed request arrives. Never execute streamed fragments.
+2. Persist the provider request, response and call IDs with redacted metadata. Validate schema, actor, resource, input versions and current limits. Pass tool requests to the broker. Independent reads may run concurrently. Serialize conflicting writes. A required decision checkpoints work and frees the model slot.
+3. Return each result once in provider protocol order. For OpenAI pair `function_call_output` with `call_id`. For Anthropic return matching `tool_result` blocks with `tool_use_id` in the next user message. Return explicit errors for denied operations. Preserve required protocol context inside the adapter. Reuse recorded results after reconnect. A new call ID for the same business effect still encounters the original action record.
+4. Deduct usage and checkpoint after each turn. Stop on cancellation, limits, no progress, a missing dependency or a candidate deliverable. Validate the deliverable separately. Limit transport retries, account for uncertain billing and check the saved call state before recovering.
+
 ## Resuming the right employee
 
-Key a native binding by company, employee, workstream, provider, profile identity, runner, workspace and permission context. Keep the native ID and compatible adapter version locally. Serialize writers to a single thread. Never select the last global conversation, even when only one employee seems active.
+Key a native binding by company, employee, acting role and assignment revision, workstream, provider, profile identity, runner, workspace and permission context. Keep the native ID and compatible adapter version locally. Serialize writers to a single thread. Never select the last global conversation, even when only one employee seems active.
 
-1. Reconcile attempted external actions first. Acquire the employee lease. Check the current charter, tool allowlist, model, working directory, account, source revision and access to the exact native thread.
+1. Reconcile attempted external actions first. Acquire the employee lease. Check the current role revision, charter, tool allowlist, model, working directory, account, source revision and access to the exact native thread.
 2. If compatible, resume by ID and supply changes since the saved checkpoint. If unavailable, expired, unsafe to reuse or on another machine, create a linked session from [portable memory](runtime.md). Include open commitments and the next safe step. Show **Resumed** or **Rebuilt from checkpoint** and the reason.
 3. If a required source is missing, leave the assignment blocked with **Reconnect source**. Never turn a request to recover context into a rerun of a purchase, release or message.
-4. If the owner changes providers, show which data would leave the current boundary. Require permission for the new route. Transfer verified work and instructions only. Leave the old transcript in its original trust boundary.
+4. For a provider change, show which data would leave the current boundary. Enforce prior authorization or request the missing permission. Transfer verified work and instructions only. Leave the old transcript in its original trust boundary.
+
+## Supply Closet · Shared tools
+
+1. **Register.** Support built-in actions, versioned local code packages and approved Model Context Protocol (MCP) servers. A manifest records a stable tool ID, publisher, version and digest, operation, input and output schemas, side effects, resource and network needs, allowed destinations, timeout, limits, tests and responsible maintainer. Pin dependencies. Detect changed remote tool definitions and stop using unreviewed revisions.
+2. **Qualify.** Employees may build and submit tools. Run candidate code in an isolated test environment with synthetic data, no secrets and no live services. Verify expected outputs, malformed inputs, denial, timeouts and cleanup. The creator cannot approve their own release. A qualified reviewer or standing automated policy may publish within its limits. New privileges require separate authorization.
+3. **Find and check out.** Search approved operations by requested result, input format and access. Prefer a compatible tested version. If nothing qualifies, route one capability request to the maintainer and continue independent work. Record each checkout with work, version, employee and lease. Issue a temporary scoped capability or read-only package copy. Ordinary tools support concurrent checkout. Enforce license and exclusive-device limits. A checkout animation follows the event and never delays execution.
+4. **Execute and return.** Apply the same [action rules](actions.md) to native tools, direct API calls and custom code. Isolate execution with per-work scratch storage, resource limits and explicit network access. Verify outputs, retain evidence and release leases on completion, cancellation or expiry. A revoked version blocks new calls and stops running code where safe. Reconcile uncertain effects before replacement.
+
+**Example trace to verify.** A CMO using a direct API requests `deck.build` with a verified report and approved artwork IDs. The broker binds the request to the work and tool version. Stage its output under a stable operation ID. Commit the artifact and successful operation record together before replying. The isolated builder returns a stored `.pptx` reference, digest and slide count. A separate renderer must open the file and check the expected slides before delivery. Interrupt after file creation, then resume with the same call. The employee must recover the existing artifact. One verified deck reaches the requester, with no external send or per-slide approval.
 
 ## Business connectors
 
-**Coding.** Let the owner attach a repository or local folder, choose allowed paths and define a test command and delivery rule. Give independent workers separate worktrees or sandboxes. Record base revision, patch, produced files, test command, exit status and output. Require a fresh check against the intended target before merge or deployment. Remote writes, secrets, startup hooks and deployment rights are separate grants. A passing test alone cannot authorize a push.
+**Coding.** Configure an approved repository or local folder, allowed paths, test command and delivery rule. Give independent workers separate worktrees or sandboxes. Record base revision, patch, produced files, test command, exit status and output. Require a fresh check against the intended target before merge or deployment. Remote writes, secrets, startup hooks and deployment rights are separate grants. A passing test alone cannot authorize a push.
 
 **Shopify.** Configure a named store connection. Show its canonical shop identity, environment, granted scopes and expiry. Use the supported merchant installation and authorization flow for the app’s distribution model. Keep a shared app secret on a trusted backend, never in a distributed desktop binary. For an eligible owner-operated server app use its supported credentials. For scheduled work use the appropriate expiring offline access with serialized renewal. If the integration needs a backend, disclose it during setup. No account-wide password collection.
 
@@ -65,6 +119,8 @@ Key a native binding by company, employee, workstream, provider, profile identit
 
 ### Primary references
 
+- OpenAI [function calls](https://developers.openai.com/api/docs/guides/function-calling) and [reasoning settings](https://developers.openai.com/api/docs/guides/reasoning), Anthropic [tool results](https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls) and [effort](https://platform.claude.com/docs/en/build-with-claude/effort)
+- [MCP tools](https://modelcontextprotocol.io/specification/latest/server/tools) and OWASP [secret lifecycle](https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html)
 - OpenAI [App Server](https://learn.chatgpt.com/docs/app-server), [non-interactive execution](https://learn.chatgpt.com/docs/non-interactive-mode), [authentication](https://learn.chatgpt.com/docs/auth) and [computer-use integration](https://developers.openai.com/api/docs/guides/tools-computer-use-integration)
 - Anthropic [CLI](https://code.claude.com/docs/en/cli-reference), [programmatic use](https://code.claude.com/docs/en/headless), [SDK sessions](https://code.claude.com/docs/en/agent-sdk/sessions), [credential rules](https://code.claude.com/docs/en/legal-and-compliance) and [computer use](https://platform.claude.com/docs/en/agents-and-tools/tool-use/computer-use-tool)
 - OpenCode [commands](https://opencode.ai/docs/cli/commands/), [local providers](https://opencode.ai/docs/providers/) and [permissions](https://opencode.ai/docs/permissions/)

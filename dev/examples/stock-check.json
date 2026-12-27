@@ -11,11 +11,18 @@
     "externalNetwork": false,
     "realCredentials": false
   },
+  "humanEmployee": {
+    "id": "E-01",
+    "name": "Alex",
+    "kind": "human",
+    "roles": ["CEO"],
+    "job": "Set company outcomes and personally review simulated purchases."
+  },
   "employee": {
     "id": "E-17",
     "name": "Mina",
     "role": "Inventory analyst",
-    "manager": "owner",
+    "manager": "E-01",
     "desk": "B4",
     "node": "N-17",
     "charterRevision": 3,
@@ -32,11 +39,11 @@
       { "id": "N-1", "type": "trigger", "schedule": "S-4" },
       { "id": "N-17", "type": "employeeDuty", "employee": "E-17" },
       { "id": "N-3", "type": "check", "rule": "verified shortage > 0" },
-      { "id": "N-4", "type": "decision", "authority": "owner" },
+      { "id": "N-4", "type": "decision", "authority": "E-01", "reviewMode": "named_human" },
       { "id": "N-5", "type": "effect", "operation": "sample.supplier.order" },
       { "id": "N-6", "type": "outcome", "label": "No order needed" },
       { "id": "N-7", "type": "outcome", "label": "Ordered, awaiting delivery" },
-      { "id": "N-8", "type": "outcome", "label": "Owner review required" },
+      { "id": "N-8", "type": "outcome", "label": "Review required from Alex" },
       { "id": "N-9", "type": "outcome", "label": "Reconcile before retry" }
     ],
     "edges": [

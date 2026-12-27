@@ -1,0 +1,73 @@
+# People, responsibilities and My work
+
+[Specification](README.md) / Organization · AO-19–22, AO-28
+
+**The person using Agent Office is on the team.** On Monday Alex can be CEO and Designer. On Tuesday Alex can hand the CEO role to Jules and keep only design work. On Wednesday a request for a cover illustration should still reach Alex. A question about allocating an analyst’s time should go to Jules.
+
+![Alex opens a design request from Mara in the My work panel while the office continues operating](figures/my-work.svg)
+
+## One person, several jobs
+
+Keep three independent records. Changing one must never silently change the other two.
+
+| Record | Example | What it controls |
+|---|---|---|
+| Account owner | Alex’s authenticated account | Recovery, security settings, credentials, hard limits, emergency stop and the power to restore leadership. These capabilities are outside normal business routing. |
+| Employee | Alex · Human · E-01 | Identity, display name, contact route, availability, assigned work, desk, history and one **My work** queue. Human work does not launch a model. |
+| Role assignment | Alex holds Designer. Jules holds CEO. | Job description, outcomes, manager, allowed decisions, intake rules, tools, workload and escalation. Each assignment has its own effective dates and revision. |
+
+**Company → My job** starts with a named human CEO. Offer **Add role**, **Edit responsibilities** and **Transfer CEO**. Accept a suggested job description, edit it or start empty. Specify “What I do”, “What to send me”, “What I don't do”, hours, capacity, required lead time, substitutes and examples of good inputs and finished work. Preview three sample requests and their destinations before saving. Show fields that still need a decision. An employee may hold several roles while using one desk, identity and total capacity. A request to a person with no matching role stays with its original lead.
+
+For each action record the acting employee and the particular role used. Do not pool permissions across jobs. A CEO who is also Designer cannot meet an independent review requirement by switching roles. Account administration requires an explicit settings action and an audit entry. An AI can hold CEO and direct business operations. It cannot become the owner of the human’s account.
+
+### Transfer leadership
+
+1. Choose a named active successor, human or AI. Show the responsibilities inherited, current reports, recurring reviews, decisions due, operating budget and exceptions the successor cannot resolve. Check the successor’s availability, working provider if AI, conflicts, access and costs. Offer a dry run of the first operating cycle.
+2. Pick which jobs to keep. Reassign executive duties, reports and pending role-addressed tasks. Leave personal assignments with their named recipient unless explicitly transferred. Route human-only or independent decisions to a qualified role. Without one, show exactly which operations will wait or must be disabled.
+3. In one transaction verify the organization revision, end the prior CEO assignment, activate its successor, update reporting links and Directory, and invalidate incompatible leases and unconsumed decisions. A failure leaves the previous leadership intact. A live company has exactly one active CEO role holder. Prevent circular reporting and vacancy on firing or demotion. For a CEO who also holds another job, reporting links connect distinct role assignments. Suppress self-directed handoffs and use another reviewer for any independent check.
+4. Transfer preserves employee histories and external commitments. Routine escalations now go to the successor. The former CEO can keep only Designer, choose another job or opt out of all business intake. If the CEO is unavailable, use an explicitly designated acting delegate within their limits. Otherwise pause only affected decisions. **Recover leadership** lets the account owner appoint a replacement through a logged administrative action.
+
+## Directory and handoffs
+
+Every employee can find every active colleague in a company-scoped **Directory**. Search by name, job, output or responsibility. The human UI and the agent tool query the same revision. An employee card answers “What should I ask them for?” and “Where does their output go?” A role page shows its primary, backups and current coverage. Visibility of a card grants no access to files, credentials, private messages or model transcripts.
+
+**Activation requires** a stable ID, display name, human or AI designation, department, job title and description, manager role except for CEO, accountable outcomes, accepted request types, exclusions, required inputs, promised outputs and review criteria. Include working hours, time zone, capacity, expected turnaround, backup route and decision bounds. Show disambiguating roles and IDs for identical names. Publish changes with the hire, transfer or termination. Archive former staff for historical lookup only.
+
+### How a worker finds the right colleague
+
+An employee asks the Directory for a deliverable, constraints and due time. For example, Mara requests original cover art, PNG, 1600 × 900, by Thursday 14:00 in the company zone. A lookup returns eligible employee and role IDs, the rule that matched, required inputs, earliest available time, Directory revision and a reason for any gap. Search can suggest skills. Only a valid role assignment can accept work.
+
+1. **Filter** by company, active assignment, ownership of that service, required skills, data clearance, human-only restrictions, accepted scope, separation of duties, availability and capacity. Respect an explicit named recipient. Ask before substituting where no fallback was authorized.
+2. **Choose** the named eligible recipient, otherwise the designated service lead, then a qualified backup. Within a shared pool use earliest feasible completion, then least committed capacity and a stable ID tie-break. Conflicting exclusive owners require a decision by their common manager. A requester cannot invent an employee or grant access to make a match.
+3. **Commit once.** Validate the Directory revision and reserve capacity atomically. Key the child assignment by parent work, output slot and occurrence. Two competing requests for the same slot return the existing work ID. A stale result triggers a fresh lookup. Never assign ten people because ten names matched.
+4. **Acknowledge.** Carry requester, accountable lead, recipient and role, objective, constraints, permitted input references, required format, deadline, reviewer, dependency and fallback. Record delivery separately from acceptance. The requester retains responsibility for the parent outcome. An eligible AI accepts routine work automatically. A human can start, submit directly, request clarification or veto.
+5. **Return evidence.** Validate the versioned result and notify its reviewer. Acceptance releases dependents once. Changes reopen the same assignment with a specific deficiency and revision history. Enforce correction limits. Never award completion for a promise to send a file.
+6. **Repair.** On timeout or changed staff, recheck availability and the original authority. Use an approved substitute or fallback. Otherwise return the gap to the requesting lead, then the appropriate manager. Do not wait on a worker who has left. Detect self-dependencies and loops across departments. Escalate a blocked chain once with its evidence. Continue independent branches.
+
+A duty may require an original from a specific human. An AI cannot silently generate a substitute. If a cover is optional, the requesting lead can proceed with a previously approved plain template. If an original is mandatory, the dependent release waits while analysis and copy can continue.
+
+## My work
+
+The top-right **My work** button shows the number of distinct items needing this human now, across all their roles in the current company. The same drawer opens over Office, Floor and Logic. A small role label explains why each item arrived. An item can be an assignment, a decision, a question or a review. Keep informational updates in activity history. Sort by blocked deadlines and urgency, then due time. Group repeat notifications under the same item. Respect quiet hours and show the next reminder.
+
+| On the card | What the employee can do |
+|---|---|
+| **Provide cover art** · Mara, CMO · for Designer · due Thu 14:00 | Inspect the brief, intended use, source material, acceptance checks, time zone, affected work and whether the art is optional. Ask Mara for clarification in context. |
+| **Upload** or drop a file | Stage a new version, show preview, name, size, type and validation results. Preserve failed uploads for retry. Replace or remove the staged file before submission. |
+| **Submit** | Bind the selected bytes, digest, uploader, task revision and note. A repeated click returns the same submission. Show **In review** until the named reviewer or check accepts. Reach **Done** only after acceptance. |
+| **Complete** | Available for a no-file duty. Capture the required answer, checklist, link or evidence. A file-required assignment cannot be closed with an empty acknowledgment. |
+| **Veto** | Preview what stops and what may continue, optionally give a reason, then veto this request. A separate, explicit scope edit can prevent future requests of this kind. |
+
+**Resolve only once.** A committed submission by the due time reserves the output slot for review. Opening the upload dialog does not reserve it. Configure a later review cutoff and an explicit unresolved-review branch. The submission deadline cannot expire an on-time submission under review. Serialize acceptance, veto and applicable timeout against the current slot revision. Exactly one outcome can release dependent work. Duplicate events return the recorded result. A later conflicting result offers a new revision under review.
+
+A veto is binding on the request, including renamed duplicates and delegation attempts for the same outcome. Record it on the parent and notify the requester. Cancel unstarted work on that request and invalidate pending authority. Never reroute a vetoed request behind the human’s back. Continue only an explicitly permitted independent alternative. Reopening the same request requires the human’s deliberate action. A missed deadline follows its fallback and **never** counts as consent.
+
+Validate actual file type, dimensions and safety in an isolated preview. Reject malformed files and active content. Keep drafts private until submission. A disconnected client can stage an upload locally. On reconnect, check task, role, deadline and revision before accepting bytes. Show a conflict if a fallback already ran. A late upload cannot silently replace an accepted artifact or notify the next worker twice. Keep the history available from both desks.
+
+## Staffing without losing continuity
+
+**Manage** opens one compact menu with **Promote**, **Demote**, **Change model** and **Fire** for AI employees. Show only permitted operations. For the human, show **My job** instead. A promotion or demotion presets changes to title, responsibilities, reporting line, model, supported reasoning effort, task difficulty and limits. Preview old and new values, expected operating cost, active work and access changes. The user can change just the model or leave it alone. A title never grants automatic access.
+
+Use a versioned staffing command. Validate staffing authority, supported settings and budget before committing. Apply new model settings at the next safe checkpoint. Restrict revoked access immediately. Preserve employee ID, desk, open work, accepted memory and audit trail. If a model cannot resume the old thread, rebuild from verified context and show the change. Reject unsupported settings with a specific remedy. Never silently buy a higher tier.
+
+**Fire** identifies orphaned duties, direct reports, active sessions, tools, upcoming meetings and pending transactions. Require a replacement, cancellation or documented hold for each. On confirmation revoke leases and grants, stop new work, preserve reconciliation and history, remove the active Directory entry and release the station. Never delete a shared API key or silently terminate a financial obligation. A successor receives only the needed handoff material.

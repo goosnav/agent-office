@@ -1,0 +1,136 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     viewBox="0 0 1020 638" width="1020" height="638" role="img" aria-labelledby="title desc">
+  <title id="title">Northstar • Alex’s design assignment in My work</title>
+  <desc id="desc">The Floor view stays visible while Alex, the human designer, opens the only task in My work. Mara, the CMO, requests a 1600 × 900 PNG cover for the Weekly marketing review by Thursday at 14:00. Alex has attached cover.png and can submit it or veto the task.</desc>
+  <defs>
+    <style>
+      text { font-family: Helvetica, Arial, 'Liberation Sans', sans-serif; fill: #172e37; font-size: 19px }
+      .label { font-size: 15px; font-weight: bold; letter-spacing: 1.1px; fill: #48616a }
+      .heading { font-size: 27px; font-weight: bold; letter-spacing: -.6px }
+      .strong { font-weight: bold }
+      .white { fill: #fff }
+      .green { fill: #00695e }
+      .light { fill: #c2dadc }
+      .mint { fill: #6be0c7 }
+      .wall { stroke-width: 7; stroke: #526c76; fill: none }
+      .door { stroke-width: 2; stroke: #95aeb1; fill: none }
+    </style>
+    <pattern id="tiles" width="34" height="34" patternUnits="userSpaceOnUse">
+      <path d="M34 0H0V34" fill="none" stroke="#c5d3d5" stroke-width="1.5"/>
+    </pattern>
+    <g id="chair" stroke-width="2" stroke="#597078">
+      <rect x="-22" y="-21" width="44" height="42" rx="12" fill="#aabad0"/>
+      <path d="M-22 -7V7H22V-7" fill="none" stroke-width="4"/>
+    </g>
+    <g id="station" stroke-width="2" stroke="#597078">
+      <use xlink:href="#chair" y="48"/>
+      <rect x="-53" y="-26" width="106" height="57" rx="3" fill="#fafaf3"/>
+      <path d="M-12 -5H12M0 -5V-16" fill="none" stroke-width="4"/>
+      <rect x="-29" y="-17" width="58" height="7" rx="2" fill="#597078"/>
+      <path d="M-20 10H20V21H-20Z M28 14H33V20H28Z" fill="#c3d2d4"/>
+    </g>
+    <g id="attendee">
+      <path d="M-28 -9Q0 -20 28 -9Q27 14 0 14Q-27 14 -28 -9" fill="currentColor"/>
+      <ellipse cx="0" cy="-9" rx="13" ry="12" fill="#f2b990"/>
+      <circle r="17" fill="#172e37"/>
+    </g>
+    <g id="plant">
+      <circle r="19" fill="#fafaf3" stroke="#859ba2" stroke-width="2"/>
+      <path d="M0 0Q-27 -5 -19 -24Q0 -25 0 0Q7 -28 21 -21Q27 0 0 0Q29 6 21 22Q1 27 0 0Q-7 27 -23 20Q-24 -1 0 0" fill="#44877a"/>
+      <path d="M0 0Q-13 -16 0 -30Q14 -16 0 0Q16 -14 30 0Q16 14 0 0Q14 16 0 30Q-13 16 0 0Q-16 14 -30 0Q-16 -14 0 0" fill="#76b6a3"/>
+      <circle r="6" fill="#00695e"/>
+    </g>
+  </defs>
+
+  <rect width="1020" height="638" fill="#fafbf9"/>
+  <rect width="1020" height="77" fill="#172e37"/>
+  <path d="M41 15L46 33L64 38L46 43L41 61L36 43L18 38L36 33Z" fill="#6be0c7"/>
+  <text x="78" y="48" class="heading white">Northstar</text>
+  <path d="M245 21L235 55" stroke="#82979a" stroke-width="2"/>
+  <text x="276" y="46" class="light">Office</text>
+  <text x="378" y="46" class="strong mint">Floor</text>
+  <path d="M366 74H437" stroke="#6be0c7" stroke-width="5"/>
+  <text x="474" y="46" class="light">Logic</text>
+  <text x="788" y="46" text-anchor="end" class="white">Alex · Designer</text>
+  <rect x="830" y="16" width="166" height="46" rx="5" fill="#e9f4f0"/>
+  <text x="848" y="46" class="strong">My work</text>
+  <circle cx="967" cy="39" r="15" fill="#00695e"/>
+  <text x="967" y="46" text-anchor="middle" class="strong white">1</text>
+
+  <!-- The office remains visible while the assignee handles a request. -->
+  <rect y="77" width="561" height="561" fill="#e8eeee"/>
+  <rect y="77" width="561" height="561" fill="url(#tiles)"/>
+  <path d="M25 107H535V608H25Z M25 376H369 M446 376H535" class="wall"/>
+  <path d="M369 376V303M369 303A73 73 0 0 1 442 376" class="door"/>
+  <path d="M193 608V482M363 608V482" stroke="#859ba2" stroke-width="4"/>
+  <g transform="translate(42 126)">
+    <rect width="198" height="36" rx="3" fill="#526c76"/>
+    <text x="99" y="24" text-anchor="middle" class="white strong">Conference room</text>
+  </g>
+  <use xlink:href="#plant" transform="translate(489 150)"/>
+  <use xlink:href="#plant" transform="translate(489 329)"/>
+  <!-- A presenter points to a slide. Two colleagues sit at the table. -->
+  <g transform="translate(46 207)">
+    <rect width="101" height="80" rx="4" fill="#172e37"/>
+    <rect x="6" y="6" width="89" height="68" rx="1" fill="#fff"/>
+    <path d="M17 18H80" stroke="#597078" stroke-width="5"/>
+    <path d="M21 63V52H35V63Z M44 63V42H58V63Z" fill="#87abae"/>
+    <path d="M67 63V31H81V63Z" fill="#00796b"/>
+  </g>
+  <g transform="translate(191 245)">
+    <path d="M0 -16L-17 -24L-38 -20" fill="none" stroke="#00695e" stroke-width="13" stroke-linecap="round"/>
+    <circle cx="-40" cy="-20" r="6" fill="#f2b990"/>
+    <use xlink:href="#attendee" transform="rotate(90)" color="#00796b"/>
+    <circle cx="-12" cy="10" r="10" fill="#172e37"/>
+    <path d="M30 -7Q36 0 30 7 M37 -13Q48 0 37 13" stroke="#00695e" stroke-width="3" fill="none" stroke-linecap="round"/>
+  </g>
+  <use xlink:href="#chair" transform="translate(316 173) rotate(180)"/>
+  <use xlink:href="#chair" transform="translate(316 316)"/>
+  <use xlink:href="#chair" transform="translate(422 245) rotate(-90)"/>
+  <rect x="246" y="194" width="151" height="102" rx="24" fill="#fafaf3" stroke="#597078" stroke-width="2"/>
+  <g transform="translate(300 209) rotate(8)">
+    <rect width="27" height="32" fill="#fff" stroke="#98acb3" stroke-width="1.5"/>
+    <path d="M5 7H22M5 13H22M5 19H16" stroke="#86a2a8" stroke-width="2.5"/>
+  </g>
+  <g transform="translate(318 266) rotate(-6)">
+    <rect x="-22" y="-10" width="44" height="25" rx="2" fill="#c3d2d4" stroke="#597078" stroke-width="1.7"/>
+    <path d="M-22 -9H22" stroke="#597078" stroke-width="5"/>
+  </g>
+  <use xlink:href="#attendee" transform="translate(316 173) rotate(-115)" color="#9b642d"/>
+  <use xlink:href="#attendee" transform="translate(316 316) rotate(-53)" color="#526c90"/>
+  <use xlink:href="#station" transform="translate(109 554) rotate(180)"/>
+  <use xlink:href="#station" transform="translate(278 554) rotate(180)"/>
+  <use xlink:href="#station" transform="translate(448 554) rotate(180)"/>
+  <use xlink:href="#attendee" transform="translate(448 506) rotate(180)" color="#00796b"/>
+  <circle cx="436" cy="496" r="10" fill="#172e37"/>
+
+  <!-- The request carries its own deadline, file contract and submission controls. -->
+  <path d="M561 77V638" stroke="#859ba2" stroke-width="2"/>
+  <path d="M898 77L912 64L926 77Z" fill="#fafbf9"/>
+  <text x="591" y="119" class="label">FROM MARA · CMO</text>
+  <text x="591" y="162" class="heading">Weekly marketing review</text>
+  <text x="591" y="198">Create the cover art for slide 1.</text>
+  <path d="M591 223H990" stroke="#b5c8cb" stroke-width="1.5"/>
+  <text x="591" y="257" class="label">DELIVERABLE</text>
+  <text x="990" y="257" text-anchor="end" class="label">DUE</text>
+  <text x="591" y="288" class="strong">PNG · 1600 × 900</text>
+  <text x="990" y="288" text-anchor="end" class="strong">Thu 14:00</text>
+  <rect x="591" y="318" width="399" height="125" rx="5" fill="#e9f4f0" stroke="#49877f" stroke-width="2" stroke-dasharray="7 5"/>
+  <path d="M791 381V344M777 358L791 344L805 358M770 373V387H812V373" stroke="#00695e" stroke-width="3" fill="none" stroke-linejoin="round"/>
+  <text x="791" y="420" text-anchor="middle">Drop a file here or <tspan class="green strong" text-decoration="underline">browse</tspan></text>
+  <g transform="translate(592 465)">
+    <rect width="41" height="34" rx="3" fill="#c3dfdf"/>
+    <circle cx="29" cy="10" r="5" fill="#ffbf59"/>
+    <path d="M0 29L14 11L26 24L32 18L41 27V34H0Z" fill="#487f7a"/>
+    <text x="54" y="24" class="strong">cover.png</text>
+    <path d="M230 18L237 25L250 10" stroke="#00695e" stroke-width="3" fill="none"/>
+    <text x="398" y="24" text-anchor="end" class="green">Ready to submit</text>
+  </g>
+  <path d="M591 527H990" stroke="#b5c8cb" stroke-width="1.5"/>
+  <rect x="591" y="553" width="101" height="55" rx="5" stroke="#9a4034" stroke-width="2" fill="none"/>
+  <text x="641" y="588" text-anchor="middle" class="strong" style="fill:#9a4034">Veto</text>
+  <rect x="800" y="553" width="190" height="55" rx="5" fill="#00695e"/>
+  <text x="832" y="588" class="strong white">Submit</text>
+  <path d="M927 580H957M947 570L957 580L947 590" stroke="#fff" stroke-width="2.5" fill="none"/>
+  <rect x=".75" y=".75" width="1018.5" height="636.5" fill="none" stroke="#172e37" stroke-width="1.5"/>
+</svg>

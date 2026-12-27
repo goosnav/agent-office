@@ -1,6 +1,6 @@
 # Company model, execution and memory
 
-[Specification](README.md) / Runtime · AO-03, AO-05–10, AO-14–16, AO-18
+[Specification](README.md) / Runtime · AO-03, AO-05–10, AO-14–16, AO-18–28
 
 ## One company, one writer
 
@@ -30,11 +30,15 @@ All records carry company ID, stable object ID, revision and timestamps. Display
 | Record | Required meaning |
 |---|---|
 | Company, runner | Purpose, time zone, currencies, policy version, writer identity and generation, operating mode, limits, event sequence. |
-| Objective | Owner, measurable target or acceptance rubric, authoritative source, baseline, deadline or cadence, allowed actions, stop rule and parent objective. |
-| Employee, charter | Role, accountable manager, objectives, prompt version, skills, schedule references, provider profile, capability ceiling, review policy, status and appearance. |
+| Objective | Accountable role, measurable target or acceptance rubric, authoritative source, baseline, deadline or cadence, allowed actions, stop rule and parent objective. |
+| Employee, role assignment | Stable name and ID, human or AI, station, availability and capacity. Each job has a description, manager role, effective dates, skills, outcomes, intake, exclusions and decision scope. See [Directory](people.md). |
+| Charter, execution profile | Versioned role instructions, objectives, schedules and review rules. Only AI assignments need a harness, connection, model, supported parameters and usage limits. |
+| Connection, tool | Opaque rack reference, allowed roles, service and environment. Versioned tool manifests, eligibility tests and time-limited checkout records. |
 | Desk, room, layout | Employee assignment and floor coordinates shared by Office and Floor. Logic positions and each operator’s camera preferences are separate. One active home station per employee. |
 | Workflow, duty | Immutable published graph version, typed links, assigned employees, trigger, inputs, required evidence, resource limits and exception paths. |
-| Work, attempt | One accountable owner, objective, workflow version, input snapshot, trigger key, prerequisites, due time and state. Each execution attempt adds a lease, session binding, checkpoints and usage. |
+| Work, attempt | One accountable owner, objective, workflow version, input snapshot, trigger key, prerequisites, due time and state. Each AI execution attempt adds a lease, session binding, checkpoints and usage. |
+| Assignment, submission | Parent work and output slot, assigned employee and role, requester, deadline, deliverable contract, fallback, versions, reviewer, veto and acceptance. One canonical record drives the personal queue and all views. |
+| Meeting | Objective, question, organizer, eligible participants, committed turns, presentation cursor, pinned artifacts, cost, decision, follow-ups and final minutes. |
 | Message, handoff | Sender, recipient, linked work, deliverable, evidence references, acceptance rule, deadline and acknowledgment. |
 | Observation, artifact, memory | Origin, observation time, content reference and digest, scope, freshness, verification and supersession. |
 | Action, decision, ledger entry | Canonical effect, external resource, authority, reservation, approval, dispatch state, reconciliation and receipts. [Action contract](actions.md) applies independently of work state. |
@@ -43,34 +47,50 @@ All records carry company ID, stable object ID, revision and timestamps. Display
 
 Order events by a monotonic company sequence. Include event type and schema version, affected IDs, actor, command, cause, transaction boundary, timestamp and a redacted change. Apply a complete transaction to the shared client cache at once. Discard duplicates, detect gaps and replay from the last sequence or obtain a consistent snapshot plus tail. An outdated edit shows the intervening change and requires a merge or explicit retry. Never silently overwrite another view. Rebuilding projections cannot send a command, call a model or emit an external effect.
 
+## How work starts when nobody is watching
+
+A published objective must name its responsible role, measurable signal or required output, allowed response, decision bounds, budget, review time and stop condition. The runner schedules these checks. Models never have to remember to wake themselves. A worker may originate a task within the same scope without waiting for the user to write a prompt.
+
+1. **Observe.** Wake on a due duty, changed input, failed check, accepted deliverable, missed deadline or unresolved objective at its next review. Read current sources, prior decisions, work in progress and available capacity. Deduplicate each occurrence. If the evidence is stale, refresh it or route one data request.
+2. **Evaluate.** Apply deterministic rules first. If the target is met and nothing is due, record the observation and next check. If a gap requires judgment, call the accountable employee with the exact gap, evidence, past attempts and remaining authority. A missing signal cannot justify an invented objective.
+3. **Choose.** Return a structured plan with purpose, steps, dependencies, recipient roles, required tools, output checks, expected use, due times and stop conditions. Compare against active work and standing vetoes. Reuse existing work for the same outcome. Prioritize safety obligations and deadlines, then expected effect on the objective within remaining resources. Preserve a reason for choosing or deferring each item.
+4. **Dispatch.** Validate the plan against the current [policy](actions.md), Directory and budgets. Commit authorized tasks immediately, including self-assigned follow-ups. Request review only for the steps that need it. Allow independent steps to proceed. A manager can resolve a conflict or [call a meeting](meetings.md) within its grant. No worker can redefine the target, extend a budget or claim another role to bypass a block.
+5. **Measure.** Verify the output, then observe the business signal again when the result should be measurable. Record the baseline, action, result and remaining uncertainty. A finished deck proves delivery. It says nothing about sales. At the next review, continue, change a permitted tactic, stop or route the unresolved issue to a decision maker.
+
+**Prevent busywork.** Group retries and delegated children under the same objective budget and business key. Bound concurrent children, meetings, turns, tool calls, retries and elapsed time across the whole chain. Do not grant fresh limits for a new thread or hire. Refuse repeated work without new evidence, a scheduled obligation or a changed decision. When there is no useful work, sleep until the next event. A daily digest can summarize completed actions, current exceptions and the next check from stored events.
+
+**Example.** A recurring report is due Friday at 09:00. Backward scheduling opens preparation earlier in the week. When two data sources disagree, the analyst checks their definitions. If necessary the CMO convenes a short review with the CEO. They can decide to rerun the comparison, assign the correction, rebuild and present the report. A separate optional art request can wait for the human. The runner keeps going with the approved template if necessary.
+
 ## Hiring is a business operation
 
-**Hire** in Office or Floor, **Add employee** in Logic and an approved manager proposal call the same command. A draft may have missing configuration. Activation requires an accountable manager or owner, charter, valid duty, access, budget and a usable worker. Allocate the identity, manager link, employee node, home station, appearance, duties and initial memory in one transaction. A full room expands into another reachable area. If placement fails, keep the plan as a draft and explain why.
+**Hire** in Office or Floor, **Add employee** in Logic and an approved manager proposal call the same command. A draft may have missing configuration. Activation requires a complete named Directory entry, accountable manager except for the CEO, charter, valid duty, access, budget and a working AI profile or human intake route. Allocate the identity, manager link, employee node, home station, appearance, duties and initial memory in one transaction. A full room expands into another reachable area. If placement fails, keep the plan as a draft and explain why.
 
 A useful manager request is “Cover late shipments every weekday. Hire at most two people. No customer contact.” The manager must check for existing capacity first and submit an editable plan.
 
-| Field | Proposed analyst | Proposed reviewer |
+| Field | Sam · Shipment analyst | Ren · Fulfillment reviewer |
 |---|---|---|
 | Outcome | Identify late, still-open shipments by 09:15 | Confirm each exception by 09:30 |
 | Instructions | Compare promised ship date with fulfillment status. Cite order IDs and source time. Exclude closed orders. | Re-read flagged orders. Remove fulfilled items. Escalate conflicts with both observations. |
 | Trigger and limits | Weekdays 09:00 company time, one bounded run | On verified report, one review per report, alert on missed deadline |
-| Access and handoff | Read only the required order fields. Send report to reviewer. | Same restricted read access. Send exceptions to the owner’s internal inbox. |
+| Access and handoff | Read only the required order fields. Send report to reviewer. | Same restricted read access. Send exceptions to the responsible fulfillment lead. |
 | Completion | Dated report and checked count, including an empty list | Verified exception list or a specific unresolved blocker |
 
-The plan also names the manager, versions, required profiles, expected model use, hard run limits, maximum cost exposure and why existing staff cannot cover the gap. Apply a team plan atomically. By default only the owner approves. A standing delegation can explicitly allow a manager to hire within an approved role template, count, team, duration and aggregate budget. Recheck quotas under lock. Children receive the intersection of company policy, delegated ceiling, role and task. No inherited right to hire, expand permissions, approve one’s own action or raise limits. Detect recursive requests and duplicate roles across concurrent plans.
+The plan also names the manager, versions, required profiles, expected model use, hard run limits, maximum cost exposure and why existing staff cannot cover the gap. Apply a team plan atomically. A staffing decision goes to the designated authority unless a standing delegation allows a manager to hire within an approved role template, count, team, duration and aggregate budget. Recheck quotas under lock. Children receive the intersection of company policy, delegated ceiling, role and task. No inherited right to hire, expand permissions, approve one’s own action or raise limits. Detect recursive requests and duplicate roles across concurrent plans.
 
-**Reassign** saves a checkpoint and prevents the old attempt from writing before transferring work. Outstanding effects retain their original actor and must be reconciled. **Retire** disables future triggers and requires a disposition for pending work, reports and direct reports. Preserve historical authorship. A vacant desk carries no access.
+**Reassign** saves a checkpoint and prevents the old attempt from writing before transferring work. Outstanding effects retain their original actor and must be reconciled. **Fire** archives the active employment record, disables future triggers and requires a disposition for pending work, reports and direct reports. Preserve historical authorship. A vacant desk carries no access.
 
 ## Logic is an executable graph
 
-An organization edge answers “who manages whom?” A workflow edge answers “when may this run?” Display these as separate layers with different labels and line styles. Reporting links form a hierarchy rooted at the owner. They never dispatch jobs. A shared employee reference may appear in many duties without duplicating the employee.
+An organization edge answers “who manages whom?” A workflow edge answers “when may this run?” Display these as separate layers with different labels and line styles. Reporting links form a hierarchy rooted at the active CEO role. A single employee can hold multiple roles. Account ownership is outside the hierarchy. Reporting links alone never dispatch jobs. A shared employee reference may appear in many duties without duplicating the employee.
 
 | Block | Input and output contract |
 |---|---|
 | Trigger | Manual request, scheduled occurrence or validated external event → one work key and typed inputs |
 | Employee duty | Assigned work and required context → proposed output with artifact references, blocker or failure |
+| Work request | Named employee or Directory service and acceptance contract → accepted output revision, veto, timeout or unresolved dependency |
+| Meeting | Scoped question, participants, evidence and budget → recorded decision, assigned work, deferral or unresolved exception |
 | Check | Typed values or evidence → pass, fail or unknown using a versioned deterministic rule or explicit reviewer |
-| Decision | Exact proposal → approved, rejected, changed or expired, bound to its revision |
+| Decision | Exact proposal and policy → authorized by rule or reviewer, rejected, changed or expired, bound to its revision |
 | Effect | Authorized action ID → verified result, definitive failure or uncertain outcome |
 | Outcome | Checked result → business observation, next follow-up or terminal exception |
 
@@ -86,32 +106,35 @@ An organization edge answers “who manages whom?” A workflow edge answers “
 | State | Legal next step and guard |
 |---|---|
 | Queued | Start only after prerequisites, authority, capacity, budget and the work lease are valid. Otherwise block with the exact missing condition. |
-| Running | Save checkpoints. May wait for a decision, block, pause, fail, cancel or submit evidence for verification. |
+| Running | Save checkpoints. May wait for a contribution or decision, block, pause, fail, cancel or submit evidence for verification. |
+| Awaiting contribution | Persist the child request and release the worker slot. Acceptance, veto or timeout selects the declared branch. The parent may continue independent steps. |
 | Awaiting approval | Release the worker slot. An approved current decision allows a continuation. Denial, change or expiry follows the declared branch. No polling by a model. |
 | Blocked | Show the reason, responsible party, next check and repair action. Only a recorded resolution can requeue. Unknown external outcomes remain blocked until reconciled. |
 | Verifying | Check the output against the duty. Pass completes the assignment. A bounded correction creates another attempt. Missing proof blocks. A definitive terminal failure fails. |
 | Paused | No new work or effects. Resume rechecks prerequisites and routes to the recorded checkpoint. Preserve unresolved decisions. |
 | Completed, failed, cancelled | Terminal. New work links to the prior record. No terminal label cancels an already submitted external operation. |
 
+An assignment has its own delivery state. **Offered → In progress → Submitted → Accepted** is the usual path. Direct submission can skip In progress. Requested changes return to In progress on a new revision. A timely submission waits for its separate review deadline. Vetoed, expired or cancelled requests end that contribution and select the matching fallback. An assignment to a human opens [My work](people.md), with no model, lease heartbeat or token charge for waiting. Finishing an assignment never approves an unrelated effect.
+
 Stop and cancel may interrupt any active state. A decision may wake a continuation without restarting the employee model. The broker uses a distinct, short-lived dispatch lease. Keep a separate **Stopping** indicator until the process is fenced and pending effects are accounted for. Employee availability, provider connection health and work status are independent. An employee may have a waiting approval and another queued assignment. Display the most consequential unresolved state first, with counts and an inspectable queue.
 
 **Scheduling rules**
 
 - Support Run now, calendar recurrence with an IANA time zone, validated events and continuous operation. Continuous means a succession of bounded turns awakened by work or a minimum check interval. Idle employees consume no model tokens. A clock check does not require an LLM.
-- Persist next due time, last successful occurrence, missed-run policy, retry budget and deduplication key. Use schedule ID and intended local occurrence for a calendar job, source and event ID for a webhook, and the owner’s request ID for manual work. Verify origin and ingest an external event only once per source and event ID. Fan it out exactly once per matching duty and trigger using a separate delivery key.
+- Persist next due time, last successful occurrence, missed-run policy, retry budget and deduplication key. Use schedule ID and intended local occurrence for a calendar job, source and event ID for a webhook, and the initiating employee’s request ID for manual work. Verify origin and ingest an external event only once per source and event ID. Fan it out exactly once per matching duty and trigger using a separate delivery key.
 - Show the next three occurrences before saving. Default for a skipped daylight-saving time is the first valid instant after the gap. Run a repeated local time once at the first occurrence. Time zone or schedule edits preview the next run and cannot recreate a consumed occurrence.
 - After downtime, coalesce missed read checks into one fresh check and list missed times. Never backfill purchases or sends automatically. Offer **Skip** or a bounded replay of individually safe jobs. For an overrun, queue at most one follow-up by default.
 - Default to one active attempt per employee and one writer per affected resource. Parallel independent employees obey company, provider and machine limits. Age lower-priority work to prevent starvation. Release capacity while waiting. Use expiring leases, heartbeats and increasing fencing tokens. Reject results from stale workers.
-- Checkpoint after every tool boundary and before yielding, including evidence, unresolved actions and the next safe step. A missed heartbeat beyond the configured grace period changes the display to **Contact lost**. Suggested starting values are a five-second heartbeat, fifteen-second grace period and thirty-second lease. Recover read-only work from a checkpoint. Reconcile effects before retrying. Back off transient errors with jitter and a cap. A permanent denial goes to the owner.
+- Checkpoint after every tool boundary and before yielding, including evidence, unresolved actions and the next safe step. A missed heartbeat beyond the configured grace period changes the display to **Contact lost**. Suggested starting values are a five-second heartbeat, fifteen-second grace period and thirty-second lease. Recover read-only work from a checkpoint. Reconcile effects before retrying. Back off transient errors with jitter and a cap. A permanent denial ends that route. Send the reason to the accountable lead without automatically asking for broader rights.
 - Each duty has hard bounds on elapsed time, turns, retries, delegation depth, resource use and cost where enforceable. Suggested initial defaults are two retryable failures, three consecutive equivalent outputs without new evidence and one level of delegated hiring. Stop earlier at a lower limit. A blocked employee cannot self-renew its budget.
 
 ## Memory that can be corrected
 
-Store durable memory outside provider transcripts. Retrieve only information the worker is entitled to see. Every fact can be opened from the inspector, traced, corrected, expired or superseded.
+Store durable memory outside provider transcripts. Scope retrieval, workspace mounts, conversations and tool leases to the active company, employee, role assignment and revision. A colleague holding two jobs must never carry a more privileged session into a narrower one. Every fact can be opened from the inspector, traced, corrected, expired or superseded.
 
 | Layer | Authority and lifetime |
 |---|---|
-| Company policy and charter | Owner-approved constraints, objectives and instructions. Load the current versions every turn. A summary cannot override them. |
+| Company policy and charter | Authorized constraints, objectives and instructions. Load the current versions every turn. A summary cannot override them. |
 | Decisions and commitments | Who decided what, when, why, expiry, affected duties and linked external actions. Preserve open items through compaction. |
 | Observations | Source, resource, exact value or document, observed time, applicable scope and freshness window. Refresh volatile facts before acting. |
 | Working memory | Current assignment, previous checkpoint, failures, hypotheses, pending questions and next safe action. Explicitly distinguish inference from observation. |
@@ -121,4 +144,4 @@ Store durable memory outside provider transcripts. Retrieve only information the
 
 **At the end**, validate a structured delta containing observations with sources, proposed changes, unfinished work, next trigger and usage. A model may suggest a fact. Only verification or an authorized human promotes it. Pin accepted decisions and keep original evidence outside summaries. Refresh stale facts. Conflicting authoritative inputs create a question showing both sources. A correction invalidates derived summaries, cached retrieval, affected plans and pending approvals. If a resumed transcript would carry revoked information, start a clean linked session.
 
-**Handoffs** include an output contract, artifact, source revision, recipient and due time. The recipient acknowledges or rejects with a reason. A failed validation returns one bounded correction request. Repeated circular delegation, unsupported success claims, contradictory objectives or no measurable progress stops the chain and sends the owner the evidence and a concrete decision. A second model agreeing with the first is insufficient proof of a real-world result.
+**Handoffs** include an output contract, artifact, source revision, recipient and due time. The recipient acknowledges or rejects with a reason. A failed validation returns one bounded correction request. Repeated circular delegation, unsupported success claims, contradictory objectives or no measurable progress stops the chain and sends the designated decision role the evidence and a concrete question. Route to the human only when their duties or policy require it. A second model agreeing with the first is insufficient proof of a real-world result.

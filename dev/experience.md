@@ -1,15 +1,15 @@
 # Working in Agent Office
 
-[Specification](README.md) / Experience · AO-01–07, AO-10, AO-12–14, AO-17–18
+[Specification](README.md) / Experience · AO-01–07, AO-10, AO-12–14, AO-17–29
 
-The owner should be able to answer three questions from any view within one selection. **Who owns this? What changed? What needs me?** The default screen gives most of its space to the current view. A single inspector opens on demand. No tutorial dialogue, idle chatter or artificial rewards interrupt work.
+The user should be able to answer three questions from any view within one selection. **Who owns this? What changed? What needs me?** The default screen gives most of its space to the current view. A single inspector opens on demand. No tutorial dialogue, idle chatter or artificial rewards interrupt work.
 
 ## Opening a company
 
 1. **New company · Open company file · Try example.** A recent company shows last contact with its runner and whether schedules are active. The example uses deterministic records, a persistent **Example** banner and disabled real connectors. Switching to a real company never converts sample approvals or tasks.
-2. **Name and purpose.** Ask for a name, business time zone and one outcome. Offer an empty office or a starter duty. Default to the machine’s zone, show the next local run and let the owner change it. Currency and spending limits become required before the first purchase. Spending starts disabled.
-3. **Connect a worker.** Show detected Codex, Claude Code and OpenCode installations, a supported setup action for each missing dependency, the account or local model, and who will be billed. Test a no-effect task with disclosed usage. Offer **Set up later** for offline planning. [Connection behavior](integrations.md) applies to every company.
-4. **Hire the first employee.** Ask for a name, responsibility, a source and an observable definition of done. Show a generated duty, its schedule, tools, maximum usage and one example output. The owner can edit the plain-language instruction and the structured fields together. Unresolved conflicts block activation. **Create paused** always works with just a name and a role.
+2. **Name and purpose.** Ask for a name, business time zone and one outcome. Offer an office without AI staff or a starter duty. Default to the machine’s zone, show the next local run and let the owner change it. Currency and spending limits become required before the first purchase. Spending starts disabled. Create the user’s named employee entry as CEO. Show **My job** to add other roles, edit scope or transfer leadership after appointing a successor. Default to **Exceptions only** for human review. Offer **Review every action** and custom rules in [Company policy](actions.md).
+3. **Connect a provider.** Offer a direct API connection or show detected Codex, Claude Code and OpenCode installations, a supported setup action for each missing dependency, the account or local model, and who will be billed. Test a no-effect task with disclosed usage. Offer **Set up later** for offline planning. [Connection behavior](integrations.md) applies to every company.
+4. **Hire the first AI employee.** Ask for a name, responsibility, a source and an observable definition of done. Show a generated duty, its schedule, tools, maximum usage and one example output. The owner can edit the plain-language instruction and the structured fields together. Unresolved conflicts block activation. **Save draft** requires only a name and a role. The [Directory](people.md) lists the hire as active only after the job description, route and duties are complete.
 5. **Run once.** Use the same duty and checks as the schedule, display the source and result, then offer **Enable schedule**. Show the next three due times, host and what happens while the laptop sleeps. Example data stays in the example company.
 
 On return, restore the last view and selection. A compact **Since you left** list leads with uncertain transactions, decisions due, missed duties, failed checks, then verified results. Opening the app never launches a paid recap.
@@ -21,18 +21,47 @@ On return, restore the last view and selection. A compact **Since you left** lis
 | Company switcher | Company name, Live / Example / Paused / Disconnected, runner and last successful sync. Switching keeps other companies’ schedules intact and clears the prior inspector and drafts from the screen. |
 | Office · Floor · Logic | Click or use configurable shortcuts 1 / 2 / 3 outside text entry. Restore each camera independently. Focus a selected employee in the destination without issuing a command. |
 | Find | Search name, role, project, task, evidence or decision ID. Enter opens the inspector. **Locate** reveals the desk or node. A hidden selection offers **Reveal** instead of silently changing filters. |
-| Inbox | Group by owner action, show oldest wait and due time. A single decision appears once regardless of how many employees are blocked on it. Open it in context. |
+| My work · top right | Open personal assignments, questions, reviews and decisions across your roles. Show a single item for a shared blocker. Open its brief, attach a deliverable, complete the task or veto it. [View the interaction](figures/my-work.svg). |
+| Directory | Look up any colleague by name, role, service or output. Inspect coverage, availability and handoff requirements. Open their workspace or route a request. |
 | Status and stop | Current active workers, spend committed and pending, connection health, **Pause company** and directly accessible **Stop all**. Stop remains usable during a modal, computer session or renderer fault through the app shell or tray. |
 
 Use stable selection keys `company / employee / work / action`. Preserve the open inspector section, unsent text, selected report, filters and draft graph edits on view switch. A selected rule with no desk highlights affected staff and opens its rule panel. A decision stays open on the same immutable revision. No extra submit occurs on focus, movement, tab change or reconnect.
 
 **Offline behavior.** Show the time of the last reliable observation and visibly mark stale data. Allow reading and local drafts. Disable dispatch, approvals and claims of current activity until the runner has caught up. Explain the blocked action in place. Never queue a blind approval.
 
+## One employee menu in all three views
+
+Approach the person in **Office** and press **E** or click. Right-click a cubicle or sprite in **Floor**. Open the context menu on a named employee node in **Logic**. Keyboard users can open the same menu with Shift+F10. A single click on a monitor, desk or node opens progress directly. Each entry resolves the same employee ID and command set.
+
+Use a small dialogue panel anchored to the employee with their name, role, one current status line and at most five choices. Never cover the thing being inspected. Arrow keys or the pointer select an action. Escape backs out. No nested administration console appears during a conversation.
+
+| Choice | First thing it does |
+|---|---|
+| **Talk** | Address the employee in context. Ask a question without interrupting their current job. |
+| **Progress** | Show the last verified change, current work, next action and blocker. Open the underlying evidence. |
+| **Assign** | Enter an outcome. Choose a requested file or other deliverable, due date, recurrence and acceptance rule. Preview only the choices needing attention. |
+| **Workspace** | Show the employee’s queue, versioned files and tools in use. Open, download or present a completed report. |
+| **Manage ▾** | One staffing menu for promotion, demotion, model changes and firing. Review the [impact on duties and access](people.md) before committing. |
+
+Omit choices unavailable to the acting role. An authorized manager can pause or reassign work from Progress. Inside Workspace, show job description, memory and access on demand. Opening a folder exposes only authorized company records. Inspecting the human’s own station opens **My work** and **My job**. Presence follows the signed-in user. No AI impersonates that user when they are away.
+
+## Shared rooms
+
+| Place | Office | Floor | Logic |
+|---|---|---|---|
+| **Server Rack** | Walk to a rack with an exposed motherboard, slot labels and health lights. Press E to open a scrolling list. | Click the rack in the equipment room. | Settings → Connections |
+| **Supply Closet** | Browse a cabinet of labeled cassette or CD cases. Select one to inspect its purpose, version and required access. | Click the closet or a tool shown at a desk. | Settings → Tools, or inspect a duty’s tools |
+| **Conference room** | Enter to listen, read captions or inspect the live projection. | Click an occupied room to follow the presentation. | Select a live meeting to inspect the discussion, file and decisions. |
+
+The rack supports **Add**, **Test**, **Rename**, **Rotate** and **Disable** through the [same connection manager](integrations.md). A key is pasted only into a protected field. Screens in the world show safe labels and health. A worker collecting a tool animates a successful checkout. Two people may use a copy of the same approved package. Walking, a locked room, a missing animation or a closed client cannot change execution. Each function also has a direct keyboard route through Find.
+
+An activity is visible because something happened. A handoff changes the receiving desk’s queue. A tool checkout points to an operation. A discussion has real participants, a question and a [live record](meetings.md). Selecting the activity shows the underlying event. Avoid fake typing, ambient model calls, status chatter and wandering purely to suggest productivity.
+
 ## A morning at Northstar
 
 [Illustrated selection](figures/one-company.svg) · [Exact example records](examples/stock-check.json)
 
-This walkthrough uses a simulated store and supplier, a USD 75.00 example daily limit and an owner authorized to approve simulated purchases. No real account is connected. In a live company the owner must enable spending, bind an authorized supplier and set limits first. Mina can propose a purchase. Only the action broker can submit it after the owner decides.
+In this example the human is still CEO and has chosen to review purchases. This walkthrough uses a simulated store and supplier, a USD 75.00 example daily limit and an owner authorized to approve simulated purchases. No real account is connected. In a live company the owner must enable spending, bind an authorized supplier and set limits first. Mina can propose a purchase. Only the action broker can submit it after the owner decides.
 
 1. In **Logic**, add an Employee named Mina, set the role to Inventory analyst and connect the weekday 09:00 trigger. Her duty checks available cartons for one item and location, includes outstanding orders and proposes a replenishment up to twelve. Choose **Publish**. The preview shows one hire, one desk, one schedule, read access and no purchase authority.
 2. In **Floor**, select B4. At 09:12 Mina shows **Awaiting approval**. Open `stock.csv`. It records eight available, none incoming and a target of twelve. The shortfall is four. An attached supplier quote totals USD 48.00. Both the count and quote have times and sources.
@@ -55,7 +84,7 @@ The owner switches from Northstar to a studio, connects a repository and asks it
 
 Build a continuous, human-scale, first-person workplace. Use believable eye height, floor contact, sight lines, light, materials, collision and spatial audio with independent mute. Keep stylized imported characters legible in realistic lighting. A clear entry aisle leads to named rooms. Each room groups work for a project or department. The wall display shows its objective, current result, due date and unresolved decisions. Larger offices expand in reachable rooms.
 
-- Walk with WASD or the arrow keys. Look with the mouse or remappable keyboard controls. Walk past a desk without opening it. Aim at the employee or monitor and press **E** or click to inspect. The nearest visible target receives a single outline and nameplate. Walls block interaction.
+- Walk with WASD or the arrow keys. Look with the mouse or remappable keyboard controls. Walk past a desk without opening it. Aim at the employee for the dialogue menu or the monitor for the report. Use **E** or click. The nearest visible target receives a single outline and nameplate. Walls block interaction.
 - At the desk, a monitor shows the most recent authorized artifact, timestamp and check result. No artifact yet means **No report yet**. Inside report history, A/D or the on-screen controls step through dated results. Movement stops while inspecting. Escape backs out one layer and restores the previous view direction.
 - Select **Talk** to address this employee in their work context. Typing never moves the player. **Visit** from search can jump to an accessible point near the desk. Returning from another mode offers **Return to my position**. No user has to walk to reach a time-sensitive decision.
 - Characters may turn to speak, work at a desk or walk to a room. Movement is cosmetic. A worker waiting on a decision has a readable status symbol and time, even if the avatar has no matching animation. Pathfinding failure cannot hold up a task.
@@ -69,22 +98,22 @@ Present a fixed overhead, tile-based office with clear walls, doors, workstation
 - Drag empty space to pan, wheel or pinch to zoom around the pointer, click to inspect, shift-click or shift-drag to select several workers. Double-click a room to frame it. Provide fit, keyboard navigation and an equivalent list.
 - Drag an employee to a vacant desk to reseat them. Drag a task onto a worker to preview reassignment. Use different handles and previews. Neither gesture changes reporting lines. Reassignment names the previous owner, current checkpoint and work that must stop first.
 - Group actions show counts, ineligible recipients and expected usage. **Assign once** creates one shared assignment with a single accountable lead. **Give each a copy** creates N tasks only after showing N and the aggregate cost bound. Never multiply a purchase or approval this way.
-- Select a manager and choose **Ask to staff**. Review a proposed team as outlined desks and a matching graph diff. The preview occupies no real seats. Accept the whole plan, edit it or reject it. Approved staff receive real desks and appear in all views together.
+- Select a manager and use **Assign → Staffing plan**. Where review is required, inspect a proposed team as outlined desks and a matching graph diff. The preview occupies no real seats. Accept the whole plan, edit it or reject it. A manager operating within a standing delegation can commit directly. New staff receive real desks and appear in all views together.
 
 ### Logic · Design and diagnose
 
 Render only typed nodes, ports, values, statuses, clocks, run IDs and labeled edges. No avatars or office geometry. Use time-ordered traces to answer why a transition fired. Selecting an edge reveals its predicate, last input, last result and blocked reason. A table alternative exposes all nodes, links and commands.
 
-1. Add a trigger, employee, check, decision, effect or outcome. The Employee control creates a persistent role. **Assign existing** references an existing employee. Checks and timers have no artificial headcount. Move a node without changing execution or moving a desk.
+1. Add a trigger, employee, work request, meeting, check, decision, effect or outcome. The Employee control creates a named employee with a role assignment. **Assign existing** references an existing employee. Checks and timers have no artificial headcount. Move a node without changing execution or moving a desk.
 2. Connect compatible ports. Annotate a branch with its explicit rule. Mark the timeout, reject and error destinations. Inline validation points to invalid edges and offers a specific repair. See [execution semantics](runtime.md).
 3. **Test with snapshot** traces the draft using recorded or supplied values without model calls, network access, hiring or writes. Display missing inputs as unknown. **Publish** shows new jobs, retired links, rights requested, cost bounds and affected live work. Preview and live are unmistakable.
 4. In **Live**, follow a token of work through each check and inspect the exact evidence. **Pause here** stops future transitions at a safe boundary. **Revise** opens a new draft. Restoring an older plan publishes a new revision and preserves already executed effects.
 
 ## The employee conversation
 
-The same inspector opens from a face, sprite, node, inbox item or search result. Its header shows name, role, manager, current duty, status and freshness. The first section shows the last verified change, next action and blocker. **Work**, **Talk**, **Memory** and **Access** expose history, messages, cited facts, granted tools and limits. Show a model’s summary separately from tool evidence. Never display private model reasoning.
+Talk and Progress share the employee inspector. Its header shows name, active role, manager, current duty, status and freshness. Show a model’s summary separately from tool evidence. Never display private model reasoning.
 
-| Owner intent | Example | Result |
+| User intent | Example | Result |
 |---|---|---|
 | Inspect | “What changed?” | Open the last verified diff at no inference cost. A separately labeled AI explanation may use the configured model. |
 | Ask | “Why four?” | A reply with evidence or an explicit unknown. The message cannot change the duty. |
@@ -96,10 +125,10 @@ An **Ask** message runs against a read-only snapshot in a separate context. It c
 
 ## Running the business
 
-Begin with the decision that matters most. For each blocked task show the owner who can unblock it and one next action. A worker’s heartbeat only proves contact. Show the last meaningful milestone separately. Use measured counts such as “6 of 10 files verified” when the denominator is known. Otherwise show the current step and elapsed time. Never interpolate a progress bar from time or tokens.
+Begin with the decision that matters most. For each blocked task show the colleague who can unblock it and one next action. A worker’s heartbeat only proves contact. Show the last meaningful milestone separately. Use measured counts such as “6 of 10 files verified” when the denominator is known. Otherwise show the current step and elapsed time. Never interpolate a progress bar from time or tokens.
 
 The company summary shows each outcome’s target, last observed value, change over the selected period, source freshness, owner and next check. Separate open commitments, settled spend, estimated model charges and actual reported fees. Show **Unknown** when a source is missing. A completed run and a business outcome are different measures.
 
-Use text plus shape for state, high contrast, scalable labels, remappable controls, reduced motion and visible focus. All owner commands, especially stop and review, remain accessible without fine pointer control, audio, color perception, pointer lock or a functioning 3D renderer.
+Use text plus shape for state, high contrast, scalable labels, remappable controls, reduced motion and visible focus. All authorized commands, especially stop and review, remain accessible without fine pointer control, audio, color perception, pointer lock or a functioning 3D renderer.
 
 **Reference.** The [supplied clip](https://x.com/bloomjpg/status/2137059735203418442/video/1) informed the brief. Direct playback was unavailable. Published descriptions of [desk reports](https://antihype.com.br/c/ia/xqc-escritorio-virtual-agentes-de-ia/) and [project rooms](https://neongamewall.com/news/xqc-ai-office-mouse-cheese-wheel-game) informed the interaction design. The execution and safety design here is independent.
