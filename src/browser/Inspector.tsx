@@ -112,7 +112,8 @@ function Notes() {
   const notes = kind === 'message' ? dialogue(c, e.id) : c.memos.filter((m) => m.kind === kind)
   const available =
     kind === 'message' && desktop && !c.example && c.models.includes(e.model) && e.kind === 'ai'
-  const pending = notes.find((m) => m.state === 'waiting' || m.state === 'running')
+  const queue = notes.filter((m) => m.state === 'waiting' || m.state === 'running')
+  const pending = queue.find((m) => !m.profile) ?? queue[0]
   const last = workFor(c, e.id)[0]
   return (
     <>
@@ -137,7 +138,7 @@ function Notes() {
             </p>
             {pending && (
               <button type="button" onClick={() => send({ type: 'cancelQuestion', id: pending.id })}>
-                Cancel question
+                {pending.profile ? 'Cancel role brief' : 'Cancel question'}
               </button>
             )}
             {last && (
@@ -195,7 +196,12 @@ function Notes() {
               type="button"
               className="primary"
               disabled={
-                !value.trim() || value.length > 1200 || !!pending || c.paused || e.paused || c.allHands
+                !value.trim() ||
+                value.length > 1200 ||
+                (!!pending && !pending.profile) ||
+                c.paused ||
+                e.paused ||
+                c.allHands
               }
               onClick={async () => {
                 if (await send({ type: 'ask', recipient: e.id, body: value })) V('')

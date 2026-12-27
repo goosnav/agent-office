@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { importCompanyTemplate, planTemplatePeople, templateByteLimit } from '../core/companyTemplate'
 import { offline } from '../core/team'
 import type { Summary } from '../core/transaction'
 import { type Command, CommandSchema, type Company, type Positions, type Profile } from '../core/types'
@@ -26,7 +27,7 @@ type Mode = 'New company' | 'Open company' | 'Open backup'
 export type OpenCompany = (company: Company, summaries: Summary[]) => void
 
 const steps = ['New company', 'Office size', 'Employees', 'Review company']
-const initial = templates.map((t) => ({ purpose: t.purpose, people: t.people }))
+const fileIndex = templates.length
 
 export function Setup({
   start,
@@ -49,7 +50,10 @@ export function Setup({
   const [owner, setOwner] = useState('')
   const [zone, setZone] = useState(() => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC')
   const [template, setTemplate] = useState(0)
-  const [teams, setTeams] = useState(initial)
+  const [teams, setTeams] = useState(templates)
+  const templateFile = useRef<HTMLInputElement>(null)
+  const [hint, setHint] = useState<string>()
+  const [develop, setDevelop] = useState(true)
   const { purpose, people } = teams[template]
   const update = (change: { purpose?: string; people?: Profile[] }) =>
     setTeams((ts) => ts.map((t, i) => (i === template ? { ...t, ...change } : t)))
@@ -100,6 +104,34 @@ export function Setup({
   useEffect(() => {
     if (desktop && last && creating) void findModels()
   }, [last, creating, findModels])
+  async function loadTemplate(file: File) {
+    if (busy) return
+    setBusy(true)
+    setError('')
+    try {
+      if (file.size > templateByteLimit) throw Error('Choose a template up to 24 MB.')
+      const data = importCompanyTemplate(
+        new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer()),
+      )
+      for (const uri of new Set(data.people.map((p) => p.avatar))) {
+        if (uri) await (await import('../views/spatialAvatar')).validateAvatar(uri)
+      }
+      setTeams((current) => [
+        ...current.slice(0, fileIndex),
+        { ...data, name: `${data.name} · File`, description: data.notes.join(' ') },
+      ])
+      setTemplate(fileIndex)
+      setName(data.name)
+      setZone(data.zone)
+      setSize(data.positions)
+      setHint(data.modelHint)
+      setModel(offline)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not open the template.')
+    } finally {
+      setBusy(false)
+    }
+  }
   async function act(fn: () => Promise<Company | null>) {
     if (busy) return
     setBusy(true)
@@ -121,6 +153,7 @@ export function Setup({
     return send({ ...pending.current, expected: 0 })
   }
   function advance(form: HTMLFormElement) {
+    if (busy) return
     setError('')
     if (mode === 'Open backup') {
       const data = new FormData(form)
@@ -153,17 +186,18 @@ export function Setup({
     if (!last) return setStep(step + 1)
     if (model !== offline && !available.includes(model))
       return setError('Select an installed model or Local rules.')
-    const command: Command = {
-      type: 'create',
-      name: name.trim(),
-      owner: owner.trim(),
-      zone: zone.trim(),
-      positions: size,
-      ...(purpose.trim() ? { purpose: purpose.trim() } : {}),
-      ...(model === offline ? {} : { model }),
-      people: people.map((p) => ({ ...p, model })),
-    }
-    void act(() => create(command))
+    void act(() =>
+      create({
+        type: 'create',
+        name: name.trim(),
+        owner: owner.trim(),
+        zone: zone.trim(),
+        positions: size,
+        ...(purpose.trim() ? { purpose: purpose.trim() } : {}),
+        ...(model === offline ? {} : { model, develop: !!people.length && develop }),
+        people: planTemplatePeople(people, size).map((p) => ({ ...p, model })),
+      }),
+    )
   }
   return (
     <dialog
@@ -229,21 +263,51 @@ export function Setup({
           )}
           {creating && step === 0 && (
             <>
-              <label>
-                Company template
-                <select
-                  aria-label="Company template"
-                  value={template}
-                  onChange={(ev) => setTemplate(Number(ev.target.value))}
+              <div className="row modelChoice">
+                <label>
+                  Company template
+                  <select
+                    aria-label="Company template"
+                    value={template}
+                    disabled={busy}
+                    onChange={(ev) => {
+                      const index = Number(ev.target.value)
+                      setError('')
+                      setTemplate(index)
+                      const count = teams[index].people.length
+                      if (count >= size) setSize(count < 32 ? 32 : 64)
+                    }}
+                  >
+                    {teams.map((t, i) => (
+                      <option key={t.name} value={i}>
+                        {t.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <input
+                  hidden
+                  type="file"
+                  ref={templateFile}
+                  accept=".json,application/json"
+                  aria-label="Company template file"
+                  onChange={(ev) => {
+                    const file = ev.target.files?.[0]
+                    ev.target.value = ''
+                    if (file) void loadTemplate(file)
+                  }}
+                />
+                <button
+                  type="button"
+                  title="Load template file"
+                  aria-label="Load template file"
+                  disabled={busy}
+                  onClick={() => templateFile.current?.click()}
                 >
-                  {templates.map((t, i) => (
-                    <option key={t.name} value={i}>
-                      {t.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <p className="setupNote">{templates[template].description}</p>
+                  <Icon name="folder-open" /> Load…
+                </button>
+              </div>
+              <p className="setupNote">{teams[template].description}</p>
               <div className="setupPair">
                 <label>
                   Company name
@@ -282,7 +346,13 @@ export function Setup({
               <p>Choose capacity, including your desk.</p>
               <div className="plans">
                 {([16, 32, 64] as const).map((n) => (
-                  <button type="button" key={n} aria-pressed={size === n} onClick={() => setSize(n)}>
+                  <button
+                    type="button"
+                    key={n}
+                    disabled={n <= people.length}
+                    aria-pressed={size === n}
+                    onClick={() => setSize(n)}
+                  >
                     <Mini size={n} />
                     {n} positions
                   </button>
@@ -296,7 +366,7 @@ export function Setup({
               <p>
                 {owner} · CEO · {people.length} {people.length === 1 ? 'employee' : 'employees'}
               </p>
-              <StarterTeam people={people} onChange={(people) => update({ people })} />
+              <StarterTeam size={size} people={people} onChange={(people) => update({ people })} />
             </>
           )}
           {creating && last && (
@@ -343,8 +413,20 @@ export function Setup({
                   ? 'Open the desktop app to use local Ollama models.'
                   : model === offline
                     ? 'Local rules check inventory. Choose AI for writing, replies, meetings and management.'
-                    : 'Your first employees will use this local model. Setup starts no work.'}
+                    : 'Your first employees will use this local model.'}
               </p>
+              {template === fileIndex && hint && <p className="setupNote">Template model · {hint}</p>}
+              {model !== offline && people.length > 0 && (
+                <label className="row profileChoice">
+                  <input
+                    type="checkbox"
+                    checked={develop}
+                    disabled={busy}
+                    onChange={(ev) => setDevelop(ev.target.checked)}
+                  />
+                  Develop profiles with AI · One local call per employee
+                </label>
+              )}
               <div className="setupReview">
                 <strong>{name}</strong>
                 <div>

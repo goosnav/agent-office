@@ -1,15 +1,29 @@
 import { check } from '../core/inventory'
 import type { Company } from '../core/types'
+import profile from '../prompts/profile.json'
 import sustainability from '../prompts/sustainability.json'
 import type { DeskDisk } from './disk'
 import { folderGuide } from './folderGuide'
 import { recordOutcome } from './library'
 
-const purposes = ['inventory', 'writing', 'talk', 'manager', 'interview', 'analysis', 'meeting'] as const
+const purposes = [
+  'profile',
+  'inventory',
+  'writing',
+  'talk',
+  'manager',
+  'interview',
+  'analysis',
+  'meeting',
+] as const
 export type Purpose = (typeof purposes)[number]
 const limit = 4096
 const advice = sustainability.join('\n')
-const activityDefaults: Partial<Record<Purpose | 'company', string>> = { manager: advice, analysis: advice }
+const activityDefaults: Partial<Record<Purpose | 'company', string>> = {
+  manager: advice,
+  analysis: advice,
+  profile: profile.join('\n'),
+}
 
 function readme(c: Company) {
   return `# Agent Office workspace
@@ -27,6 +41,10 @@ bytes including labels and formatting. Keep instructions brief. The task
 itself also needs room within the model's input limit.
 
 - prompts/company.md applies to every employee.
+- prompts/profile.md guides one-time AI role briefs on setup or hire.
+  Successful drafts appear in desks/E-101/role.md for the respective desk.
+  It informs conversations, meetings and management. Edit it or empty the file
+  to remove it from those turns. Use up to 2048 UTF-8 bytes. It never grants tools or loads references.
 - One file in prompts/ applies to the current activity. Use inventory.md for
   stock checks, writing.md for drafts and reviews, talk.md for questions,
   manager.md for decisions, interview.md for answers, analysis.md for
@@ -127,6 +145,8 @@ export class Workspace {
       }
     }
     for (const m of c.memos.slice(previous?.memos.length ?? 0)) {
+      if (m.replyTo && c.memos[Number(m.replyTo.slice(2)) - 1]?.profile)
+        disk.seed([...desk(m.author), 'role.md'], m.body)
       deliver(
         m.id,
         m.author,
@@ -221,6 +241,8 @@ export class Workspace {
     }
     if (!Object.keys(notes).length) return ''
     const render = () => {
+      // Small models can mistake internal headings for a description of the job.
+      if (purpose === 'profile') return Object.values(notes).join('\n')
       const content = Object.entries(notes)
         .map(([key, body]) => `## ${key}\n${body}`)
         .join('\n\n')

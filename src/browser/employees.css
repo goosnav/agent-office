@@ -1,0 +1,35 @@
+.employeePicker {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 4px;
+  min-width: 0;
+}
+.employeePicker button {
+  padding-inline: 5px;
+}
+html[data-layout="mobile"] .employeePicker button {
+  min-width: 44px;
+}
+.employeePicker select {
+  text-overflow: ellipsis;
+}
+.starterTeam {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.starterTeam .employeeNav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+}
+.starterTeam .employeePicker {
+  flex: 1 1 225px;
+}
+.starterTeam .employeeFields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) 50px;
+  gap: 7px;
+}

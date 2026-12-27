@@ -1,5 +1,5 @@
-import { createContext, useContext, useState, type ReactNode } from 'react'
-import type { Company, Command, Employee, Job } from '../core/types'
+import { createContext, type ReactNode, useContext, useState } from 'react'
+import type { Command, Company, Employee, Job } from '../core/types'
 import { preference } from './client'
 
 type Context = {
@@ -9,6 +9,7 @@ type Context = {
   send: (action: Command) => Promise<boolean>
   open: (section: string) => void
   select: (id: string) => void
+  switchEmployee: (id: string) => void
   error: (msg: string) => void
   stop: () => void
   group: string[]

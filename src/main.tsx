@@ -1,5 +1,6 @@
 import { Component, lazy, type ReactNode, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import { download } from './browser/backup'
 import {
   companies,
   companyIssues,
@@ -28,6 +29,7 @@ import {
   useOffice,
   workFor,
 } from './browser/shared'
+import { exportCompanyTemplate } from './core/companyTemplate'
 import { file } from './core/inventory'
 import { directory, human, roster } from './core/team'
 import type { Summary } from './core/transaction'
@@ -218,10 +220,10 @@ function App({
     inspect(key)
     show('inspector')
   }
-  function select(id: string) {
+  function select(id: string, destination = mode === 0 ? 'talk' : 'progress') {
     tabPreference(`${c.id}/selection`, id)
     choose(id)
-    open(mode === 0 ? 'talk' : 'progress')
+    open(destination)
   }
   function change(index: number) {
     tabPreference('view', String(index))
@@ -401,6 +403,21 @@ function App({
       'New company…': () => modal('New company'),
       'Open company…': () => modal('Open company'),
       'Company details…': () => modal('Company details'),
+      'Save as template': () => {
+        try {
+          const filename =
+            c.name
+              .replace(/[^\p{L}\p{N}_ -]/gu, '_')
+              .slice(0, 64)
+              .trim() || 'Company'
+          download(
+            `${filename}.office-template.json`,
+            new Blob([exportCompanyTemplate(c)], { type: 'application/json' }),
+          )
+        } catch (err) {
+          error(err instanceof Error ? err.message : 'Unable to save the company template.')
+        }
+      },
       'Back up company…': () => modal('Back up company'),
       'Open backup…': () => modal('Open backup'),
       'File Room': () => open('files'),
@@ -446,7 +463,21 @@ function App({
     }
   }
   return (
-    <OfficeContext.Provider value={{ c, e, section, send: issue, open, select, error, stop, group, copies }}>
+    <OfficeContext.Provider
+      value={{
+        c,
+        e,
+        section,
+        send: issue,
+        open,
+        select,
+        switchEmployee: (id) => select(id, 'manage'),
+        error,
+        stop,
+        group,
+        copies,
+      }}
+    >
       <div
         className="window shell"
         aria-busy={!!switching}

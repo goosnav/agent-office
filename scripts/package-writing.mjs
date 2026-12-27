@@ -78,7 +78,7 @@ async function writing(){
   await open()
   console.log('Opened',zipHash,browser.version(),'in',Date.now()-started,'ms')
   const setup=page.getByRole('dialog',{name:'New company'})
-  await setup.getByLabel('Company template').selectOption({label:'Writing team'})
+  await setup.getByLabel('Company template',{exact:true}).selectOption({label:'Writing team'})
   await setup.getByLabel('Company name').fill(company)
   await setup.getByLabel('Your name').fill('Adam')
   await btn('Next').click()
@@ -88,10 +88,25 @@ async function writing(){
   const model=setup.getByLabel('AI model',{exact:true})
   await model.selectOption({label:'llama3.2:1b'})
   assert.match(await model.inputValue(),/^llama3\.2:1b@[0-9a-f]{64}$/)
+  // Keep normal onboarding on. Check the installed app can use both briefs on
+  // subsequent work and can restore the same company from an encrypted backup.
+  assert(await setup.getByLabel(/Develop profiles with AI/).isChecked())
   await btn('Create company').click()
   await page.getByText('Local runner',{exact:false}).waitFor()
   await fileMenu('Keep working after close')
   await page.getByText('Background on',{exact:true}).waitFor()
+  const companyDir=join(home,'.config','Agent Office','companies','company-001')
+  for(const employee of ['E-101','E-102']){
+    const personDesk=join(companyDir,'desks',employee)
+    const limit=Date.now()+95000
+    while(!readdirSync(personDesk).includes('role.md')&&Date.now()<limit)await delay(300)
+    const profile=readFileSync(join(personDesk,'role.md'),'utf8')
+    for(const field of ['Role','Objective','Boundaries','Relationships'])assert(profile.includes(field+': '))
+  }
+  // The runner writes role.md before the next browser poll. Wait for the
+  // creation, background preference and both start/finish pairs to be visible.
+  await page.getByText('Synced · Rev 6',{exact:true}).waitFor()
+  console.log('Verified two employee role briefs before assignment.')
   await page.getByRole('navigation').getByRole('button',{name:/Marco/}).click()
   await btn('Assign').click()
   await page.getByLabel('Deliverable').selectOption('write')
@@ -115,7 +130,6 @@ async function writing(){
   assert.match(review.body,/Julian/)
   assert.match(review.body,/Editor decision: accept/)
   assert(review.body.includes(draft.hash)&&review.body.includes(source.hash))
-  const companyDir=join(home,'.config','Agent Office','companies','company-001')
   assert.match(readFileSync(join(companyDir,'.gitignore'),'utf8'),/^\*$/m)
   for (const name of ['library','tools','inbox','receipts']) assert(readdirSync(companyDir).includes(name))
   for(const [id,doc] of [['E-01',source],['E-101',draft],['E-102',review]]){

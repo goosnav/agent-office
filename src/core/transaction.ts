@@ -4,6 +4,7 @@ import { ceo, human } from './team'
 import type { Company, Envelope } from './types'
 
 export type Receipt = { binding: string; revision: number }
+export const revisionConflict = 'Another view or a worker updated the company. Review the changes and retry.'
 const denied = 'This request cannot be replayed. Check the original company, command and access.'
 
 // The authenticated local client acts for the company's single human account.
@@ -62,10 +63,7 @@ export function transact(
     return { snapshot: old, receipt: { binding: prior.binding, revision: prior.revision }, replay: true }
   }
   check(!old?.events.some((ev) => ev.request === request), denied)
-  check(
-    (old?.revision ?? 0) === expected,
-    'Another view changed the company. Review the latest version and retry.',
-  )
+  check((old?.revision ?? 0) === expected, revisionConflict)
   // Preserve the original request binding for retries. Both writer and
   // reviewer see exactly the same excerpt even if the working tree changes.
   const work =

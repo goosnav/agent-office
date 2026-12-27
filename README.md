@@ -22,7 +22,7 @@ The launcher opens the default browser and keeps a local SQLite runner on this c
 
 ## Try an assignment
 
-The first launch opens **New company**. Select a template and name the company. Edit the purpose, office size, team and local model before creating it. Each starter employee has a role, job description, personality and shirt color you can change. Creating a company starts no work.
+The first launch opens **New company**. Select a template and name the company. Edit the purpose, office size, team and local model before creating it. On **Employees**, use the arrows or select a name to move through the team. **Role template** fills in the primary role, job description and personality. Edit any of them or the shirt color. The same controls are available when hiring and managing staff.
 
 | Template | Initial team |
 | --- | --- |
@@ -31,6 +31,10 @@ The first launch opens **New company**. Select a template and name the company. 
 | Writing team | Writer and editor |
 | Small distributor | Inventory analyst, stock reviewer, operations manager and communications writer |
 | Service desk | Support writer, reviewer and service manager |
+
+**File → Save as template** downloads a plain-text `.office-template.json` with company details and active AI profiles. Review descriptions and embedded characters before sharing. Choose **New company → Load…** to use it. The new owner starts as CEO. Select a model again. Existing work, messages, local files and permissions stay with the source company. For a protected copy of the records use **Back up company**.
+
+When you choose a local AI model, **Develop profiles with AI** is on by default. Each new employee gets one budgeted call to describe responsibilities, a concrete objective, boundaries and working relationships. View the initial draft in **Manage → AI role brief**. Edit `desks/E-101/role.md` for that desk or empty the file to stop using the draft. It guides conversations, meetings and management. Writing and inventory rely on your approved job and source material. The employee keeps the original job instructions. Reopening a company does not repeat the calls. **Local rules** skips generation.
 
 Use **File → New company…** for another company. A fresh launch opens your only live company automatically or asks which to open when you have several. **View → Open in new tab** keeps you signed in to the same company. Each tab can show a different view. They share work and one owner. The small **Demo** link on first launch opens a separate offline example.
 
@@ -50,7 +54,7 @@ With two connected employees, **Assign → AI writing** produces a text draft an
 
 ## Run the office
 
-- Press **1**, **2** or **3** to switch between Office, Floor and Logic. Walk with WASD or arrows and drag to look. Approach someone in Office and click or press **E** to talk. **Esc** returns to the same spot. Use **Ctrl+F** to find a colleague or service. On Floor, pan and zoom, select desks or use the list. Built-in AI staff walk to reassigned desks and all hands. Movement never holds up work.
+- Press **1**, **2** or **3** to switch between Office, Floor and Logic. Walk with WASD or arrows and drag to look. On touchscreens, steer with the circular joystick, drag anywhere else in the room to look around and tap to interact. Approach someone in Office and click or press **E** to talk. **Esc** returns to the same spot. Use **Ctrl+F** to find a colleague or service. On Floor, pan and zoom, select desks or use the list. Built-in AI staff walk to reassigned desks and all hands. Movement never holds up work.
 - **Performance → Download report** gives you dated results, usage, task check-ins and written observations. A task mood costs no separate call. The employee’s words and manager’s assessment have separate authors. Treat them as fallible views of that assignment.
 - **Management** lets you give a connected AI employee, including an HR lead, a standing objective. On a new completed or blocked outcome the manager may keep a note, send an internal message, raise an owner question, request analysis or interview a participant. You can read the correspondence in Management and respond to escalations in **My work**. By default management is off. Enabling it allows a decision and up to one reply per distinct outcome within budget. You can separately allow the manager to call a meeting with one or all available AI participants in that assignment. This adds the meeting turns in place of the single reply.
 - **Meetings** on desktop lets you choose a chair, one guest for a review or up to 62 guests for a group discussion. Supply an agenda and optionally share a completed or blocked assignment. The chair opens, each guest responds once and the chair writes minutes. Each contribution uses one local model call. Check the minutes against the transcript before acting. The owner can read all discussions. Only participants get desk copies and only the guest's downloaded performance report includes a completed one-on-one.
@@ -70,6 +74,7 @@ companies/company-001/
   library/
   tools/
   prompts/company.md
+  prompts/profile.md
   prompts/inventory.md
   prompts/writing.md
   prompts/talk.md
@@ -79,6 +84,7 @@ companies/company-001/
   prompts/meeting.md
   desks/E-101/
     job.md
+    role.md  (after an AI role brief)
     context.md
     tools.txt
     files/
@@ -116,7 +122,7 @@ npm start
 
 Open the one-use URL printed by the development runner. It uses a separate development store. For a browser-only preview run `npm run dev`. To test the production UI install Playwright Chromium for this checkout and run `npm run test:browser`. The optional `node scripts/navigation.mjs 300` diagnostic exercises each view for five minutes with 64 occupied seats. It reports observed frame counts and tests recovery after WebGL context loss.
 
-Opt-in live checks use disposable companies and installed local models. `npm run test:live` exercises two inventory handoffs, a forced process kill, saved targets and a question on `llama3.2:1b`. `npm run test:manager` checks delegation and restraint. `npm run test:interview` checks a real manager and employee exchange. Both use `llama3:latest` unless `AO_MANAGER_MODEL` selects another installed model. After building, `npm run test:meetings` checks a one-on-one and a three-person discussion with seven local calls on `llama3.2:1b`. `npm run test:review` gives a manager permission to call a one-on-one after a blocked count and checks four local calls on `llama3:latest`. On a compatible Linux host, `npm run test:tools` checks a real model choosing from two approved tools. `npm run test:folders` checks live folder changes, two model answers after browser close and a sandbox receipt. `npm run test:headless` exercises the native terminal launcher, two AI employees, local Git delivery and a restart. See [packaging](docs/launch.md) for a frozen build. Test that ZIP on Linux with `python3 scripts/package-smoke.py "$archive"` followed by `node scripts/package-writing.mjs "$archive"`.
+Opt-in live checks use disposable companies and installed local models. After building, `npm run test:profiles` creates two employee briefs with `llama3.2:1b`, restarts and verifies a third call uses an edited desk file. `npm run test:live` exercises two inventory handoffs, a forced process kill, saved targets and a question on `llama3.2:1b`. `npm run test:manager` checks delegation and restraint. `npm run test:interview` checks a real manager and employee exchange. Both use `llama3:latest` unless `AO_MANAGER_MODEL` selects another installed model. After building, `npm run test:meetings` checks a one-on-one and a three-person discussion with seven local calls on `llama3.2:1b`. `npm run test:review` gives a manager permission to call a one-on-one after a blocked count and checks four local calls on `llama3:latest`. On a compatible Linux host, `npm run test:tools` checks a real model choosing from two approved tools. `npm run test:folders` checks live folder changes, two model answers after browser close and a sandbox receipt. `npm run test:headless` exercises the native terminal launcher, two AI employees, local Git delivery and a restart. See [packaging](docs/launch.md) for a frozen build. Test that ZIP on Linux with `python3 scripts/package-smoke.py "$archive"` followed by `node scripts/package-writing.mjs "$archive"`.
 
 For AI editing and meetings, select a model you have checked on representative work. In local trials the 1B model sometimes missed changed facts or added claims to minutes. The 8B model caught a changed destination in a controlled comparison. Always check proposals against the underlying brief or transcript.
 

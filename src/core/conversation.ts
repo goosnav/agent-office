@@ -1,16 +1,23 @@
 import { check, file, reportHeader } from './inventory'
+import { profilePrompt, renderProfile } from './profile'
 import { human, offline, person } from './team'
 import type { Company } from './types'
 
 export type Message = Company['memos'][number]
 export const dialogue = (c: Company, employee: string) =>
   c.memos.filter((m) => m.kind === 'message' && (m.recipient === employee || m.author === employee))
-export const nextQuestion = (c: Company) =>
-  c.paused || c.reviewOnly || c.example || c.allHands
-    ? undefined
-    : c.memos.find((m) => m.state === 'waiting' && m.recipient && !person(c, m.recipient).paused)
+export function nextQuestion(c: Company) {
+  if (c.paused || c.reviewOnly || c.example || c.allHands) return
+  const waiting = (m: Message) => m.state === 'waiting' && m.recipient && !person(c, m.recipient).paused
+  return c.memos.find((m) => !m.profile && waiting(m)) ?? c.memos.find(waiting)
+}
 
-export function ask(c: Company, recipient: string, body: string, at: number) {
+export function developProfile(c: Company, recipient: string, at: number) {
+  if (person(c, recipient).model === offline) return
+  ask(c, recipient, 'Draft your role, objective, boundaries and working relationships.', at, true)
+}
+
+export function ask(c: Company, recipient: string, body: string, at: number, profile = false) {
   const e = person(c, recipient)
   check(
     !c.example && e.kind === 'ai' && e.model !== offline && c.models.includes(e.model),
@@ -18,7 +25,9 @@ export function ask(c: Company, recipient: string, body: string, at: number) {
   )
   check(!e.paused && !c.paused && !c.allHands, 'Resume work before asking a question.')
   check(
-    !dialogue(c, e.id).some((m) => m.state === 'waiting' || m.state === 'running'),
+    !dialogue(c, e.id).some(
+      (m) => !!m.profile === profile && (m.state === 'waiting' || m.state === 'running'),
+    ),
     'A question is already pending.',
   )
   c.memos.push({
@@ -29,6 +38,7 @@ export function ask(c: Company, recipient: string, body: string, at: number) {
     author: human(c).id,
     at,
     state: 'waiting',
+    ...(profile ? { profile: true as const } : {}),
     model: e.model,
   })
 }
@@ -42,12 +52,13 @@ export function startQuestion(c: Company, id: string, lease: string, at: number)
   }
   m.state = 'running'
   const assigned = c.jobs.findLast((j) => [j.owner, j.reviewer].includes(e.id))
-  m.evidence = assigned?.report
+  if (!m.profile) m.evidence = assigned?.report
   c.turns.push({ lease, employee: e.id, model: e.model, started: at, status: 'running', work: id })
   return `Answering ${id} · ${e.name}`
 }
-export function cancelQuestions(c: Company, at: number, employee?: string) {
+export function cancelQuestions(c: Company, at: number, employee?: string, id?: string) {
   for (const m of c.memos) {
+    if (id && m.id !== id) continue
     if ((employee && m.recipient !== employee) || !['waiting', 'running'].includes(m.state ?? '')) continue
     m.state = 'canceled'
     const t = c.turns.find((t) => t.work === m.id && t.status === 'running')
@@ -61,10 +72,15 @@ export function cancelQuestions(c: Company, at: number, employee?: string) {
 export function questionPrompt(c: Company, id: string, desk = '', tools: string[] = []) {
   const question = c.memos.find((m) => m.id === id)
   check(question?.recipient && question.state === 'running', 'Question absent.')
+  if (question.profile) return profilePrompt(c, question.recipient, desk)
   const e = person(c, question.recipient)
   const last = c.jobs.findLast((j) => [j.owner, j.reviewer].includes(e.id))
   const recent = dialogue(c, e.id)
-    .filter((m) => m.state === 'answered' || m.replyTo)
+    .filter(
+      (m) =>
+        !m.profile &&
+        (m.state === 'answered' || (m.replyTo && !c.memos[Number(m.replyTo.slice(2)) - 1]?.profile)),
+    )
     .slice(-4)
   const source = last?.report ? file(c, last.report) : undefined
   const inventory =
@@ -139,6 +155,10 @@ export function finishQuestion(
     'Question access changed.',
   )
   t.ended = at
+  if (m.profile && output && !error) {
+    output = renderProfile(output)
+    if (!output) error = 'Incomplete role brief. Your original profile is unchanged.'
+  }
   if (
     error ||
     !output?.trim() ||

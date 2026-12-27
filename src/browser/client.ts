@@ -2,7 +2,7 @@ import type { CatalogRoot, CatalogView } from '../core/catalog'
 import { commit } from '../core/company'
 import { check } from '../core/inventory'
 import { offline, person, refreshExampleNames } from '../core/team'
-import { type Receipt, type Summary, summary, transact } from '../core/transaction'
+import { type Receipt, revisionConflict, type Summary, summary, transact } from '../core/transaction'
 import { type Company, type Envelope, EnvelopeSchema } from '../core/types'
 import { assignee, ready } from '../core/work'
 
@@ -105,7 +105,32 @@ export async function snapshot(id: string, revision = -1): Promise<Company | nul
 export async function send(input: Envelope): Promise<Company> {
   const parsed = EnvelopeSchema.safeParse(input)
   check(parsed.success, 'Check required fields, file size and values.')
-  if (desktop) return (await rpc<{ snapshot: Company }>('command', parsed.data)).snapshot
+  if (desktop) {
+    const submit = async (expected: number) =>
+      (await rpc<{ snapshot: Company }>('command', { ...parsed.data, expected })).snapshot
+    try {
+      return await submit(parsed.data.expected)
+    } catch (error) {
+      // Brief progress changes the ledger but cannot change job inputs or
+      // permissions. Refresh once only for independent, previously rejected
+      // requests. Preserve the request ID and strict server revision check.
+      if (
+        !(error instanceof Error) ||
+        error.message !== revisionConflict ||
+        !['background', 'hire', 'assign', 'write', 'ask'].includes(parsed.data.command.type)
+      )
+        throw error
+      const latest = await snapshot(parsed.data.company, parsed.data.expected)
+      if (
+        !latest ||
+        latest.reviewOnly ||
+        latest.revision <= parsed.data.expected ||
+        !latest.events.slice(parsed.data.expected).every((e) => e.actor === 'runner' && e.roleBrief)
+      )
+        throw error
+      return submit(latest.revision)
+    }
+  }
   const tx = db.transaction(['companies', 'receipts'], 'readwrite')
   const table = tx.objectStore('companies'),
     receipts = tx.objectStore('receipts')

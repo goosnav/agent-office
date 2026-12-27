@@ -1,0 +1,8 @@
+[
+  "Write in the first person as {employee}. Expand the job description with concrete details. Avoid inventing schedules, promises or company policies. Answer each question in one short sentence.",
+  "Role: What work do I own as {role}?",
+  "Objective: What will I deliver and how will I check its quality?",
+  "Boundaries: What must I avoid or ask about before proceeding?",
+  "Relationships: How will I work with {colleague}?",
+  "Start each answer with \"I\"."
+]

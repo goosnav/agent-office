@@ -1,16 +1,16 @@
-import { configureManagement, cancelDispatches, observeOutcome } from './management'
-import { startMeeting, endMeeting, cancelMeetings } from './meetings'
-import { recordFollowUp } from './performance'
-import { item, recordTarget, reviseTarget, sameItem } from './targets'
 import { applyBudget, configureBudget } from './budget'
-import { ask, cancelQuestions } from './conversation'
-import { addFile, check, digest, file, inventory, sample, report } from './inventory'
-import { seats, available } from './seats'
-import { analysts, ceo, checkTeam, colors, exampleOwner, hire, human, offline, person, roster } from './team'
-import { checkWriters, admitWriting } from './writing'
-import { advance, createJob, interrupt, isOpen, pair } from './work'
-import { CreateSchema, PurposeSchema, type Company, type Command, type WorkerCommand } from './types'
+import { ask, cancelQuestions, developProfile } from './conversation'
+import { addFile, check, digest, file, inventory, report, sample } from './inventory'
+import { cancelDispatches, configureManagement, observeOutcome } from './management'
+import { cancelMeetings, endMeeting, startMeeting } from './meetings'
+import { recordFollowUp } from './performance'
 import { validateSnapshot } from './restore'
+import { available, seats } from './seats'
+import { item, recordTarget, reviseTarget, sameItem } from './targets'
+import { analysts, ceo, checkTeam, colors, exampleOwner, hire, human, offline, person, roster } from './team'
+import { type Command, type Company, CreateSchema, PurposeSchema, type WorkerCommand } from './types'
+import { advance, createJob, interrupt, isOpen, pair } from './work'
+import { admitWriting, checkWriters } from './writing'
 
 function start(
   id: string,
@@ -130,7 +130,11 @@ function op(c: Company, x: Command, at: number, request: string): string {
       }
       return (x.enabled ? 'Connected ' : 'Disconnected ') + x.model
     case 'hire': {
-      const names = x.people.map((p) => hire(c, p, `E-${100 + c.employees.length}`).name)
+      const names = x.people.map((p) => {
+        const employee = hire(c, p, `E-${100 + c.employees.length}`)
+        if (x.develop) developProfile(c, employee.id, at)
+        return employee.name
+      })
       const list = names.join(', ')
       return list.length <= 1000 ? `Hired ${list}` : `Hired ${names.length} employees`
     }
@@ -290,7 +294,7 @@ function op(c: Company, x: Command, at: number, request: string): string {
         m?.recipient && (m.state === 'waiting' || m.state === 'running'),
         'This question has already closed.',
       )
-      cancelQuestions(c, at, m.recipient)
+      cancelQuestions(c, at, m.recipient, m.id)
       return `Canceled question ${x.id}`
     }
     case 'memo':
@@ -405,7 +409,14 @@ export function commit(
       c = start(id, setup.name, setup.owner, setup.positions, setup.zone)
       if (setup.purpose) c.purpose = setup.purpose
       if (setup.model) c.models.push(setup.model)
-      for (const employee of setup.people ?? []) hire(c, employee, `E-${100 + c.employees.length}`)
+      for (const employee of setup.people ?? []) {
+        // A chosen seat can preserve an existing office assignment. No
+        // ongoing reservation changes carry over to subsequent hires.
+        if (employee.station) c.released = [employee.station]
+        const e = hire(c, employee, `E-${100 + c.employees.length}`)
+        if (setup.develop) developProfile(c, e.id, at)
+        c.released = []
+      }
     } else if (x.type === 'example') c = northstar(id, at)
     else if (x.type === 'restore') {
       c = validateSnapshot(x.snapshot, request)
@@ -458,6 +469,21 @@ export function commit(
           digest: digest(x.body.trim()),
         }
       : undefined
-  c.events.push({ seq: ++c.revision, at, request, actor, description, ...(followUp ? { followUp } : {}) })
+  const work =
+    x.type === 'answer'
+      ? x.id
+      : x.type === 'finish'
+        ? c.turns.find((t) => t.lease === x.lease)?.work
+        : undefined
+  const roleBrief = work?.startsWith('M-') && c.memos[Number(work.slice(2)) - 1]?.profile ? work : undefined
+  c.events.push({
+    seq: ++c.revision,
+    at,
+    request,
+    actor,
+    description,
+    ...(roleBrief ? { roleBrief } : {}),
+    ...(followUp ? { followUp } : {}),
+  })
   return c
 }

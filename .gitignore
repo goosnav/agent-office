@@ -25,3 +25,4 @@ tray.lock
 node-[0-9]*-linux-amd64
 node-[0-9]*-darwin-arm64
 node-[0-9]*-windows-amd64.exe
+*.office-template.json

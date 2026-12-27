@@ -75,6 +75,7 @@ async function setup() {
   assert.equal(await label(form, 'Name').inputValue(), 'Isaac')
   await click(form, 'Next')
   await label(form, 'AI model').selectOption({ label: tag })
+  await form.getByLabel(/Develop profiles with AI/).uncheck()
   await click(form, 'Create company')
   await form.waitFor({ state: 'hidden' })
   const menus = page.locator('header.menus')

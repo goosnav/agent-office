@@ -13,7 +13,11 @@ export function seats(size: Positions) {
   })
 }
 
-export function available(c: Company, roles: string[], except?: string) {
+export function available(
+  c: Pick<Company, 'positions' | 'employees' | 'released'>,
+  roles: string[],
+  except?: string,
+) {
   const used = new Set(c.employees.filter((e) => !e.archived && e.id !== except).map((e) => e.station))
   const manager = roles.some((r) => /\b(ceo|executive|manager|director|chief|cmo|cto|cfo)\b/i.test(r))
   const front = roles.some((r) => /reception|customer service/i.test(r))

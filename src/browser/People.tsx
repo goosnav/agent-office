@@ -3,24 +3,12 @@ import { available, seats } from '../core/seats'
 import { analysts, ceo, colors, offline, roster } from '../core/team'
 import type { Positions, Profile } from '../core/types'
 import { desktop } from './client'
+import { EmployeePicker } from './EmployeePicker'
 import { Glyph } from './Glyph'
+import { freeColor, newEmployee, RoleTemplate } from './StarterTeam'
 import { attempt, Heading, modelName, useOffice } from './shared'
 
 const Preview = lazy(() => import('../views/spatialPreview'))
-function freeColor(used: string[]) {
-  const palette = colors.find((color) => !used.includes(color))
-  if (palette) return palette
-  const hue = crypto.getRandomValues(new Uint8Array(3))
-  // Prefer a visible shade against the bright desk. Avoid repeating another employee's shirt.
-  const occupied = new Set(used.map((v) => v.toLowerCase()))
-  for (let i = 0; i <= used.length; i++) {
-    const hex = Array.from(hue, (v, channel) =>
-      (43 + ((v + (channel === 0 ? i : 0)) % 166)).toString(16).padStart(2, '0'),
-    ).join('')
-    if (!occupied.has(`#${hex}`)) return `#${hex}`
-  }
-  return colors[0]
-}
 function avatarURI(file: File) {
   return new Promise<string>((resolve, reject) => {
     const reader = new FileReader()
@@ -31,24 +19,21 @@ function avatarURI(file: File) {
   })
 }
 export function People({ hire }: { hire: boolean }) {
-  const { c, e, send, select, open, section, error } = useOffice()
-  const initial = hire
-    ? {
-        ...analysts[0],
-        name: '',
-        roles: [''],
-        model: c.models[0] ?? offline,
-        color: freeColor(roster(c).map((p) => p.color)),
-      }
-    : e
+  const { c, e, send, select, switchEmployee, open, section, error } = useOffice()
+  const people = roster(c)
+  const initialStation = hire ? (section.split(':')[1] ?? '') : e.station
+  const [initial] = useState<Profile>(() =>
+    hire ? { ...newEmployee(people, initialStation), model: c.models[0] ?? offline } : e,
+  )
   const [name, N] = useState(initial.name),
     [roles, R] = useState(initial.roles.join(', ')),
-    [charter, C] = useState(hire ? '' : initial.charter),
-    [personality, P] = useState(hire ? '' : initial.personality)
+    [charter, C] = useState(initial.charter),
+    [personality, P] = useState(initial.personality)
   const [color, setColor] = useState(initial.color),
     [model, M] = useState(initial.model),
     [avatar, A] = useState(initial.avatar)
-  const [station, S] = useState(hire ? (section.split(':')[1] ?? '') : e.station)
+  const [station, S] = useState(initialStation)
+  const [develop, setDevelop] = useState(true)
   const [swap, setSwap] = useState(false)
   const [busy, setBusy] = useState(false)
   const [revision] = useState(e.revision)
@@ -57,57 +42,42 @@ export function People({ hire }: { hire: boolean }) {
     .map((s) => s.trim())
     .filter(Boolean)
   const options = available(c, roleList)
+  const unavailable = hire && !!station && !options.some((seat) => seat.id === station)
   const manager = ceo(c)
   const field = { name, roles: roleList, color, model, avatar, charter, personality }
-  async function add(people: (Profile & { station?: string })[]) {
-    if (await send({ type: 'hire', people })) select(`E-${100 + c.employees.length}`)
+  const canDevelop =
+    hire &&
+    desktop &&
+    !c.example &&
+    !c.reviewOnly &&
+    !c.paused &&
+    !c.allHands &&
+    model !== offline &&
+    c.models.includes(model)
+  const request = !hire && c.memos.find((m) => m.profile && m.recipient === e.id)
+  const brief = request && c.memos.find((m) => m.replyTo === request.id)
+  const edited =
+    name !== initial.name ||
+    roles !== initial.roles.join(', ') ||
+    charter !== initial.charter ||
+    personality !== initial.personality ||
+    color !== initial.color ||
+    model !== initial.model ||
+    avatar !== initial.avatar
+  function leave() {
+    return (
+      !busy &&
+      ((!edited && station === initialStation && !swap) ||
+        confirm(`Discard the unsaved changes to ${name.trim() || initial.name}?`))
+    )
   }
-  function preset(p: Profile) {
-    N(p.name)
-    R(p.roles.join(', '))
-    C(p.charter)
-    P(p.personality)
+  async function add(people: (Profile & { station?: string })[]) {
+    if (await send({ type: 'hire', people, ...(canDevelop && develop ? { develop: true } : {}) }))
+      select(`E-${100 + c.employees.length}`)
   }
   return (
     <>
-      {hire && (
-        <>
-          <Heading>New employee</Heading>
-          <section>
-            <div className="row">
-              {analysts.map((p) => (
-                <button type="button" key={p.name} onClick={() => preset(p)}>
-                  {p.name} preset
-                </button>
-              ))}
-            </div>
-            {roster(c).length === 1 && (
-              <>
-                <p>
-                  For a stock check, {analysts[0].name} prepares the file and {analysts[1].name} independently
-                  reviews it.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const used = roster(c).map((p) => p.color)
-                    void add(
-                      analysts.map((p) => {
-                        const shade = used.includes(p.color) ? freeColor(used) : p.color
-                        used.push(shade)
-                        return { ...p, model, color: shade }
-                      }),
-                    )
-                  }}
-                >
-                  <Glyph name="add" /> Hire {analysts[0].name} and {analysts[1].name}
-                </button>
-              </>
-            )}
-          </section>
-        </>
-      )}
-      <Heading>{hire ? 'Profile' : 'My job and profile'}</Heading>
+      <Heading>{hire ? 'New employee' : 'My job and profile'}</Heading>
       <form
         aria-busy={busy}
         onSubmit={async (ev) => {
@@ -120,9 +90,36 @@ export function People({ hire }: { hire: boolean }) {
           else if (await send({ type: 'edit', id: e.id, ...field })) open('progress')
         }}
       >
+        <EmployeePicker
+          people={people}
+          index={hire ? -1 : people.indexOf(e)}
+          disabled={busy}
+          allowHire={hire || people.length < c.positions}
+          pick={(index) => {
+            if (!leave()) return
+            if (index < 0) open('hire')
+            else switchEmployee(people[index].id)
+          }}
+        />
+        <RoleTemplate
+          profile={field}
+          apply={(job) => {
+            if (!name.trim()) N(initial.name)
+            R(job.roles.join(', '))
+            C(job.charter)
+            P(job.personality)
+          }}
+        />
+        {brief && (
+          <details>
+            <summary>AI role brief</summary>
+            <p>Initial draft. Edit the copy in desks/{e.id}/role.md.</p>
+            <pre>{brief.body}</pre>
+          </details>
+        )}
         <label>
           Name
-          <input required value={name} onChange={(ev) => N(ev.target.value)} />
+          <input required maxLength={180} value={name} onChange={(ev) => N(ev.target.value)} />
         </label>
         <label>
           Roles, separated by commas
@@ -130,11 +127,25 @@ export function People({ hire }: { hire: boolean }) {
         </label>
         <label>
           Job description
-          <textarea required rows={3} value={charter} onChange={(ev) => C(ev.target.value)} />
+          <textarea
+            aria-label="Job description"
+            required
+            maxLength={4000}
+            rows={3}
+            value={charter}
+            onChange={(ev) => C(ev.target.value)}
+          />
         </label>
         <label>
           Personality
-          <textarea required rows={3} value={personality} onChange={(ev) => P(ev.target.value)} />
+          <textarea
+            aria-label="Personality"
+            required
+            maxLength={4000}
+            rows={3}
+            value={personality}
+            onChange={(ev) => P(ev.target.value)}
+          />
         </label>
         <Suspense fallback={<span aria-busy="true">Loading preview…</span>}>
           <Preview employee={{ ...e, ...field }} />
@@ -192,9 +203,19 @@ export function People({ hire }: { hire: boolean }) {
                 ))}
               </select>
             </label>
-            <p>{model === offline ? 'Local rules use no AI.' : 'Local Ollama · no external actions'}</p>
+            {canDevelop ? (
+              <>
+                <label>
+                  <input type="checkbox" checked={develop} onChange={(ev) => setDevelop(ev.target.checked)} />{' '}
+                  Develop profile with AI
+                </label>
+                <small>One local model call per new employee drafts an editable role brief.</small>
+              </>
+            ) : (
+              <p>{model === offline ? 'Local rules use no AI.' : 'Local Ollama · no external actions'}</p>
+            )}
             {desktop && !c.example && (
-              <button type="button" onClick={() => open('connections')}>
+              <button type="button" onClick={() => leave() && open('connections')}>
                 Server Rack…
               </button>
             )}
@@ -205,6 +226,11 @@ export function People({ hire }: { hire: boolean }) {
             Station · {options.length} eligible
             <select value={station} onChange={(ev) => S(ev.target.value)}>
               <option value="">First available</option>
+              {unavailable && (
+                <option value={station} disabled>
+                  {station} · Unavailable
+                </option>
+              )}
               {options.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.id} · {s.label}
@@ -213,10 +239,35 @@ export function People({ hire }: { hire: boolean }) {
             </select>
           </label>
         )}
-        <button className="primary" type="submit" disabled={busy}>
+        {unavailable && <small>Choose another station or a role eligible for {station}.</small>}
+        <button className="primary" type="submit" disabled={busy || unavailable}>
           {hire && !busy && <Glyph name="add" />}{' '}
           {busy ? 'Checking GLB…' : hire ? 'Hire employee' : 'Save profile'}
         </button>
+        {hire && people.length === 1 && (
+          <>
+            <p>
+              For stock checks, {analysts[0].name} prepares the file and {analysts[1].name} reviews it.
+            </p>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                if (!leave()) return
+                const used = people.map((p) => p.color)
+                void add(
+                  analysts.map((p) => {
+                    const shade = used.includes(p.color) ? freeColor(used) : p.color
+                    used.push(shade)
+                    return { ...p, model, color: shade }
+                  }),
+                )
+              }}
+            >
+              <Glyph name="add" /> Hire {analysts[0].name} and {analysts[1].name}
+            </button>
+          </>
+        )}
       </form>
       {!hire && (
         <>

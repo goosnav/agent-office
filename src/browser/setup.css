@@ -61,7 +61,7 @@ dialog.setup {
 .setupFooter .primary {
   min-width: 84px;
 }
-.modelChoice {
+.setup .modelChoice {
   align-items: flex-end;
 }
 .modelChoice label {
@@ -149,4 +149,12 @@ html[data-layout="mobile"] .setupPair {
 }
 html[data-layout="mobile"] .setup .plans button {
   white-space: normal;
+}
+.setup .profileChoice {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+.setup .profileChoice input {
+  width: auto;
 }

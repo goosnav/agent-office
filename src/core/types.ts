@@ -1,6 +1,6 @@
+import { z } from 'zod'
 import { managementCommands, managementFields } from './managementTypes'
 import { meetingCommands, meetingFields } from './meetingTypes'
-import { z } from 'zod'
 
 const text = z.string().trim().min(1).max(180)
 export const PurposeSchema = z
@@ -30,6 +30,7 @@ const profile = {
     .regex(/^data:model\/gltf-binary;base64,[A-Za-z0-9+/]+=*$/)
     .optional(),
 }
+const hires = z.array(z.strictObject({ ...profile, station: id.optional() })).max(63)
 const employee = z.strictObject({
   ...profile,
   id,
@@ -89,6 +90,7 @@ const event = z.strictObject({
   actor: text,
   // Older large hires can end mid-list with a space. Preserve the exact journal entry on reload.
   description: z.string().max(4000).regex(/\S/),
+  roleBrief: id.optional(),
   followUp: z
     .strictObject({
       employee: id,
@@ -144,6 +146,7 @@ const workflow = z.strictObject({
   published: count,
 })
 const memo = z.strictObject({
+  profile: z.literal(true).optional(),
   state: z.enum(['waiting', 'running', 'canceled', 'failed', 'answered']).optional(),
   model: text.optional(),
   replyTo: id.optional(),
@@ -209,7 +212,8 @@ export const CreateSchema = z.strictObject({
   zone: text,
   purpose: PurposeSchema.optional(),
   model: text.regex(/^[^\s@]+@[a-f0-9]{64}$/).optional(),
-  people: z.array(z.strictObject(profile)).max(12).optional(),
+  people: hires.optional(),
+  develop: z.boolean().optional(),
 })
 export const CommandSchema = z.discriminatedUnion('type', [
   ...managementCommands,
@@ -220,10 +224,8 @@ export const CommandSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('rename'), name: text, purpose: PurposeSchema.optional() }),
   z.strictObject({
     type: z.literal('hire'),
-    people: z
-      .array(z.strictObject({ ...profile, station: id.optional() }))
-      .min(1)
-      .max(63),
+    people: hires.min(1),
+    develop: z.boolean().optional(),
   }),
   z.strictObject({ type: z.literal('edit'), id, ...profile }),
   z.strictObject({ type: z.literal('transfer'), id, swap: z.boolean() }),

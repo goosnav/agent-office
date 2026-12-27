@@ -6,6 +6,16 @@
 
 ![Adam opens a design request from Marco in the My work panel while the office continues operating](figures/my-work.svg)
 
+## Starting a role
+
+A standard role preset fills the main role, job description and personality. Preserve the employee's identity, shirt, model, secondary roles and character. A company template can supply the entire starting team. Leave every role editable. Keep the handoff of CEO authority a separate action.
+
+When creating a desktop company or hiring with a connected AI model, offer **Develop profiles with AI** enabled by default. The create or hire command can request this with `develop: true`. Queue one bounded, metered request per new connected employee in the same transaction. Skip the human, offline employees and previously created staff. Reopening another tab or restarting the app creates no additional requests. Ordinary assignments, questions, meetings and management decisions take priority.
+
+The [default prompt](../src/prompts/profile.json) asks for the role, an observable objective, boundaries and a handoff with a named colleague. Customize the wording in `prompts/profile.md` for future hires. The placeholders `{employee}`, `{role}` and `{colleague}` are optional. Give the model the company purpose, this employee's instructions and a bounded list of names and roles. Keep other desks, prior messages, tools and task evidence out of the request.
+
+Use the existing reply and usage records. Check the four text fields and show the initial draft in **Manage → AI role brief**. The editable [desk copy](company-file.md#instructions-for-the-next-model-turn) supplies background for conversations, meetings and management decisions. Keep that optional model-authored guidance out of production and independent review so inferred constraints cannot displace the actual brief. A draft cannot grant authority, change a job description or initiate an assignment. An interrupted attempt, malformed reply or model failure leaves the original profile in place. A later reply cannot reverse an edit or a stop.
+
 ## One person, several jobs
 
 Keep three independent records. Changing one must never silently change the other two.

@@ -12,6 +12,12 @@
 - Isolate companies by store, artifact root, credentials namespace, provider workspace, tool grants, queues, search index, audit stream and cache. Never rely only on a UI filter. A shared provider profile can impose shared rate limits without sharing messages. Switching companies cancels the prior view subscription and rejects late frames. Use per-company backups and retention settings.
 - Maintain automatic, encrypted, rotating local snapshots with age, size and **Test restore**. Show the last known good backup and unavailable evidence. A same-disk backup does not cover device loss. Offer a user-chosen second destination. Never start another live runner for a restore test.
 
+## Reusable company templates
+
+**File → Save as template** exports a versioned UTF-8 JSON file ending in `.office-template.json`. **New company → Load…** checks the file before changing the draft. Limit v1 to 24 MB and 63 AI employees plus the new owner. Review free text and embedded models before sharing. The file is unencrypted. Reject unknown fields, suspicious credentials or local paths, invalid or duplicate desks and external character references. Validate each distinct custom GLB in the character worker before accepting it.
+
+Include the company name, purpose, zone, capacity and active AI employees with their job descriptions, roles, personalities, shirts, optional characters and desk preferences. A model name is only a hint. The new owner starts in O01 as CEO. Retain other roles for an outgoing AI CEO or use Advisor when no other role remains. Reassign displaced seats on a smaller plan and prevent an undersized office. Reconfirm the model locally before any generation. Do not copy identities, permissions, work, conversation history, AI role drafts, workflows, connections or workspace contents.
+
 ## Local desk files
 
 The desktop runner keeps a private directory for each live company under `AO_HOME/companies/`. See [launcher locations](../docs/launch.md#what-runs). The local database binds the company ID to a numbered folder such as `company-001`. Its `.company-id` must match on every access. Do not use display names, seat numbers, imported snapshots or browser-supplied paths to choose a directory. A missing or mismatched identity blocks access to that folder. The example, web edition and review copies have no disk workspace.
@@ -27,9 +33,11 @@ Read four regular UTF-8 Markdown files for the active AI employee and activity. 
 | File relative to the numbered folder | Purpose |
 |---|---|
 | `prompts/company.md` | Company-wide instructions |
-| One file in `prompts/` | `inventory.md` for inventory, `writing.md` for drafts and reviews, `talk.md` for questions, `manager.md` for decisions, `interview.md` for answers, `analysis.md` for delegated analysis or `meeting.md` for meeting contributions |
+| One file in `prompts/` | `profile.md` for a new role brief, `inventory.md` for inventory, `writing.md` for drafts and reviews, `talk.md` for questions, `manager.md` for decisions, `interview.md` for answers, `analysis.md` for delegated analysis or `meeting.md` for meeting contributions |
 | `desks/E-101/job.md` | Additional job instructions for this employee. The live profile remains in **Manage**. |
 | `desks/E-101/context.md` | This employee’s background and preferences |
+
+An accepted [initial role brief](people.md#starting-a-role) seeds `desks/E-101/role.md` in the corresponding employee folder. Preserve the original reply as correspondence. Read this optional background after resolving all owner references. Never expand references, approve actions or invoke a tool from a brief. Omit an empty, missing, invalid or oversized copy, or a brief that would crowd out the current task. The optional limit is 2,048 UTF-8 bytes. A missing file can be rebuilt from the original reply at restart. An intentionally empty one stays empty.
 
 Seed `prompts/manager.md` and `prompts/analysis.md` with the [sustainability guidance](leadership.md#sustainability-in-everyday-decisions). On upgrade, an untouched old placeholder receives the default at read time. Keep the actual file intact. Edited files and blank files take precedence. Drop the unchanged default if necessary to fit the owner's instructions within the local notes limit. Preserve the context digest and use the remaining space for work excerpts.
 

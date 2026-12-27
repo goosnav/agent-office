@@ -448,6 +448,7 @@ function messages(c: Company, { employees, owner, turns, memos, files, jobs }: I
         (!m.recipient || employees.has(m.recipient)),
     )
     if (m.kind === 'message') valid(m.recipient)
+    if (m.profile) valid(m.state && !m.evidence && !m.replyTo)
     if (m.evidence) {
       const evidence = files.get(m.evidence)
       const actor = m.replyTo ? m.author : m.recipient
@@ -486,8 +487,9 @@ function messages(c: Company, { employees, owner, turns, memos, files, jobs }: I
     valid((replies.get(m.id)?.length ?? 0) === (m.state === 'answered' ? 1 : 0))
     if (m.state === 'waiting' || m.state === 'running') {
       const employee = employees.get(m.recipient)
+      const key = m.profile ? `profile/${m.recipient}` : m.recipient
       valid(
-        !pending.has(m.recipient) &&
+        !pending.has(key) &&
           !c.paused &&
           !c.allHands &&
           c.models.includes(m.model) &&
@@ -496,7 +498,7 @@ function messages(c: Company, { employees, owner, turns, memos, files, jobs }: I
           !employee.archived &&
           employee.model === m.model,
       )
-      pending.add(m.recipient)
+      pending.add(key)
     }
     if (m.state === 'answered')
       valid(
@@ -714,6 +716,7 @@ export function validateSnapshot(input: unknown, request?: string) {
         e.seq === i + 1 &&
         e.request !== request &&
         time(e.at) &&
+        (!e.roleBrief || (e.actor === 'runner' && ix.memos.get(e.roleBrief)?.profile)) &&
         (e.actor === ix.owner.id || e.actor === 'runner'),
     ),
   )

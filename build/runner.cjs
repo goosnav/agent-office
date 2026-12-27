@@ -33,9 +33,9 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
   mod
 ));
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/papaparse/papaparse.js
+// node_modules/papaparse/papaparse.js
 var require_papaparse = __commonJS({
-  "../../home/goosnav/Desktop/code/agent-office/node_modules/papaparse/papaparse.js"(exports2, module2) {
+  "node_modules/papaparse/papaparse.js"(exports2, module2) {
     (function(root2, factory) {
       if (typeof define === "function" && define.amd) {
         define([], factory);
@@ -1314,7 +1314,7 @@ var import_node_http = require("node:http");
 var import_node_os = require("node:os");
 var import_node_path5 = require("node:path");
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/@noble/hashes/_u64.js
+// node_modules/@noble/hashes/_u64.js
 var fromNumH = (n) => n / 2 ** 32 | 0;
 var fromNumL = (n) => n >>> 0;
 function setU64FromNum(view, byteOffset, n, isLE) {
@@ -1324,7 +1324,7 @@ function setU64FromNum(view, byteOffset, n, isLE) {
   view.setUint32(byteOffset + 4, isLE ? h : l, isLE);
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/@noble/hashes/utils.js
+// node_modules/@noble/hashes/utils.js
 function isBytes(a) {
   return a instanceof Uint8Array || ArrayBuffer.isView(a) && a.constructor.name === "Uint8Array" && "BYTES_PER_ELEMENT" in a && a.BYTES_PER_ELEMENT === 1;
 }
@@ -1434,7 +1434,7 @@ var oidNist = (suffix) => ({
   oid: Uint8Array.from([6, 9, 96, 134, 72, 1, 101, 3, 4, 2, suffix])
 });
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/@noble/hashes/_md.js
+// node_modules/@noble/hashes/_md.js
 var HashMD = class {
   blockLen;
   outputLen;
@@ -1575,7 +1575,7 @@ var SHA256_IV = /* @__PURE__ */ _primeRoots(
   -1516613119
 );
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/@noble/hashes/sha2.js
+// node_modules/@noble/hashes/sha2.js
 var SHA256_K = /* @__PURE__ */ _primeRoots(
   /* @__PURE__ */ new Int32Array(64),
   Math.cbrt,
@@ -1814,7 +1814,7 @@ function readEvidence(c, j, at) {
   return facts;
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/classic/external.js
+// node_modules/zod/v4/classic/external.js
 var external_exports = {};
 __export(external_exports, {
   $brand: () => $brand,
@@ -2077,7 +2077,7 @@ __export(external_exports, {
   xor: () => xor
 });
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/core/index.js
+// node_modules/zod/v4/core/index.js
 var core_exports2 = {};
 __export(core_exports2, {
   $ZodAny: () => $ZodAny,
@@ -2394,7 +2394,7 @@ __export(core_exports2, {
   withParser: () => withParser
 });
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/core/util.js
+// node_modules/zod/v4/core/util.js
 var util_exports = {};
 __export(util_exports, {
   BIGINT_FORMAT_RANGES: () => BIGINT_FORMAT_RANGES,
@@ -3250,7 +3250,7 @@ function constantCatch(value) {
   return fn;
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/core/core.js
+// node_modules/zod/v4/core/core.js
 var _a;
 var NEVER = /* @__PURE__ */ Object.freeze({
   status: "aborted"
@@ -3372,7 +3372,7 @@ function config(newConfig) {
   return globalConfig;
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/core/errors.js
+// node_modules/zod/v4/core/errors.js
 function _getMessage() {
   const internals = this._zod;
   internals.message ?? (internals.message = JSON.stringify(internals.def, jsonStringifyReplacer, 2));
@@ -3564,7 +3564,7 @@ function prettifyError(error62) {
   return lines.join("\n");
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/core/parse.js
+// node_modules/zod/v4/core/parse.js
 function finalizeParams(callee, params) {
   return { callee: params?.callee ?? callee, Err: params?.Err };
 }
@@ -3724,7 +3724,7 @@ var _safeDecodeAsync = (_Err) => async (schema, value, _ctx) => {
 };
 var safeDecodeAsync = /* @__PURE__ */ _safeDecodeAsync($ZodRealError);
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/core/regexes.js
+// node_modules/zod/v4/core/regexes.js
 var regexes_exports = {};
 __export(regexes_exports, {
   anyString: () => anyString,
@@ -3896,7 +3896,7 @@ var sha512_hex = /^[0-9a-fA-F]{128}$/;
 var sha512_base64 = /* @__PURE__ */ fixedBase64(86, "==");
 var sha512_base64url = /* @__PURE__ */ fixedBase64url(86);
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/core/checks.js
+// node_modules/zod/v4/core/checks.js
 var $ZodCheck = /* @__PURE__ */ $constructor("$ZodCheck", (inst, def) => {
   var _a3;
   inst._zod ?? (inst._zod = {});
@@ -4372,7 +4372,7 @@ var $ZodCheckOverwrite = /* @__PURE__ */ $constructor("$ZodCheckOverwrite", (ins
   };
 });
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/core/doc.js
+// node_modules/zod/v4/core/doc.js
 var Doc = class {
   constructor(args = [], closed = {}) {
     this.content = [];
@@ -4413,14 +4413,14 @@ ${content.join("\n")}
   }
 };
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/core/versions.js
+// node_modules/zod/v4/core/versions.js
 var version = {
   major: 4,
   minor: 6,
   patch: 7
 };
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/core/schemas.js
+// node_modules/zod/v4/core/schemas.js
 var $ZodType = /* @__PURE__ */ $constructor("$ZodType", (inst, def) => {
   var _a3;
   inst ?? (inst = {});
@@ -6862,7 +6862,7 @@ function handleRefineResult(result, payload, input2, inst) {
   }
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/core/memoizer.js
+// node_modules/zod/v4/core/memoizer.js
 var $ZodCyclicError = class extends Error {
   constructor() {
     super(`Cannot parse a reference cycle that closes through a transform`);
@@ -7139,7 +7139,7 @@ function isBackEdge(ctx, value) {
   return backEdges !== void 0 && isRef(value) && backEdges.has(value);
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/index.js
+// node_modules/zod/v4/locales/index.js
 var locales_exports = {};
 __export(locales_exports, {
   ar: () => ar_default,
@@ -7207,7 +7207,7 @@ __export(locales_exports, {
   zhTW: () => zh_TW_default
 });
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/ar.js
+// node_modules/zod/v4/locales/ar.js
 var error = () => {
   const Sizable = {
     string: { unit: "\u062D\u0631\u0641", verb: "\u0623\u0646 \u064A\u062D\u0648\u064A" },
@@ -7319,7 +7319,7 @@ function ar_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/az.js
+// node_modules/zod/v4/locales/az.js
 var error2 = () => {
   const Sizable = {
     string: { unit: "simvol", verb: "olmal\u0131d\u0131r" },
@@ -7430,7 +7430,7 @@ function az_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/be.js
+// node_modules/zod/v4/locales/be.js
 function getBelarusianPlural(count4, one, few, many) {
   const absCount = Math.abs(count4);
   const lastDigit = absCount % 10;
@@ -7599,7 +7599,7 @@ function be_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/bg.js
+// node_modules/zod/v4/locales/bg.js
 var error4 = () => {
   const Sizable = {
     string: { unit: "\u0441\u0438\u043C\u0432\u043E\u043B\u0430", verb: "\u0434\u0430 \u0441\u044A\u0434\u044A\u0440\u0436\u0430" },
@@ -7725,7 +7725,7 @@ function bg_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/bn.js
+// node_modules/zod/v4/locales/bn.js
 var error5 = () => {
   const Sizable = {
     string: { unit: "\u0985\u0995\u09CD\u09B7\u09B0", verb: "\u09A5\u09BE\u0995\u09A4\u09C7 \u09B9\u09AC\u09C7" },
@@ -7839,7 +7839,7 @@ function bn_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/ca.js
+// node_modules/zod/v4/locales/ca.js
 var error6 = () => {
   const Sizable = {
     string: { unit: "car\xE0cters", verb: "contenir" },
@@ -7953,7 +7953,7 @@ function ca_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/ckb.js
+// node_modules/zod/v4/locales/ckb.js
 var error7 = () => {
   const Sizable = {
     string: { unit: "\u067E\u06CC\u062A", verb: "\u0628\u06CE\u062A" },
@@ -8086,7 +8086,7 @@ function ckb_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/cs.js
+// node_modules/zod/v4/locales/cs.js
 var error8 = () => {
   const Sizable = {
     string: { unit: "znak\u016F", verb: "m\xEDt" },
@@ -8203,7 +8203,7 @@ function cs_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/da.js
+// node_modules/zod/v4/locales/da.js
 var error9 = () => {
   const Sizable = {
     string: { unit: "tegn", verb: "havde" },
@@ -8324,7 +8324,7 @@ function da_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/de.js
+// node_modules/zod/v4/locales/de.js
 var error10 = () => {
   const Sizable = {
     string: { unit: "Zeichen", verb: "zu haben" },
@@ -8438,7 +8438,7 @@ function de_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/el.js
+// node_modules/zod/v4/locales/el.js
 var error11 = () => {
   const Sizable = {
     string: { unit: "\u03C7\u03B1\u03C1\u03B1\u03BA\u03C4\u03AE\u03C1\u03B5\u03C2", verb: "\u03BD\u03B1 \u03AD\u03C7\u03B5\u03B9" },
@@ -8551,7 +8551,7 @@ function el_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/en.js
+// node_modules/zod/v4/locales/en.js
 var error12 = () => {
   const Sizable = {
     string: { unit: "characters", verb: "to have" },
@@ -8676,7 +8676,7 @@ function en_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/eo.js
+// node_modules/zod/v4/locales/eo.js
 var error13 = () => {
   const Sizable = {
     string: { unit: "karaktrojn", verb: "havi" },
@@ -8791,7 +8791,7 @@ function eo_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/es.js
+// node_modules/zod/v4/locales/es.js
 var error14 = () => {
   const Sizable = {
     string: { unit: "caracteres", verb: "tener" },
@@ -8928,7 +8928,7 @@ function es_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/fa.js
+// node_modules/zod/v4/locales/fa.js
 var error15 = () => {
   const Sizable = {
     string: { unit: "\u06A9\u0627\u0631\u0627\u06A9\u062A\u0631", verb: "\u062F\u0627\u0634\u062A\u0647 \u0628\u0627\u0634\u062F" },
@@ -9048,7 +9048,7 @@ function fa_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/fi.js
+// node_modules/zod/v4/locales/fi.js
 var error16 = () => {
   const Sizable = {
     string: { unit: "merkki\xE4", subject: "merkkijonon" },
@@ -9166,7 +9166,7 @@ function fi_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/fr.js
+// node_modules/zod/v4/locales/fr.js
 var error17 = () => {
   const Sizable = {
     string: { unit: "caract\xE8res", verb: "avoir" },
@@ -9296,7 +9296,7 @@ function fr_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/fr-CA.js
+// node_modules/zod/v4/locales/fr-CA.js
 var error18 = () => {
   const Sizable = {
     string: { unit: "caract\xE8res", verb: "avoir" },
@@ -9409,7 +9409,7 @@ function fr_CA_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/gu.js
+// node_modules/zod/v4/locales/gu.js
 var error19 = () => {
   const Sizable = {
     string: { unit: "\u0A85\u0A95\u0ACD\u0AB7\u0AB0", verb: "\u0AB9\u0ACB\u0AB5\u0ABE \u0A9C\u0ACB\u0A88\u0A8F" },
@@ -9523,7 +9523,7 @@ function gu_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/he.js
+// node_modules/zod/v4/locales/he.js
 var error20 = () => {
   const TypeNames = {
     string: { label: "\u05DE\u05D7\u05E8\u05D5\u05D6\u05EA", gender: "f" },
@@ -9725,7 +9725,7 @@ function he_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/hi.js
+// node_modules/zod/v4/locales/hi.js
 var error21 = () => {
   const Sizable = {
     string: { unit: "\u0905\u0915\u094D\u0937\u0930", verb: "\u0930\u0916\u0928\u0947 \u0915\u0947 \u0932\u093F\u090F" },
@@ -9837,7 +9837,7 @@ function hi_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/hr.js
+// node_modules/zod/v4/locales/hr.js
 var error22 = () => {
   const Sizable = {
     string: { unit: "znakova", verb: "imati" },
@@ -9964,7 +9964,7 @@ function hr_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/hu.js
+// node_modules/zod/v4/locales/hu.js
 var error23 = () => {
   const Sizable = {
     string: { unit: "karakter", verb: "legyen" },
@@ -10078,7 +10078,7 @@ function hu_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/hy.js
+// node_modules/zod/v4/locales/hy.js
 function getArmenianPlural(count4, one, many) {
   return Math.abs(count4) === 1 ? one : many;
 }
@@ -10237,7 +10237,7 @@ function hy_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/id.js
+// node_modules/zod/v4/locales/id.js
 var error25 = () => {
   const Sizable = {
     string: { unit: "karakter", verb: "memiliki" },
@@ -10349,7 +10349,7 @@ function id_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/is.js
+// node_modules/zod/v4/locales/is.js
 var error26 = () => {
   const Sizable = {
     string: { unit: "stafi", verb: "a\xF0 hafa" },
@@ -10464,7 +10464,7 @@ function is_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/it.js
+// node_modules/zod/v4/locales/it.js
 var error27 = () => {
   const Sizable = {
     string: { unit: "caratteri", verb: "avere" },
@@ -10578,7 +10578,7 @@ function it_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/ja.js
+// node_modules/zod/v4/locales/ja.js
 var error28 = () => {
   const Sizable = {
     string: { unit: "\u6587\u5B57", verb: "\u3067\u3042\u308B" },
@@ -10691,7 +10691,7 @@ function ja_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/ka.js
+// node_modules/zod/v4/locales/ka.js
 var error29 = () => {
   const Sizable = {
     string: { unit: "\u10E1\u10D8\u10DB\u10D1\u10DD\u10DA\u10DD", verb: "\u10E3\u10DC\u10D3\u10D0 \u10E8\u10D4\u10D8\u10EA\u10D0\u10D5\u10D3\u10D4\u10E1" },
@@ -10809,7 +10809,7 @@ function ka_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/km.js
+// node_modules/zod/v4/locales/km.js
 var error30 = () => {
   const Sizable = {
     string: { unit: "\u178F\u17BD\u17A2\u1780\u17D2\u179F\u179A", verb: "\u1782\u17BD\u179A\u1798\u17B6\u1793" },
@@ -10925,12 +10925,12 @@ function km_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/kh.js
+// node_modules/zod/v4/locales/kh.js
 function kh_default() {
   return km_default();
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/kn.js
+// node_modules/zod/v4/locales/kn.js
 var error31 = () => {
   const Sizable = {
     string: { unit: "\u0C85\u0C95\u0CCD\u0CB7\u0CB0\u0C97\u0CB3\u0CC1", verb: "\u0CB9\u0CCA\u0C82\u0CA6\u0CB2\u0CC1" },
@@ -11046,7 +11046,7 @@ function kn_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/ko.js
+// node_modules/zod/v4/locales/ko.js
 var error32 = () => {
   const Sizable = {
     string: { unit: "\uBB38\uC790", verb: "to have" },
@@ -11163,7 +11163,7 @@ function ko_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/lt.js
+// node_modules/zod/v4/locales/lt.js
 var capitalizeFirstCharacter = (text2) => {
   return text2.charAt(0).toUpperCase() + text2.slice(1);
 };
@@ -11371,7 +11371,7 @@ function lt_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/mk.js
+// node_modules/zod/v4/locales/mk.js
 var error34 = () => {
   const Sizable = {
     string: { unit: "\u0437\u043D\u0430\u0446\u0438", verb: "\u0434\u0430 \u0438\u043C\u0430\u0430\u0442" },
@@ -11486,7 +11486,7 @@ function mk_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/ms.js
+// node_modules/zod/v4/locales/ms.js
 var error35 = () => {
   const Sizable = {
     string: { unit: "aksara", verb: "mempunyai" },
@@ -11599,7 +11599,7 @@ function ms_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/ne.js
+// node_modules/zod/v4/locales/ne.js
 var error36 = () => {
   const Sizable = {
     string: { unit: "\u0905\u0915\u094D\u0937\u0930", verb: "\u0939\u0941\u0928\u0941\u092A\u0930\u094D\u091B" },
@@ -11711,7 +11711,7 @@ function ne_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/nl.js
+// node_modules/zod/v4/locales/nl.js
 var error37 = () => {
   const Sizable = {
     string: { unit: "tekens", verb: "heeft" },
@@ -11827,7 +11827,7 @@ function nl_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/nn.js
+// node_modules/zod/v4/locales/nn.js
 var error38 = () => {
   const Sizable = {
     string: { unit: "teikn", verb: "\xE5 ha" },
@@ -11941,7 +11941,7 @@ function nn_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/no.js
+// node_modules/zod/v4/locales/no.js
 var error39 = () => {
   const Sizable = {
     string: { unit: "tegn", verb: "\xE5 ha" },
@@ -12055,7 +12055,7 @@ function no_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/ota.js
+// node_modules/zod/v4/locales/ota.js
 var error40 = () => {
   const Sizable = {
     string: { unit: "harf", verb: "olmal\u0131d\u0131r" },
@@ -12170,7 +12170,7 @@ function ota_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/ps.js
+// node_modules/zod/v4/locales/ps.js
 var error41 = () => {
   const Sizable = {
     string: { unit: "\u062A\u0648\u06A9\u064A", verb: "\u0648\u0644\u0631\u064A" },
@@ -12290,7 +12290,7 @@ function ps_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/pl.js
+// node_modules/zod/v4/locales/pl.js
 var error42 = () => {
   const Sizable = {
     string: { unit: "znak\xF3w", verb: "mie\u0107" },
@@ -12405,7 +12405,7 @@ function pl_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/pt.js
+// node_modules/zod/v4/locales/pt.js
 var error43 = () => {
   const Sizable = {
     string: { unit: "caracteres" },
@@ -12549,7 +12549,7 @@ function pt_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/pt-BR.js
+// node_modules/zod/v4/locales/pt-BR.js
 var error44 = () => {
   const Sizable = {
     string: { unit: "caracteres" },
@@ -12694,7 +12694,7 @@ function pt_BR_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/ro.js
+// node_modules/zod/v4/locales/ro.js
 var error45 = () => {
   const Sizable = {
     string: { unit: "caractere", verb: "s\u0103 aib\u0103" },
@@ -12817,7 +12817,7 @@ function ro_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/ru.js
+// node_modules/zod/v4/locales/ru.js
 function getRussianPlural(count4, one, few, many) {
   const absCount = Math.abs(count4);
   const lastDigit = absCount % 10;
@@ -12986,7 +12986,7 @@ function ru_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/sk.js
+// node_modules/zod/v4/locales/sk.js
 var error47 = () => {
   const Sizable = {
     string: { unit: "znakov", verb: "ma\u0165" },
@@ -13103,7 +13103,7 @@ function sk_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/sl.js
+// node_modules/zod/v4/locales/sl.js
 var error48 = () => {
   const Sizable = {
     string: { unit: "znakov", verb: "imeti" },
@@ -13218,7 +13218,7 @@ function sl_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/sv.js
+// node_modules/zod/v4/locales/sv.js
 var error49 = () => {
   const Sizable = {
     string: { unit: "tecken", verb: "att ha" },
@@ -13334,7 +13334,7 @@ function sv_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/ta.js
+// node_modules/zod/v4/locales/ta.js
 var error50 = () => {
   const Sizable = {
     string: { unit: "\u0B8E\u0BB4\u0BC1\u0BA4\u0BCD\u0BA4\u0BC1\u0B95\u0BCD\u0B95\u0BB3\u0BCD", verb: "\u0B95\u0BCA\u0BA3\u0BCD\u0B9F\u0BBF\u0BB0\u0BC1\u0B95\u0BCD\u0B95 \u0BB5\u0BC7\u0BA3\u0BCD\u0B9F\u0BC1\u0BAE\u0BCD" },
@@ -13450,7 +13450,7 @@ function ta_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/tg.js
+// node_modules/zod/v4/locales/tg.js
 var error51 = () => {
   const Sizable = {
     string: { unit: "\u0430\u043B\u043E\u043C\u0430\u0442", verb: "\u0434\u043E\u0448\u0442\u0430 \u0431\u043E\u0448\u0430\u0434" },
@@ -13567,7 +13567,7 @@ function tg_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/th.js
+// node_modules/zod/v4/locales/th.js
 var error52 = () => {
   const Sizable = {
     string: { unit: "\u0E15\u0E31\u0E27\u0E2D\u0E31\u0E01\u0E29\u0E23", verb: "\u0E04\u0E27\u0E23\u0E21\u0E35" },
@@ -13683,7 +13683,7 @@ function th_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/tk.js
+// node_modules/zod/v4/locales/tk.js
 var error53 = () => {
   const Sizable = {
     string: { unit: "simwol", verb: "bolmaly" },
@@ -13791,7 +13791,7 @@ function tk_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/tr.js
+// node_modules/zod/v4/locales/tr.js
 var error54 = () => {
   const Sizable = {
     string: { unit: "karakter", verb: "olmal\u0131" },
@@ -13902,7 +13902,7 @@ function tr_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/uk.js
+// node_modules/zod/v4/locales/uk.js
 var error55 = () => {
   const Sizable = {
     string: { unit: "\u0441\u0438\u043C\u0432\u043E\u043B\u0456\u0432", verb: "\u043C\u0430\u0442\u0438\u043C\u0435" },
@@ -14016,12 +14016,12 @@ function uk_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/ua.js
+// node_modules/zod/v4/locales/ua.js
 function ua_default() {
   return uk_default();
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/ur.js
+// node_modules/zod/v4/locales/ur.js
 var error56 = () => {
   const Sizable = {
     string: { unit: "\u062D\u0631\u0648\u0641", verb: "\u06C1\u0648\u0646\u0627" },
@@ -14137,7 +14137,7 @@ function ur_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/uz.js
+// node_modules/zod/v4/locales/uz.js
 var error57 = () => {
   const Sizable = {
     string: { unit: "belgi", verb: "bo\u2018lishi kerak" },
@@ -14251,7 +14251,7 @@ function uz_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/vi.js
+// node_modules/zod/v4/locales/vi.js
 var error58 = () => {
   const Sizable = {
     string: { unit: "k\xFD t\u1EF1", verb: "c\xF3" },
@@ -14365,7 +14365,7 @@ function vi_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/zh-CN.js
+// node_modules/zod/v4/locales/zh-CN.js
 var error59 = () => {
   const Sizable = {
     string: { unit: "\u5B57\u7B26", verb: "\u5305\u542B" },
@@ -14480,7 +14480,7 @@ function zh_CN_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/zh-TW.js
+// node_modules/zod/v4/locales/zh-TW.js
 var error60 = () => {
   const Sizable = {
     string: { unit: "\u5B57\u5143", verb: "\u64C1\u6709" },
@@ -14593,7 +14593,7 @@ function zh_TW_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/locales/yo.js
+// node_modules/zod/v4/locales/yo.js
 var error61 = () => {
   const Sizable = {
     string: { unit: "\xE0mi", verb: "n\xED" },
@@ -14706,7 +14706,7 @@ function yo_default() {
   };
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/core/registries.js
+// node_modules/zod/v4/core/registries.js
 var _a2;
 var $output = /* @__PURE__ */ Symbol("ZodOutput");
 var $input = /* @__PURE__ */ Symbol("ZodInput");
@@ -14756,7 +14756,7 @@ function registry() {
 (_a2 = globalThis).__zod_globalRegistry ?? (_a2.__zod_globalRegistry = registry());
 var globalRegistry = globalThis.__zod_globalRegistry;
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/core/compile.js
+// node_modules/zod/v4/core/compile.js
 var INVALID = /* @__PURE__ */ Symbol.for("zod.compile.invalid");
 var FALLBACK_FLAG = /* @__PURE__ */ Symbol.for("zod.compile.fallback");
 var ZodCompileAsyncError = class extends Error {
@@ -16366,7 +16366,7 @@ function generateTransformCheck(doc, ctx, schema, accessor) {
   return accessor;
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/core/api.js
+// node_modules/zod/v4/core/api.js
 function snapshotChecks(def) {
   if (def.checks)
     def.checks = [...def.checks];
@@ -17425,7 +17425,7 @@ function _stringFormat(Class2, format, fnOrRegex, _params = {}) {
   return inst;
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/core/to-json-schema.js
+// node_modules/zod/v4/core/to-json-schema.js
 function assignProps(target, ...sources) {
   for (const source2 of sources) {
     for (const key2 of Reflect.ownKeys(source2)) {
@@ -17955,7 +17955,7 @@ var createStandardJSONSchemaMethod = (schema, io, processors = {}) => (params) =
   return finalize(ctx, schema);
 };
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/core/json-schema-processors.js
+// node_modules/zod/v4/core/json-schema-processors.js
 var narrowMin = (agg, key2, value) => {
   if (agg[key2] === void 0 || value > agg[key2])
     agg[key2] = value;
@@ -18703,7 +18703,7 @@ function toJSONSchema(input2, params) {
   return finalize(ctx, input2);
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/core/json-schema-generator.js
+// node_modules/zod/v4/core/json-schema-generator.js
 var JSONSchemaGenerator = class {
   /** @deprecated Access via ctx instead */
   get metadataRegistry() {
@@ -18781,10 +18781,10 @@ var JSONSchemaGenerator = class {
   }
 };
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/core/json-schema.js
+// node_modules/zod/v4/core/json-schema.js
 var json_schema_exports = {};
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/classic/schemas.js
+// node_modules/zod/v4/classic/schemas.js
 var schemas_exports2 = {};
 __export(schemas_exports2, {
   ZodAny: () => ZodAny,
@@ -18965,7 +18965,7 @@ __export(schemas_exports2, {
   xor: () => xor
 });
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/classic/checks.js
+// node_modules/zod/v4/classic/checks.js
 var checks_exports2 = {};
 __export(checks_exports2, {
   endsWith: () => _endsWith,
@@ -19000,7 +19000,7 @@ __export(checks_exports2, {
   uppercase: () => _uppercase
 });
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/classic/errors.js
+// node_modules/zod/v4/classic/errors.js
 var _installedErrorProtos = /* @__PURE__ */ new WeakSet([Object.prototype, Error.prototype]);
 function _lazyMethod(proto, key2, make) {
   Object.defineProperty(proto, key2, {
@@ -19046,7 +19046,7 @@ var ZodRealError = /* @__PURE__ */ $constructor("ZodError", initializer2, void 0
   Parent: Error
 });
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/classic/parse.js
+// node_modules/zod/v4/classic/parse.js
 var parse2 = /* @__PURE__ */ _parse(ZodRealError);
 var parseAsync2 = /* @__PURE__ */ _parseAsync(ZodRealError);
 var safeParse2 = /* @__PURE__ */ _safeParse(ZodRealError);
@@ -19060,7 +19060,7 @@ var safeDecode2 = /* @__PURE__ */ _safeDecode(ZodRealError);
 var safeEncodeAsync2 = /* @__PURE__ */ _safeEncodeAsync(ZodRealError);
 var safeDecodeAsync2 = /* @__PURE__ */ _safeDecodeAsync(ZodRealError);
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/classic/schemas.js
+// node_modules/zod/v4/classic/schemas.js
 function _ensureDefaultLocale() {
   if (!globalConfig.localeError)
     config(en_default());
@@ -20525,7 +20525,7 @@ function preprocess(fn, schema) {
   });
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/classic/compat.js
+// node_modules/zod/v4/classic/compat.js
 var ZodIssueCode = {
   invalid_type: "invalid_type",
   too_big: "too_big",
@@ -20551,7 +20551,7 @@ var ZodFirstPartyTypeKind;
 /* @__PURE__ */ (function(ZodFirstPartyTypeKind2) {
 })(ZodFirstPartyTypeKind || (ZodFirstPartyTypeKind = {}));
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/classic/iso.js
+// node_modules/zod/v4/classic/iso.js
 var iso_exports = {};
 __export(iso_exports, {
   ZodISODate: () => ZodISODate,
@@ -20576,7 +20576,7 @@ function duration2(params) {
   return _isoDuration(ZodISODuration, params);
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/classic/from-json-schema.js
+// node_modules/zod/v4/classic/from-json-schema.js
 var z = {
   ...schemas_exports2,
   ...checks_exports2,
@@ -21309,7 +21309,7 @@ function fromJSONSchema(schema, params) {
   return convertSchema(normalized, ctx);
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/core/visit.js
+// node_modules/zod/v4/core/visit.js
 var RESOLVING = /* @__PURE__ */ Symbol("z.visit/resolving");
 function visit(schema, fnOrHandlers) {
   const fn = typeof fnOrHandlers === "function" ? fnOrHandlers : (node2, rewritten) => {
@@ -21464,7 +21464,7 @@ function visit(schema, fnOrHandlers) {
   return run(schema);
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/classic/deep-partial.js
+// node_modules/zod/v4/classic/deep-partial.js
 function deepPartial(schema) {
   return visit(schema, {
     object: (s) => s.partial(),
@@ -21476,7 +21476,7 @@ function deepPartial(schema) {
   });
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/classic/in-out.js
+// node_modules/zod/v4/classic/in-out.js
 function withChecks(side, checks) {
   if (!checks?.length)
     return side;
@@ -21506,7 +21506,7 @@ function output(schema) {
   });
 }
 
-// ../../home/goosnav/Desktop/code/agent-office/node_modules/zod/v4/classic/coerce.js
+// node_modules/zod/v4/classic/coerce.js
 var coerce_exports = {};
 __export(coerce_exports, {
   bigint: () => bigint3,
@@ -21630,6 +21630,7 @@ var profile = {
   model: text,
   avatar: external_exports.string().max(12e6).regex(/^data:model\/gltf-binary;base64,[A-Za-z0-9+/]+=*$/).optional()
 };
+var hires = external_exports.array(external_exports.strictObject({ ...profile, station: id3.optional() })).max(63);
 var employee = external_exports.strictObject({
   ...profile,
   id: id3,
@@ -21689,6 +21690,7 @@ var event = external_exports.strictObject({
   actor: text,
   // Older large hires can end mid-list with a space. Preserve the exact journal entry on reload.
   description: external_exports.string().max(4e3).regex(/\S/),
+  roleBrief: id3.optional(),
   followUp: external_exports.strictObject({
     employee: id3,
     work: id3,
@@ -21739,6 +21741,7 @@ var workflow = external_exports.strictObject({
   published: count3
 });
 var memo2 = external_exports.strictObject({
+  profile: external_exports.literal(true).optional(),
   state: external_exports.enum(["waiting", "running", "canceled", "failed", "answered"]).optional(),
   model: text.optional(),
   replyTo: id3.optional(),
@@ -21802,7 +21805,8 @@ var CreateSchema = external_exports.strictObject({
   zone: text,
   purpose: PurposeSchema.optional(),
   model: text.regex(/^[^\s@]+@[a-f0-9]{64}$/).optional(),
-  people: external_exports.array(external_exports.strictObject(profile)).max(12).optional()
+  people: hires.optional(),
+  develop: external_exports.boolean().optional()
 });
 var CommandSchema = external_exports.discriminatedUnion("type", [
   ...managementCommands,
@@ -21813,7 +21817,8 @@ var CommandSchema = external_exports.discriminatedUnion("type", [
   external_exports.strictObject({ type: external_exports.literal("rename"), name: text, purpose: PurposeSchema.optional() }),
   external_exports.strictObject({
     type: external_exports.literal("hire"),
-    people: external_exports.array(external_exports.strictObject({ ...profile, station: id3.optional() })).min(1).max(63)
+    people: hires.min(1),
+    develop: external_exports.boolean().optional()
   }),
   external_exports.strictObject({ type: external_exports.literal("edit"), id: id3, ...profile }),
   external_exports.strictObject({ type: external_exports.literal("transfer"), id: id3, swap: external_exports.boolean() }),
@@ -23013,10 +23018,62 @@ function citation(c, j) {
   return `Target v${t.version} \xB7 ${t.units} units \xB7 ${t.author} \xB7 ${t.work} \xB7 ${t.source} \xB7 ${new Date(t.at).toISOString()}`;
 }
 
+// src/core/profile.ts
+var labels = ["Role", "Objective", "Boundaries", "Relationships"];
+var profileFields = Object.fromEntries(labels.map((key2) => [key2, { type: "string" }]));
+function profilePrompt(c, employee2, guidance) {
+  const e = person(c, employee2);
+  const short = (s, n) => s.slice(0, n).toWellFormed().replace(/\s+/g, " ");
+  const team = roster(c).filter((t) => t !== e);
+  const describe3 = (other) => `${short(other.name, 48)}, the ${short(other.roles.join(", "), 64)}`;
+  const owner = team.find((t) => t.kind === "human");
+  const staff2 = team.filter((t) => t.kind === "ai");
+  const position = roster(c).indexOf(e);
+  const offset = Math.max(0, Math.min(position - 3, staff2.length - 5));
+  const peers = staff2.slice(offset, offset + 5).map(describe3);
+  if (owner) peers.push(describe3(owner));
+  const values = {
+    employee: short(e.name, 80),
+    role: short(e.roles.join(", "), 160),
+    colleague: peers.length <= 2 ? peers[0] : "a specific colleague on this team"
+  };
+  const instructions = guidance.replace(/\{(employee|role|colleague)\}/g, (_, key2) => values[key2]).trim();
+  const names = new Intl.ListFormat("en", { style: "long", type: "conjunction" }).format(peers);
+  return [
+    `You are ${JSON.stringify(values.employee)}, the ${values.role} at ${short(c.name, 80)}. Your job is ${JSON.stringify(short(e.charter, 680))} Your style is ${short(e.personality, 300)}`,
+    `${(peers.length === 1 ? "Your colleague is " : "Your colleagues are ") + names}.`,
+    `Draft a role brief. ${instructions}`
+  ].join("\n");
+}
+function renderProfile(output2) {
+  try {
+    const data = JSON.parse(output2);
+    if (!data || Object.keys(data).length !== labels.length) return;
+    const lines = [];
+    for (const label of labels) {
+      const value = data[label];
+      if (typeof value !== "string" || !value.trim() || value.length > 400 || value.includes("\0") || !value.isWellFormed())
+        return;
+      lines.push(`${label}: ${value.trim().replace(/\s+/g, " ")}`);
+    }
+    const brief = lines.join("\n");
+    if (new TextEncoder().encode(brief).length <= 2048) return brief;
+  } catch {
+  }
+}
+
 // src/core/conversation.ts
 var dialogue = (c, employee2) => c.memos.filter((m) => m.kind === "message" && (m.recipient === employee2 || m.author === employee2));
-var nextQuestion = (c) => c.paused || c.reviewOnly || c.example || c.allHands ? void 0 : c.memos.find((m) => m.state === "waiting" && m.recipient && !person(c, m.recipient).paused);
-function ask(c, recipient, body2, at) {
+function nextQuestion(c) {
+  if (c.paused || c.reviewOnly || c.example || c.allHands) return;
+  const waiting = (m) => m.state === "waiting" && m.recipient && !person(c, m.recipient).paused;
+  return c.memos.find((m) => !m.profile && waiting(m)) ?? c.memos.find(waiting);
+}
+function developProfile(c, recipient, at) {
+  if (person(c, recipient).model === offline) return;
+  ask(c, recipient, "Draft your role, objective, boundaries and working relationships.", at, true);
+}
+function ask(c, recipient, body2, at, profile2 = false) {
   const e = person(c, recipient);
   check(
     !c.example && e.kind === "ai" && e.model !== offline && c.models.includes(e.model),
@@ -23024,7 +23081,9 @@ function ask(c, recipient, body2, at) {
   );
   check(!e.paused && !c.paused && !c.allHands, "Resume work before asking a question.");
   check(
-    !dialogue(c, e.id).some((m) => m.state === "waiting" || m.state === "running"),
+    !dialogue(c, e.id).some(
+      (m) => !!m.profile === profile2 && (m.state === "waiting" || m.state === "running")
+    ),
     "A question is already pending."
   );
   c.memos.push({
@@ -23035,6 +23094,7 @@ function ask(c, recipient, body2, at) {
     author: human(c).id,
     at,
     state: "waiting",
+    ...profile2 ? { profile: true } : {},
     model: e.model
   });
 }
@@ -23048,12 +23108,13 @@ function startQuestion(c, id4, lease, at) {
   }
   m.state = "running";
   const assigned = c.jobs.findLast((j) => [j.owner, j.reviewer].includes(e.id));
-  m.evidence = assigned?.report;
+  if (!m.profile) m.evidence = assigned?.report;
   c.turns.push({ lease, employee: e.id, model: e.model, started: at, status: "running", work: id4 });
   return `Answering ${id4} \xB7 ${e.name}`;
 }
-function cancelQuestions(c, at, employee2) {
+function cancelQuestions(c, at, employee2, id4) {
   for (const m of c.memos) {
+    if (id4 && m.id !== id4) continue;
     if (employee2 && m.recipient !== employee2 || !["waiting", "running"].includes(m.state ?? "")) continue;
     m.state = "canceled";
     const t = c.turns.find((t2) => t2.work === m.id && t2.status === "running");
@@ -23067,9 +23128,12 @@ function cancelQuestions(c, at, employee2) {
 function questionPrompt(c, id4, desk = "", tools = []) {
   const question = c.memos.find((m) => m.id === id4);
   check(question?.recipient && question.state === "running", "Question absent.");
+  if (question.profile) return profilePrompt(c, question.recipient, desk);
   const e = person(c, question.recipient);
   const last = c.jobs.findLast((j) => [j.owner, j.reviewer].includes(e.id));
-  const recent = dialogue(c, e.id).filter((m) => m.state === "answered" || m.replyTo).slice(-4);
+  const recent = dialogue(c, e.id).filter(
+    (m) => !m.profile && (m.state === "answered" || m.replyTo && !c.memos[Number(m.replyTo.slice(2)) - 1]?.profile)
+  ).slice(-4);
   const source2 = last?.report ? file(c, last.report) : void 0;
   const inventory2 = source2?.name === "stock.csv" && source2.body.startsWith(`${reportHeader}
 `) ? source2.body.split("\n")[1].split(",") : void 0;
@@ -23119,6 +23183,10 @@ function finishQuestion(c, t, at, output2, error62) {
     "Question access changed."
   );
   t.ended = at;
+  if (m.profile && output2 && !error62) {
+    output2 = renderProfile(output2);
+    if (!output2) error62 = "Incomplete role brief. Your original profile is unchanged.";
+  }
   if (error62 || !output2?.trim() || output2.length > 4e3 || !t.input || !t.output || t.output > 512 || t.input > 8192 || at - t.started > 9e4) {
     t.status = t.input === void 0 ? "unknown" : "failed";
     if (t.status === "unknown") t.interrupted = true;
@@ -23582,10 +23650,12 @@ var Scheduler = class {
       const date5 = checkSchedule && dueDate(c, now);
       if (date5) c = this.store.step(c.id, { type: "due", date: date5 }, now);
       const work = ready(c, now);
-      const question = work ? void 0 : nextQuestion(c);
+      const queued = work ? void 0 : nextQuestion(c);
+      const urgent = queued && !queued.profile;
+      const meeting2 = work || urgent ? void 0 : nextMeeting(c, now);
+      const dispatch2 = work || urgent || meeting2 ? void 0 : nextDispatch(c, now);
+      const question = meeting2 || dispatch2 ? void 0 : queued;
       if (question && !admission(budgetState(c, now), writingTokens).ok) continue;
-      const meeting2 = work || question ? void 0 : nextMeeting(c, now);
-      const dispatch2 = work || question || meeting2 ? void 0 : nextDispatch(c, now);
       const candidate = work || question || meeting2 || dispatch2;
       if (!candidate) continue;
       const model = work ? person(c, assignee(work)).model : question?.model ?? dispatch2?.model ?? meeting2?.model;
@@ -23613,13 +23683,13 @@ var Scheduler = class {
         check(turn2?.lease === lease, "Missing active employee turn.");
         const decision = dispatch2 && claimed.dispatches?.find((d) => d.id === dispatch2.id);
         const kind = decision?.kind;
-        const activity = meeting2 ? "meeting" : job2 ? job2.kind ?? "inventory" : kind === "judgment" ? "manager" : kind ?? "talk";
+        const activity = question?.profile ? "profile" : meeting2 ? "meeting" : job2 ? job2.kind ?? "inventory" : kind === "judgment" ? "manager" : kind ?? "talk";
         const notes = this.store.context(c.id, turn2.employee, activity);
         const resources = this.store.resources(c.id, turn2.employee);
         const objective = decision?.kind === "judgment" ? claimed.management?.[decision.policy - 1]?.objective : "";
-        const refs = resources.references([notes, objective].join("\n"));
+        const refs = question?.profile ? "" : resources.references([notes, objective].join("\n"));
         const signal = question ? AbortSignal.any([controller.signal, AbortSignal.timeout(9e4)]) : controller.signal;
-        const local = question ? await resources.question(question.id, question.body, signal) : void 0;
+        const local = question && !question.profile ? await resources.question(question.id, question.body, signal) : void 0;
         controller.signal.throwIfAborted();
         const desk = notes + refs + (local?.notes ?? "");
         const writing = !job2 || job2.kind === "writing";
@@ -23627,8 +23697,10 @@ var Scheduler = class {
         const taskRoom = room - Buffer.byteLength(desk) - (claimed.purpose ? 100 : 0);
         const task = meeting2 ? desk + meetingPrompt(claimed, meeting2.id, taskRoom) : job2 ? desk + prompt(claimed, job2, now) : dispatch2 ? desk + dispatchPrompt(claimed, dispatch2.id, taskRoom) : questionPrompt(claimed, candidate.id, desk, local?.tools);
         const background = companyContext(claimed.purpose, room - Buffer.byteLength(task));
-        const input2 = job2?.kind === "writing" && background ? desk + prompt(claimed, job2, now, background) : background + task;
-        const context = background + desk;
+        const draft = job2 || question?.profile ? "" : this.store.role(c.id, turn2.employee);
+        const role = draft && Buffer.byteLength(background + task + draft) <= room ? draft : "";
+        const input2 = job2?.kind === "writing" && (background || role) ? desk + prompt(claimed, job2, now, background + role) : background + role + task;
+        const context = background + role + desk;
         if (context) {
           check(
             Buffer.byteLength(input2) <= room,
@@ -23645,7 +23717,7 @@ var Scheduler = class {
             generating = true;
           },
           !job2 ? "prepare" : job2.kind === "writing" ? job2.stage : void 0,
-          dispatch2 ? dispatchFields(claimed, dispatch2.id) : void 0,
+          question?.profile ? profileFields : dispatch2 ? dispatchFields(claimed, dispatch2.id) : void 0,
           job2?.kind === "writing" && job2.stage === "prepare"
         );
         if (local && "output" in result && result.output && !signal.aborted && result.inputTokens > 0 && result.inputTokens <= writingLimits.context && result.outputTokens > 0 && result.outputTokens <= writingLimits.output && Date.now() - turn2.started <= 9e4 && this.store.get(c.id).turns.some((t) => t.lease === lease && t.status === "running")) {
@@ -24164,6 +24236,7 @@ function messages(c, { employees, owner, turns, memos, files, jobs }) {
       m.id === `M-${i + 1}` && time3(m.at) && employees.has(m.author) && (!m.recipient || employees.has(m.recipient))
     );
     if (m.kind === "message") valid2(m.recipient);
+    if (m.profile) valid2(m.state && !m.evidence && !m.replyTo);
     if (m.evidence) {
       const evidence2 = files.get(m.evidence);
       const actor = m.replyTo ? m.author : m.recipient;
@@ -24189,10 +24262,11 @@ function messages(c, { employees, owner, turns, memos, files, jobs }) {
     valid2((replies.get(m.id)?.length ?? 0) === (m.state === "answered" ? 1 : 0));
     if (m.state === "waiting" || m.state === "running") {
       const employee2 = employees.get(m.recipient);
+      const key2 = m.profile ? `profile/${m.recipient}` : m.recipient;
       valid2(
-        !pending.has(m.recipient) && !c.paused && !c.allHands && c.models.includes(m.model) && employee2 && !employee2.paused && !employee2.archived && employee2.model === m.model
+        !pending.has(key2) && !c.paused && !c.allHands && c.models.includes(m.model) && employee2 && !employee2.paused && !employee2.archived && employee2.model === m.model
       );
-      pending.add(m.recipient);
+      pending.add(key2);
     }
     if (m.state === "answered")
       valid2(
@@ -24332,7 +24406,7 @@ function validateSnapshot(input2, request) {
   unique(c.events.map((e) => e.request));
   valid2(
     c.events.every(
-      (e, i) => e.seq === i + 1 && e.request !== request && time3(e.at) && (e.actor === ix.owner.id || e.actor === "runner")
+      (e, i) => e.seq === i + 1 && e.request !== request && time3(e.at) && (!e.roleBrief || e.actor === "runner" && ix.memos.get(e.roleBrief)?.profile) && (e.actor === ix.owner.id || e.actor === "runner")
     )
   );
   targetHistory(c, ix);
@@ -24458,7 +24532,11 @@ function op(c, x, at, request) {
       }
       return (x.enabled ? "Connected " : "Disconnected ") + x.model;
     case "hire": {
-      const names = x.people.map((p) => hire(c, p, `E-${100 + c.employees.length}`).name);
+      const names = x.people.map((p) => {
+        const employee2 = hire(c, p, `E-${100 + c.employees.length}`);
+        if (x.develop) developProfile(c, employee2.id, at);
+        return employee2.name;
+      });
       const list = names.join(", ");
       return list.length <= 1e3 ? `Hired ${list}` : `Hired ${names.length} employees`;
     }
@@ -24604,7 +24682,7 @@ function op(c, x, at, request) {
         m?.recipient && (m.state === "waiting" || m.state === "running"),
         "This question has already closed."
       );
-      cancelQuestions(c, at, m.recipient);
+      cancelQuestions(c, at, m.recipient, m.id);
       return `Canceled question ${x.id}`;
     }
     case "memo":
@@ -24711,7 +24789,12 @@ function commit(previous, id4, x, at, request) {
       c = start(id4, setup.name, setup.owner, setup.positions, setup.zone);
       if (setup.purpose) c.purpose = setup.purpose;
       if (setup.model) c.models.push(setup.model);
-      for (const employee2 of setup.people ?? []) hire(c, employee2, `E-${100 + c.employees.length}`);
+      for (const employee2 of setup.people ?? []) {
+        if (employee2.station) c.released = [employee2.station];
+        const e = hire(c, employee2, `E-${100 + c.employees.length}`);
+        if (setup.develop) developProfile(c, e.id, at);
+        c.released = [];
+      }
     } else if (x.type === "example") c = northstar(id4, at);
     else if (x.type === "restore") {
       c = validateSnapshot(x.snapshot, request);
@@ -24761,11 +24844,22 @@ function commit(previous, id4, x, at, request) {
     observed: x.observed,
     digest: digest(x.body.trim())
   } : void 0;
-  c.events.push({ seq: ++c.revision, at, request, actor, description, ...followUp2 ? { followUp: followUp2 } : {} });
+  const work = x.type === "answer" ? x.id : x.type === "finish" ? c.turns.find((t) => t.lease === x.lease)?.work : void 0;
+  const roleBrief = work?.startsWith("M-") && c.memos[Number(work.slice(2)) - 1]?.profile ? work : void 0;
+  c.events.push({
+    seq: ++c.revision,
+    at,
+    request,
+    actor,
+    description,
+    ...roleBrief ? { roleBrief } : {},
+    ...followUp2 ? { followUp: followUp2 } : {}
+  });
   return c;
 }
 
 // src/core/transaction.ts
+var revisionConflict = "Another view or a worker updated the company. Review the changes and retry.";
 var denied = "This request cannot be replayed. Check the original company, command and access.";
 function binding(c, input2) {
   const actor = human(c);
@@ -24799,10 +24893,7 @@ function transact(old, prior, input2, at, attachments = "") {
     return { snapshot: old, receipt: { binding: prior.binding, revision: prior.revision }, replay: true };
   }
   check(!old?.events.some((ev) => ev.request === request), denied);
-  check(
-    (old?.revision ?? 0) === expected,
-    "Another view changed the company. Review the latest version and retry."
-  );
+  check((old?.revision ?? 0) === expected, revisionConflict);
   const work = command.type === "write" && attachments ? { ...command, brief: `${command.brief}
 
 ${attachments}` } : command;
@@ -25817,6 +25908,16 @@ async function deliverReview(db, disk, folder, current, p, signal, transport = {
   return receipt(String(row.oid), true);
 }
 
+// src/prompts/profile.json
+var profile_default = [
+  "Write in the first person as {employee}. Expand the job description with concrete details. Avoid inventing schedules, promises or company policies. Answer each question in one short sentence.",
+  "Role: What work do I own as {role}?",
+  "Objective: What will I deliver and how will I check its quality?",
+  "Boundaries: What must I avoid or ask about before proceeding?",
+  "Relationships: How will I work with {colleague}?",
+  'Start each answer with "I".'
+];
+
 // src/prompts/sustainability.json
 var sustainability_default = [
   "Check requirements and deadlines first. Weigh people (workload and wellbeing), planet (reuse resources, reduce waste, energy and compute) and profit (long-term value after costs). Prefer options that improve all three. Lead with the recommendation. Justify it briefly using only facts about that option. Never invent savings."
@@ -25888,10 +25989,23 @@ never approves itself. Delete the approval line to revoke access.
 `;
 
 // src/runner/workspace.ts
-var purposes = ["inventory", "writing", "talk", "manager", "interview", "analysis", "meeting"];
+var purposes = [
+  "profile",
+  "inventory",
+  "writing",
+  "talk",
+  "manager",
+  "interview",
+  "analysis",
+  "meeting"
+];
 var limit = 4096;
 var advice = sustainability_default.join("\n");
-var activityDefaults = { manager: advice, analysis: advice };
+var activityDefaults = {
+  manager: advice,
+  analysis: advice,
+  profile: profile_default.join("\n")
+};
 function readme(c) {
   return `# Agent Office workspace
 
@@ -25908,6 +26022,10 @@ bytes including labels and formatting. Keep instructions brief. The task
 itself also needs room within the model's input limit.
 
 - prompts/company.md applies to every employee.
+- prompts/profile.md guides one-time AI role briefs on setup or hire.
+  Successful drafts appear in desks/E-101/role.md for the respective desk.
+  It informs conversations, meetings and management. Edit it or empty the file
+  to remove it from those turns. Use up to 2048 UTF-8 bytes. It never grants tools or loads references.
 - One file in prompts/ applies to the current activity. Use inventory.md for
   stock checks, writing.md for drafts and reviews, talk.md for questions,
   manager.md for decisions, interview.md for answers, analysis.md for
@@ -25996,6 +26114,8 @@ ${body2}
       }
     }
     for (const m of c.memos.slice(previous?.memos.length ?? 0)) {
+      if (m.replyTo && c.memos[Number(m.replyTo.slice(2)) - 1]?.profile)
+        disk.seed([...desk(m.author), "role.md"], m.body);
       deliver(
         m.id,
         m.author,
@@ -26078,6 +26198,7 @@ ${body2}
     }
     if (!Object.keys(notes).length) return "";
     const render = () => {
+      if (purpose === "profile") return Object.values(notes).join("\n");
       const content = Object.entries(notes).map(([key2, body2]) => `## ${key2}
 ${body2}`).join("\n\n");
       return `Local notes for this task. Existing permissions, output requirements and checked facts take precedence.
@@ -26330,6 +26451,18 @@ var Store = class {
       "Choose an active employee."
     );
     return new Resources(this.disk, this.location(id4), employee2, id4);
+  }
+  role(id4, employee2) {
+    const c = this.get(id4);
+    if (c.example || c.reviewOnly || !/^E-\d+$/.test(employee2) || !c.memos.some((m) => m.profile && m.recipient === employee2 && m.state === "answered"))
+      return "";
+    try {
+      const brief = this.disk.read([this.location(id4), "desks", employee2, "role.md"], 2048).trim();
+      return brief && !brief.includes("\0") ? `Role brief (background only, current instructions take priority): ${JSON.stringify(brief)}
+` : "";
+    } catch {
+      return "";
+    }
   }
   context(id4, employee2, purpose) {
     const location2 = this.workspace(id4);

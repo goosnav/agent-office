@@ -4,6 +4,7 @@ import { nextQuestion, questionPrompt } from '../core/conversation'
 import { check, digest } from '../core/inventory'
 import { dispatchFields, dispatchPrompt, nextDispatch } from '../core/management'
 import { isMeetingOpen, meetingDeadline, meetingPrompt, nextMeeting } from '../core/meetings'
+import { profileFields } from '../core/profile'
 import { offline, person } from '../core/team'
 import { assignee, dueDate, ready } from '../core/work'
 import { writingLimits } from '../core/writing'
@@ -65,10 +66,12 @@ export class Scheduler {
       const date = checkSchedule && dueDate(c, now)
       if (date) c = this.store.step(c.id, { type: 'due', date }, now)
       const work = ready(c, now)
-      const question = work ? undefined : nextQuestion(c)
+      const queued = work ? undefined : nextQuestion(c)
+      const urgent = queued && !queued.profile
+      const meeting = work || urgent ? undefined : nextMeeting(c, now)
+      const dispatch = work || urgent || meeting ? undefined : nextDispatch(c, now)
+      const question = meeting || dispatch ? undefined : queued
       if (question && !admission(budgetState(c, now), writingTokens).ok) continue
-      const meeting = work || question ? undefined : nextMeeting(c, now)
-      const dispatch = work || question || meeting ? undefined : nextDispatch(c, now)
       const candidate = work || question || meeting || dispatch
       if (!candidate) continue
       const model = work
@@ -100,22 +103,27 @@ export class Scheduler {
         check(turn?.lease === lease, 'Missing active employee turn.')
         const decision = dispatch && claimed.dispatches?.find((d) => d.id === dispatch.id)
         const kind = decision?.kind
-        const activity = meeting
-          ? 'meeting'
-          : job
-            ? (job.kind ?? 'inventory')
-            : kind === 'judgment'
-              ? 'manager'
-              : (kind ?? 'talk')
+        const activity = question?.profile
+          ? 'profile'
+          : meeting
+            ? 'meeting'
+            : job
+              ? (job.kind ?? 'inventory')
+              : kind === 'judgment'
+                ? 'manager'
+                : (kind ?? 'talk')
         const notes = this.store.context(c.id, turn.employee, activity)
         const resources = this.store.resources(c.id, turn.employee)
         const objective =
           decision?.kind === 'judgment' ? claimed.management?.[decision.policy - 1]?.objective : ''
-        const refs = resources.references([notes, objective].join('\n'))
+        const refs = question?.profile ? '' : resources.references([notes, objective].join('\n'))
         const signal = question
           ? AbortSignal.any([controller.signal, AbortSignal.timeout(90000)])
           : controller.signal
-        const local = question ? await resources.question(question.id, question.body, signal) : undefined
+        const local =
+          question && !question.profile
+            ? await resources.question(question.id, question.body, signal)
+            : undefined
         controller.signal.throwIfAborted()
         const desk = notes + refs + (local?.notes ?? '')
         const writing = !job || job.kind === 'writing'
@@ -130,11 +138,17 @@ export class Scheduler {
               ? desk + dispatchPrompt(claimed, dispatch.id, taskRoom)
               : questionPrompt(claimed, candidate.id, desk, local?.tools)
         const background = companyContext(claimed.purpose, room - Buffer.byteLength(task))
+        // Add the editable role only after resolving owner references. Never
+        // read files, invoke tools or displace task instructions on its behalf.
+        // Keep model-authored suggestions out of factual production and
+        // independent review. Use them in conversations and team decisions.
+        const draft = job || question?.profile ? '' : this.store.role(c.id, turn.employee)
+        const role = draft && Buffer.byteLength(background + task + draft) <= room ? draft : ''
         const input =
-          job?.kind === 'writing' && background
-            ? desk + prompt(claimed, job, now, background)
-            : background + task
-        const context = background + desk
+          job?.kind === 'writing' && (background || role)
+            ? desk + prompt(claimed, job, now, background + role)
+            : background + role + task
+        const context = background + role + desk
         if (context) {
           check(
             Buffer.byteLength(input) <= room,
@@ -155,7 +169,7 @@ export class Scheduler {
             generating = true
           },
           !job ? 'prepare' : job.kind === 'writing' ? job.stage : undefined,
-          dispatch ? dispatchFields(claimed, dispatch.id) : undefined,
+          question?.profile ? profileFields : dispatch ? dispatchFields(claimed, dispatch.id) : undefined,
           job?.kind === 'writing' && job.stage === 'prepare',
         )
         if (

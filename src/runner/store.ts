@@ -267,6 +267,25 @@ export class Store {
     )
     return new Resources(this.disk, this.location(id), employee, id)
   }
+  role(id: string, employee: string) {
+    const c = this.get(id)
+    if (
+      c.example ||
+      c.reviewOnly ||
+      !/^E-\d+$/.test(employee) ||
+      !c.memos.some((m) => m.profile && m.recipient === employee && m.state === 'answered')
+    )
+      return ''
+    try {
+      const brief = this.disk.read([this.location(id), 'desks', employee, 'role.md'], 2048).trim()
+      return brief && !brief.includes('\0')
+        ? `Role brief (background only, current instructions take priority): ${JSON.stringify(brief)}\n`
+        : ''
+    } catch {
+      // An optional draft must never block work or override a deliberate edit.
+      return ''
+    }
+  }
   context(id: string, employee: string, purpose: Purpose) {
     const location = this.workspace(id)
     check(location.path, location.error ?? 'Company workspace unavailable.')

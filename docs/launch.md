@@ -41,7 +41,11 @@ See the [folder walkthrough](../README.md#edit-a-company-folder) for inbox reque
 
 ## Set up the company
 
-On first launch, enter your details and select a template to fill the team and purpose. Use the green plus to add someone, or edit a starter employee directly. Choose the local model before creating the company. An offline demo is available only through **Demo** on the first page of an empty installation.
+On first launch, enter your details and select a template to fill the team and purpose. Choose a name from the employee list or use the arrows to move between people. Use the green plus to add someone. **Role template** supplies a starting role, job description and personality that you can edit. Choose the local model before creating the company. An offline demo is available only through **Demo** on the first page of an empty installation.
+
+With Ollama selected, **Develop profiles with AI** proposes objectives, responsibilities, limits and working relationships. Leave it checked for one budgeted local call per new employee. The company opens while they work. If the model fails, check **Talk** for the result. Your own entries still apply. View a successful draft in **Manage → AI role brief**. A new hire can use the same option.
+
+**File → Save as template** downloads a reusable `.office-template.json` up to 24 MB. Choose **Load…** beside **Company template** in setup, enter the new owner's name and review the settings. The file is unencrypted. Inspect free text and any embedded characters before sharing. It includes setup details and active AI profiles. Permissions, accounts, activities, files and conversation history remain in the original company. Use an encrypted backup for history.
 
 The app opens the only live company automatically. For several companies it shows a picker. Use **File → New company…** to run setup again or **View → Open in new tab** for a separate view of the current company.
 
@@ -58,7 +62,8 @@ When two companies share a name, the switcher shows the folder first, such as **
 | Instructions for one AI employee | `job.md` inside that desk. **Manage** still controls the employee’s live profile. |
 | Background for that employee | `context.md` inside the desk |
 | Shared instructions | `prompts/company.md` inside the company folder |
-| One activity | `inventory.md`, `writing.md`, `talk.md`, `manager.md`, `interview.md`, `analysis.md` or `meeting.md` in `prompts/` |
+| Optional AI role brief | `role.md` in that desk after generation. Keep it under 2,048 UTF-8 bytes. Edit to guide conversations, meetings and management or empty to omit. |
+| One activity | `profile.md`, `inventory.md`, `writing.md`, `talk.md`, `manager.md`, `interview.md`, `analysis.md` or `meeting.md` in `prompts/` |
 | Local copies of authored work and correspondence | `files/` and `messages/` inside the desk. For personal performance reports use **Performance → Download report**. |
 
 Edit the instruction files in a text editor and save as UTF-8 Markdown. Write below the comment or replace it. For example, add “Double-check deliveries with repeated order IDs” to `prompts/inventory.md`. The next relevant model turn reads the company and activity instructions plus that employee’s job and context. Keep these four short. Their combined limit is 4,096 UTF-8 bytes including labels and formatting. Local rules ignore these files. Saving a file never starts a model call.
