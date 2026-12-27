@@ -6,6 +6,7 @@ import type { Summary } from './core/transaction'
 import type { Company, Command } from './core/types'
 import {
   companies,
+  companyIssues,
   connect,
   desktop,
   preference,
@@ -124,7 +125,16 @@ class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
     )
   }
 }
-function App({ initial, list }: { initial: Company; list: Summary[] }) {
+function App({
+  initial,
+  list,
+  issues,
+}: {
+  initial: Company
+  list: Summary[]
+  issues: Awaited<ReturnType<typeof companyIssues>>
+}) {
+  const [showIssues, setShowIssues] = useState(!!issues.length)
   const [c, setCompany] = useState(initial),
     [all, setAll] = useState(list)
   const [mode, switchMode] = useState(Number(preference('view') ?? 1))
@@ -460,6 +470,24 @@ function App({ initial, list }: { initial: Company; list: Summary[] }) {
             Disconnected. Showing saved revision {c.revision}. Reopen the launcher to reconnect.
           </div>
         )}
+        {showIssues && (
+          <div role="alert" className="notice">
+            <details open>
+              <summary>
+                Could not open {issues.length} {issues.length === 1 ? 'company' : 'companies'}. Other
+                companies are available.
+              </summary>
+              {issues.map((problem) => (
+                <p key={problem.id}>
+                  {problem.id}.sqlite · {problem.message}
+                </p>
+              ))}
+            </details>
+            <button type="button" onClick={() => setShowIssues(false)}>
+              Dismiss
+            </button>
+          </div>
+        )}
         {message && (
           <div role="alert" className="notice">
             {message}
@@ -513,7 +541,7 @@ function App({ initial, list }: { initial: Company; list: Summary[] }) {
         </main>
         <footer className="status">
           <span>
-            {connected ? 'Saved' : 'Offline'} · Rev {c.revision}
+            {connected ? 'Synced' : 'Offline'} · Rev {c.revision}
           </span>
           <span>
             {c.paused
@@ -544,6 +572,7 @@ async function start() {
   const root = createRoot(node)
   try {
     await connect()
+    const issues = await companyIssues()
     let list = await companies()
     const existing = list.find((a) => a.id === preference('company')) ?? list[0]
     const initial = existing
@@ -551,7 +580,7 @@ async function start() {
       : await send({ company: uuid(), request: uuid(), expected: 0, command: { type: 'example' } })
     if (!initial) throw Error('Company unavailable.')
     if (!existing) list = await companies()
-    root.render(<App initial={initial} list={list} />)
+    root.render(<App initial={initial} list={list} issues={issues} />)
   } catch (err) {
     root.render(
       <section className="ended">

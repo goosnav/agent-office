@@ -1,3 +1,4 @@
+import { citation, item, savedTarget } from '../core/targets'
 import { useState } from 'react'
 import { file, inventory, sample } from '../core/inventory'
 import { offline, person, roster } from '../core/team'
@@ -85,7 +86,11 @@ function Decision({ j }: { j: Job }) {
 function Report({ j }: { j: Job }) {
   const { c, send, open, error } = useOffice()
   const [target, set] = useDraft(`${j.id}/target`)
-  const [csv, change] = useState(() => file(c, j.source).body)
+  const source = file(c, j.source)
+  const [csv, change] = useState(source.body)
+  const [remember, saveDefault] = useState(false)
+  const [observed, confirmCount] = useState(false)
+  const scope = j.stage === 'target' && !savedTarget(c, source.body) ? item(source.body) : undefined
   return (
     <>
       <Heading>
@@ -108,6 +113,14 @@ function Report({ j }: { j: Job }) {
           {c.employees.find((p) => p.id === j.reviewer)?.name}
           {j.workflow ? ` · Workflow v${j.workflow}` : ''}
         </p>
+        {j.targetVersion && (
+          <p>
+            {citation(c, j)}{' '}
+            <button type="button" onClick={() => open('library')}>
+              View defaults
+            </button>
+          </p>
+        )}
         {j.report && file(c, j.report).name === 'stock.csv' && (
           <dl>
             {['Item', 'Location', 'Available', 'Incoming', 'Target', 'Shortfall'].map((label, i) => (
@@ -128,7 +141,7 @@ function Report({ j }: { j: Job }) {
           <form
             onSubmit={(ev) => {
               ev.preventDefault()
-              send({ type: 'reply', id: j.id, target: Number(target) })
+              send({ type: 'reply', id: j.id, target: Number(target), remember: !!scope && remember })
             }}
           >
             <label>
@@ -142,6 +155,16 @@ function Report({ j }: { j: Job }) {
                 onChange={(ev) => set(ev.target.value)}
               />
             </label>
+            {scope && (
+              <label>
+                <input
+                  type="checkbox"
+                  checked={remember}
+                  onChange={(ev) => saveDefault(ev.currentTarget.checked)}
+                />{' '}
+                Save for {scope.sku} at {scope.location} in Library
+              </label>
+            )}
             <button type="submit" className="primary">
               Submit target
             </button>
@@ -170,7 +193,17 @@ function Report({ j }: { j: Job }) {
                 if (f) attempt(async () => change(await f.text()), error)
               }}
             />
-            <button type="button" onClick={() => send({ type: 'repair', id: j.id, csv })}>
+            {Date.now() - source.at > 86400000 && (
+              <label>
+                <input
+                  type="checkbox"
+                  checked={observed}
+                  onChange={(ev) => confirmCount(ev.currentTarget.checked)}
+                />{' '}
+                I checked these counts against a fresh observation.
+              </label>
+            )}
+            <button type="button" onClick={() => send({ type: 'repair', id: j.id, csv, observed })}>
               Retry with this source
             </button>
           </>
@@ -303,6 +336,8 @@ export function Assignment() {
       </section>
     )
   const field = { owner, reviewer, title, csv, target: target === '' ? undefined : Number(target) }
+  const inherited = target === '' ? savedTarget(c, csv) : undefined
+  const effective = field.target ?? inherited?.units
   const writing = mode === 'write'
   const participants = copies ? group.filter((id) => id !== reviewer) : [owner]
   const models = [...participants, reviewer].map((id) => person(c, id).model)
@@ -325,8 +360,8 @@ export function Assignment() {
           ev.preventDefault()
           if (publish && !preview) {
             try {
-              const f = inventory(csv, Number(target))
-              P(target ? `${f.shortage} units short.` : 'Request missing target in My work.')
+              const f = inventory(csv, effective ?? 0)
+              P(effective !== undefined ? `${f.shortage} units short.` : 'Request missing target in My work.')
             } catch (err) {
               error((err as Error).message)
             }
@@ -427,9 +462,15 @@ export function Assignment() {
                 onChange={(ev) => T(ev.target.value)}
                 min={0}
                 max={999999999}
-                placeholder="Ask me in My work"
+                placeholder={inherited ? `Use saved target · ${inherited.units}` : 'Ask me in My work'}
               />
             </label>
+            {inherited && (
+              <p>
+                Using {inherited.units} units for {inherited.sku} at {inherited.location} · Library v
+                {inherited.version}. Enter a number to override it{publish ? ' for this workflow' : ' once'}.
+              </p>
+            )}
             {publish && (
               <>
                 <label>

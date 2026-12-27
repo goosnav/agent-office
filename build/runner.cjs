@@ -1121,10 +1121,10 @@ var require_papaparse = __commonJS({
             data.push(row2);
             lastCursor = cursor;
           }
-          function extraSpaces(index) {
+          function extraSpaces(index2) {
             var spaceLength = 0;
-            if (index !== -1) {
-              var textBetweenClosingQuoteAndIndex = input2.substring(quoteSearch + 1, index);
+            if (index2 !== -1) {
+              var textBetweenClosingQuoteAndIndex = input2.substring(quoteSearch + 1, index2);
               if (textBetweenClosingQuoteAndIndex && textBetweenClosingQuoteAndIndex.trimStart() === "") {
                 spaceLength = textBetweenClosingQuoteAndIndex.length;
               }
@@ -1315,10 +1315,10 @@ var import_node_path2 = require("node:path");
 var import_node_os = require("node:os");
 
 // src/runner/store.ts
-var import_node_sqlite = require("node:sqlite");
+var import_node_crypto = require("node:crypto");
 var import_node_fs = require("node:fs");
 var import_node_path = require("node:path");
-var import_node_crypto = require("node:crypto");
+var import_node_sqlite = require("node:sqlite");
 
 // src/core/inventory.ts
 var import_papaparse = __toESM(require_papaparse(), 1);
@@ -1768,9 +1768,9 @@ function inventory(csv, target, extra = 0) {
   const stock = units(available2, "available count");
   const orders = /* @__PURE__ */ new Map();
   for (const row of rows) {
-    const [item, site, onHand, key2, unitsIn] = row;
+    const [item2, site, onHand, key2, unitsIn] = row;
     check(
-      row.length === 5 && item === sku && site === location && available2 === onHand,
+      row.length === 5 && item2 === sku && site === location && available2 === onHand,
       "Use one consistent SKU, location and count per file."
     );
     const n = units(unitsIn, "incoming quantity");
@@ -1788,7 +1788,7 @@ function report(f) {
   );
 }
 function file(c, id2) {
-  const f = c.files.find((item) => item.id === id2);
+  const f = c.files.find((item2) => item2.id === id2);
   check(f && digest(f.body) === f.digest, "Missing or altered evidence. Restore a verified copy.");
   return f;
 }
@@ -1896,6 +1896,51 @@ function checkTeam(c) {
   for (const e of active)
     check(plan.delete(e.station), "Every employee must have a unique station on this plan.");
   check(new Set(c.employees.map((e) => e.id)).size === c.employees.length, "Duplicate employee ID.");
+}
+
+// src/core/targets.ts
+var sameItem = (a, b) => a.sku === b.sku && a.location === b.location;
+function item(csv) {
+  try {
+    const { sku, location } = inventory(csv, 0);
+    return { sku, location };
+  } catch {
+    return void 0;
+  }
+}
+function savedTarget(c, csv) {
+  if (!c.targets?.length) return;
+  const key2 = item(csv);
+  if (!key2) return;
+  const latest = c.targets.findLast((t) => sameItem(t, key2));
+  return latest?.units !== void 0 ? latest : void 0;
+}
+function recordTarget(c, j, units2, at) {
+  const scope = item(file(c, j.source).body);
+  check(scope, "Correct the inventory before saving a reusable target.");
+  check(!savedTarget(c, file(c, j.source).body), "A default already exists. Review it in Library.");
+  c.targets ??= [];
+  const version2 = c.targets.length + 1;
+  c.targets.push({ version: version2, author: human(c).id, at, ...scope, work: j.id, source: j.source, units: units2 });
+  return version2;
+}
+function reviseTarget(c, version2, units2, at) {
+  const previous = c.targets?.[version2 - 1];
+  check(
+    c.targets && previous && previous.version === version2 && previous.units !== void 0 && c.targets.findLast((t) => sameItem(t, previous)) === previous,
+    "Review the latest target before changing it."
+  );
+  check(units2 !== previous.units, "Enter a different target.");
+  const next = { ...previous, version: c.targets.length + 1, author: human(c).id, at, units: units2 };
+  c.targets.push(next);
+  return next;
+}
+function citation(c, j) {
+  if (!j.targetVersion) return "Target supplied for this assignment.";
+  const t = c.targets?.[j.targetVersion - 1];
+  const scope = item(file(c, j.source).body);
+  check(t && t.units === j.target && scope && sameItem(t, scope), "Target does not match the evidence.");
+  return `Target v${t.version} \xB7 ${t.units} units \xB7 ${t.author} \xB7 ${t.work} \xB7 ${t.source} \xB7 ${new Date(t.at).toISOString()}`;
 }
 
 // node_modules/zod/v4/classic/external.js
@@ -5282,11 +5327,11 @@ function capSize(inst, size) {
 var arraySize = (input2) => Array.isArray(input2) ? input2.length : -1;
 var mapSize = (input2) => input2 instanceof Map ? input2.size : -1;
 var setSize = (input2) => input2 instanceof Set ? input2.size : -1;
-function handleArrayResult(result, final, index) {
+function handleArrayResult(result, final, index2) {
   if (result.issues.length) {
-    final.issues.push(...prefixIssues(index, result.issues));
+    final.issues.push(...prefixIssues(index2, result.issues));
   }
-  final.value[index] = result.value;
+  final.value[index2] = result.value;
 }
 var $ZodArray = /* @__PURE__ */ $constructor("$ZodArray", (inst, def) => {
   $ZodType.init(inst, def);
@@ -5307,9 +5352,9 @@ var $ZodArray = /* @__PURE__ */ $constructor("$ZodArray", (inst, def) => {
     const proms = [];
     const abortEarly = ctx?.abortEarly;
     for (let i = 0; i < input2.length; i++) {
-      const item = input2[i];
+      const item2 = input2[i];
       const result = def.element._zod.run({
-        value: item,
+        value: item2,
         issues: []
       }, ctx);
       if (result instanceof Promise) {
@@ -5898,14 +5943,14 @@ function mergeValues(a, b) {
       return { valid: false, mergeErrorPath: [] };
     }
     const newArray = [];
-    for (let index = 0; index < a.length; index++) {
-      const itemA = a[index];
-      const itemB = b[index];
+    for (let index2 = 0; index2 < a.length; index2++) {
+      const itemA = a[index2];
+      const itemB = b[index2];
       const sharedValue = mergeValues(itemA, itemB);
       if (!sharedValue.valid) {
         return {
           valid: false,
-          mergeErrorPath: [index, ...sharedValue.mergeErrorPath]
+          mergeErrorPath: [index2, ...sharedValue.mergeErrorPath]
         };
       }
       newArray.push(sharedValue.data);
@@ -6056,11 +6101,11 @@ function getTupleOptStart(items, key2) {
   }
   return 0;
 }
-function handleTupleResult(result, final, index) {
+function handleTupleResult(result, final, index2) {
   if (result.issues.length) {
-    final.issues.push(...prefixIssues(index, result.issues));
+    final.issues.push(...prefixIssues(index2, result.issues));
   }
-  final.value[index] = result.value;
+  final.value[index2] = result.value;
 }
 function handleTupleResults(itemResults, final, items, input2, optoutStart) {
   for (let i = 0; i < items.length; i++) {
@@ -6333,13 +6378,13 @@ var $ZodSet = /* @__PURE__ */ $constructor("$ZodSet", (inst, def) => {
     payload.value = memo3 ? memo3.alloc(inst, payload, /* @__PURE__ */ new Set(), ctx) : /* @__PURE__ */ new Set();
     const abortEarly = ctx?.abortEarly;
     let seen = payload.issues.length;
-    for (const item of input2) {
+    for (const item2 of input2) {
       if (abortEarly && payload.issues.length !== seen) {
         if (aborted(payload, seen))
           break;
         seen = payload.issues.length;
       }
-      const result = def.valueType._zod.run({ value: item, issues: [] }, ctx);
+      const result = def.valueType._zod.run({ value: item2, issues: [] }, ctx);
       if (result instanceof Promise) {
         proms.push(result.then((result2) => handleSetResult(result2, payload)));
       } else
@@ -18015,8 +18060,8 @@ function isTransforming(_schema, _ctx) {
     return false;
   }
   if (def.type === "tuple") {
-    for (const item of def.items) {
-      if (isTransforming(item, ctx))
+    for (const item2 of def.items) {
+      if (isTransforming(item2, ctx))
         return true;
     }
     if (def.rest && isTransforming(def.rest, ctx))
@@ -18459,8 +18504,8 @@ var tupleProcessor = (schema, ctx, _json, params) => {
   }) : null;
   let minItems = def.items.length;
   while (minItems > 0) {
-    const item = def.items[minItems - 1];
-    const optional2 = ctx.io === "input" ? inputOptin(item) !== void 0 : item._zod.optout === "optional";
+    const item2 = def.items[minItems - 1];
+    const optional2 = ctx.io === "input" ? inputOptin(item2) !== void 0 : item2._zod.optout === "optional";
     if (!optional2)
       break;
     minItems--;
@@ -20099,7 +20144,7 @@ var ZodTuple = /* @__PURE__ */ $constructor("ZodTuple", (inst, def) => {
       throw new Error(".partial() cannot be used on tuple schemas containing refinements");
     return this.clone({
       ...def,
-      items: def.items.map((item) => new ZodOptional({ type: "optional", innerType: item }))
+      items: def.items.map((item2) => new ZodOptional({ type: "optional", innerType: item2 }))
     });
   }
 });
@@ -20751,7 +20796,7 @@ function detectVersion(schema, defaultTarget) {
   return defaultTarget ?? "draft-2020-12";
 }
 function applyMinItems(items, minItems) {
-  return items.map((item, index) => index < minItems ? item : item.optional());
+  return items.map((item2, index2) => index2 < minItems ? item2 : item2.optional());
 }
 function decodeJSONPointerSegment(segment) {
   return segment.replace(/~1/g, "/").replace(/~0/g, "~");
@@ -20838,8 +20883,8 @@ function canonicalKey(value, seen) {
   try {
     if (Array.isArray(value)) {
       const parts2 = [];
-      for (const item of value) {
-        const key2 = canonicalKey(item, seen);
+      for (const item2 of value) {
+        const key2 = canonicalKey(item2, seen);
         if (key2 === null)
           return null;
         parts2.push(key2);
@@ -20932,8 +20977,8 @@ function checkArrayGuards(arraySchema, guards) {
       const minContains = guards.minContains ?? 1;
       const ceiling = guards.maxContains !== void 0 ? guards.maxContains + 1 : Number.POSITIVE_INFINITY;
       let matches = 0;
-      for (const item of items) {
-        if (guards.containsSchema.safeParse(item).success && ++matches >= ceiling)
+      for (const item2 of items) {
+        if (guards.containsSchema.safeParse(item2).success && ++matches >= ceiling)
           break;
       }
       if (matches < minContains) {
@@ -21237,7 +21282,7 @@ function convertBaseSchema(schema, ctx) {
       const items = schema.items;
       if (prefixItems && Array.isArray(prefixItems)) {
         const minItems = typeof schema.minItems === "number" ? schema.minItems : 0;
-        const tupleItems = prefixItems.map((item) => convertSchema(item, ctx));
+        const tupleItems = prefixItems.map((item2) => convertSchema(item2, ctx));
         const positionalItems = applyMinItems(tupleItems, minItems);
         const rest = !Array.isArray(items) ? getTupleRest(items, ctx) : void 0;
         const tupleSchema = z.tuple(positionalItems);
@@ -21250,7 +21295,7 @@ function convertBaseSchema(schema, ctx) {
         }
       } else if (Array.isArray(items)) {
         const minItems = typeof schema.minItems === "number" ? schema.minItems : 0;
-        const tupleItems = items.map((item) => convertSchema(item, ctx));
+        const tupleItems = items.map((item2) => convertSchema(item2, ctx));
         const positionalItems = applyMinItems(tupleItems, minItems);
         const rest = getTupleRest(schema.additionalItems, ctx);
         const tupleSchema = z.tuple(positionalItems);
@@ -21448,9 +21493,9 @@ function visit(schema, fnOrHandlers) {
         const oldItems = def.items;
         let changed = false;
         const newItems = [];
-        for (const item of oldItems) {
-          const mapped = run(item);
-          if (mapped !== item)
+        for (const item2 of oldItems) {
+          const mapped = run(item2);
+          if (mapped !== item2)
             changed = true;
           newItems.push(mapped);
         }
@@ -21752,29 +21797,29 @@ function budgetState(c, at) {
   const now = clock(c, at);
   const start2 = now - now % day;
   let limits = defaults;
-  let last = 0, debt = 0, index = 0, spent = 0, pending = 0, essential = 0;
+  let last = 0, debt = 0, index2 = 0, spent = 0, pending = 0, essential = 0;
   const unresolved = [];
-  function refill(time3) {
-    debt = Math.max(0, debt - Math.max(0, time3 - last) * ordinary(limits));
-    last = Math.max(last, time3);
+  function refill(time4) {
+    debt = Math.max(0, debt - Math.max(0, time4 - last) * ordinary(limits));
+    last = Math.max(last, time4);
   }
   const changes = c.budget ?? [];
   for (let i = 0; i <= c.turns.length; i++) {
-    while (changes[index]?.from === i) {
-      const change = changes[index++];
+    while (changes[index2]?.from === i) {
+      const change = changes[index2++];
       refill(change.at);
       if (change.hours !== limits.hours) debt = Math.ceil(debt / period(limits) * period(change));
       limits = change;
     }
     const t = c.turns[i];
     if (!t || t.model === offline) continue;
-    const time3 = t.hold?.at ?? t.started;
-    refill(time3);
+    const time4 = t.hold?.at ?? t.started;
+    refill(time4);
     const known = t.input !== void 0 && t.output !== void 0;
     const tokens = known ? (t.input ?? 0) + (t.output ?? 0) : bound(c, t);
     const protectedUse = Math.min(tokens, t.hold?.protected ?? 0);
     debt += (tokens - protectedUse) * period(limits);
-    if (known && time3 < start2) continue;
+    if (known && time4 < start2) continue;
     essential += protectedUse;
     if (known) spent += tokens;
     else {
@@ -21788,7 +21833,19 @@ function budgetState(c, at) {
   const credit = limits.burst * period(limits) - debt;
   const burst = Math.max(0, Math.floor(credit / period(limits)));
   const available2 = Math.min(remaining2 - reserve, burst);
-  return { now, reset: start2 + day, limits, spent, pending, unresolved, remaining: remaining2, reserve, available: available2, credit, burst };
+  return {
+    now,
+    reset: start2 + day,
+    limits,
+    spent,
+    pending,
+    unresolved,
+    remaining: remaining2,
+    reserve,
+    available: available2,
+    credit,
+    burst
+  };
 }
 function admission(s, tokens, review = false) {
   check(Number.isSafeInteger(tokens) && tokens > 0, "A bounded token reservation is required.");
@@ -21798,7 +21855,11 @@ function admission(s, tokens, review = false) {
   if (cost <= s.available) return { ok: true, protected: draw, reason: "Ready" };
   const minimum = tokens - (review ? limits.reserve : 0);
   if (minimum > Math.min(limits.burst, ordinary(limits))) {
-    return { ok: false, protected: 0, reason: `Cannot fit. Allow at least ${tokens} daily tokens and ${minimum} in both the ordinary allocation and burst, or adjust the review reserve.` };
+    return {
+      ok: false,
+      protected: 0,
+      reason: `Cannot fit. Allow at least ${tokens} daily tokens and ${minimum} in both the ordinary allocation and burst, or adjust the review reserve.`
+    };
   }
   const insufficient = cost > s.remaining - s.reserve;
   const needed = cost * period(limits) - s.credit;
@@ -21965,7 +22026,8 @@ function pair(c, owner, reviewer) {
 function createJob(c, slot, at, occurrence, title, collaborators = [], workflow2 = 0) {
   pair(c, slot.owner, slot.reviewer);
   check(!c.jobs.some((j2) => j2.occurrence === occurrence), "This occurrence already exists.");
-  const needsTarget = slot.kind !== "writing" && slot.target === void 0;
+  const inherited = slot.kind !== "writing" && slot.target === void 0 ? savedTarget(c, file(c, slot.source).body) : void 0;
+  const needsTarget = slot.kind !== "writing" && slot.target === void 0 && !inherited;
   let number4 = c.jobs.length + 1;
   while (c.jobs.some((j2) => j2.id === `W-${number4}`)) number4++;
   const j = {
@@ -21974,7 +22036,8 @@ function createJob(c, slot, at, occurrence, title, collaborators = [], workflow2
     owner: slot.owner,
     reviewer: slot.reviewer,
     source: slot.source,
-    target: slot.target,
+    target: slot.target ?? inherited?.units,
+    targetVersion: inherited?.version,
     stage: needsTarget ? "target" : "prepare",
     created: at,
     updated: at,
@@ -22010,7 +22073,9 @@ function dueDate(c, at) {
 var assignee = (j) => j.stage === "review" ? j.reviewer : j.owner;
 function ready(c, at = c.events.at(-1)?.at ?? 0) {
   if (c.paused || c.allHands || c.reviewOnly) return;
-  return c.jobs.filter((j) => ["prepare", "review"].includes(j.stage) && !j.lease && !person(c, assignee(j)).paused && allowsWork(c, j, at)).sort((a, b) => a.updated - b.updated)[0];
+  return c.jobs.filter(
+    (j) => ["prepare", "review"].includes(j.stage) && !j.lease && !person(c, assignee(j)).paused && allowsWork(c, j, at)
+  ).sort((a, b) => a.updated - b.updated)[0];
 }
 function interrupt(c, j, reason, at) {
   const t = c.turns.find((t2) => t2.lease === j.lease);
@@ -22126,7 +22191,11 @@ function advance(c, x, at) {
     }
     const f = readEvidence(c, j, at);
     if (t.model !== offline) {
-      check(t.input !== void 0 && t.output !== void 0, "Missing usage receipt. Inspect the provider.");
+      check(t.input && t.output, "Missing usage receipt. Inspect the provider.");
+      check(
+        t.input <= 2048 && t.output <= 200 && at - t.started <= 9e4,
+        "Stock turn exceeded the time or token limit."
+      );
       verifyResponse(f, x.output);
     }
     if (j.stage === "prepare") {
@@ -22145,6 +22214,7 @@ function advance(c, x, at) {
         `${e.name} \xB7 ${f.sku} at ${f.location}`,
         f.target + " target \u2212 " + f.stock + " available \u2212 " + f.incoming + " incoming = " + f.shortage + " units short (minimum zero).",
         f.shortage ? "Review the shortfall before ordering." : "No order needed.",
+        citation(c, j),
         `Source ${src.id} \xB7 ${new Date(src.at).toISOString()} \xB7 SHA-256 ${src.digest}`,
         `Report ${j.report} \xB7 SHA-256 ${file(c, j.report).digest}`
       ].join("\n");
@@ -22208,6 +22278,7 @@ var job = external_exports.strictObject({
   ]),
   source: id,
   target: count.optional(),
+  targetVersion: count.optional(),
   report: id.optional(),
   result: id.optional(),
   reason: external_exports.string(),
@@ -22230,7 +22301,12 @@ var artifact = external_exports.strictObject({
 });
 var event = external_exports.strictObject({ seq: count, at: count, request: id, actor: text, description: note });
 var tokenLimit = external_exports.int().min(0).max(1e7);
-var tokenLimits = { daily: tokenLimit, reserve: tokenLimit, burst: tokenLimit, hours: external_exports.int().min(1).max(24) };
+var tokenLimits = {
+  daily: tokenLimit,
+  reserve: tokenLimit,
+  burst: tokenLimit,
+  hours: external_exports.int().min(1).max(24)
+};
 var turn = external_exports.strictObject({
   hold: external_exports.strictObject({ tokens: count, protected: count, at: count }).optional(),
   lease: id,
@@ -22281,6 +22357,18 @@ var CompanySchema = external_exports.strictObject({
   employees: external_exports.array(employee),
   released: external_exports.array(id),
   jobs: external_exports.array(job),
+  targets: external_exports.array(
+    external_exports.strictObject({
+      version: count,
+      author: id,
+      at: count,
+      sku: text,
+      location: text,
+      work: id,
+      source: id,
+      units: count.optional()
+    })
+  ).optional(),
   files: external_exports.array(artifact),
   events: external_exports.array(event),
   turns: external_exports.array(turn),
@@ -22324,9 +22412,10 @@ var CommandSchema = external_exports.discriminatedUnion("type", [
   external_exports.strictObject({ type: external_exports.literal("write"), owner: id, reviewer: id, title: text, brief: note }),
   external_exports.strictObject({ type: external_exports.literal("retryWriting"), id }),
   external_exports.strictObject({ type: external_exports.literal("run"), revision: count }),
-  external_exports.strictObject({ type: external_exports.literal("reply"), id, target: count }),
+  external_exports.strictObject({ type: external_exports.literal("reply"), id, target: count, remember: external_exports.boolean().optional() }),
+  external_exports.strictObject({ type: external_exports.literal("reviseTarget"), version: count, units: count.optional() }),
   external_exports.strictObject({ type: external_exports.literal("veto"), id, reason: note }),
-  external_exports.strictObject({ type: external_exports.literal("repair"), id, csv: source }),
+  external_exports.strictObject({ type: external_exports.literal("repair"), id, csv: source, observed: external_exports.boolean().optional() }),
   external_exports.strictObject({ type: external_exports.literal("reassign"), id, owner: id }),
   external_exports.strictObject({ type: external_exports.literal("decide"), id, decision: external_exports.enum(["approve", "reject", "change"]) }),
   external_exports.strictObject({ type: external_exports.literal("memo"), kind: memo2.shape.kind, body: note, recipient: id.optional() }),
@@ -22343,6 +22432,312 @@ var EnvelopeSchema = external_exports.strictObject({
   expected: count,
   command: CommandSchema
 });
+
+// src/core/restore.ts
+function valid(condition) {
+  check(condition, "Inconsistent company backup. Open a verified copy instead.");
+}
+function unique(ids) {
+  valid(new Set(ids).size === ids.length);
+}
+var time3 = (value) => Number.isFinite(new Date(value).getTime());
+function index(c) {
+  checkTeam(c);
+  new Intl.DateTimeFormat("en", { timeZone: c.zone });
+  const owner = human(c);
+  valid(
+    owner.id === "E-01" && owner.model === offline && !owner.archived && c.employees.filter((e) => e.kind === "human").length === 1
+  );
+  const employees = new Map(c.employees.map((e) => [e.id, e]));
+  const desks = new Set(
+    seats(c.positions).filter((s) => s.kind !== "cubicle").map((s) => s.id)
+  );
+  valid(c.released.every((id2) => desks.delete(id2)));
+  valid(c.employees.every((e) => /^E-\d+$/.test(e.id) && e.revision && (!c.example || e.model === offline)));
+  unique(c.models);
+  valid(!c.reviewOnly || c.paused && !c.background && !c.models.length);
+  valid(!c.example || !c.models.length);
+  unique(c.jobs.map((j) => j.id));
+  unique(c.jobs.map((j) => j.occurrence));
+  valid(c.jobs.every((j) => /^W-\d+$/.test(j.id) && time3(j.created) && time3(j.updated)));
+  const jobs = new Map(c.jobs.map((j) => [j.id, j]));
+  const memos = new Map(c.memos.map((m) => [m.id, m]));
+  const files = new Map(c.files.map((f) => [f.id, f]));
+  for (const [i, f] of c.files.entries()) {
+    valid(f.id === `F-${i + 1}` && time3(f.at) && digest(f.body) === f.digest && (!f.work || jobs.has(f.work)));
+    if (f.name === "inventory.csv" || f.name === "brief.txt") {
+      valid(
+        f.author === owner.id && (f.name === "brief.txt" ? f.work && jobs.get(f.work)?.source === f.id : !f.work || !jobs.get(f.work)?.kind)
+      );
+    } else valid(f.work && employees.get(f.author)?.kind === "ai");
+  }
+  const outputs = Map.groupBy(
+    c.files.filter((f) => f.author !== owner.id),
+    (f) => f.work
+  );
+  const turns = Map.groupBy(c.turns, (t) => t.work);
+  const workflows = new Map(c.workflows.map((w) => [w.revision, w]));
+  return { employees, owner, jobs, files, memos, turns, outputs, workflows };
+}
+function targetHistory(c, { files, owner, jobs }) {
+  const latest = /* @__PURE__ */ new Map();
+  const scopes = /* @__PURE__ */ new Map();
+  function scope(f) {
+    const result = scopes.get(f.id) ?? inventory(f.body, 0);
+    scopes.set(f.id, result);
+    return result;
+  }
+  const key2 = (t) => JSON.stringify([t.sku, t.location]);
+  for (const [i, t] of (c.targets ?? []).entries()) {
+    const src = files.get(t.source), job2 = jobs.get(t.work);
+    valid(
+      t.version === i + 1 && t.author === owner.id && time3(t.at) && job2 && !job2.kind && src?.name === "inventory.csv" && (!src.work || src.work === job2.id) && (src.id === job2.source || files.get(job2.source)?.work === job2.id) && sameItem(t, scope(src))
+    );
+    const previous = c.targets?.[(latest.get(key2(t)) ?? 0) - 1];
+    if (previous?.units !== void 0)
+      valid(previous.units !== t.units && previous.work === t.work && previous.source === t.source);
+    else valid(t.units !== void 0);
+    latest.set(key2(t), t.version);
+  }
+  for (const event2 of c.events) {
+    const removed = /^([^·]+) · ([^·]+) · target v(\d+) · removed · \d+ pending checks reset$/.exec(
+      event2.description
+    );
+    if (!removed) continue;
+    const scope2 = { sku: removed[1], location: removed[2] };
+    if (!latest.has(key2(scope2))) continue;
+    const entry = c.targets?.[Number(removed[3]) - 1];
+    valid(
+      entry && entry.units === void 0 && entry.author === event2.actor && entry.at === event2.at && sameItem(entry, scope2)
+    );
+  }
+  for (const j of c.jobs) {
+    if (j.targetVersion === void 0) continue;
+    const t = c.targets?.[j.targetVersion - 1], src = files.get(j.source);
+    valid(
+      t && t.units !== void 0 && t.units === j.target && src && !j.kind && sameItem(t, scope(src)) && (!isOpen(j) || latest.get(key2(t)) === t.version)
+    );
+  }
+}
+function ledger(c, { jobs, employees, memos }) {
+  let from = 0;
+  for (const limit of c.budget ?? []) {
+    valid(
+      !c.example && limit.reserve <= limit.daily && time3(limit.at) && limit.from >= from && limit.from <= c.turns.length
+    );
+    from = limit.from;
+  }
+  unique(c.turns.map((t) => t.lease));
+  for (const t of c.turns) {
+    const j = jobs.get(t.work), employee2 = employees.get(t.employee);
+    valid(employee2?.kind === "ai" && (j || memos.get(t.work)?.state));
+    valid(
+      time3(t.started) && (t.status === "running" ? t.ended === void 0 : t.ended !== void 0 && time3(t.ended))
+    );
+    valid(
+      t.input === void 0 === (t.output === void 0) && (!c.example || t.model === offline) && (t.status !== "unknown" || t.input === void 0)
+    );
+    if (t.hold)
+      valid(
+        t.model !== offline && t.hold.tokens === sizeOf(j) && t.hold.protected <= t.hold.tokens && (!t.hold.protected || j?.reviewer === t.employee) && time3(t.hold.at)
+      );
+    if (t.status === "running") {
+      valid(
+        !c.paused && !c.allHands && !employee2.archived && !employee2.paused && employee2.model === t.model && (t.model === offline || c.models.includes(t.model)) && t.input === void 0 && t.response === void 0
+      );
+      if (j)
+        valid(j.lease === t.lease && assignee(j) === employee2.id && ["prepare", "review"].includes(j.stage));
+    }
+  }
+}
+function messages(c, { employees, owner, turns, memos, files, jobs }) {
+  const replies = Map.groupBy(
+    c.memos.filter((m) => m.replyTo),
+    (m) => m.replyTo
+  );
+  const pending = /* @__PURE__ */ new Set();
+  for (const [i, m] of c.memos.entries()) {
+    valid(
+      m.id === `M-${i + 1}` && time3(m.at) && employees.has(m.author) && (!m.recipient || employees.has(m.recipient))
+    );
+    if (m.kind === "message") valid(m.recipient);
+    if (m.evidence) {
+      const evidence = files.get(m.evidence);
+      const actor = m.replyTo ? m.author : m.recipient;
+      valid(
+        evidence?.work && ["draft-v1.txt", "draft-v2.txt", "stock.csv"].includes(evidence.name) && (actor === evidence.author || actor === jobs.get(evidence.work)?.reviewer)
+      );
+    }
+    if (m.replyTo) {
+      const q = memos.get(m.replyTo);
+      valid(
+        q?.state === "answered" && m.kind === "message" && m.author === q.recipient && m.recipient === owner.id && q.evidence === m.evidence
+      );
+    } else valid(m.author === owner.id);
+    if (!m.state) {
+      valid(!m.model && !m.failure && (!m.evidence || m.replyTo));
+      continue;
+    }
+    valid(
+      !c.example && !m.replyTo && m.kind === "message" && m.recipient && employees.get(m.recipient)?.kind === "ai" && m.model && m.model !== offline
+    );
+    const attempts = turns.get(m.id) ?? [], t = attempts[0];
+    valid(attempts.length <= 1 && (!t || t.employee === m.recipient && t.model === m.model));
+    valid((replies.get(m.id)?.length ?? 0) === (m.state === "answered" ? 1 : 0));
+    if (m.state === "waiting" || m.state === "running") {
+      const employee2 = employees.get(m.recipient);
+      valid(
+        !pending.has(m.recipient) && !c.paused && !c.allHands && c.models.includes(m.model) && employee2 && !employee2.paused && !employee2.archived && employee2.model === m.model
+      );
+      pending.add(m.recipient);
+    }
+    if (m.state === "answered")
+      valid(
+        t?.status === "verified" && t.input && t.output && t.input <= writingLimits.context && t.output <= writingLimits.output
+      );
+    else if (m.state === "waiting") valid(!t && !m.evidence);
+    else if (m.state === "running") valid(t?.status === "running");
+    else valid(m.state === "canceled" && !t || t?.status === "unknown" || t?.status === "failed");
+  }
+}
+function verifyOutputs(c, j, src, people, attempts, outputs) {
+  const verified = attempts.filter((t) => t.status === "verified");
+  valid(verified.length === outputs.length);
+  const links = [j.firstDraft, j.feedback, j.report, j.result].filter((id2) => id2 !== void 0);
+  const offset = outputs.length - links.length;
+  valid(offset >= 0 && (!j.kind || !offset));
+  for (const [i, f] of outputs.entries()) {
+    valid(f.author === verified[i].employee && f.at === verified[i].ended);
+    valid(i < offset ? f.name === "stock.csv" : f.id === links[i - offset]);
+  }
+  if (!links.length) return;
+  const job2 = {
+    ...j,
+    stage: "prepare",
+    source: "F-1",
+    report: void 0,
+    result: void 0,
+    feedback: void 0,
+    firstDraft: void 0
+  };
+  const active = people.map((e) => ({ ...e, archived: false, paused: false }));
+  const shadow = {
+    ...c,
+    paused: false,
+    allHands: false,
+    employees: active,
+    files: [{ ...src, id: "F-1" }],
+    jobs: [job2],
+    turns: []
+  };
+  if (c.example && c.incoming && j.target !== void 0 && outputs[offset].body === report(inventory(src.body, j.target)))
+    shadow.incoming = 0;
+  const references = [src.id, ...links];
+  for (const [i, expected] of outputs.slice(offset).entries()) {
+    const stored = verified[i + offset];
+    const turn2 = { ...stored, status: "running", ended: void 0 };
+    job2.lease = turn2.lease;
+    const actor = active.find((e) => e.id === turn2.employee);
+    valid(actor && actor.id === assignee(job2));
+    shadow.models = [turn2.model];
+    for (const e of active) if (e.kind === "ai") e.model = turn2.model;
+    shadow.turns = j.kind ? [...attempts.slice(0, attempts.indexOf(stored)), turn2] : [turn2];
+    advance(shadow, { type: "finish", lease: turn2.lease, output: turn2.response }, expected.at);
+    const made = shadow.files.at(-1);
+    valid(
+      turn2.status === "verified" && made && made.name === expected.name && made.author === expected.author
+    );
+    if (made.name.endsWith(".txt") && made.author === j.reviewer) {
+      let signed2 = function(text2) {
+        const name = expected.body.slice(0, -text2.length);
+        return expected.body.endsWith(text2) && (name === actor?.name || name.length > 0 && name.length <= 180 && c.events.some(
+          (e) => e.actor === "runner" && e.description === `${name} started review \xB7 ${j.id}`
+        ));
+      };
+      var signed = signed2;
+      const lines = made.body.slice(actor.name.length).split("\n");
+      for (let k = lines.length - 2; k < lines.length; k++)
+        lines[k] = lines[k].replace(/ F-(\d+) ·/, (_, n) => ` ${references[Number(n) - 1]} \xB7`);
+      const body2 = lines.join("\n");
+      valid(
+        signed2(body2) || !j.kind && !j.targetVersion && signed2(body2.replace("Target supplied for this assignment.\n", ""))
+      );
+    } else valid(made.body === expected.body);
+  }
+  valid(job2.stage === "complete" === (j.stage === "complete"));
+}
+function assignments(c, ix) {
+  const { employees, files, workflows, jobs, owner } = ix;
+  const ai = (id2, active) => {
+    const e = employees.get(id2);
+    valid(e?.kind === "ai" && (!active || !e.archived));
+    return e;
+  };
+  for (const [i, w] of c.workflows.entries()) {
+    const current = w === c.workflows.at(-1);
+    const src = files.get(w.source);
+    valid(
+      w.revision === i + (c.example ? 5 : 1) && time3(w.published) && ai(w.owner, current) !== ai(w.reviewer, current) && src?.name === "inventory.csv" && !src.work
+    );
+    inventory(src.body, w.target ?? 0);
+  }
+  const seed = c.example ? jobs.get("W-42") : void 0;
+  valid(!c.example || seed);
+  const ordered = seed?.stage === "ordered";
+  valid(c.incoming === (ordered ? 4 : 0) && c.spent === (ordered ? 4800 : 0));
+  for (const j of c.jobs) {
+    const active = isOpen(j);
+    const writer = ai(j.owner, active), reviewer = ai(j.reviewer, active);
+    valid(writer !== reviewer);
+    unique(j.collaborators);
+    for (const id2 of j.collaborators) ai(id2, active);
+    const src = files.get(j.source), attempts = ix.turns.get(j.id) ?? [], outputs = ix.outputs.get(j.id) ?? [];
+    valid(src && src.author === owner.id && (!src.work || src.work === j.id));
+    valid(!j.lease || attempts.some((t) => t.lease === j.lease && t.status === "running"));
+    if (j.workflow) {
+      const w = workflows.get(j.workflow);
+      valid(
+        w && w.reviewer === j.reviewer && (src.work || w.source === src.id) && (w.target === void 0 || j.target === w.target)
+      );
+    }
+    if (j === seed) {
+      const f = outputs[0];
+      valid(
+        ["approval", "ordered", "declined", "vetoed"].includes(j.stage) && src.body === sample && src.name === "inventory.csv" && j.target === 12 && j.workflow === 5 && !j.kind && !j.result && !j.feedback && !j.firstDraft && !attempts.length && outputs.length === 1 && f.id === j.report && f.name === "stock.csv" && f.author === j.owner && f.body === report(inventory(sample, 12))
+      );
+      continue;
+    }
+    valid(!["approval", "ordered", "declined"].includes(j.stage));
+    if (j.kind) {
+      valid(
+        !c.example && !j.workflow && j.target === void 0 && j.stage !== "target" && src.name === "brief.txt" && src.work === j.id && src.body.trim() && src.body.length <= 4e3 && attempts.length <= writingLimits.turns && Boolean(j.firstDraft) === Boolean(j.feedback)
+      );
+    } else
+      valid(
+        src.name === "inventory.csv" && !j.feedback && !j.firstDraft && (j.target === void 0 ? ["target", "vetoed"].includes(j.stage) && !j.report : j.stage !== "target")
+      );
+    valid(
+      (j.stage !== "complete" || j.result) && (j.stage !== "review" || j.report) && (j.stage !== "prepare" || !j.report) && (!j.result || j.report && (j.stage === "complete" || j.kind && ["blocked", "vetoed"].includes(j.stage)))
+    );
+    verifyOutputs(c, j, src, [owner, writer, reviewer], attempts, outputs);
+  }
+}
+function validateSnapshot(input2, request) {
+  const c = CompanySchema.parse(input2);
+  const ix = index(c);
+  valid(c.revision > 0 && c.events.length === c.revision);
+  unique(c.events.map((e) => e.request));
+  valid(
+    c.events.every(
+      (e, i) => e.seq === i + 1 && e.request !== request && time3(e.at) && (e.actor === ix.owner.id || e.actor === "runner")
+    )
+  );
+  targetHistory(c, ix);
+  ledger(c, ix);
+  messages(c, ix);
+  assignments(c, ix);
+  return c;
+}
 
 // src/core/company.ts
 function start(id2, name, owner, positions2, zone) {
@@ -22541,6 +22936,23 @@ function op(c, x, at, request) {
       check(w && w.revision === x.revision, "Refresh this workflow before running.");
       return `Started ${createJob(c, w, at, request, "Stock check", [], w.revision).id}`;
     }
+    case "reviseTarget": {
+      const next = reviseTarget(c, x.version, x.units, at);
+      let affected = 0;
+      for (const j of c.jobs) {
+        if (!isOpen(j) || j.targetVersion !== x.version) continue;
+        interrupt(c, j, "Target changed", at);
+        j.targetVersion = x.units === void 0 ? void 0 : next.version;
+        j.target = x.units;
+        j.report = void 0;
+        j.attempts = 0;
+        j.updated = at;
+        j.stage = x.units === void 0 ? "target" : "prepare";
+        j.reason = x.units === void 0 ? "Default removed. Supply the target in My work." : "Target corrected. Rechecking inventory.";
+        affected++;
+      }
+      return `${next.sku} \xB7 ${next.location} \xB7 target v${next.version} \xB7 ${x.units ?? "removed"} \xB7 ${affected} pending checks reset`;
+    }
     case "ask":
       ask(c, x.recipient, x.body, at);
       return `Asked ${person(c, x.recipient).name}`;
@@ -22579,10 +22991,11 @@ function op(c, x, at, request) {
       switch (x.type) {
         case "reply":
           check(j.stage === "target", "This request has already been answered.");
+          if (x.remember) j.targetVersion = recordTarget(c, j, x.target, at);
           j.target = x.target;
           j.stage = "prepare";
           j.reason = "";
-          return `Set target to ${x.target} \xB7 ${j.id}`;
+          return `Set target to ${x.target} \xB7 ${j.id}${x.remember ? " \xB7 saved in Library" : ""}`;
         case "veto":
           interrupt(c, j, "Vetoed", at);
           j.stage = "vetoed";
@@ -22602,6 +23015,14 @@ function op(c, x, at, request) {
             "Retry limit reached. Supply corrected evidence."
           );
           if (x.csv !== file(c, j.source).body || at - file(c, j.source).at > 864e5) {
+            const old = file(c, j.source);
+            check(at - old.at <= 864e5 || x.observed, "Confirm a new inventory observation first.");
+            const before = item(old.body), after = item(x.csv);
+            check(after, "Supply a valid inventory count before retrying.");
+            check(
+              !before || sameItem(before, after),
+              "Start another assignment for a different item or location."
+            );
             j.source = addFile(c, "inventory.csv", x.csv, owner.id, at, j.id).id;
             j.report = void 0;
             j.attempts = 0;
@@ -22642,19 +23063,7 @@ function commit(previous, id2, x, at, request) {
     if (x.type === "create") c = start(id2, x.name, x.owner, x.positions, x.zone);
     else if (x.type === "example") c = northstar(id2, at);
     else if (x.type === "restore") {
-      c = CompanySchema.parse(x.snapshot);
-      check(
-        c.events.length === c.revision && c.events.every((ev, i) => ev.seq === i + 1),
-        "Invalid event sequence."
-      );
-      for (const f of c.files) file(c, f.id);
-      for (const j of c.jobs) {
-        file(c, j.source);
-        if (j.report) file(c, j.report);
-        if (j.result) file(c, j.result);
-        if (j.feedback) file(c, j.feedback);
-        if (j.firstDraft) file(c, j.firstDraft);
-      }
+      c = validateSnapshot(x.snapshot, request);
       c.id = id2;
       c.reviewOnly = true;
       c.paused = true;
@@ -22688,19 +23097,46 @@ function commit(previous, id2, x, at, request) {
 }
 
 // src/core/transaction.ts
+var denied = "This request cannot be replayed. Check the original company, command and access.";
+function binding(c, input2) {
+  const actor = human(c);
+  const cmd = input2.command;
+  check(c.id === input2.company && !actor.archived && c.reviewOnly === (cmd.type === "restore"), denied);
+  const admin = ["create", "example", "restore", "rename", "bind", "background", "budget", "transfer"].includes(
+    cmd.type
+  ) || cmd.type === "pause" && (!cmd.id || cmd.id === actor.id) || cmd.type === "edit" && cmd.id === actor.id;
+  const authority = admin ? "account" : {
+    chair: ceo(c).id,
+    roles: actor.roles,
+    revision: actor.revision,
+    paused: actor.paused
+  };
+  const payload = JSON.stringify(
+    { actor: actor.id, authority, input: input2 },
+    (_key, value) => value && typeof value === "object" && !Array.isArray(value) ? Object.fromEntries(
+      Object.keys(value).sort().map((k) => [k, value[k]])
+    ) : value
+  );
+  return `v2:${digest(payload)}`;
+}
 function transact(old, prior, input2, at) {
   const { command, company, expected, request } = input2;
-  const binding = digest(JSON.stringify(input2));
   if (prior) {
-    check(old && binding === prior.binding, "Request ID already used for a different command.");
-    return { snapshot: old, receipt: prior, replay: true };
+    const event2 = old?.events[prior.revision - 1];
+    check(
+      old && event2 && event2.seq === prior.revision && event2.request === request && event2.actor === human(old).id && prior.binding === binding(old, input2),
+      denied
+    );
+    return { snapshot: old, receipt: { binding: prior.binding, revision: prior.revision }, replay: true };
   }
+  check(!old?.events.some((ev) => ev.request === request), denied);
   check(
     (old?.revision ?? 0) === expected,
     "Another view changed the company. Review the latest version and retry."
   );
   const snapshot = commit(old, company, command, at, request);
-  return { snapshot, receipt: { binding, revision: snapshot.revision }, replay: false };
+  const receipt = { binding: binding(old ?? snapshot, input2), revision: snapshot.revision };
+  return { snapshot, receipt, replay: false };
 }
 function summary(c) {
   return {
@@ -22714,24 +23150,78 @@ function summary(c) {
 }
 
 // src/runner/store.ts
+var newer = "A newer version of Agent Office saved this company. Update the app before opening it.";
+var damaged = "Company data could not be verified. Keep the original file and open a verified backup for review.";
+function unavailable(error62) {
+  if (error62 instanceof Error && error62.message === newer) return newer;
+  const code = Number(error62?.errcode) & 255;
+  if (code === 5 || code === 6) return "Company is locked. Quit the other runner and reopen Agent Office.";
+  if (code === 8 || code === 10 || code === 13 || code === 14)
+    return "Company storage unavailable. Check permissions and free disk space, then reopen Agent Office.";
+  return damaged;
+}
+function load(db, id2) {
+  const integrity = db.prepare("PRAGMA quick_check").get();
+  check(integrity?.quick_check === "ok", damaged);
+  const row = db.prepare("SELECT snapshot FROM state WHERE k=1").get();
+  check(row, damaged);
+  const c = CompanySchema.parse(JSON.parse(String(row.snapshot)));
+  checkTeam(c);
+  check(c.id === id2 && c.revision === c.events.length && c.revision > 0, damaged);
+  let seq = 0;
+  const expected = /* @__PURE__ */ new Map();
+  for (const event2 of db.prepare("SELECT seq,body FROM events ORDER BY seq").iterate()) {
+    const saved = c.events[seq++];
+    check(saved && event2.seq === seq && saved.seq === seq && JSON.stringify(saved) === event2.body, damaged);
+    if (saved.actor !== "runner" && (!c.reviewOnly || seq === c.revision)) {
+      check(!expected.has(saved.request), damaged);
+      expected.set(saved.request, seq);
+    }
+  }
+  check(seq === c.revision, damaged);
+  for (const receipt of db.prepare("SELECT id,binding,revision FROM receipts").iterate()) {
+    const key2 = String(receipt.id);
+    check(
+      expected.get(key2) === receipt.revision && /^(v2:)?[a-f0-9]{64}$/.test(String(receipt.binding)),
+      damaged
+    );
+    expected.delete(key2);
+  }
+  check(!expected.size, damaged);
+  const evidence = db.prepare("SELECT body FROM evidence WHERE digest=?");
+  for (const f of c.files)
+    check(digest(f.body) === f.digest && evidence.get(f.digest)?.body === f.body, damaged);
+  return c;
+}
 var Database = class {
-  constructor(root2, id2) {
+  constructor(root2, id2, create = false) {
     this.id = id2;
     check(/^[a-f0-9-]{36}$/.test(id2), "Invalid company identifier.");
-    this.db = new import_node_sqlite.DatabaseSync((0, import_node_path.join)(root2, `${id2}.sqlite`));
-    this.db.exec("PRAGMA locking_mode=EXCLUSIVE; PRAGMA synchronous=FULL; BEGIN EXCLUSIVE;");
-    const schema = this.db.prepare("PRAGMA user_version").get();
-    check(schema && Number(schema.user_version) <= 1, "Newer database. Update Agent Office before opening.");
-    this.db.exec(`
-  CREATE TABLE IF NOT EXISTS state (k INTEGER PRIMARY KEY CHECK(k=1), snapshot TEXT NOT NULL);
-  CREATE TABLE IF NOT EXISTS events (seq INTEGER PRIMARY KEY, body TEXT NOT NULL);
-  CREATE TABLE IF NOT EXISTS receipts (id TEXT PRIMARY KEY,binding TEXT NOT NULL,revision INTEGER NOT NULL);
-  CREATE TABLE IF NOT EXISTS evidence (digest TEXT PRIMARY KEY, body TEXT NOT NULL);
-  PRAGMA user_version=1; COMMIT;`);
-    const row = this.db.prepare("SELECT snapshot FROM state").get();
-    if (row) {
-      this.current = CompanySchema.parse(JSON.parse(String(row.snapshot)));
-      check(this.current.id === id2, "Company identity mismatch.");
+    const path = (0, import_node_path.join)(root2, `${id2}.sqlite`);
+    if (create) (0, import_node_fs.closeSync)((0, import_node_fs.openSync)(path, "wx", 384));
+    check((0, import_node_fs.lstatSync)(path).isFile(), damaged);
+    this.db = new import_node_sqlite.DatabaseSync(path);
+    try {
+      this.db.exec(
+        "PRAGMA trusted_schema=OFF; PRAGMA locking_mode=EXCLUSIVE; PRAGMA synchronous=FULL; BEGIN EXCLUSIVE;"
+      );
+      if (create) {
+        this.db.exec(`
+          CREATE TABLE state (k INTEGER PRIMARY KEY CHECK(k=1), snapshot TEXT NOT NULL);
+          CREATE TABLE events (seq INTEGER PRIMARY KEY, body TEXT NOT NULL);
+          CREATE TABLE receipts (id TEXT PRIMARY KEY,binding TEXT NOT NULL,revision INTEGER NOT NULL);
+          CREATE TABLE evidence (digest TEXT PRIMARY KEY, body TEXT NOT NULL);
+          PRAGMA user_version=1;`);
+      } else {
+        const schema = Number(this.db.prepare("PRAGMA user_version").get()?.user_version);
+        check(schema <= 1, newer);
+        check(schema === 1, damaged);
+        this.current = load(this.db, id2);
+      }
+      this.db.exec("COMMIT");
+    } catch (error62) {
+      this.db.close();
+      throw error62;
     }
   }
   id;
@@ -22761,22 +23251,39 @@ var Store = class {
   constructor(root2) {
     this.root = root2;
     (0, import_node_fs.mkdirSync)(root2, { recursive: true, mode: 448 });
-    for (const path of (0, import_node_fs.readdirSync)(root2))
-      if (/^[a-f0-9-]{36}\.sqlite$/.test(path)) {
-        const id2 = path.slice(0, -7);
-        const db = new Database(root2, id2);
+    for (const path of (0, import_node_fs.readdirSync)(root2)) {
+      if (!/^[a-f0-9-]{36}\.sqlite$/.test(path)) continue;
+      const id2 = path.slice(0, -7);
+      let db;
+      try {
+        db = new Database(root2, id2);
         this.companies.set(id2, db);
-        for (const j of db.current?.turns ?? [])
+        for (const j of db.current?.turns ?? []) {
           if (j.status === "running")
             this.step(id2, {
               type: "interrupt",
               lease: j.lease,
               reason: "Runner restarted during a turn. Check usage and retry from the saved checkpoint."
             });
+        }
+      } catch (error62) {
+        this.companies.delete(id2);
+        db?.db.close();
+        this.failures.set(id2, unavailable(error62));
       }
+    }
   }
   root;
   companies = /* @__PURE__ */ new Map();
+  failures = /* @__PURE__ */ new Map();
+  issues() {
+    return Array.from(this.failures, ([id2, message]) => ({ id: id2, message }));
+  }
+  available(id2) {
+    const message = this.failures.get(id2);
+    if (message) throw Error(message);
+    return this.companies.get(id2);
+  }
   all() {
     return Array.from(this.companies.values()).flatMap((d) => d.current ? [d.current] : []);
   }
@@ -22784,24 +23291,24 @@ var Store = class {
     return this.all().map(summary);
   }
   get(id2) {
-    const c = this.companies.get(id2)?.current;
+    const c = this.available(id2)?.current;
     check(c, "Company not found.");
     return c;
   }
   apply(input2, at = Date.now()) {
     const id2 = input2.company;
-    let db = this.companies.get(id2);
+    let db = this.available(id2);
     const receipt = db?.db.prepare("SELECT binding, revision FROM receipts WHERE id=?").get(input2.request);
     const out = transact(db?.current, receipt, input2, at);
     if (!db) {
-      db = new Database(this.root, id2);
+      db = new Database(this.root, id2, true);
       this.companies.set(id2, db);
     }
     if (!out.replay) db.save(out.snapshot, out.receipt);
     return out;
   }
   step(id2, cmd, at = Date.now()) {
-    const db = this.companies.get(id2);
+    const db = this.available(id2);
     check(db, "Missing company.");
     return db.save(commit(this.get(id2), id2, cmd, at, (0, import_node_crypto.randomUUID)()));
   }
@@ -22968,8 +23475,8 @@ var Scheduler = class {
     const checkSchedule = now - this.lastCheck >= 1e4;
     if (checkSchedule) this.lastCheck = now;
     for (let i = 0; i < companies.length; i++) {
-      const index = (this.cursor + i) % companies.length;
-      let c = companies[index];
+      const index2 = (this.cursor + i) % companies.length;
+      let c = companies[index2];
       if (c.reviewOnly || c.paused || c.allHands || this.active.has(c.id) || !c.background && now - (this.seen.get(c.id) ?? 0) > 8e3)
         continue;
       const date5 = checkSchedule && dueDate(c, now);
@@ -22982,12 +23489,13 @@ var Scheduler = class {
       const model = work ? person(c, assignee(work)).model : question?.model;
       if (!model) continue;
       if (model !== offline && this.active.size) continue;
-      this.cursor = (index + 1) % companies.length;
+      this.cursor = (index2 + 1) % companies.length;
       const lease = (0, import_node_crypto2.randomUUID)();
       const claimed = this.store.step(c.id, { type: work ? "claim" : "answer", id: candidate.id, lease }, now);
       const job2 = claimed.jobs.find((j) => j.lease === lease);
       if (!job2 && !claimed.turns.some((t) => t.lease === lease)) return;
-      if (model !== offline && !claimed.turns.some((t) => t.lease === lease && t.hold)) throw Error("Missing token reservation.");
+      if (model !== offline && !claimed.turns.some((t) => t.lease === lease && t.hold))
+        throw Error("Missing token reservation.");
       const controller = new AbortController();
       this.active.set(c.id, { controller, lease });
       try {
@@ -23000,7 +23508,7 @@ var Scheduler = class {
           ]),
           !job2 ? "prepare" : job2.kind === "writing" ? job2.stage : void 0
         );
-        this.store.step(c.id, { type: "finish", lease, ...result });
+        this.store.step(c.id, { type: "finish", lease, ...result }, model === offline ? now : Date.now());
       } catch (e) {
         if (this.store.get(c.id).turns.some((t) => t.lease === lease && t.status === "running")) {
           this.store.step(c.id, {
@@ -23060,7 +23568,7 @@ function issue2(map2, lifetime) {
   map2.set(id2, Date.now() + lifetime);
   return id2;
 }
-function valid(map2, id2, once = true) {
+function valid2(map2, id2, once = true) {
   const ok = (map2.get(id2) ?? 0) > Date.now();
   if (once) map2.delete(id2);
   return ok;
@@ -23141,7 +23649,7 @@ async function route(req, res) {
     const pair2 = `${nonce}:${q.get("salt") ?? ""}`;
     if (!challenges.has(pair2)) return json2(res, {}, 403);
     const proof = (0, import_node_crypto3.createHmac)("sha256", key).update((launch ? "launch:" : `control:${action}:`) + pair2).digest();
-    if (!/^Bearer [a-f0-9]{64}$/.test(bearer) || !(0, import_node_crypto3.timingSafeEqual)(proof, Buffer.from(bearer.slice(7), "hex")) || !valid(challenges, pair2))
+    if (!/^Bearer [a-f0-9]{64}$/.test(bearer) || !(0, import_node_crypto3.timingSafeEqual)(proof, Buffer.from(bearer.slice(7), "hex")) || !valid2(challenges, pair2))
       return json2(res, {}, 403);
     if (launch) return json2(res, { ticket: issue2(tickets, 6e4) });
     return control(action, res);
@@ -23149,11 +23657,11 @@ async function route(req, res) {
   if (!post || req.headers.origin !== origin || req.headers["content-type"] !== "application/json")
     return json2(res, {}, 403);
   if (path === "/api/session") {
-    if (!valid(tickets, (await body(req)).ticket))
+    if (!valid2(tickets, (await body(req)).ticket))
       return json2(res, { error: "Open Agent Office again from its launcher." }, 403);
     return json2(res, { session: issue2(sessions, 864e5) });
   }
-  if (!bearer.startsWith("Bearer ") || !valid(sessions, bearer.slice(7), false))
+  if (!bearer.startsWith("Bearer ") || !valid2(sessions, bearer.slice(7), false))
     return json2(res, { error: "Open the launcher to reconnect." }, 403);
   switch (path) {
     case "/api/stop":
@@ -23161,6 +23669,8 @@ async function route(req, res) {
       return control(path.slice(5), res);
     case "/api/models":
       return json2(res, await models());
+    case "/api/issues":
+      return json2(res, store.issues());
     case "/api/list":
       return json2(res, store.list());
     case "/api/snapshot": {

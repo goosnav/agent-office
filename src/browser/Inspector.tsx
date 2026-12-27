@@ -1,3 +1,4 @@
+import Targets from './Targets'
 import Budget from './Budget'
 import { dialogue } from '../core/conversation'
 import { lazy, Suspense, useState } from 'react'
@@ -108,6 +109,7 @@ function Notes() {
   const last = workFor(c, e.id)[0]
   return (
     <>
+      {kind === 'library' && <Targets />}
       <Heading>
         {
           {

@@ -1,3 +1,4 @@
+import { citation, savedTarget } from './targets'
 import { allowsWork } from './budget'
 import { startQuestion, finishQuestion, cancelQuestions } from './conversation'
 import { check, readEvidence, report, file, addFile } from './inventory'
@@ -23,7 +24,11 @@ export function createJob(
 ) {
   pair(c, slot.owner, slot.reviewer)
   check(!c.jobs.some((j) => j.occurrence === occurrence), 'This occurrence already exists.')
-  const needsTarget = slot.kind !== 'writing' && slot.target === undefined
+  const inherited =
+    slot.kind !== 'writing' && slot.target === undefined
+      ? savedTarget(c, file(c, slot.source).body)
+      : undefined
+  const needsTarget = slot.kind !== 'writing' && slot.target === undefined && !inherited
   let number = c.jobs.length + 1
   while (c.jobs.some((j) => j.id === `W-${number}`)) number++
   const j: Job = {
@@ -32,7 +37,8 @@ export function createJob(
     owner: slot.owner,
     reviewer: slot.reviewer,
     source: slot.source,
-    target: slot.target,
+    target: slot.target ?? inherited?.units,
+    targetVersion: inherited?.version,
     stage: needsTarget ? 'target' : 'prepare',
     created: at,
     updated: at,
@@ -69,7 +75,13 @@ export const assignee = (j: Job) => (j.stage === 'review' ? j.reviewer : j.owner
 export function ready(c: Company, at = c.events.at(-1)?.at ?? 0) {
   if (c.paused || c.allHands || c.reviewOnly) return
   return c.jobs
-    .filter((j) => ['prepare', 'review'].includes(j.stage) && !j.lease && !person(c, assignee(j)).paused && allowsWork(c, j, at))
+    .filter(
+      (j) =>
+        ['prepare', 'review'].includes(j.stage) &&
+        !j.lease &&
+        !person(c, assignee(j)).paused &&
+        allowsWork(c, j, at),
+    )
     .sort((a, b) => a.updated - b.updated)[0]
 }
 export function interrupt(c: Company, j: Job, reason: string, at: number) {
@@ -196,7 +208,11 @@ export function advance(c: Company, x: WorkerCommand, at: number) {
     }
     const f = readEvidence(c, j, at)
     if (t.model !== offline) {
-      check(t.input !== undefined && t.output !== undefined, 'Missing usage receipt. Inspect the provider.')
+      check(t.input && t.output, 'Missing usage receipt. Inspect the provider.')
+      check(
+        t.input <= 2048 && t.output <= 200 && at - t.started <= 90000,
+        'Stock turn exceeded the time or token limit.',
+      )
       verifyResponse(f, x.output)
     }
     if (j.stage === 'prepare') {
@@ -222,6 +238,7 @@ export function advance(c: Company, x: WorkerCommand, at: number) {
           f.shortage +
           ' units short (minimum zero).',
         f.shortage ? 'Review the shortfall before ordering.' : 'No order needed.',
+        citation(c, j),
         `Source ${src.id} · ${new Date(src.at).toISOString()} · SHA-256 ${src.digest}`,
         `Report ${j.report} · SHA-256 ${file(c, j.report).digest}`,
       ].join('\n')

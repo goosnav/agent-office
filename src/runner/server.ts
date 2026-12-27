@@ -147,6 +147,8 @@ async function route(req: IncomingMessage, res: ServerResponse) {
       return control(path.slice(5), res)
     case '/api/models':
       return json(res, await models())
+    case '/api/issues':
+      return json(res, store.issues())
     case '/api/list':
       return json(res, store.list())
     case '/api/snapshot': {

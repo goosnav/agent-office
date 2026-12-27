@@ -1,7 +1,13 @@
-import { CompanySchema, type Company } from '../core/types'
+import type { Company } from '../core/types'
 import { check } from '../core/inventory'
+import { validateSnapshot } from '../core/restore'
 const utf8 = new TextEncoder()
 const signature = utf8.encode('OFFICE01')
+const payloadLimit = 30_000_000
+const headerSize = signature.length + 16 + 12
+const overhead = headerSize + 16 // Header plus AES-GCM authentication tag.
+const credential =
+  /-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----|\b(?:sk-|gh[pors]_|github_pat_|shpat_|xox[baprs]-)[a-zA-Z0-9_-]{32,}/
 async function key(password: string, salt: Uint8Array<ArrayBuffer>) {
   check(password.length >= 12, 'Use at least 12 characters.')
   const material = await crypto.subtle.importKey('raw', utf8.encode(password), 'PBKDF2', false, ['deriveKey'])
@@ -14,19 +20,26 @@ async function key(password: string, salt: Uint8Array<ArrayBuffer>) {
   )
 }
 export async function backup(c: Company, password: string) {
-  const bytes = utf8.encode(JSON.stringify(c))
-  check(bytes.length < 30000000, 'This company exceeds the current 30 MB backup limit.')
+  const serialized = JSON.stringify(c)
+  const bytes = utf8.encode(serialized)
+  check(bytes.length < payloadLimit, 'This company exceeds the current 30 MB backup limit.')
+  check(
+    !credential.test(serialized),
+    'Possible credential found. Remove private keys or provider tokens before exporting.',
+  )
+  validateSnapshot(JSON.parse(serialized))
   const salt = crypto.getRandomValues(new Uint8Array(16)),
     iv = crypto.getRandomValues(new Uint8Array(12))
-  const cipher = await crypto.subtle.encrypt(
-    { name: 'AES-GCM', iv, additionalData: signature },
-    await key(password, salt),
-    bytes,
-  )
-  return new Blob([signature, salt, iv, cipher], { type: 'application/octet-stream' })
+  const secret = await key(password, salt)
+  const params = { name: 'AES-GCM', iv, additionalData: signature }
+  const cipher = await crypto.subtle.encrypt(params, secret, bytes)
+  const blob = new Blob([signature, salt, iv, cipher], { type: 'application/octet-stream' })
+  const restored = await decrypt(blob, password)
+  check(restored === serialized, 'The backup did not pass verification. Nothing was downloaded.')
+  return blob
 }
-export async function unlock(blob: Blob, password: string) {
-  check(blob.size < 31000000, 'Unsupported backup size.')
+async function decrypt(blob: Blob, password: string) {
+  check(blob.size > overhead && blob.size < payloadLimit + overhead, 'Unsupported backup size.')
   const data = new Uint8Array(await blob.arrayBuffer())
   check(
     signature.every((v, i) => data[i] === v),
@@ -34,13 +47,21 @@ export async function unlock(blob: Blob, password: string) {
   )
   try {
     const bytes = await crypto.subtle.decrypt(
-      { name: 'AES-GCM', iv: data.slice(24, 36), additionalData: signature },
+      { name: 'AES-GCM', iv: data.slice(24, headerSize), additionalData: signature },
       await key(password, data.slice(8, 24)),
-      data.slice(36),
+      data.slice(headerSize),
     )
-    return CompanySchema.parse(JSON.parse(new TextDecoder().decode(bytes)))
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
   } catch {
     throw Error('Wrong passphrase, damaged backup or incompatible company. Nothing changed.')
+  }
+}
+export async function unlock(blob: Blob, password: string) {
+  const serialized = await decrypt(blob, password)
+  try {
+    return validateSnapshot(JSON.parse(serialized))
+  } catch {
+    throw Error('Invalid or incompatible company records. Nothing changed.')
   }
 }
 export function download(name: string, data: Blob | string) {

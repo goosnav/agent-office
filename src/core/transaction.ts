@@ -1,21 +1,68 @@
 import { commit } from './company'
 import { check, digest } from './inventory'
+import { ceo, human } from './team'
 import type { Company, Envelope } from './types'
 
 export type Receipt = { binding: string; revision: number }
+const denied = 'This request cannot be replayed. Check the original company, command and access.'
+
+// The authenticated local client acts for the company's single human account.
+// A leadership handoff cannot transfer the owner's emergency or account controls.
+function binding(c: Company, input: Envelope) {
+  const actor = human(c)
+  const cmd = input.command
+  check(c.id === input.company && !actor.archived && c.reviewOnly === (cmd.type === 'restore'), denied)
+  const admin =
+    ['create', 'example', 'restore', 'rename', 'bind', 'background', 'budget', 'transfer'].includes(
+      cmd.type,
+    ) ||
+    (cmd.type === 'pause' && (!cmd.id || cmd.id === actor.id)) ||
+    (cmd.type === 'edit' && cmd.id === actor.id)
+  const authority = admin
+    ? 'account'
+    : {
+        chair: ceo(c).id,
+        roles: actor.roles,
+        revision: actor.revision,
+        paused: actor.paused,
+      }
+  // Payload maps are unordered. Preserve list order, exact text and the
+  // original expected revision. Earlier unscoped digests cannot prove access.
+  const payload = JSON.stringify({ actor: actor.id, authority, input }, (_key, value) =>
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? Object.fromEntries(
+          Object.keys(value)
+            .sort()
+            .map((k) => [k, value[k]]),
+        )
+      : value,
+  )
+  return `v2:${digest(payload)}`
+}
+
 export function transact(old: Company | undefined, prior: Receipt | undefined, input: Envelope, at: number) {
   const { command, company, expected, request } = input
-  const binding = digest(JSON.stringify(input))
   if (prior) {
-    check(old && binding === prior.binding, 'Request ID already used for a different command.')
-    return { snapshot: old, receipt: prior, replay: true }
+    const event = old?.events[prior.revision - 1]
+    check(
+      old &&
+        event &&
+        event.seq === prior.revision &&
+        event.request === request &&
+        event.actor === human(old).id &&
+        prior.binding === binding(old, input),
+      denied,
+    )
+    return { snapshot: old, receipt: { binding: prior.binding, revision: prior.revision }, replay: true }
   }
+  check(!old?.events.some((ev) => ev.request === request), denied)
   check(
     (old?.revision ?? 0) === expected,
     'Another view changed the company. Review the latest version and retry.',
   )
   const snapshot = commit(old, company, command, at, request)
-  return { snapshot, receipt: { binding, revision: snapshot.revision }, replay: false }
+  const receipt = { binding: binding(old ?? snapshot, input), revision: snapshot.revision }
+  return { snapshot, receipt, replay: false }
 }
 export function summary(c: Company) {
   return {

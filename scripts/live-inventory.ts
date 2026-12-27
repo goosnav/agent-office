@@ -8,6 +8,7 @@ import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {setTimeout as delay} from 'node:timers/promises'
 import type {Company,Command} from '../src/core/types'
+import {budgetState} from '../src/core/budget'
 import {file} from '../src/core/inventory'
 import {analysts} from '../src/core/team'
 
@@ -60,9 +61,9 @@ try{
  await send({type:'hire',people:analysts.map(p=>({...p,model}))})
  for(const incoming of [0,4]){
   const csv='sku,location,available,order_id,incoming\nFILTER-87,East,8,PO22,'+incoming+'\nFILTER-87,East,8,PO22,'+incoming
-  const job=await send({type:'assign',title:'Air filters',csv,owner:'E-101',reviewer:'E-102',target:incoming===0?undefined:12})
+  const job=await send({type:'assign',title:'Air filters',csv,owner:'E-101',reviewer:'E-102'})
   if(!incoming){
-   await send({type:'reply',id:job.jobs.at(-1)!.id,target:12})
+   await send({type:'reply',id:job.jobs.at(-1)!.id,target:12,remember:true})
    const [,signal]=await once(proc,'exit',{signal:AbortSignal.timeout(110000)})
    assert.equal(signal,'SIGKILL')
    const staged=JSON.parse(readFileSync(join(home,'fault.json'),'utf8'))
@@ -75,10 +76,16 @@ try{
    assert.equal(file(reopened,reopened.jobs[0].report).digest,staged.digest)
    assert(reopened.turns.length===2,'Reviewer never started while offline')
   }
+  if(incoming){
+   assert.equal(job.jobs.at(-1)?.stage, 'prepare')
+   assert.equal(job.jobs.at(-1)?.targetVersion, 1)
+  }
   const c=await wait('complete')
   const j=c.jobs.at(-1)!
   assert.equal(j.reason,(4-incoming)+' units short. No order placed.')
   assert.equal(c.spent,0)
+  assert.match(file(c,j.result).body,/Target v1 · 12 units · E-01 · W-1 · F-1/)
+  assert(c.turns.every(t=>t.hold?.tokens===2248))
   assert.equal(c.turns.length,c.jobs.length*2)
   const turns=c.turns.slice(-2)
   assert.deepEqual(turns.map(t=>t.employee),['E-101','E-102'])
@@ -103,6 +110,23 @@ try{
  console.log(answered.memos[1],answered.turns[4])
  assert.match(answered.memos[1].body,/FILTER-87/i)
  assert.match(answered.memos[1].body,/4|four/i)
+ assert.equal(answered.memos[1].evidence,answered.jobs.at(-1)?.report)
+ assert.equal(answered.turns[4].hold?.tokens,8704)
+ assert.equal(budgetState(answered,Date.now()).pending,0)
+ revision=answered.revision
+ const fields={owner:'E-101',reviewer:'E-102',title:'Missing count',target:12}
+ await send({type:'assign',...fields,csv:'sku,location,available,order_id,incoming\nFILTER-87,East,,PO22,4'})
+ for(let i=0;i<100;i++){
+  const c:Company=await call('snapshot?company='+id)
+  if(c.jobs[2].stage==='blocked'){
+   assert.match(c.jobs[2].reason,/available count/)
+   assert.equal(c.turns.length,5)
+   console.log('Blocked missing input without model spend', c.jobs[2].reason)
+   break
+  }
+  assert(i<99,'Missing count did not block')
+  await delay(150)
+ }
 }finally{
  if(proc.exitCode===null&&!proc.signalCode)await kill()
  rmSync(home,{recursive:true,force:true})

@@ -1,11 +1,11 @@
-import {admission,budgetState,writingTokens} from '../core/budget'
-import { nextQuestion, questionPrompt } from '../core/conversation'
 import { randomUUID } from 'node:crypto'
-import { ready, dueDate, assignee } from '../core/work'
-import { writingLimits } from '../core/writing'
+import { admission, budgetState, writingTokens } from '../core/budget'
+import { nextQuestion, questionPrompt } from '../core/conversation'
 import { offline, person } from '../core/team'
-import type { Store } from './store'
+import { assignee, dueDate, ready } from '../core/work'
+import { writingLimits } from '../core/writing'
 import { infer, prompt } from './ollama'
+import type { Store } from './store'
 
 export class Scheduler {
   private active = new Map<string, { lease: string; controller: AbortController }>()
@@ -39,9 +39,9 @@ export class Scheduler {
         continue
       const date = checkSchedule && dueDate(c, now)
       if (date) c = this.store.step(c.id, { type: 'due', date }, now)
-      const work = ready(c,now)
+      const work = ready(c, now)
       const question = work ? undefined : nextQuestion(c)
-      if(question && !admission(budgetState(c,now),writingTokens).ok) continue
+      if (question && !admission(budgetState(c, now), writingTokens).ok) continue
       const candidate = work || question
       if (!candidate) continue
       const model = work ? person(c, assignee(work)).model : question?.model
@@ -52,7 +52,8 @@ export class Scheduler {
       const claimed = this.store.step(c.id, { type: work ? 'claim' : 'answer', id: candidate.id, lease }, now)
       const job = claimed.jobs.find((j) => j.lease === lease)
       if (!job && !claimed.turns.some((t) => t.lease === lease)) return
-      if(model!==offline && !claimed.turns.some(t=>t.lease===lease && t.hold)) throw Error('Missing token reservation.')
+      if (model !== offline && !claimed.turns.some((t) => t.lease === lease && t.hold))
+        throw Error('Missing token reservation.')
       const controller = new AbortController()
       this.active.set(c.id, { controller, lease })
       try {
@@ -68,7 +69,7 @@ export class Scheduler {
                 ]),
                 !job ? 'prepare' : job.kind === 'writing' ? job.stage : undefined,
               )
-        this.store.step(c.id, { type: 'finish', lease, ...result })
+        this.store.step(c.id, { type: 'finish', lease, ...result }, model === offline ? now : Date.now())
       } catch (e) {
         if (this.store.get(c.id).turns.some((t) => t.lease === lease && t.status === 'running')) {
           this.store.step(c.id, {

@@ -1,4 +1,5 @@
 import { check, file, inventory, report } from './inventory'
+import { savedTarget } from './targets'
 import { human } from './team'
 import type { Company, Job } from './types'
 
@@ -86,6 +87,7 @@ export function workflowGraph(c: Company, assignment: Assignment): Graph {
     value: version?.weekdays ? c.zone : 'Run on demand',
   }
   const owner = human(c)
+  const units = effectiveTarget(c, assignment)
   const outcome = (id: string, title: string, value: string): Block => ({
     id,
     type: 'outcome',
@@ -157,7 +159,7 @@ export function workflowGraph(c: Company, assignment: Assignment): Graph {
         id: 'target',
         type: 'request',
         label: 'Inventory target',
-        value: assignment.target === undefined ? `Ask ${owner.name}` : `${assignment.target} units`,
+        value: units === undefined ? `Ask ${owner.name}` : `${units} units`,
         employee: owner.id,
       },
       {
@@ -215,10 +217,14 @@ export function validateGraph(graph: Graph) {
   )
 }
 
+function effectiveTarget(c: Company, a: Assignment) {
+  return a.target ?? ('stage' in a ? undefined : savedTarget(c, file(c, a.source).body)?.units)
+}
+
 export function trialFor(c: Company, a: Assignment): Trial {
   return {
     source: file(c, a.source).body,
-    target: a.target?.toString() ?? '',
+    target: effectiveTarget(c, a)?.toString() ?? '',
     report: 'report' in a && a.report ? file(c, a.report).body : '',
   }
 }

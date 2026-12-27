@@ -15,7 +15,7 @@ export function Symbols() {
         <rect width="2" height=".8" fill="#f8dea9" />
         <path d="M0 0H2M0 .4H2M1 .4V.8M0 0V.4" fill="none" stroke="#dbb77b" strokeWidth=".045" />
       </pattern>
-      <g id="ao-plant">
+      <g id="ao-plant" transform="scale(.78)">
         <circle r=".46" fill="#23362832" cy=".1" cx=".04" />
         <circle r=".37" fill="#f7f5ce" stroke="#715540" strokeWidth=".06" />
         {[0, 65, 125, 180, 238, 301].map((angle) => (
@@ -59,7 +59,7 @@ export function Symbols() {
           </g>
         ))}
       </g>
-      <g id="ao-shelf">
+      <g id="ao-shelf" transform="scale(.91 .72)">
         <rect x="-.86" y="-.49" width="1.72" height=".98" fill="#734d35" />
         {['#e39b4d', '#d3583c', '#faf3d3', '#5caaa6', '#477884', '#f9efd8', '#d24a31'].map((color, i) => (
           <path
@@ -78,7 +78,7 @@ export function Symbols() {
         <path d="M-.5-.27h.12M.31-.26h.12" stroke="#ad3e27" strokeWidth=".12" />
       </g>
       <g id="ao-desk">
-        <rect x="-.76" y=".21" width="1.58" height=".72" rx=".05" fill="#2a2e3240" />
+        <rect x="-.76" y=".14" width="1.58" height=".70" rx=".05" fill="#2a2e3240" />
         <rect x="-.76" y=".05" width="1.52" height=".74" fill="#fdf9ec" stroke="#716654" strokeWidth=".058" />
         <path d="M-.73.69H.73" stroke="#d4b889" strokeWidth=".12" />
         <rect x="-.52" y=".37" width=".78" height=".25" fill="#323f48" rx=".04" />

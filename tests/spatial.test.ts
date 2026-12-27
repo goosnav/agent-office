@@ -6,11 +6,13 @@ import { seats } from '../src/core/seats'
 import {
   plan,
   canStand,
+  contains,
   visitDesk,
   entrance,
   visitFixture,
   route,
   type Point,
+  type Rect,
 } from '../src/views/spatialPlan'
 
 for (const positions of [16, 32, 64] as const) {
@@ -104,6 +106,7 @@ test('The shipped kit uses self-contained Goosnav GLBs with independently tintab
 
 import type { Company } from '../src/core/types'
 import {
+  exitDesk,
   gather,
   positions,
   milliseconds,
@@ -113,6 +116,90 @@ import {
 } from '../src/views/spatialMovement'
 
 for (const size of [16, 32, 64] as const) {
+  test(`The ${size}-seat office has continuous cross aisles and distinct service rooms`, () => {
+    const p = plan(size)
+    const expanded = walkingPlan(p)
+    const desks = p.stations.filter((s) => s.island)
+    const outerEdge = Math.max(...desks.map((s) => Math.abs(s.z))) + 0.75
+    const wallEdge = p.inner - 0.07
+    assert.ok(wallEdge - outerEdge >= 3.68 - 1e-6)
+    // Full-width rectangles catch an aisle blocked by decor even if a detour exists.
+    for (const sign of [-1, 1]) {
+      const z = (sign * (wallEdge + outerEdge)) / 2
+      for (const r of p.obstacles) {
+        if (Math.abs(r.x) >= wallEdge + r.w / 2 - 1e-6) continue
+        assert.ok(
+          Math.abs(z - r.z) >= (wallEdge - outerEdge + r.d) / 2 - 1e-6,
+          `Cross aisle blocked by ${JSON.stringify(r)}`,
+        )
+      }
+    }
+    for (let x = -p.half + 1; x <= p.half - 1; x += 0.05) {
+      assert.ok(canStand(expanded, x, p.inner - 1.1), `South passage blocked at ${x}`)
+    }
+    for (let z = -p.inner + 1; z <= p.half - 1; z += 0.05) {
+      assert.ok(canStand(expanded, 0, z), `Central aisle blocked at ${z}`)
+    }
+    const expected: Record<string, string[]> = {
+      'Break room': ['Break room'],
+      Equipment: ['Server Rack', 'Supplies'],
+      Lobby: ['R01', 'File Room', 'Outbox'],
+      Library: ['Library', 'Principles'],
+      'Conference S': ['Conference S'],
+    }
+    const items = new Map<string, Rect>(p.fixtures.map((f) => [f.name, f]))
+    const reception = p.stations.find((s) => s.id === 'R01')
+    assert.ok(reception)
+    items.set('R01', { ...reception, w: 1.5, d: 1.5 })
+    const wall = (x: number, z: number) => p.walls.some((w) => contains(w, x, z))
+    for (const [title, names] of Object.entries(expected)) {
+      const room = p.rooms.find((r) => r.name === title)
+      assert.ok(room)
+      assert.ok(canStand(expanded, room.x, p.inner), `No entrance to ${title}`)
+      for (const side of [-1, 1]) {
+        const edge = room.x + (side * room.w) / 2
+        assert.ok(wall(edge - side * 0.2, p.inner), `Missing front wall for ${title}`)
+        assert.ok(Math.abs(edge) >= p.half - 1e-6 || wall(edge, room.z), `Open seam at ${title}`)
+      }
+      for (const name of names) {
+        const item = items.get(name)
+        assert.ok(item)
+        assert.ok(Math.abs(item.x - room.x) + item.w / 2 < room.w / 2 - 0.07, name)
+        assert.ok(Math.abs(item.z - room.z) + item.d / 2 < room.d / 2 - 0.07, name)
+      }
+    }
+  })
+
+  test(`Every worker in the ${size}-seat office can walk to every service at full stride`, () => {
+    const p = walkingPlan(plan(size))
+    const services = p.fixtures
+      .filter((f) => f.section)
+      .map((f) => ({
+        name: f.name,
+        goal: visitFixture(f, 0.74),
+      }))
+    const reception = p.stations.find((s) => s.id === 'R01')
+    assert.ok(reception)
+    services.push({ name: 'Reception', goal: exitDesk(reception) })
+    for (const desk of p.stations) {
+      for (const { name, goal } of services) {
+        const from = exitDesk(desk)
+        const path = route(p, from, goal)
+        assert.deepEqual(path.at(-1), goal, `No full-stride path ${desk.id} → ${name}`)
+        let prev = from
+        for (const next of path) {
+          const count = Math.ceil(Math.hypot(next.x - prev.x, next.z - prev.z) / 0.08)
+          for (let i = 0; i < count; i++) {
+            const x = prev.x + ((next.x - prev.x) * i) / count
+            const z = prev.z + ((next.z - prev.z) * i) / count
+            if (!canStand(p, x, z)) assert.fail(`Blocked ${desk.id} → ${name} at ${x}, ${z}`)
+          }
+          prev = next
+        }
+      }
+    }
+  })
+
   test(`All hands gathers ${size} actors without wall, furniture or pair collisions and returns them`, () => {
     const p = plan(size)
     const expanded = walkingPlan(p)

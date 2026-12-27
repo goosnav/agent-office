@@ -88,10 +88,15 @@ export function walk(
   let current: Target | undefined
   let ready = false
   let active = true
-  const initial = { ...entrance(plan), yaw: 0, pitch: -0.14 }
+  // Step up to the open doorway for announcements. Keep the normal walking position
+  // independent so adjourning brings the visitor back to the same desk or aisle.
+  const gathering = !!props.company.allHands
+  const initial = gathering
+    ? { x: 0, z: plan.inner + 1.34, yaw: 0, pitch: -0.24 }
+    : { ...entrance(plan), yaw: 0, pitch: -0.14 }
   let path: Point[] = []
   let arrivalYaw = 0
-  const key = `ao/walk/${props.company.id}/${props.company.positions}`
+  const key = `ao/walk/${props.company.id}/${props.company.positions}${gathering ? '/all-hands' : ''}`
   const saved = readCamera(key, initial)
   let pose = canStand(plan, saved.x, saved.z) ? saved : initial
   let prior: Pose | undefined
@@ -191,7 +196,26 @@ export function walk(
       const moving = held.size > 0 || path.length > 0 || motion.active
       if (moving !== reduced) {
         reduced = moving
+        sampledAt = time
+        samples = 0
         resize()
+      } else if (moving) {
+        samples++
+        if (time - sampledAt >= 1000) {
+          const fps = (samples * 1000) / (time - sampledAt)
+          const next =
+            fps < 34
+              ? Math.max(336, movingWidth - 64)
+              : fps > 52
+                ? Math.min(560, movingWidth + 32)
+                : movingWidth
+          if (next !== movingWidth) {
+            movingWidth = next
+            resize()
+          }
+          sampledAt = time
+          samples = 0
+        }
       }
       updateTarget()
       renderer.render(scene, camera)
@@ -201,11 +225,18 @@ export function walk(
       fail('The 3D view stopped. Floor and Logic remain available.')
     }
   }
+  // Limit fill rate while walking on slower GPUs, without changing the map or hit tests.
+  // Keep that choice through brief stops. Every stationary view gets the sharper resting frame.
+  let movingWidth = 560
+  let sampledAt = 0
+  let samples = 0
   let reduced = false
   function resize() {
     const { clientWidth: w, clientHeight: h } = canvas
     if (!w || !h) return
-    const ratio = reduced ? Math.min(1, 560 / w, 380 / h) : Math.min(1, 960 / w, 640 / h)
+    const ratio = reduced
+      ? Math.min(1, movingWidth / w, (movingWidth * 0.68) / h)
+      : Math.min(1, 960 / w, 640 / h)
     renderer.setSize(Math.round(w * ratio), Math.round(h * ratio), false)
     camera.aspect = w / h
     camera.updateProjectionMatrix()

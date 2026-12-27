@@ -13,9 +13,15 @@ const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z)
 const separate = 1.49
 // A long stride can place the tip of a shoe 67cm ahead of the worker.
 export function walkingPlan(plan: Plan): Plan {
-  return { ...plan, obstacles: plan.obstacles.map((r) => ({ ...r, w: r.w + 0.66, d: r.d + 0.66 })) }
+  // Keep the grid origin. Reserve the outer shell too, including the 14 cm wall in the exported kit.
+  const obstacles = [...plan.obstacles]
+  for (const side of [-1, 1]) {
+    obstacles.push({ x: side * plan.half, z: 0, w: 0.28, d: plan.half * 2 })
+    obstacles.push({ x: 0, z: side * plan.half, w: plan.half * 2, d: 0.28 })
+  }
+  return { ...plan, obstacles: obstacles.map((r) => ({ ...r, w: r.w + 0.66, d: r.d + 0.66 })) }
 }
-function exitDesk(s: Plan['stations'][number]) {
+export function exitDesk(s: Plan['stations'][number]) {
   const pt = approach(s)
   return { x: pt.x + Math.sin(s.yaw) * 0.12, z: pt.z + Math.cos(s.yaw) * 0.12 }
 }

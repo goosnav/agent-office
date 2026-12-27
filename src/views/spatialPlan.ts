@@ -17,7 +17,7 @@ export type Rect = Point & { w: number; d: number }
 export type Station = Point & { id: string; yaw: number; island?: string }
 type Kit = 'rack' | 'table' | 'board' | 'shelf' | 'plant'
 export type Fixture = Rect & { kit: Kit; yaw: number; name: string; section: string }
-export type Room = Rect & { name: string; section: string; yaw: number }
+export type Room = Rect & { name: string; section: string; yaw: number; doorway: number }
 
 const turn = Math.PI / 2
 const rect = (x: number, z: number, w: number, d: number) => ({ x, z, w, d })
@@ -48,6 +48,7 @@ export function plan(capacity: 16 | 32 | 64) {
     })
   }
   const offices = capacity === 16 ? [1, 1, 1] : capacity === 32 ? [3, 2, 2] : [5, 5, 5]
+  const southPassage = 2.2
   let n = 0
   for (const [side, count] of offices.entries()) {
     const north = side === 0
@@ -64,7 +65,7 @@ export function plan(capacity: 16 | 32 | 64) {
           ? i === 0 || i === count
             ? 10
             : (extent * 2 - 20) / (count - 1)
-          : (extent * 2) / (count + 1)
+          : (extent * 2 - (north ? 0 : southPassage)) / (count + 1)
       const u = edge + length / 2
       edge += length
       // Clear door centred on every suite. Both views and collision use these same spans.
@@ -75,17 +76,19 @@ export function plan(capacity: 16 | 32 | 64) {
       const room = span(u, half - 2, length, 4)
       if (i === Math.ceil(count / 2)) {
         const name = `Conference ${'NWE'[side]}`
-        rooms.push({ ...room, name, section: 'meetings', yaw })
+        rooms.push({ ...room, name, section: 'meetings', yaw, doorway: 1.6 })
         fixture('table', name, 'meetings', room.x, room.z, yaw)
       } else {
         const id = `O${String(++n).padStart(2, '0')}`
         const { x, z } = span(u, half - 1.45, 0, 0)
         stations.push({ id, x, z, yaw })
-        rooms.push({ ...room, name: id, section: '', yaw })
-        const plant = span(u - length / 2 + 0.65, half - 0.65, 0, 0)
-        fixture('plant', '', '', plant.x, plant.z)
+        rooms.push({ ...room, name: id, section: '', yaw, doorway: 1.6 })
       }
+      const plant = span(u - length / 2 + 0.65, half - 0.65, 0, 0)
+      fixture('plant', '', '', plant.x, plant.z)
     }
+    // End each side wing with its own wall. Leave a clear cross passage to the south doors.
+    if (!north) walls.push(span(edge, half - 2, 0.14, 4))
   }
 
   // Southern service wing. The centre passage is clear between Reception and dispatch.
@@ -101,27 +104,29 @@ export function plan(capacity: 16 | 32 | 64) {
     [lobby + libraryWidth, wing - libraryWidth, 'Conference S', 'meetings'],
   ] as const) {
     const x = left + width / 2
-    rooms.push({ ...rect(x, half - 2, width, 4), name, section, yaw: Math.PI })
+    const doorway = name === 'Lobby' ? 3.2 : 2.2
+    rooms.push({ ...rect(x, half - 2, width, 4), name, section, yaw: Math.PI, doorway })
     if (left > -half) walls.push(rect(left, half - 2, 0.14, 4))
+    for (const sign of [-1, 1])
+      walls.push(rect(x + (sign * (width + doorway)) / 4, inner, (width - doorway) / 2, 0.14))
     if (name === 'Break room') fixture('board', name, section, x, half - 0.85, Math.PI)
     if (name === 'Equipment') {
       fixture('rack', 'Server Rack', 'connections', x - width / 4, half - 0.85, Math.PI)
       fixture('shelf', 'Supplies', 'tools', x + width / 4, half - 0.85, Math.PI)
     }
     if (name === 'Lobby') {
-      stations.push({ id: 'R01', x: -2.38, z: half - 2.2, yaw: 0 })
-      fixture('shelf', 'Outbox', 'outbox', 2.38, half - 0.65, Math.PI)
-      fixture('shelf', 'File Room', 'files', 2.38, half - 2.65, Math.PI)
+      stations.push({ id: 'R01', x: -2.38, z: half - 2.5, yaw: 0 })
+      fixture('shelf', 'Outbox', 'outbox', 3.14, half - 1.1, -turn)
+      fixture('shelf', 'File Room', 'files', 3.14, half - 2.9, -turn)
     }
     if (name === 'Library') {
       fixture('shelf', name, section, x - width / 4, half - 0.85, Math.PI)
       fixture('board', 'Principles', 'principles', x + width / 4, half - 0.85, Math.PI)
     }
-    if (name === 'Conference S') fixture('table', name, section, x, half - 2, Math.PI)
-  }
-  for (const sign of [-1, 1]) {
-    fixture('plant', '', '', sign * (inner - 0.65), inner - 1)
-    fixture('plant', '', '', sign * (inner - (capacity === 16 ? 0.65 : 3)), -inner + 1.4)
+    if (name === 'Conference S') {
+      fixture('table', name, section, x, half - 2, Math.PI)
+      fixture('plant', '', '', half - 0.65, half - 0.65)
+    }
   }
 
   const rows = capacity / 16
@@ -195,8 +200,8 @@ export function entrance(p: Plan): Point {
   return { x: 0, z: p.half - 0.65 }
 }
 
-export function visitFixture(f: Fixture): Point {
-  const reach = (Math.abs(Math.sin(f.yaw)) > 0.5 ? f.w : f.d) / 2 + 0.58
+export function visitFixture(f: Fixture, clearance = 0.58): Point {
+  const reach = (Math.abs(Math.sin(f.yaw)) > 0.5 ? f.w : f.d) / 2 + clearance
   return { x: f.x + Math.sin(f.yaw) * reach, z: f.z + Math.cos(f.yaw) * reach }
 }
 

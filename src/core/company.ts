@@ -1,3 +1,4 @@
+import { item, recordTarget, reviseTarget, sameItem } from './targets'
 import { applyBudget, configureBudget } from './budget'
 import { ask, cancelQuestions } from './conversation'
 import { addFile, check, file, inventory, sample, report } from './inventory'
@@ -5,7 +6,8 @@ import { seats, available } from './seats'
 import { analysts, ceo, checkTeam, colors, hire, human, offline, person, roster } from './team'
 import { checkWriters, admitWriting } from './writing'
 import { advance, createJob, interrupt, isOpen, pair } from './work'
-import { CompanySchema, type Company, type Command, type WorkerCommand } from './types'
+import type { Company, Command, WorkerCommand } from './types'
+import { validateSnapshot } from './restore'
 
 function start(
   id: string,
@@ -220,6 +222,26 @@ function op(c: Company, x: Command, at: number, request: string): string {
       check(w && w.revision === x.revision, 'Refresh this workflow before running.')
       return `Started ${createJob(c, w, at, request, 'Stock check', [], w.revision).id}`
     }
+    case 'reviseTarget': {
+      const next = reviseTarget(c, x.version, x.units, at)
+      let affected = 0
+      for (const j of c.jobs) {
+        if (!isOpen(j) || j.targetVersion !== x.version) continue
+        interrupt(c, j, 'Target changed', at)
+        j.targetVersion = x.units === undefined ? undefined : next.version
+        j.target = x.units
+        j.report = undefined
+        j.attempts = 0
+        j.updated = at
+        j.stage = x.units === undefined ? 'target' : 'prepare'
+        j.reason =
+          x.units === undefined
+            ? 'Default removed. Supply the target in My work.'
+            : 'Target corrected. Rechecking inventory.'
+        affected++
+      }
+      return `${next.sku} · ${next.location} · target v${next.version} · ${x.units ?? 'removed'} · ${affected} pending checks reset`
+    }
     case 'ask':
       ask(c, x.recipient, x.body, at)
       return `Asked ${person(c, x.recipient).name}`
@@ -258,10 +280,11 @@ function op(c: Company, x: Command, at: number, request: string): string {
       switch (x.type) {
         case 'reply':
           check(j.stage === 'target', 'This request has already been answered.')
+          if (x.remember) j.targetVersion = recordTarget(c, j, x.target, at)
           j.target = x.target
           j.stage = 'prepare'
           j.reason = ''
-          return `Set target to ${x.target} · ${j.id}`
+          return `Set target to ${x.target} · ${j.id}${x.remember ? ' · saved in Library' : ''}`
         case 'veto':
           interrupt(c, j, 'Vetoed', at)
           j.stage = 'vetoed'
@@ -281,6 +304,15 @@ function op(c: Company, x: Command, at: number, request: string): string {
             'Retry limit reached. Supply corrected evidence.',
           )
           if (x.csv !== file(c, j.source).body || at - file(c, j.source).at > 86400000) {
+            const old = file(c, j.source)
+            check(at - old.at <= 86400000 || x.observed, 'Confirm a new inventory observation first.')
+            const before = item(old.body),
+              after = item(x.csv)
+            check(after, 'Supply a valid inventory count before retrying.')
+            check(
+              !before || sameItem(before, after),
+              'Start another assignment for a different item or location.',
+            )
             j.source = addFile(c, 'inventory.csv', x.csv, owner.id, at, j.id).id
             j.report = undefined
             j.attempts = 0
@@ -327,19 +359,7 @@ export function commit(
     if (x.type === 'create') c = start(id, x.name, x.owner, x.positions, x.zone)
     else if (x.type === 'example') c = northstar(id, at)
     else if (x.type === 'restore') {
-      c = CompanySchema.parse(x.snapshot)
-      check(
-        c.events.length === c.revision && c.events.every((ev, i) => ev.seq === i + 1),
-        'Invalid event sequence.',
-      )
-      for (const f of c.files) file(c, f.id)
-      for (const j of c.jobs) {
-        file(c, j.source)
-        if (j.report) file(c, j.report)
-        if (j.result) file(c, j.result)
-        if (j.feedback) file(c, j.feedback)
-        if (j.firstDraft) file(c, j.firstDraft)
-      }
+      c = validateSnapshot(x.snapshot, request)
       c.id = id
       c.reviewOnly = true
       c.paused = true

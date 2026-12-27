@@ -14,6 +14,7 @@ type Gesture = {
   world: Point
   camera: typeof initial
   seat?: string
+  section?: string
   shift: boolean
   task: boolean
 }
@@ -233,6 +234,7 @@ function MapView({ company, selected, select, open, move, task, assign, reassign
       world: world(p),
       shift: e.shiftKey,
       seat,
+      section: target.closest('[data-section]')?.getAttribute('data-section') ?? undefined,
       task: !!target.closest('[data-task]'),
     }
   }
@@ -294,7 +296,7 @@ function MapView({ company, selected, select, open, move, task, assign, reassign
       }
       const object = map.fixtures.find((f) => f.section && contains(f, hit.x, hit.z, 0.82))
       const room = map.rooms.find((r) => contains(r, hit.x, hit.z))
-      const section = object?.section || room?.section
+      const section = g.section || object?.section || room?.section
       if (section) open(section)
       else if (!g.shift) setGroup([])
     }
@@ -424,49 +426,55 @@ function MapView({ company, selected, select, open, move, task, assign, reassign
               {map.fixtures.map((item) => (
                 <g
                   key={`${item.x}/${item.z}`}
+                  data-section={item.section || undefined}
                   className={item.section ? 'ao-hit' : ''}
                   onPointerEnter={() => setHint(item.name)}
                 >
                   <Furniture item={item} />
-                  {item.section && item.kit !== 'table' && item.name !== 'Break room' && (
+                  {item.section && item.kit === 'shelf' && item.yaw === -Math.PI / 2 ? (
+                    <text x={item.x - 1.48} y={item.z} fill="#502b0e" fontSize={Math.min(font, 0.54)}>
+                      {item.name.split(' ').map((word, i, words) => (
+                        <tspan key={word} x={item.x - 1.48} y={item.z + (i - (words.length - 1) / 2) * 0.54}>
+                          {word}
+                        </tspan>
+                      ))}
+                    </text>
+                  ) : item.section && item.kit !== 'table' && item.name !== 'Break room' ? (
                     <text
                       x={item.x}
-                      y={item.z - 0.92}
+                      y={item.z - 1.08}
                       fill="#502b0e"
-                      fontSize={Math.min(
-                        font,
-                        item.name === 'Outbox' || item.name === 'File Room'
-                          ? 0.51
-                          : ((map.half - 3.8) * 0.255) / (item.name.length * 0.59),
-                      )}
+                      fontSize={Math.min(font, ((map.half - 3.8) * 0.255) / (item.name.length * 0.59))}
                     >
                       {item.name}
                     </text>
-                  )}
+                  ) : null}
                 </g>
               ))}
-              {map.rooms.map(
-                (r) =>
-                  r.section &&
-                  r.name !== 'Lobby' && (
-                    <text
-                      key={r.name}
-                      x={r.x}
-                      y={r.z - r.d / 2 + 0.62}
-                      fontSize={Math.min(
-                        font,
-                        r.w < 5 && r.section === 'meetings'
-                          ? 0.7
-                          : (r.w - 0.3) / ((r.name === 'Library' ? 12 : r.name.length) * 0.55),
-                      )}
-                      fill={r.section === 'meetings' ? '#193951' : '#5a371a'}
-                    >
-                      {r.name === 'Library'
-                        ? 'Reading room'
-                        : r.name.replace('Conference ', r.w < 5 ? 'Meet ' : 'Conference ')}
-                    </text>
-                  ),
-              )}
+              {map.rooms.map((r) => {
+                if (!r.section) return null
+                const meeting = r.section === 'meetings'
+                const lobby = r.name === 'Lobby'
+                const avoidPlant = meeting && r.yaw !== Math.PI && r.w <= 6
+                const title =
+                  r.name === 'Library'
+                    ? 'Reading room'
+                    : r.name.replace('Conference ', r.w <= 6 ? 'Meet ' : 'Conference ')
+                const available = r.w - (avoidPlant ? 1.36 : 0.34)
+                const labelX = lobby ? -0.17 : avoidPlant ? r.x + (r.yaw < 0 ? -0.48 : 0.48) : r.x
+                return (
+                  <text
+                    key={r.name}
+                    data-section={r.section}
+                    x={labelX}
+                    y={r.z - r.d / 2 + 0.62}
+                    fontSize={Math.min(font, lobby ? 0.53 : available / (title.length * 0.61))}
+                    fill={meeting ? '#193951' : '#5a371a'}
+                  >
+                    {title}
+                  </text>
+                )
+              })}
               {map.walls.map((w) => (
                 <rect
                   key={[w.x, w.z].join('/')}
@@ -482,7 +490,7 @@ function MapView({ company, selected, select, open, move, task, assign, reassign
                 stroke="#304549"
                 strokeWidth=".24"
               />
-              <text y={map.half - 0.62} fontSize={Math.min(font, 0.65)} fill="#254341">
+              <text x="-0.15" y={map.half - 0.5} fontSize={Math.min(font, 0.55)} fill="#254341">
                 ENTRY
               </text>
               {map.stations.map((s) => {
@@ -507,8 +515,8 @@ function MapView({ company, selected, select, open, move, task, assign, reassign
                   .join(' · ')
                 const status = p?.paused ? 'Ⅱ' : current?.blocked ? '!' : ''
                 const naming = p?.name.split(' ')[0] || (s.id === 'R01' ? 'Reception' : (label ?? s.id))
-                const width = s.island ? map.islands[0].w / 3 - 0.12 : s.id === 'R01' ? 3.12 : 2.58
-                const textSize = Math.min(font, !p && s.id === 'R01' ? 0.55 : 0.67)
+                const width = s.island ? map.islands[0].w / 3 - 0.12 : 2.54
+                const textSize = Math.min(font, !p && s.id === 'R01' ? 0.48 : 0.62)
                 const max = Math.floor(width / (textSize * 0.57))
                 const title = naming.length > max ? `${naming.slice(0, max - 1)}…` : naming
                 return (
@@ -551,7 +559,7 @@ function MapView({ company, selected, select, open, move, task, assign, reassign
                       </foreignObject>
                     )}
                     <text
-                      y={1.1}
+                      y={1.14}
                       fontWeight={p ? 'bold' : 'normal'}
                       fill={p ? '#152e29' : '#38464b'}
                       fontSize={textSize}

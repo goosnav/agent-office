@@ -1,0 +1,473 @@
+/**
+ * Validate an untrusted schema-1 snapshot before it can create a review copy.
+ * The copy, indexes and evidence replay are isolated from every live company.
+ * No model, scheduler, storage or external connector participates in this check.
+ */
+import { sizeOf } from './budget'
+import { check, digest, inventory, report, sample } from './inventory'
+import { seats } from './seats'
+import { sameItem } from './targets'
+import { checkTeam, human, offline } from './team'
+import { CompanySchema, type Artifact, type Company, type Employee, type Job } from './types'
+import { advance, assignee, isOpen } from './work'
+import { writingLimits } from './writing'
+
+type Turn = Company['turns'][number]
+function valid(condition: unknown): asserts condition {
+  check(condition, 'Inconsistent company backup. Open a verified copy instead.')
+}
+function unique(ids: string[]) {
+  valid(new Set(ids).size === ids.length)
+}
+const time = (value: number) => Number.isFinite(new Date(value).getTime())
+
+function index(c: Company) {
+  checkTeam(c)
+  new Intl.DateTimeFormat('en', { timeZone: c.zone })
+  const owner = human(c)
+  valid(
+    owner.id === 'E-01' &&
+      owner.model === offline &&
+      !owner.archived &&
+      c.employees.filter((e) => e.kind === 'human').length === 1,
+  )
+  const employees = new Map(c.employees.map((e) => [e.id, e]))
+  const desks = new Set(
+    seats(c.positions)
+      .filter((s) => s.kind !== 'cubicle')
+      .map((s) => s.id),
+  )
+  valid(c.released.every((id) => desks.delete(id)))
+  valid(c.employees.every((e) => /^E-\d+$/.test(e.id) && e.revision && (!c.example || e.model === offline)))
+  unique(c.models)
+  valid(!c.reviewOnly || (c.paused && !c.background && !c.models.length))
+  valid(!c.example || !c.models.length)
+  unique(c.jobs.map((j) => j.id))
+  unique(c.jobs.map((j) => j.occurrence))
+  valid(c.jobs.every((j) => /^W-\d+$/.test(j.id) && time(j.created) && time(j.updated)))
+  const jobs = new Map(c.jobs.map((j) => [j.id, j]))
+  const memos = new Map(c.memos.map((m) => [m.id, m]))
+  const files = new Map(c.files.map((f) => [f.id, f]))
+  for (const [i, f] of c.files.entries()) {
+    valid(f.id === `F-${i + 1}` && time(f.at) && digest(f.body) === f.digest && (!f.work || jobs.has(f.work)))
+    if (f.name === 'inventory.csv' || f.name === 'brief.txt') {
+      valid(
+        f.author === owner.id &&
+          (f.name === 'brief.txt'
+            ? f.work && jobs.get(f.work)?.source === f.id
+            : !f.work || !jobs.get(f.work)?.kind),
+      )
+    } else valid(f.work && employees.get(f.author)?.kind === 'ai')
+  }
+  const outputs = Map.groupBy(
+    c.files.filter((f) => f.author !== owner.id),
+    (f) => f.work,
+  )
+  const turns = Map.groupBy(c.turns, (t) => t.work)
+  const workflows = new Map(c.workflows.map((w) => [w.revision, w]))
+  return { employees, owner, jobs, files, memos, turns, outputs, workflows }
+}
+type Index = ReturnType<typeof index>
+function targetHistory(c: Company, { files, owner, jobs }: Index) {
+  const latest = new Map<string, number>()
+  const scopes = new Map<string, ReturnType<typeof inventory>>()
+  function scope(f: Artifact) {
+    const result = scopes.get(f.id) ?? inventory(f.body, 0)
+    scopes.set(f.id, result)
+    return result
+  }
+  const key = (t: { sku: string; location: string }) => JSON.stringify([t.sku, t.location])
+  for (const [i, t] of (c.targets ?? []).entries()) {
+    const src = files.get(t.source),
+      job = jobs.get(t.work)
+    valid(
+      t.version === i + 1 &&
+        t.author === owner.id &&
+        time(t.at) &&
+        job &&
+        !job.kind &&
+        src?.name === 'inventory.csv' &&
+        (!src.work || src.work === job.id) &&
+        (src.id === job.source || files.get(job.source)?.work === job.id) &&
+        sameItem(t, scope(src)),
+    )
+    const previous = c.targets?.[(latest.get(key(t)) ?? 0) - 1]
+    if (previous?.units !== undefined)
+      valid(previous.units !== t.units && previous.work === t.work && previous.source === t.source)
+    else valid(t.units !== undefined)
+    latest.set(key(t), t.version)
+  }
+  // Revocation clears the last reference on a pending job. In schema 1 the
+  // audit entry is the only independent record that this version must exist.
+  for (const event of c.events) {
+    const removed = /^([^·]+) · ([^·]+) · target v(\d+) · removed · \d+ pending checks reset$/.exec(
+      event.description,
+    )
+    if (!removed) continue
+    const scope = { sku: removed[1], location: removed[2] }
+    if (!latest.has(key(scope))) continue
+    const entry = c.targets?.[Number(removed[3]) - 1]
+    valid(
+      entry &&
+        entry.units === undefined &&
+        entry.author === event.actor &&
+        entry.at === event.at &&
+        sameItem(entry, scope),
+    )
+  }
+  for (const j of c.jobs) {
+    if (j.targetVersion === undefined) continue
+    const t = c.targets?.[j.targetVersion - 1],
+      src = files.get(j.source)
+    valid(
+      t &&
+        t.units !== undefined &&
+        t.units === j.target &&
+        src &&
+        !j.kind &&
+        sameItem(t, scope(src)) &&
+        (!isOpen(j) || latest.get(key(t)) === t.version),
+    )
+  }
+}
+
+function ledger(c: Company, { jobs, employees, memos }: Index) {
+  let from = 0
+  for (const limit of c.budget ?? []) {
+    valid(
+      !c.example &&
+        limit.reserve <= limit.daily &&
+        time(limit.at) &&
+        limit.from >= from &&
+        limit.from <= c.turns.length,
+    )
+    from = limit.from
+  }
+  unique(c.turns.map((t) => t.lease))
+  for (const t of c.turns) {
+    const j = jobs.get(t.work),
+      employee = employees.get(t.employee)
+    valid(employee?.kind === 'ai' && (j || memos.get(t.work)?.state))
+    valid(
+      time(t.started) &&
+        (t.status === 'running' ? t.ended === undefined : t.ended !== undefined && time(t.ended)),
+    )
+    valid(
+      (t.input === undefined) === (t.output === undefined) &&
+        (!c.example || t.model === offline) &&
+        (t.status !== 'unknown' || t.input === undefined),
+    )
+    if (t.hold)
+      valid(
+        t.model !== offline &&
+          t.hold.tokens === sizeOf(j) &&
+          t.hold.protected <= t.hold.tokens &&
+          (!t.hold.protected || j?.reviewer === t.employee) &&
+          time(t.hold.at),
+      )
+    if (t.status === 'running') {
+      valid(
+        !c.paused &&
+          !c.allHands &&
+          !employee.archived &&
+          !employee.paused &&
+          employee.model === t.model &&
+          (t.model === offline || c.models.includes(t.model)) &&
+          t.input === undefined &&
+          t.response === undefined,
+      )
+      if (j)
+        valid(j.lease === t.lease && assignee(j) === employee.id && ['prepare', 'review'].includes(j.stage))
+    }
+  }
+}
+
+function messages(c: Company, { employees, owner, turns, memos, files, jobs }: Index) {
+  const replies = Map.groupBy(
+    c.memos.filter((m) => m.replyTo),
+    (m) => m.replyTo,
+  )
+  const pending = new Set<string>()
+  for (const [i, m] of c.memos.entries()) {
+    valid(
+      m.id === `M-${i + 1}` &&
+        time(m.at) &&
+        employees.has(m.author) &&
+        (!m.recipient || employees.has(m.recipient)),
+    )
+    if (m.kind === 'message') valid(m.recipient)
+    if (m.evidence) {
+      const evidence = files.get(m.evidence)
+      const actor = m.replyTo ? m.author : m.recipient
+      valid(
+        evidence?.work &&
+          ['draft-v1.txt', 'draft-v2.txt', 'stock.csv'].includes(evidence.name) &&
+          (actor === evidence.author || actor === jobs.get(evidence.work)?.reviewer),
+      )
+    }
+    if (m.replyTo) {
+      const q = memos.get(m.replyTo)
+      valid(
+        q?.state === 'answered' &&
+          m.kind === 'message' &&
+          m.author === q.recipient &&
+          m.recipient === owner.id &&
+          q.evidence === m.evidence,
+      )
+    } else valid(m.author === owner.id)
+    if (!m.state) {
+      valid(!m.model && !m.failure && (!m.evidence || m.replyTo))
+      continue
+    }
+    valid(
+      !c.example &&
+        !m.replyTo &&
+        m.kind === 'message' &&
+        m.recipient &&
+        employees.get(m.recipient)?.kind === 'ai' &&
+        m.model &&
+        m.model !== offline,
+    )
+    const attempts = turns.get(m.id) ?? [],
+      t = attempts[0]
+    valid(attempts.length <= 1 && (!t || (t.employee === m.recipient && t.model === m.model)))
+    valid((replies.get(m.id)?.length ?? 0) === (m.state === 'answered' ? 1 : 0))
+    if (m.state === 'waiting' || m.state === 'running') {
+      const employee = employees.get(m.recipient)
+      valid(
+        !pending.has(m.recipient) &&
+          !c.paused &&
+          !c.allHands &&
+          c.models.includes(m.model) &&
+          employee &&
+          !employee.paused &&
+          !employee.archived &&
+          employee.model === m.model,
+      )
+      pending.add(m.recipient)
+    }
+    if (m.state === 'answered')
+      valid(
+        t?.status === 'verified' &&
+          t.input &&
+          t.output &&
+          t.input <= writingLimits.context &&
+          t.output <= writingLimits.output,
+      )
+    else if (m.state === 'waiting') valid(!t && !m.evidence)
+    else if (m.state === 'running') valid(t?.status === 'running')
+    else valid((m.state === 'canceled' && !t) || t?.status === 'unknown' || t?.status === 'failed')
+  }
+}
+
+// Re-run only the pure finish checks on private records. This validates model
+// proposals, independent authors, figures, correction decisions and review text
+// even when someone has supplied a new digest for altered bytes.
+function verifyOutputs(
+  c: Company,
+  j: Job,
+  src: Artifact,
+  people: Employee[],
+  attempts: Turn[],
+  outputs: Artifact[],
+) {
+  const verified = attempts.filter((t) => t.status === 'verified')
+  valid(verified.length === outputs.length)
+  const links = [j.firstDraft, j.feedback, j.report, j.result].filter((id) => id !== undefined)
+  const offset = outputs.length - links.length
+  valid(offset >= 0 && (!j.kind || !offset))
+  for (const [i, f] of outputs.entries()) {
+    valid(f.author === verified[i].employee && f.at === verified[i].ended)
+    valid(i < offset ? f.name === 'stock.csv' : f.id === links[i - offset])
+  }
+  if (!links.length) return
+  const job: Job = {
+    ...j,
+    stage: 'prepare',
+    source: 'F-1',
+    report: undefined,
+    result: undefined,
+    feedback: undefined,
+    firstDraft: undefined,
+  }
+  const active = people.map((e) => ({ ...e, archived: false, paused: false }))
+  const shadow: Company = {
+    ...c,
+    paused: false,
+    allHands: false,
+    employees: active,
+    files: [{ ...src, id: 'F-1' }],
+    jobs: [job],
+    turns: [],
+  }
+  // Northstar can have a report from before its simulated order was placed.
+  if (
+    c.example &&
+    c.incoming &&
+    j.target !== undefined &&
+    outputs[offset].body === report(inventory(src.body, j.target))
+  )
+    shadow.incoming = 0
+  const references = [src.id, ...links]
+  for (const [i, expected] of outputs.slice(offset).entries()) {
+    const stored = verified[i + offset]
+    const turn: Turn = { ...stored, status: 'running', ended: undefined }
+    job.lease = turn.lease
+    const actor = active.find((e) => e.id === turn.employee)
+    valid(actor && actor.id === assignee(job))
+    shadow.models = [turn.model]
+    for (const e of active) if (e.kind === 'ai') e.model = turn.model
+    shadow.turns = j.kind ? [...attempts.slice(0, attempts.indexOf(stored)), turn] : [turn]
+    advance(shadow, { type: 'finish', lease: turn.lease, output: turn.response }, expected.at)
+    const made = shadow.files.at(-1)
+    valid(
+      turn.status === 'verified' && made && made.name === expected.name && made.author === expected.author,
+    )
+    if (made.name.endsWith('.txt') && made.author === j.reviewer) {
+      // Reviewers may have changed their display names since signing. Rebind
+      // only the two generated evidence lines from the small replay file list.
+      const lines = made.body.slice(actor.name.length).split('\n')
+      for (let k = lines.length - 2; k < lines.length; k++)
+        lines[k] = lines[k].replace(/ F-(\d+) ·/, (_, n) => ` ${references[Number(n) - 1]} ·`)
+      const body = lines.join('\n')
+      function signed(text: string) {
+        const name = expected.body.slice(0, -text.length)
+        return (
+          expected.body.endsWith(text) &&
+          (name === actor?.name ||
+            (name.length > 0 &&
+              name.length <= 180 &&
+              c.events.some(
+                (e) => e.actor === 'runner' && e.description === `${name} started review · ${j.id}`,
+              )))
+        )
+      }
+      // Schema-1 reviews saved before the Library omitted the target citation.
+      valid(
+        signed(body) ||
+          (!j.kind && !j.targetVersion && signed(body.replace('Target supplied for this assignment.\n', ''))),
+      )
+    } else valid(made.body === expected.body)
+  }
+  valid((job.stage === 'complete') === (j.stage === 'complete'))
+}
+
+function assignments(c: Company, ix: Index) {
+  const { employees, files, workflows, jobs, owner } = ix
+  const ai = (id: string, active: boolean) => {
+    const e = employees.get(id)
+    valid(e?.kind === 'ai' && (!active || !e.archived))
+    return e
+  }
+  for (const [i, w] of c.workflows.entries()) {
+    const current = w === c.workflows.at(-1)
+    const src = files.get(w.source)
+    valid(
+      w.revision === i + (c.example ? 5 : 1) &&
+        time(w.published) &&
+        ai(w.owner, current) !== ai(w.reviewer, current) &&
+        src?.name === 'inventory.csv' &&
+        !src.work,
+    )
+    inventory(src.body, w.target ?? 0)
+  }
+  const seed = c.example ? jobs.get('W-42') : undefined
+  valid(!c.example || seed)
+  const ordered = seed?.stage === 'ordered'
+  valid(c.incoming === (ordered ? 4 : 0) && c.spent === (ordered ? 4800 : 0))
+  for (const j of c.jobs) {
+    const active = isOpen(j)
+    const writer = ai(j.owner, active),
+      reviewer = ai(j.reviewer, active)
+    valid(writer !== reviewer)
+    unique(j.collaborators)
+    for (const id of j.collaborators) ai(id, active)
+    const src = files.get(j.source),
+      attempts = ix.turns.get(j.id) ?? [],
+      outputs = ix.outputs.get(j.id) ?? []
+    valid(src && src.author === owner.id && (!src.work || src.work === j.id))
+    valid(!j.lease || attempts.some((t) => t.lease === j.lease && t.status === 'running'))
+    if (j.workflow) {
+      const w = workflows.get(j.workflow)
+      valid(
+        w &&
+          w.reviewer === j.reviewer &&
+          (src.work || w.source === src.id) &&
+          (w.target === undefined || j.target === w.target),
+      )
+    }
+    if (j === seed) {
+      const f = outputs[0]
+      valid(
+        ['approval', 'ordered', 'declined', 'vetoed'].includes(j.stage) &&
+          src.body === sample &&
+          src.name === 'inventory.csv' &&
+          j.target === 12 &&
+          j.workflow === 5 &&
+          !j.kind &&
+          !j.result &&
+          !j.feedback &&
+          !j.firstDraft &&
+          !attempts.length &&
+          outputs.length === 1 &&
+          f.id === j.report &&
+          f.name === 'stock.csv' &&
+          f.author === j.owner &&
+          f.body === report(inventory(sample, 12)),
+      )
+      continue
+    }
+    valid(!['approval', 'ordered', 'declined'].includes(j.stage))
+    if (j.kind) {
+      valid(
+        !c.example &&
+          !j.workflow &&
+          j.target === undefined &&
+          j.stage !== 'target' &&
+          src.name === 'brief.txt' &&
+          src.work === j.id &&
+          src.body.trim() &&
+          src.body.length <= 4000 &&
+          attempts.length <= writingLimits.turns &&
+          Boolean(j.firstDraft) === Boolean(j.feedback),
+      )
+    } else
+      valid(
+        src.name === 'inventory.csv' &&
+          !j.feedback &&
+          !j.firstDraft &&
+          (j.target === undefined
+            ? ['target', 'vetoed'].includes(j.stage) && !j.report
+            : j.stage !== 'target'),
+      )
+    valid(
+      (j.stage !== 'complete' || j.result) &&
+        (j.stage !== 'review' || j.report) &&
+        (j.stage !== 'prepare' || !j.report) &&
+        (!j.result ||
+          (j.report && (j.stage === 'complete' || (j.kind && ['blocked', 'vetoed'].includes(j.stage))))),
+    )
+    verifyOutputs(c, j, src, [owner, writer, reviewer], attempts, outputs)
+  }
+}
+
+export function validateSnapshot(input: unknown, request?: string) {
+  const c = CompanySchema.parse(input)
+  const ix = index(c)
+  valid(c.revision > 0 && c.events.length === c.revision)
+  unique(c.events.map((e) => e.request))
+  valid(
+    c.events.every(
+      (e, i) =>
+        e.seq === i + 1 &&
+        e.request !== request &&
+        time(e.at) &&
+        (e.actor === ix.owner.id || e.actor === 'runner'),
+    ),
+  )
+  targetHistory(c, ix)
+  ledger(c, ix)
+  messages(c, ix)
+  assignments(c, ix)
+  return c
+}

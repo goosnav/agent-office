@@ -184,28 +184,28 @@ function architecture(scene: T.Scene, plan: Plan, labels: Label[]) {
     wall(r, 3.04, 0.045, 0x374e50, 0.03)
   }
   for (const room of plan.rooms) {
-    const { yaw } = room
+    const { yaw, doorway } = room
     const dx = Math.sin(yaw),
       dz = Math.cos(yaw)
     const x = room.x + dx * 2,
       z = room.z + dz * 2
-    if (!room.section || (room.section === 'meetings' && room.name !== 'Conference S')) {
-      const span = { x, z, w: Math.abs(dx) > 0.5 ? 0.16 : 1.63, d: Math.abs(dx) > 0.5 ? 1.63 : 0.16 }
-      wall(span, 2.935, 0.93, 0xb8bda9)
-      wall(span, 2.445, 0.08, 0x493f33, 0.05)
-      for (const sign of [-1, 1])
-        wall({ x: x + dz * sign * 0.8, z: z - dx * sign * 0.8, w: 0.12, d: 0.12 }, 1.22, 2.44, 0x4c483c, 0.07)
-      labels.push({
-        text: room.name,
-        ink: room.section ? '#3d6072' : '#254644',
-        x: x + 0.098 * dx,
-        z: z + 0.098 * dz,
-        y: 2.77,
-        w: 1.46,
-        h: 0.38,
-        yaw,
-      })
+    const span = { x, z, w: Math.abs(dx) > 0.5 ? 0.16 : doorway, d: Math.abs(dx) > 0.5 ? doorway : 0.16 }
+    wall(span, 2.935, 0.93, 0xb8bda9)
+    wall(span, 2.445, 0.08, 0x493f33, 0.05)
+    for (const sign of [-1, 1]) {
+      const jamb = sign * (doorway / 2 + 0.095)
+      wall({ x: x + dz * jamb, z: z - dx * jamb, w: 0.12, d: 0.12 }, 1.22, 2.44, 0x4c483c, 0.07)
     }
+    labels.push({
+      text: room.name,
+      ink: room.section === 'meetings' ? '#3d6072' : room.section ? '#624133' : '#254644',
+      x: x + 0.098 * dx,
+      z: z + 0.098 * dz,
+      y: 2.77,
+      w: 1.46,
+      h: 0.38,
+      yaw,
+    })
     // Mullions and a pale skylight set into each outer wall.
     const backX = room.x - dx * 1.89,
       backZ = room.z - dz * 1.89
@@ -455,14 +455,14 @@ export function world(scene: T.Scene, plan: Plan, props: ViewProps, refresh: () 
   architecture(scene, plan, labels)
   for (const f of plan.fixtures) {
     place(f.kit, f)
-    if (!f.name || (f.kit === 'table' && f.name !== 'Conference S')) continue
-    const dz = f.kit === 'board' ? 0.16 : f.kit === 'shelf' ? 0.23 : f.kit === 'rack' ? 0.32 : 0.91
+    if (!f.name || f.kit === 'table') continue
+    const depth = f.kit === 'board' ? 0.16 : f.kit === 'shelf' ? 0.23 : 0.32
     labels.push({
       text: f.name,
       ink: '#624133',
-      x: f.x,
-      y: f.kit === 'table' ? 2.5 : 1.61,
-      z: f.z + Math.cos(f.yaw) * dz,
+      x: f.x + Math.sin(f.yaw) * depth,
+      y: 1.61,
+      z: f.z + Math.cos(f.yaw) * depth,
       w: 1,
       h: 0.22,
       yaw: f.yaw,
