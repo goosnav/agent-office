@@ -162,11 +162,24 @@ try {
   const form = wizard(first)
   await form.waitFor()
   assert.deepEqual(await read(first, 'list'), [])
+  const viewport = first.viewportSize()
+  await first.setViewportSize({ width: 320, height: 568 })
+  await first.locator('html[data-layout="mobile"]').waitFor({ state: 'attached' })
+  const demoButton = await button(form, 'Demo').boundingBox()
+  const forward = await button(form, 'Next').boundingBox()
+  assert(demoButton && forward && demoButton.width < forward.width && demoButton.y === forward.y)
+  assert(
+    await form.evaluate(
+      (d) => d.scrollWidth <= d.clientWidth && d.getBoundingClientRect().bottom <= innerHeight,
+    ),
+  )
+  await first.setViewportSize(viewport)
   const templates = combo(form, 'Company template')
   await templates.selectOption({ label: 'Writing team' })
   await label(form, 'Company name').fill('Abandoned company')
   await label(form, 'Your name').fill('Quinn')
   await click(form, 'Next')
+  assert.equal(await button(form, 'Demo').count(), 0)
   await click(form, '64 positions')
   await click(form, 'Next')
   assert.match(await combo(form, 'Employee').locator('option:checked').innerText(), /Marco/)
@@ -183,8 +196,8 @@ try {
   assert.equal((await read(first, 'list')).length, 1)
   const again = await launch()
   await click(wizard(again), 'Demo')
-  await sameCompany(again,demo)
-  first=again
+  await sameCompany(again, demo)
+  first = again
   await click(first, 'Floor')
   const inventory = await create(first, {
     name: 'Mosaic Supply',
@@ -219,14 +232,19 @@ try {
   await sameCompany(second, resumed, 'Logic')
   await sameCompany(third, resumed, 'Office')
   // The demo stays out of a real company's controls and saved-company list.
-  assert.equal(await picker(first).getByRole('option',{name:/Northstar/}).count(),0)
+  assert.equal(
+    await picker(first)
+      .getByRole('option', { name: /Northstar/ })
+      .count(),
+    0,
+  )
   const trial = await launch()
   await click(dialog(trial, 'Open company'), 'New company…')
-  assert.equal(await button(wizard(trial),'Demo').count(),0)
+  assert.equal(await button(wizard(trial), 'Demo').count(), 0)
   const reopened = await launch()
   const chooser = dialog(reopened, 'Open company')
   await chooser.waitFor()
-  assert.equal(await chooser.getByText(/Northstar/).count(),0)
+  assert.equal(await chooser.getByText(/Northstar/).count(), 0)
   const companies = await read(reopened, 'list')
   assert.deepEqual(companies.map((c) => c.id).sort(), [demo.id, inventory.id, blank.id].sort())
   assert.equal(companies.filter((c) => c.example).length, 1)
@@ -235,33 +253,36 @@ try {
   await chooser.waitFor({ state: 'hidden' })
   await sameCompany(reopened, resumed)
   assert.equal((await current(reopened)).purpose, inventory.purpose)
-  for (const [template,names] of [
-    ['Small distributor', ['Owen','Paul','Thomas','Henry']],
-    ['Service desk', ['Isaac','Peter','Victor']],
+  for (const [template, names] of [
+    ['Small distributor', ['Owen', 'Paul', 'Thomas', 'Henry']],
+    ['Service desk', ['Isaac', 'Peter', 'Victor']],
   ]) {
-    await menu(reopened,'File','New company…')
+    await menu(reopened, 'File', 'New company…')
     const form = wizard(reopened)
-    assert.equal(await button(form,'Demo').count(),0)
-    await combo(form,'Company template').selectOption({label:template})
-    await label(form,'Company name').fill(template+' HQ')
-    await label(form,'Your name').fill('Adam')
-    const purpose = await label(form,'Company purpose').inputValue()
-    assert(purpose.length>20)
-    await click(form,'Next')
-    await click(form,'Next')
-    assert.equal(await combo(form,'Employee').locator('option').count(),names.length)
-    await click(form,'Next')
-    await click(form,'Create company')
-    await form.waitFor({state:'hidden'})
-    const saved=await current(reopened)
-    assert.equal(saved.purpose,purpose)
-    const team=saved.employees.filter(e=>e.kind==='ai')
-    assert.deepEqual(team.map(e=>e.name),names)
-    for (const field of ['charter','personality','color']) {
-      assert(team.every(e=>e[field]?.trim()))
-      assert.equal(new Set(team.map(e=>e[field])).size,names.length)
+    assert.equal(await button(form, 'Demo').count(), 0)
+    await combo(form, 'Company template').selectOption({ label: template })
+    await label(form, 'Company name').fill(template + ' HQ')
+    await label(form, 'Your name').fill('Adam')
+    const purpose = await label(form, 'Company purpose').inputValue()
+    assert(purpose.length > 20)
+    await click(form, 'Next')
+    await click(form, 'Next')
+    assert.equal(await combo(form, 'Employee').locator('option').count(), names.length)
+    await click(form, 'Next')
+    await click(form, 'Create company')
+    await form.waitFor({ state: 'hidden' })
+    const saved = await current(reopened)
+    assert.equal(saved.purpose, purpose)
+    const team = saved.employees.filter((e) => e.kind === 'ai')
+    assert.deepEqual(
+      team.map((e) => e.name),
+      names,
+    )
+    for (const field of ['charter', 'personality', 'color']) {
+      assert(team.every((e) => e[field]?.trim()))
+      assert.equal(new Set(team.map((e) => e[field])).size, names.length)
     }
-    assert.equal(saved.jobs.length+saved.turns.length,0)
+    assert.equal(saved.jobs.length + saved.turns.length, 0)
     assert(!saved.example)
   }
   assert.deepEqual(errors, [])
