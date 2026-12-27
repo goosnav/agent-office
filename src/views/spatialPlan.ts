@@ -164,18 +164,18 @@ export function canStand(p: Plan, x: number, z: number) {
   )
 }
 
-export function approach(desk: Station) {
-  return { x: desk.x + Math.sin(desk.yaw) * 1.38, z: desk.z + Math.cos(desk.yaw) * 1.38 }
+export function approach(desk: Station, distance = 1.38) {
+  return { x: desk.x + Math.sin(desk.yaw) * distance, z: desk.z + Math.cos(desk.yaw) * distance }
 }
 
-/** A three-quarter view leaves the face, clothing and screen visible together. */
+/** Stand slightly back from the desk so the face and nameplate fit together. */
 export function visitDesk(p: Plan, desk: Station) {
-  const base = approach(desk)
+  const base = approach(desk, 1.58)
   const offset = 0.81
   const x = base.x + Math.cos(desk.yaw) * offset
   const z = base.z - Math.sin(desk.yaw) * offset
   const free = canStand(p, x, z)
-  return { ...(free ? { x, z } : base), yaw: desk.yaw + (free ? 0.433 : 0), pitch: -0.31 }
+  return { ...(free ? { x, z } : base), yaw: desk.yaw + (free ? 0.42 : 0), pitch: -0.46 }
 }
 
 export function readCamera<T extends Record<string, number>>(key: string, defaults: T): T {

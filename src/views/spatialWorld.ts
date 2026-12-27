@@ -1,8 +1,8 @@
-import { movement, positions, type Actor } from './spatialMovement'
 import * as T from 'three'
 import { seats } from '../core/seats'
+import { character, disposeScene, loadModel, type Model, personalModel } from './spatialModels'
+import { type Actor, movement, positions } from './spatialMovement'
 import type { Plan, Rect, ViewProps } from './spatialPlan'
-import { character, disposeScene, loadModel, personalModel, type Model } from './spatialModels'
 
 // A texture atlas per surface keeps the draw count independent of the number of desks.
 function paint(size: number, fill: (c: CanvasRenderingContext2D) => void) {
@@ -123,24 +123,40 @@ function signage(scene: T.Scene, labels: Label[]) {
   const positions: number[] = []
   const coords: number[] = []
   const atlas = paint(2048, (c) => {
-    for (const [index, item] of labels.entries()) {
+    // Signs use the upper half. The lower half fits 8 × 8 displays at their
+    // native aspect ratio without a second texture or draw call.
+    let signs = 0
+    let displays = 0
+    for (const item of labels) {
       const { text, x, y, z, w, h, yaw, lines } = item
+      const index = lines ? displays++ : signs++
+      const height = lines ? 128 : 72
       const left = (index % 8) * 256
-      const top = Math.floor(index / 8) * 72
+      const top = (lines ? 1024 : 0) + Math.floor(index / 8) * height
       c.fillStyle = item.ink
-      c.fillRect(left, top, 256, 72)
-      c.fillStyle = '#fff9e9'
-      c.textAlign = 'center'
+      c.fillRect(left, top, 256, height)
       c.textBaseline = 'middle'
-      c.font = lines ? 'bold 18px monospace' : 'bold 29px "Fieldwork Screen", sans-serif'
-      if (w / h < 2 && !lines) c.font = 'bold 58px sans-serif'
-      c.fillText(text, left + 128, top + (lines ? 14 : 36), 232)
       if (lines) {
-        c.font = '14px monospace'
-        lines.slice(0, 3).forEach((line, i) => {
-          c.fillText(line, left + 128, top + 30 + i * 15, 234)
-        })
+        c.textAlign = 'left'
+        c.fillStyle = '#ffd080'
+        c.font = 'bold 29px monospace'
+        c.fillText(text, left + 12, top + 24, 230)
+        c.fillStyle = '#5f9683'
+        c.fillRect(left + 12, top + 42, 232, 2)
+        c.fillStyle = '#83f4c6'
+        c.font = 'bold 23px monospace'
+        c.fillText(lines[0], left + 12, top + 61, 232)
+        c.fillStyle = '#f3fff5'
+        c.font = 'bold 18px monospace'
+        c.fillText(lines[1], left + 12, top + 87, 232)
+        c.fillStyle = '#aad8cd'
+        c.font = '17px monospace'
+        c.fillText(lines[2], left + 12, top + 110, 232)
       } else {
+        c.fillStyle = '#fff9e9'
+        c.textAlign = 'center'
+        c.font = w / h < 2 ? 'bold 58px sans-serif' : 'bold 29px "Fieldwork Screen", sans-serif'
+        c.fillText(text, left + 128, top + 36, 232)
         c.strokeStyle = '#fcf8dd99'
         c.lineWidth = 2
         c.strokeRect(left + 5, top + 5, 246, 62)
@@ -158,7 +174,7 @@ function signage(scene: T.Scene, labels: Label[]) {
           y + (v - 0.5) * h,
           z - (u - 0.5) * w * Math.sin(yaw),
         )
-        coords.push((left + 2 + u * 252) / 2048, 1 - (top + 2 + (1 - v) * 68) / 2048)
+        coords.push((left + 2 + u * 252) / 2048, 1 - (top + 2 + (1 - v) * (height - 4)) / 2048)
       }
     }
   })
@@ -338,7 +354,10 @@ function batchGeometry(scene: T.Scene, model: T.Group, places: Placement[], batc
       }),
       places.length,
     )
-    const far = new T.InstancedMesh(distant(part.geometry, 0.12), mesh.material, places.length)
+    // Desk grid boundaries at 0.5075 m and 0.6525 m keep the monitor's two
+    // faces apart and preserve the legs when simplifying distant furniture.
+    const spacing = part.name === 'Desk' || part.name === 'Standing' ? 0.145 : 0.12
+    const far = new T.InstancedMesh(distant(part.geometry, spacing), mesh.material, places.length)
     far.frustumCulled = mesh.frustumCulled = false
     const items = places.map((p) => {
       const matrix = new T.Matrix4().makeRotationY(p.yaw).setPosition(p.x, 0, p.z).multiply(part.matrixWorld)
@@ -492,25 +511,24 @@ export function world(scene: T.Scene, plan: Plan, props: ViewProps, refresh: () 
     if (person) {
       const job = props.company.jobs?.findLast((j) => j.owner === person.id && j.report)
       const file = job && props.company.files.find((f) => f.id === job.report)
-      const lines = [
-        person.paused ? 'Paused' : (current?.status ?? ''),
-        file ? `${new Date(file.at).toISOString().slice(0, 16).replace('T', ' ')} UTC` : '',
-        (file?.body ?? current?.report ?? '').trim().split('\n').at(-1)?.slice(0, 46) ?? '',
-      ]
-      for (const side of [-1, 1]) {
-        const offset = side === 1 ? 0.545 : 0.446
-        labels.push({
-          text: file?.name ?? 'No report yet',
-          lines: lines.some(Boolean) ? lines : undefined,
-          ink: '#173936',
-          x: desk.x + offset * dx - 0.28 * dz,
-          y: 1.04 + rise,
-          z: desk.z + offset * dz + 0.28 * dx,
-          w: 0.49,
-          h: 0.26,
-          yaw: desk.yaw + (side < 0 ? Math.PI : 0),
-        })
-      }
+      const preview = (file?.body ?? current?.report ?? '').trim().split('\n').at(-1) ?? ''
+      // The employee sits at local −Z. Apply the display only to the glass
+      // on that side, leaving the model's vented +Z casing facing the visitor.
+      labels.push({
+        text: file?.name ?? 'No report yet',
+        lines: [
+          person.paused ? 'Paused' : (current?.status ?? ''),
+          preview.length > 24 ? `${preview.slice(0, 22)}…` : preview,
+          file ? `${new Date(file.at).toISOString().slice(0, 16).replace('T', ' ')} UTC` : '',
+        ],
+        ink: '#0b2427',
+        x: desk.x + 0.446 * dx - 0.28 * dz,
+        y: 1.041 + rise,
+        z: desk.z + 0.446 * dz + 0.28 * dx,
+        w: 0.49,
+        h: 0.257,
+        yaw: desk.yaw + Math.PI,
+      })
     }
   }
   signage(scene, labels)

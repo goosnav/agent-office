@@ -60,6 +60,8 @@ Build on the M1 job. Add due-time and event triggers, unique occurrence IDs, mis
 
 ## M3 · One inspector, three ways to reach it
 
+**In progress.** In Office the user walks up to a person and opens an in-scene conversation. The usual side panels remain available in Floor and Logic. Keep command identity, pending work, evidence and unsent drafts consistent across views. See [walk-up interaction](experience.md#office--visit-a-person).
+
 1. Implement the [workflow interpreter](runtime.md) and its dry run before the graph editor. Reuse the M1 duty as a published graph. Add typed branches, bounded joins, a visible explanation for each chosen edge, immutable versions and a preview of effects before publication.
 2. Add the [shared employee controls](experience.md). Implement Floor from the actual seat plan. Then bring up Office with simple original geometry, walking, selection and the same inspector. Add imported GLB rigs, matching sprites and reduced detail only after event identity and command parity pass.
 3. Exercise the same hire, scope change, assignment, human upload and veto from each view. Save camera, selection and drafts locally. Keep role changes, acceptance, permissions and budget decisions in the runner.

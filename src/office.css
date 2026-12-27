@@ -481,3 +481,77 @@ html[data-layout="mobile"] .mainbar > .tabs button {
 html[data-layout="mobile"] .mainbar {
   justify-content: space-between;
 }
+
+/* In Office the scene fills the work area. People and rooms bring the
+   existing controls to the visitor, without changing the camera framing. */
+html[data-layout] [data-office] .workbench {
+  position: relative;
+  display: block;
+  padding: 0;
+}
+html[data-layout] [data-office] .workbench > .panel {
+  display: none;
+}
+html[data-layout] [data-office] .workbench > .canvas {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+html[data-layout] [data-office] .canvas > .fw-heading {
+  display: none;
+}
+[data-office] button.scene-backdrop {
+  opacity: 0;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  z-index: 2;
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+  cursor: default;
+}
+html[data-layout] [data-office][data-panel="directory"] .workbench > .rail,
+html[data-layout] [data-office][data-panel="inspector"] .workbench > .inspector {
+  display: flex;
+  position: absolute;
+  z-index: 3;
+  bottom: 28px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(560px, 96%);
+  max-height: calc(100% - 52px);
+  box-shadow: 2px 3px 12px #151c1d66;
+}
+html[data-layout] [data-office][data-panel="directory"] .workbench > .rail {
+  width: min(320px, 96%);
+  height: 84%;
+}
+html[data-layout] [data-office] .rail .mobileOnly {
+  display: inline-flex;
+}
+[data-office] .scene-close,
+html[data-layout] [data-office] .rail .mobileOnly {
+  margin-left: auto;
+}
+[data-office] .inspector .inspectScroll {
+  max-height: min(52vh, 430px);
+}
+[data-office] .inspector .identity {
+  padding: 5px 8px;
+}
+[data-office] .inspector .commands {
+  justify-content: flex-start;
+  gap: 3px;
+}
+[data-office]:not([data-panel="canvas"]) :is(.ao-identify, .ao-crosshair, .ao-steps) {
+  visibility: hidden;
+}
+
+html[data-layout="mobile"] [data-office] .inspector .inspectScroll {
+  max-height: min(39dvh, 380px);
+}
+html[data-layout="mobile"] [data-office] .ao-visit {
+  display: none;
+}

@@ -35,7 +35,14 @@ function Room(props: ViewProps) {
   const state = useRef(props)
   const preferences = useRef({ keys, sound })
   const focus = useRef('')
-  state.current = props
+  state.current = {
+    ...props,
+    select(id) {
+      // A nearby character can be approached from any angle. Preserve it.
+      focus.current = id
+      props.select(id)
+    },
+  }
   preferences.current = { keys, sound }
 
   const staffRevision = staff
@@ -68,6 +75,7 @@ function Room(props: ViewProps) {
   }, [map, revision])
 
   useEffect(() => {
+    if (!canvas.current?.closest('[inert]')) canvas.current?.focus({ preventScroll: true })
     const key = `ao/walk/${company.id}/${company.positions}/focus`
     let last = focus.current
     try {
@@ -141,7 +149,7 @@ function Room(props: ViewProps) {
           </button>
         )}
         {!hud.walking && selectedEmployee && (
-          <button type="button" onClick={() => controls.current?.visit(selected)}>
+          <button type="button" className="ao-visit" onClick={() => controls.current?.visit(selected)}>
             Visit {selectedEmployee.name}
           </button>
         )}
@@ -151,15 +159,15 @@ function Room(props: ViewProps) {
           </button>
         )}
         <span className="ao-spacer" />
-        <button type="button" aria-pressed={sound} onClick={() => setSound(!sound)}>
-          Sound {sound ? 'on' : 'off'}
-        </button>
         <button type="button" aria-pressed={settings} onClick={() => setSettings(!settings)}>
           Controls
         </button>
       </div>
       {settings && (
         <div className="ao-mapbar">
+          <button type="button" aria-pressed={sound} onClick={() => setSound(!sound)}>
+            Sound {sound ? 'on' : 'off'}
+          </button>
           <span>Look</span>
           {(Object.keys(keys) as (keyof Keys)[]).map((name) => (
             <button
@@ -223,8 +231,8 @@ function Room(props: ViewProps) {
         )}
       </div>
       <div className="ao-hint">
-        WASD or arrows to walk · Drag or {keys.left.toUpperCase()} / {keys.right.toUpperCase()} to turn · E to
-        inspect
+        WASD or arrows to walk · Drag or {keys.left.toUpperCase()} / {keys.right.toUpperCase()} to turn ·
+        Click or press E to interact
       </div>
     </div>
   )

@@ -171,6 +171,19 @@ function App({
     if (next.id !== active.current) return
     setCompany((prev) => (prev.id !== next.id || prev.revision < next.revision ? next : prev))
   }, [])
+  // Only an explicit interaction covers the walkable view. Keep the same
+  // office and camera mounted while a conversation or service is open.
+  useEffect(() => {
+    if (mode !== 0 || dialog || closed) return
+    const selector =
+      panel === 'canvas'
+        ? '.ao-map canvas'
+        : panel === 'directory'
+          ? '#find'
+          : '.inspector .commands button[aria-pressed="true"], .inspector .inspectScroll button, .inspector .inspectScroll input'
+    const target = document.querySelector<HTMLElement>(selector)
+    target?.focus({ preventScroll: true })
+  }, [mode, panel, dialog, closed])
   function open(key: string) {
     if (key === 'canvas' || key === 'directory') {
       show(key)
@@ -186,7 +199,7 @@ function App({
   function select(id: string) {
     preference(`${c.id}/selection`, id)
     choose(id)
-    open('progress')
+    open(mode === 0 ? 'talk' : 'progress')
   }
   function change(index: number) {
     preference('view', String(index))
@@ -363,6 +376,7 @@ function App({
       Office: () => change(0),
       Floor: () => change(1),
       Logic: () => change(2),
+      Directory: () => open('directory'),
       Appearance: () => modal('Appearance'),
     },
     Tools: {
@@ -389,7 +403,7 @@ function App({
   }
   return (
     <OfficeContext.Provider value={{ c, e, section, send: issue, open, select, error, stop, group, copies }}>
-      <div className="window shell" data-panel={panel}>
+      <div className="window shell" data-panel={panel} data-office={mode === 0 || undefined}>
         <header className="menus">
           <div className="brand">
             <Icon name="home" />
@@ -519,7 +533,7 @@ function App({
         )}
         <main className="fw-canvas workbench" key={c.id}>
           <Rail />
-          <div className="panel canvas">
+          <div className="panel canvas" inert={mode === 0 && panel !== 'canvas'}>
             <Heading>
               <Icon name={['monitor', 'grid', 'tree'][mode]} />
               {c.name} / {modes[mode]}
@@ -548,8 +562,17 @@ function App({
               </Boundary>
             </div>
           </div>
+          {mode === 0 && panel !== 'canvas' && (
+            <button
+              type="button"
+              className="scene-backdrop"
+              aria-label="Return to office"
+              onClick={() => open('canvas')}
+              tabIndex={-1}
+            />
+          )}
           <Boundary key={section}>
-            <Inspector />
+            <Inspector inOffice={mode === 0} />
           </Boundary>
         </main>
         <footer className="status">

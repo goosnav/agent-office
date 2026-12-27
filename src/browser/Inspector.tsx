@@ -314,21 +314,29 @@ function Content() {
       return <Progress />
   }
 }
-export function Inspector() {
+export function Inspector({ inOffice = false }: { inOffice?: boolean }) {
   const { c, e, section, open } = useOffice()
   const seat = seats(c.positions).find((s) => s.id === e.station)
   return (
     <aside className="panel inspector" aria-label="Inspector">
       <Heading>
-        Inspector · {e.id}
-        <button className="mobileOnly" type="button" onClick={() => open('canvas')}>
-          Back
+        {inOffice
+          ? Object.hasOwn(labels, section)
+            ? `${e.name} · ${e.roles[0]}`
+            : c.name
+          : `Inspector · ${e.id}`}
+        <button
+          className={inOffice ? 'scene-close' : 'mobileOnly'}
+          type="button"
+          onClick={() => open('canvas')}
+        >
+          {inOffice ? 'Back to office' : 'Back'}
         </button>
       </Heading>
       <div className="inspectScroll" key={e.id + section}>
         {Object.hasOwn(labels, section) && (
           <>
-            {section === 'progress' && (
+            {section === 'progress' && !inOffice && (
               <div className="preview">
                 <Suspense fallback="Loading portrait…">
                   <Portrait employee={e} />
@@ -336,15 +344,19 @@ export function Inspector() {
               </div>
             )}
             <section className="identity">
-              <div className="row">
-                <strong>{e.name}</strong>
-                <span>
-                  {seat?.label} · {e.station}
-                </span>
-              </div>
-              <p>
-                {e.roles.join(', ')} · {status(c, e)}
-              </p>
+              {!inOffice && (
+                <>
+                  <div className="row">
+                    <strong>{e.name}</strong>
+                    <span>
+                      {seat?.label} · {e.station}
+                    </span>
+                  </div>
+                  <p>
+                    {e.roles.join(', ')} · {status(c, e)}
+                  </p>
+                </>
+              )}
               <div className="row commands">
                 {Object.entries(labels).map(([id, label]) => (
                   <button type="button" key={id} aria-pressed={section === id} onClick={() => open(id)}>
@@ -355,7 +367,7 @@ export function Inspector() {
             </section>
           </>
         )}
-        {!Object.hasOwn(labels, section) && (
+        {!inOffice && !Object.hasOwn(labels, section) && (
           <button className="return" type="button" onClick={() => open('progress')}>
             ← {e.name} · Progress
           </button>

@@ -31,7 +31,7 @@ Use stable selection keys `company / employee / work / action`. Preserve the ope
 
 ## One employee menu in all three views
 
-Approach the person in **Office** and press **E** or click. Right-click a cubicle or sprite in **Floor**. Open the context menu on a named employee node in **Logic**. Keyboard users can open the same menu with Shift+F10. A single click on a monitor, desk or node opens progress directly. Each entry resolves the same employee ID and command set.
+Approach the person in **Office** and press **E** or click. Right-click a cubicle or sprite in **Floor**. Open the context menu on a named employee node in **Logic**. Keyboard users can open the same menu with Shift+F10. In Office, interacting with a person or their occupied station opens Talk. Select Progress for work details. A single click on a Floor desk or a Logic node opens progress directly. Each entry resolves the same employee ID and command set.
 
 Use a small dialogue panel anchored to the employee with their name, role, one current status line and at most five choices. Never cover the thing being inspected. Arrow keys or the pointer select an action. Escape backs out. No nested administration console appears during a conversation.
 
@@ -97,10 +97,12 @@ The owner switches from Northstar to a studio, connects a repository and asks it
 
 ### Office · Visit a person
 
+Use the full work area for the 3D scene. The directory and inspector stay closed while walking. Clicking an employee or pressing **E** opens a conversation over the room, with access to the same actions as Floor and Logic. Escape or **Back to office** returns to the same camera pose. Keep directory search available through **Ctrl+F** and the View menu. Opening a conversation or switching views alone never calls a model.
+
 Build a continuous, human-scale, first-person workplace. Use believable eye height, floor contact, sight lines, light, materials, collision and spatial audio with independent mute. Keep stylized imported characters legible in realistic lighting. A clear entry aisle leads to named rooms. Each room groups work for a project or department. The wall display shows its objective, current result, due date and unresolved decisions. The selected plan fixes the perimeter and station count. The user can explicitly change plans after previewing where every employee will sit.
 
-- Walk with WASD or the arrow keys. Look with the mouse or remappable keyboard controls. Walk past a desk without opening it. Aim at the employee for the dialogue menu or the monitor for the report. Use **E** or click. The nearest visible target receives a single outline and nameplate. Walls block interaction.
-- At the desk, a monitor shows the most recent authorized artifact, timestamp and check result. No artifact yet means **No report yet**. Inside report history, A/D or the on-screen controls step through dated results. Movement stops while inspecting. Escape backs out one layer and restores the previous view direction.
+- Walk with WASD or the arrow keys. Look with the mouse or remappable keyboard controls. Walk past a desk without opening it. Aim at the employee for the dialogue menu and use Progress or Workspace to read the report. Use **E** or click. The nearest visible target receives a single outline and nameplate. Walls block interaction.
+- The active display faces the employee. From the aisle the visitor sees the casing and vents. At the desk, a monitor shows the most recent authorized artifact, timestamp and check result. No artifact yet means **No report yet**. Inside report history, A/D or the on-screen controls step through dated results. Movement stops while inspecting. Escape backs out one layer and restores the previous view direction.
 - Select **Talk** to address this employee in their work context. Typing never moves the player. **Visit** from search can jump to an accessible point near the desk. Returning from another mode offers **Return to my position**. No user has to walk to reach a time-sensitive decision.
 - Characters may turn to speak, work at a desk or walk to a room. Movement is cosmetic. When an assignment is waiting but its employee is working elsewhere, show the current work and a separate waiting count. A completely blocked employee shows the reason and elapsed time, even without a matching animation. Pathfinding failure cannot hold up a task.
 

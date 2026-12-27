@@ -1,19 +1,19 @@
 import * as T from 'three'
 import { seats } from '../core/seats'
+import { lighting } from './spatialModels'
 import {
-  visitDesk,
   canStand,
   entrance,
+  type Plan,
+  type Point,
+  type Rect,
   readCamera,
   route,
   saveCamera,
-  visitFixture,
-  type Point,
-  type Plan,
-  type Rect,
   type ViewProps,
+  visitDesk,
+  visitFixture,
 } from './spatialPlan'
-import { lighting } from './spatialModels'
 import { world } from './spatialWorld'
 
 type Pose = { x: number; z: number; yaw: number; pitch: number }
@@ -96,6 +96,7 @@ export function walk(
     : { ...entrance(plan), yaw: 0, pitch: -0.14 }
   let path: Point[] = []
   let arrivalYaw = 0
+  let arrivalPitch = 0
   const key = `ao/walk/${props.company.id}/${props.company.positions}${gathering ? '/all-hands' : ''}`
   const saved = readCamera(key, initial)
   let pose = canStand(plan, saved.x, saved.z) ? saved : initial
@@ -178,7 +179,7 @@ export function walk(
         if (amount === 1) path.shift()
         if (!path.length) {
           pose.yaw = arrivalYaw
-          pose.pitch = -0.31
+          pose.pitch = arrivalPitch
           status()
         }
       }
@@ -291,6 +292,7 @@ export function walk(
     path = steps
     pose.pitch = -0.13
     arrivalYaw = arrival?.yaw ?? fixture?.yaw ?? 0
+    arrivalPitch = arrival?.pitch ?? -0.31
     status()
     refresh()
   }
