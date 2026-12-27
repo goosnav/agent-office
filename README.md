@@ -44,6 +44,29 @@ With two connected employees, **Assign → AI writing** produces a text draft an
 - The [manager](src/prompts/manager.json) and [interview](src/prompts/interview.json) prompts hold the optional management methods. Change the wording and rebuild to try a new approach. Each new management policy saves its guidance. The manager can leave someone fully independent from the start. See [employee reports and leadership](dev/leadership.md).
 - Browser-only hosting uses a separate IndexedDB store, local rules and the example. It has no desktop model connection or unattended runner. Browser site-data removal can erase its records. External mail, payments and supplier writes are disabled. Hosted Codex dispatch remains [unqualified](dev/codex.md).
 
+## Edit a company folder
+
+On desktop select an employee and open **Workspace**. Click the local desk path to select it, then copy it into any editor or file manager. Go up two folders to open the company. The first three live companies get independent directories such as `company-001`, `company-002` and `company-003`. Names and seat changes leave those paths intact.
+
+```text
+companies/company-001/
+  README.md
+  prompts/company.md
+  prompts/inventory.md
+  prompts/writing.md
+  prompts/talk.md
+  prompts/manager.md
+  prompts/interview.md
+  prompts/analysis.md
+  desks/E-101/
+    job.md
+    context.md
+    files/
+    messages/
+```
+
+Save plain UTF-8 Markdown in the company, activity or employee files. The next local model call reads only the four relevant instructions. No restart or extra model call is needed. The runner records a digest of custom context. Keep secrets out. Each desk receives local copies of its authored files and correspondence. You can edit those copies without changing the verified record. Keep your own backup of local edits, which are outside the encrypted company snapshot. See [storage locations and recovery](docs/launch.md).
+
 ## Build and verify
 
 Use Node 24, npm and Python 3.10+ for development. The committed launcher consumes the same production build as the customer ZIP.

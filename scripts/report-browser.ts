@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { readFileSync, copyFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { chromium } from 'playwright'
 import { observations } from '../src/core/guidance'
 import { interviews } from '../src/core/interview'
@@ -17,6 +17,8 @@ assert(
 )
 const store = new Store(home)
 const c = store.all().find((x) => x.name === 'West receiving')!
+const companyFolder = store.workspace(c.id).path
+assert(companyFolder)
 store.close()
 assert.equal(c.name, 'West receiving')
 const [r] = interviews(c)
@@ -25,6 +27,9 @@ const notes = observations(c, r.employee)
 const stage = mkdtempSync(join(tmpdir(), 'office-report-'))
 mkdirSync(join(stage, 'companies'))
 copyFileSync(join(home, c.id + '.sqlite'), join(stage, 'companies', c.id + '.sqlite'))
+const folder = join(stage, 'companies', basename(companyFolder))
+mkdirSync(folder)
+copyFileSync(join(companyFolder, '.company-id'), join(folder, '.company-id'))
 const runner = spawn(process.execPath, ['build/runner.cjs'], {
   env: { AO_PORT: '43994', AO_HOME: stage },
   stdio: ['ignore', 'pipe', 'inherit'],

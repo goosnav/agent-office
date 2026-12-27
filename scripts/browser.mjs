@@ -54,6 +54,17 @@ try{
  await click('+ Hire…')
  await click('Hire Mina and Jules')
  await seen('Mina')
+ await click('Workspace')
+ if(process.env.AO_PREVIEW){
+   assert.equal(await label('Local desk folder').count(),0)
+ }else{
+   const folder=label('Local desk folder')
+   await folder.waitFor()
+   const path=await folder.inputValue()
+   assert.equal(path,join(root,'companies','company-001','desks','E-101'))
+   assert.match(readFileSync(join(path,'job.md'),'utf8'),/Mina/)
+   assert.equal(await folder.isEditable(),false)
+ }
  await click('Manage')
  await page.getByRole('textbox',{name:'Personality',exact:true}).fill('Cautious and curious about errors')
  await label('Clothing color').fill('#447733')

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { admission, budgetState, preflightFailure, writingTokens } from '../core/budget'
 import { nextQuestion, questionPrompt } from '../core/conversation'
 import { dispatchFields, dispatchPrompt, nextDispatch } from '../core/management'
+import { check, digest } from '../core/inventory'
 import { offline, person } from '../core/team'
 import { assignee, dueDate, ready } from '../core/work'
 import { writingLimits } from '../core/writing'
@@ -64,27 +65,49 @@ export class Scheduler {
       this.active.set(c.id, { controller, lease })
       let generating = false
       try {
-        const result =
-          model === offline
-            ? {}
-            : await infer(
-                model,
-                job
-                  ? prompt(claimed, job, now)
-                  : dispatch
-                    ? dispatchPrompt(claimed, dispatch.id)
-                    : questionPrompt(claimed, candidate.id),
-                AbortSignal.any([
-                  controller.signal,
-                  AbortSignal.timeout(job?.kind === 'writing' ? writingLimits.seconds * 1000 : 90000),
-                ]),
-                () => {
-                  generating = true
-                },
-                !job ? 'prepare' : job.kind === 'writing' ? job.stage : undefined,
-                dispatch ? dispatchFields(claimed, dispatch.id) : undefined,
-              )
-        this.store.step(c.id, { type: 'finish', lease, ...result }, model === offline ? now : Date.now())
+        if (model === offline) {
+          this.store.step(c.id, { type: 'finish', lease }, now)
+          return
+        }
+        const turn = claimed.turns.at(-1)
+        check(turn?.lease === lease, 'Missing active employee turn.')
+        const kind = dispatch && claimed.dispatches?.find((d) => d.id === dispatch.id)?.kind
+        const purpose = job ? (job.kind ?? 'inventory') : kind === 'judgment' ? 'manager' : (kind ?? 'talk')
+        const context = this.store.context(c.id, turn.employee, purpose)
+        const task = job
+          ? prompt(claimed, job, now)
+          : dispatch
+            ? dispatchPrompt(claimed, dispatch.id)
+            : questionPrompt(claimed, candidate.id, context)
+        const input = question ? task : context + task
+        const writing = !job || job.kind === 'writing'
+        if (context) {
+          // Assume up to one token per byte and reserve response and template space.
+          const room = writing ? writingLimits.context - writingLimits.output - 256 : 2048 - 200 - 160
+          check(
+            Buffer.byteLength(input) <= room,
+            'Shorten the desk instructions or assignment to fit the model context.',
+          )
+        }
+        const result = await infer(
+          model,
+          input,
+          AbortSignal.any([
+            controller.signal,
+            AbortSignal.timeout(job?.kind === 'writing' ? writingLimits.seconds * 1000 : 90000),
+          ]),
+          () => {
+            generating = true
+          },
+          !job ? 'prepare' : job.kind === 'writing' ? job.stage : undefined,
+          dispatch ? dispatchFields(claimed, dispatch.id) : undefined,
+        )
+        this.store.step(c.id, {
+          type: 'finish',
+          lease,
+          ...result,
+          ...(context ? { contextDigest: digest(context) } : {}),
+        })
       } catch (e) {
         const turn = this.store.get(c.id).turns.find((t) => t.lease === lease)
         const error = e instanceof Error ? e.message.slice(0, 400) : 'Provider unavailable.'

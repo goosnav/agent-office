@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto'
 import { closeSync, lstatSync, mkdirSync, openSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { DeskDisk } from './disk'
+import { type Purpose, Workspace } from './workspace'
 import { commit } from '../core/company'
 import { check, digest } from '../core/inventory'
 import { checkTeam } from '../core/team'
@@ -92,6 +94,20 @@ class Database {
       throw error
     }
   }
+  // Machine-local binding. Never trust an imported snapshot to select a directory.
+  folderName(): string | undefined {
+    this.db.exec('CREATE TABLE IF NOT EXISTS desk_root(k INTEGER PRIMARY KEY CHECK(k=1), name TEXT NOT NULL)')
+    const existing = this.db.prepare('SELECT name FROM desk_root WHERE k=1').get()
+    return existing && String(existing.name)
+  }
+  bind(disk: DeskDisk): string {
+    const current = this.folderName()
+    if (current) return current
+    const name = disk.allocate()
+    disk.seed([name, '.company-id'], `${this.id}\n`)
+    this.db.prepare('INSERT INTO desk_root VALUES (1,?)').run(name)
+    return name
+  }
   save(next: Company, receipt?: Receipt) {
     this.db.exec('BEGIN IMMEDIATE')
     try {
@@ -117,8 +133,12 @@ class Database {
 export class Store {
   private companies = new Map<string, Database>()
   private failures = new Map<string, string>()
+  private disk: DeskDisk
+  private folders = new Map<string, string>()
+  private pendingProjection = new Set<string>()
   constructor(private root: string) {
     mkdirSync(root, { recursive: true, mode: 0o700 })
+    this.disk = new DeskDisk(root)
     for (const path of readdirSync(root)) {
       if (!/^[a-f0-9-]{36}\.sqlite$/.test(path)) continue
       const id = path.slice(0, -7)
@@ -126,6 +146,23 @@ export class Store {
       try {
         db = new Database(root, id)
         this.companies.set(id, db)
+        // Reserve numbers even when the corresponding folder is temporarily missing.
+        if (db.current && !db.current.example && !db.current.reviewOnly) {
+          const name = db.folderName()
+          if (name) {
+            this.disk.reserve(name)
+            this.folders.set(id, name)
+          }
+        }
+      } catch (error) {
+        this.companies.delete(id)
+        db?.db.close()
+        this.failures.set(id, unavailable(error))
+      }
+    }
+    for (const [id, db] of this.companies) {
+      try {
+        if (db.current) this.project(db.current)
         for (const j of db.current?.turns ?? []) {
           if (j.status === 'running')
             this.step(id, {
@@ -140,6 +177,53 @@ export class Store {
         this.failures.set(id, unavailable(error))
       }
     }
+  }
+  private location(id: string) {
+    const name = this.folders.get(id)
+    check(name, 'Company workspace unavailable.')
+    check(this.disk.read([name, '.company-id'], 64).trim() === id, 'Company workspace identity mismatch.')
+    return name
+  }
+  // Commit the company first. Write-once copies are recoverable on the next
+  // sync after a disk failure, without ever replaying the work or the model.
+  private project(c: Company, previous?: Company) {
+    if (c.reviewOnly || c.example) return
+    try {
+      if (!this.folders.has(c.id)) {
+        const db = this.available(c.id)
+        check(db, 'Company unavailable.')
+        this.folders.set(c.id, db.bind(this.disk))
+      }
+      const desk = new Workspace(this.disk, this.location(c.id))
+      desk.sync(c, this.pendingProjection.has(c.id) ? undefined : previous)
+      this.pendingProjection.delete(c.id)
+    } catch {
+      this.pendingProjection.add(c.id)
+    }
+  }
+  workspace(id: string): { path?: string; error?: string } {
+    const c = this.get(id)
+    if (c.example || c.reviewOnly) return {}
+    try {
+      const path = this.disk.folder(this.location(id))
+      return this.pendingProjection.has(id)
+        ? {
+            path,
+            error:
+              'Some desk files could not be saved. Check disk space, permissions and links. Restart to retry.',
+          }
+        : { path }
+    } catch {
+      return {
+        error:
+          'Company folder missing or mismatched. Restore the original folder and .company-id before continuing.',
+      }
+    }
+  }
+  context(id: string, employee: string, purpose: Purpose) {
+    const location = this.workspace(id)
+    check(location.path, location.error ?? 'Company workspace unavailable.')
+    return new Workspace(this.disk, this.location(id)).context(this.get(id), employee, purpose)
   }
   issues() {
     return Array.from(this.failures, ([id, message]) => ({ id, message }))
@@ -171,13 +255,20 @@ export class Store {
       db = new Database(this.root, id, true)
       this.companies.set(id, db)
     }
-    if (!out.replay) db.save(out.snapshot, out.receipt)
+    if (!out.replay) {
+      const previous = db.current
+      db.save(out.snapshot, out.receipt)
+      this.project(out.snapshot, previous)
+    }
     return out
   }
   step(id: string, cmd: WorkerCommand, at = Date.now()) {
     const db = this.available(id)
     check(db, 'Missing company.')
-    return db.save(commit(this.get(id), id, cmd, at, randomUUID()))
+    const previous = this.get(id)
+    const next = db.save(commit(previous, id, cmd, at, randomUUID()))
+    this.project(next, previous)
+    return next
   }
   pauseAll() {
     for (const c of this.all())
@@ -190,6 +281,6 @@ export class Store {
         })
   }
   close() {
-    for (const db of this.companies.values()) db.db.close()
+    for (const db of this.companies.values()) if (db.db.isOpen) db.db.close()
   }
 }

@@ -1,6 +1,6 @@
 import { ReportLink } from './Performance'
 import { citation, item, savedTarget } from '../core/targets'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { file, inventory, sample } from '../core/inventory'
 import { offline, person, roster } from '../core/team'
 import type { Artifact, Command, Job } from '../core/types'
@@ -19,7 +19,7 @@ import {
   when,
   workFor,
 } from './shared'
-import { desktop } from './client'
+import { desktop, workspace } from './client'
 
 function Document({ item }: { item: Artifact }) {
   const { c } = useOffice()
@@ -39,6 +39,39 @@ function Document({ item }: { item: Artifact }) {
     </details>
   )
 }
+function DeskFolder({ company, employee }: { company: string; employee: string }) {
+  const [folder, setFolder] = useState<Awaited<ReturnType<typeof workspace>>>()
+  useEffect(() => {
+    let active = true
+    workspace(company)
+      .catch(() => ({ error: 'Desk folder unavailable. Reopen Workspace to retry.' }))
+      .then((result) => {
+        if (active) setFolder(result)
+      })
+    return () => {
+      active = false
+    }
+  }, [company])
+  if (!folder?.path) return folder?.error ? <small>{folder.error}</small> : null
+  const separator = folder.path.startsWith('/') ? '/' : '\\'
+  return (
+    <>
+      <label>
+        Local desk folder
+        <textarea
+          aria-label="Local desk folder"
+          readOnly
+          rows={3}
+          value={[folder.path, 'desks', employee].join(separator)}
+          onFocus={(event) => event.currentTarget.select()}
+          onClick={(event) => event.currentTarget.select()}
+        />
+      </label>
+      {folder.error && <small>{folder.error}</small>}
+    </>
+  )
+}
+
 export function Files() {
   const { c, e, section } = useOffice()
   const list =
@@ -52,6 +85,9 @@ export function Files() {
     <>
       <Heading>{section === 'files' ? 'File Room' : `${e.name} · Files`}</Heading>
       <section>
+        {section === 'workspace' && desktop && !c.example && !c.reviewOnly && (
+          <DeskFolder key={c.id} company={c.id} employee={e.id} />
+        )}
         {list.length === 0
           ? 'No files yet.'
           : list

@@ -104,6 +104,10 @@ const followUp = {
 }
 const turn = z.strictObject({
   mood: MoodSchema.optional(),
+  contextDigest: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional(),
   interrupted: z.literal(true).optional(),
   hold: z.strictObject({ tokens: count, protected: count, at: count }).optional(),
   lease: id,
@@ -258,6 +262,7 @@ export type WorkerCommand =
       output?: string
       inputTokens?: number
       outputTokens?: number
+      contextDigest?: string
       error?: string
     }
   | { type: 'due'; date: string }

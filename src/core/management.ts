@@ -497,10 +497,10 @@ export function dispatchPrompt(c: Company, id: string): string {
       ? interviewRequest(task.body ?? '')
       : `Your manager asks: ${task.body}\nRespond directly in at most three sentences. Use only facts from the evidence, no invented transactions or further delegation.`
     : [
-        ...(p.guidance ? [`Optional guidance (objective takes priority):\n${p.guidance}`] : []),
+        ...(canObserve(c, d, p) ? [`Optional guidance (objective takes priority):\n${p.guidance}`] : []),
         ...(canObserve(c, d, p)
           ? [
-              `Private observation on ${j.owner}: one short sentence on the evidence, or "" when unknown. Keep it separate from the message.`,
+              `Keep each field under 35 words. Private observation on ${j.owner}: one short sentence on the evidence, or "" when unknown. Keep it separate from the message.`,
             ]
           : []),
         'Choose the least intrusive action that meets your objective. Respect its audience. No extra work unless needed.',
@@ -508,7 +508,7 @@ export function dispatchPrompt(c: Company, id: string): string {
         'message = inform a teammate. delegate = request analysis from a teammate. Use their exact availableAI ID.',
         'interview = ask one participating AI teammate about their experience on this task.',
         `escalate = ask owner ${p.author} for a decision.`,
-        'Return JSON. Write the body of your note or question, action and recipient. Use exact figures. Keep each field under 35 words. Never invent transactions.',
+        'Return JSON. Write the body of your note or question, action and recipient. Use exact figures. Never invent transactions.',
         `Your objective: ${p.objective}`,
       ].join('\n')
   const previous = task ? {} : history(c, p, d, j)

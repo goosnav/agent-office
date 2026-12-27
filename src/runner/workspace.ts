@@ -1,0 +1,171 @@
+import { check } from '../core/inventory'
+import type { Company } from '../core/types'
+import type { DeskDisk } from './disk'
+
+const purposes = ['inventory', 'writing', 'talk', 'manager', 'interview', 'analysis'] as const
+export type Purpose = (typeof purposes)[number]
+const limit = 4096
+
+function readme(c: Company) {
+  return `# Agent Office workspace
+
+Company at setup · ${c.name.replace(/[^\p{L}\p{N} .,&_-]/gu, ' ')}
+This folder belongs to company ${c.id}. Its owner is ${c.employees.find((e) => e.kind === 'human')?.id}.
+Keep .company-id unchanged. The app stores the official records separately.
+
+## Edit instructions
+
+Write plain UTF-8 Markdown below the comments or replace the file. For each
+model turn the app reads just four files, with a combined limit of 4096 UTF-8
+bytes including labels and formatting. Keep instructions brief. The task
+itself also needs room within the model's input limit.
+
+- prompts/company.md applies to every employee.
+- One file in prompts/ applies to the current activity. Use inventory.md for
+  stock checks, writing.md for drafts and reviews, talk.md for questions,
+  manager.md for decisions, interview.md for answers and analysis.md for
+  delegated work.
+- desks/E-101/job.md adds instructions for employee E-101. Edit the
+  live profile in Manage. An employee keeps their folder when they move.
+- desks/E-101/context.md adds background for that employee. Use the
+  employee ID shown in the app to find another person's folder.
+
+Save before the next model turn. Keep sensitive data out of these files.
+Instructions guide authorized work only. They cannot change permissions,
+spending limits or verified evidence. Local rules do not use these files.
+
+## Find work
+
+Each desk has files/ for the author's work and messages/ for correspondence.
+These are local copies. Changes here do not update the official record or
+become instructions. Existing files stay untouched. Restart Agent Office to
+restore missing files. For private observations and personal accounts, use
+Performance → Download report in the app.
+`
+}
+
+function hint(text: string) {
+  return `<!-- ${text.replace(/[<>\r\n]/g, ' ')} -->\n\n`
+}
+
+// The display name is never a path. Only retain simple document names.
+function documentName(name: string) {
+  return /^[a-z0-9][a-z0-9_-]{0,100}\.(txt|csv|md)$/i.test(name) ? name : 'document.txt'
+}
+
+export class Workspace {
+  constructor(
+    private disk: DeskDisk,
+    private name: string,
+  ) {
+    check(/^company-\d{3,}$/.test(name), 'Invalid company folder.')
+  }
+
+  sync(c: Company, previous?: Company) {
+    if (c.example || c.reviewOnly) return
+    check(!previous || c.id === previous.id, 'Workspace company mismatch.')
+    const { disk, name } = this
+    if (!previous) {
+      disk.seed([name, 'README.md'], readme(c))
+      for (const key of ['company', ...purposes]) {
+        disk.seed([name, 'prompts', `${key}.md`], hint(`Add ${key} instructions below.`))
+      }
+    }
+    const people = new Set(c.employees.map((e) => e.id))
+    function desk(id: string) {
+      check(/^E-\d+$/.test(id) && people.has(id), 'Invalid workspace employee.')
+      return [name, 'desks', id]
+    }
+    // Staff, files, memos and owner responses are append-only.
+    for (const e of c.employees.slice(previous?.employees.length ?? 0)) {
+      const parts = desk(e.id)
+      disk.mkdir(...parts, 'files')
+      disk.mkdir(...parts, 'messages')
+      disk.seed([...parts, 'job.md'], hint(`${e.name} · ${e.roles[0]} at setup. Add job instructions below.`))
+      disk.seed([...parts, 'context.md'], hint('Add background for this employee below.'))
+    }
+    for (const f of c.files.slice(previous?.files.length ?? 0)) {
+      check(/^F-\d+$/.test(f.id), 'Invalid workspace file ID.')
+      disk.seed([...desk(f.author), 'files', `${f.id}-${documentName(f.name)}`], f.body)
+    }
+    function deliver(
+      id: string,
+      from: string,
+      to: string | undefined,
+      at: number,
+      body: string,
+      topic: string,
+    ) {
+      check(/^(M-\d+|D-\d+(-reply)?)$/.test(id), 'Invalid workspace message ID.')
+      const text = [new Date(at).toISOString(), topic, `From ${from}`, to && `To ${to}`]
+        .filter(Boolean)
+        .join(' · ')
+      for (const participant of new Set(to ? [from, to] : [from])) {
+        disk.seed([...desk(participant), 'messages', `${id}.txt`], `${text}\n\n${body}\n`)
+      }
+    }
+    for (const m of c.memos.slice(previous?.memos.length ?? 0)) {
+      deliver(
+        m.id,
+        m.author,
+        m.kind === 'message' ? m.recipient : undefined,
+        m.at,
+        m.body,
+        m.replyTo ? `Reply to ${m.replyTo}` : m.kind,
+      )
+    }
+    // A dispatch can finish well after its creation. Project its public body
+    // once, never a raw turn (which may contain a private report).
+    for (const [i, d] of (c.dispatches ?? []).entries()) {
+      if (d.state !== 'complete' || !d.body || previous?.dispatches?.[i]?.state === 'complete') continue
+      deliver(d.id, d.employee, d.recipient, d.updated, d.body, `${d.action ?? d.kind} · ${d.work}`)
+    }
+    const replies = c.responses?.slice(previous?.responses?.length ?? 0)
+    if (!replies?.length) return
+    const decisions = new Map(c.dispatches?.map((d) => [d.id, d]))
+    for (const r of replies) {
+      const d = decisions.get(r.dispatch)
+      check(d?.action === 'escalate' && d.recipient === r.author, 'Invalid manager response.')
+      deliver(`${d.id}-reply`, r.author, d.employee, r.at, r.body, `Reply to ${d.id} · ${d.work}`)
+    }
+  }
+
+  context(c: Company, employee: string, purpose: Purpose): string {
+    if (c.example || c.reviewOnly) return ''
+    const e = c.employees.find((p) => p.id === employee)
+    check(/^E-\d+$/.test(employee) && e?.kind === 'ai' && !e.archived, 'Invalid workspace employee.')
+    check(purposes.includes(purpose), 'Invalid workspace activity.')
+    const inputs = [
+      ['prompts', 'company.md'],
+      ['prompts', `${purpose}.md`],
+      ['desks', employee, 'job.md'],
+      ['desks', employee, 'context.md'],
+    ]
+    const notes: Record<string, string> = {}
+    for (const parts of inputs) {
+      const key = parts.join('/')
+      let text: string
+      try {
+        // Allow space for the seed comment even when a user fills the budget.
+        text = this.disk.read([this.name, ...parts], limit + 2048)
+        check(!text.includes('\0'), 'Expected text.')
+      } catch {
+        throw Error(
+          `Check ${this.name}/${key}. Use a regular UTF-8 file within the ${limit}-byte limit. Restart to restore a missing file.`,
+        )
+      }
+      const body = text.replace(/<!--[\s\S]*?-->/g, '').trim()
+      if (body) notes[key] = body
+    }
+    if (!Object.keys(notes).length) return ''
+    const content = Object.entries(notes)
+      .map(([key, body]) => `## ${key}\n${body}`)
+      .join('\n\n')
+    const context = `Local notes for this task. Existing permissions, output requirements and checked facts take precedence.\n${content}\n`
+    check(
+      Buffer.byteLength(context) <= limit,
+      `Shorten workspace instructions to ${limit} UTF-8 bytes combined, including labels and formatting.`,
+    )
+    return context
+  }
+}

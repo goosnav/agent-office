@@ -116,4 +116,6 @@ export async function stopAll() {
   await done(tx)
 }
 export const listModels = () => rpc<{ model: string; bytes: number }[]>('models')
+export const workspace = (company: string) =>
+  rpc<{ path?: string; error?: string }>(`workspace?company=${encodeURIComponent(company)}`)
 export const quit = () => rpc('quit')

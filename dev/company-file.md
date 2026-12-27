@@ -12,6 +12,33 @@
 - Isolate companies by store, artifact root, credentials namespace, provider workspace, tool grants, queues, search index, audit stream and cache. Never rely only on a UI filter. A shared provider profile can impose shared rate limits without sharing messages. Switching companies cancels the prior view subscription and rejects late frames. Use per-company backups and retention settings.
 - Maintain automatic, encrypted, rotating local snapshots with age, size and **Test restore**. Show the last known good backup and unavailable evidence. A same-disk backup does not cover device loss. Offer a user-chosen second destination. Never start another live runner for a restore test.
 
+## Local desk files
+
+The desktop runner keeps a private directory for each live company under `AO_HOME/companies/`. See [launcher locations](../docs/launch.md#what-runs). The local database binds the company ID to a numbered folder such as `company-001`. Its `.company-id` must match on every access. Do not use display names, seat numbers, imported snapshots or browser-supplied paths to choose a directory. A missing or mismatched identity blocks access to that folder. The example, web edition and review copies have no disk workspace.
+
+Each employee, including the owner, has a stable directory such as `desks/E-101/`. A transfer, rename or retirement keeps its history. The authenticated workspace request accepts only the company ID. Return the verified company directory and any recovery advice. The employee’s [Workspace](experience.md) appends the employee ID under `desks/` using the host separator. Never accept a path from a model, grant arbitrary file browsing or provide shell access.
+
+### Instructions for the next model turn
+
+Read four regular UTF-8 Markdown files for the active AI employee and activity. Read them again on the next applicable turn. A text-editor save requires no restart and starts no work.
+
+| File relative to the numbered folder | Purpose |
+|---|---|
+| `prompts/company.md` | Company-wide instructions |
+| One file in `prompts/` | `inventory.md` for inventory, `writing.md` for drafts and reviews, `talk.md` for questions, `manager.md` for decisions, `interview.md` for answers or `analysis.md` for delegated analysis |
+| `desks/E-101/job.md` | Additional job instructions for this employee. The live profile remains in **Manage**. |
+| `desks/E-101/context.md` | This employee’s background and preferences |
+
+Ignore template comments. Limit the combined text submitted with the task to 4,096 UTF-8 bytes including wrappers, labels and formatting. Respect the smaller remaining model allowance. Missing, unreadable, unsafe or oversized inputs must fail before generation with a useful correction. Treat the text as unverified. It cannot change authority, output requirements, budgets or checked results. Local rules and human work never load these prompts. Never follow links or read arbitrary neighboring files, another desk or another company.
+
+### Copies and recovery
+
+Commit the business record before writing local copies. Place authored work under the author’s `files/`, for example `F-2-stock.csv`. Place correspondence in the participating desks’ `messages/`, keyed by message or decision ID. Keep private performance observations and raw model responses out of these copies. The owner can [download the employee’s report](performance.md#task-mood-and-follow-up) separately.
+
+Create missing files once and preserve later edits. Changing a copy never rewrites verified evidence, sends a message or adds instructions. On restart rebuild missing templates and copies from the database without repeating a model call. Surface incomplete writes and recovery guidance independently of the company’s committed record.
+
+The current encrypted **Back up company** operation captures database records and their verified work. It excludes machine paths, the local folder binding, editable Markdown and manual changes to copies. Save local customizations separately. An imported backup opens for review and cannot attach to a live folder. The full transfer requirements below describe the release target.
+
 ## Three distinct operations
 
 | Choice | Source | Destination |

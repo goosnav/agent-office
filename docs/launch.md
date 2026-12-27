@@ -12,9 +12,27 @@ The tray menu shows the count of active companies and contains Open Agent Office
 | --- | --- | --- |
 | Ubuntu x64 | `$XDG_CONFIG_HOME/Agent Office`, default `~/.config/Agent Office` | `run.sh` directly or via the system shell |
 | macOS arm64 | `~/Library/Application Support/Agent Office` | `run.command` or `run.sh` |
-| Windows x64 | `%LOCALAPPDATA%\Agent Office` | `run.cmd`, or `run.ps1` if permitted |
+| Windows x64 | `%LOCALAPPDATA%\Agent Office`, falling back to `%APPDATA%\Agent Office` if necessary | `run.cmd`, or `run.ps1` if permitted |
 
 Keep the state directory private. It contains the company databases under `companies/`, a per-user launcher key, two advisory lock files, the unpacked engine and the most recent runner log. Local databases use ordinary OS user-directory protection. Keep separate encrypted company backups. Never transfer the launcher key or live database to share work.
+
+## Find an employee’s files
+
+In a live desktop company, select the employee and choose **Workspace**. Click **Local desk folder** to select the path. Copy it into the address bar of your file manager or use **Go to Folder** in Finder. The web edition, example and read-only backups have no local desk folders.
+
+For example, Mina’s folder might end in `companies/company-001/desks/E-101`. Moving a desk or changing a name keeps the same folder. Go up two levels to the numbered company folder for its `README.md` and shared `prompts/`. Leave the numbered folder and its hidden `.company-id` in place.
+
+| To change or inspect | Open |
+|---|---|
+| Instructions for one AI employee | `job.md` inside that desk. **Manage** still controls the employee’s live profile. |
+| Background for that employee | `context.md` inside the desk |
+| Shared instructions | `prompts/company.md` inside the company folder |
+| One activity | `inventory.md`, `writing.md`, `talk.md`, `manager.md`, `interview.md` or `analysis.md` in `prompts/` |
+| Local copies of authored work and correspondence | `files/` and `messages/` inside the desk. For personal performance reports use **Performance → Download report**. |
+
+Edit the instruction files in a text editor and save as UTF-8 Markdown. Write below the comment or replace it. For example, add “Double-check deliveries with repeated order IDs” to `prompts/inventory.md`. The next relevant model turn reads the company and activity instructions plus that employee’s job and context. Keep these four short. Their combined limit is 4,096 UTF-8 bytes including labels and formatting. Local rules ignore these files. Saving a file never starts a model call.
+
+Only the designated instructions reach the model from disk. They cannot grant access to your computer or another company. Keep secrets out of them. Workspace documents are ordinary local files. The encrypted company backup covers the official records separately and excludes local edits. Keep a separate private copy of any Markdown or edited work you want to preserve. Editing a desk copy leaves the verified work inside Agent Office unchanged.
 
 ## Recovery
 
@@ -23,9 +41,12 @@ Keep the state directory private. It contains the company databases under `compa
 - **Already running a different version.** Use the tray or File menu in the old version to quit. Wait for it to exit, then open the new folder. An in-place replacement during a session can mix static files and runner versions.
 - **Damaged package or interrupted extraction.** Extract a fresh copy into a new folder. The launcher verifies and replaces its own damaged cached engine. Ensure at least 160 MiB of free space in the state directory for the new engine.
 - **Startup failed.** Review `runner.log` in the state directory. Check disk space, access rights and build compatibility. Preserve existing databases and backups. A stale lock file alone does not block a new launch. The operating system releases its lock automatically when the process exits.
+- **Missing desk files.** Check available space, permissions and that you are using regular files without links. Quit the runner and reopen. It recreates missing templates and work copies without replacing existing edits. Recover your edits from your own copy. If the company identity check fails, restore the original numbered folder and its original `.company-id` together.
 - **System trust block.** Keep the security settings intact. Request a build signed and tested for your system. No CLI, runtime installer, provider account or password is needed to start the example.
 
 ## Builder instructions
+
+The native launcher supplies the state directory above as `AO_HOME`. A development runner started directly with Node uses `AO_HOME` if set and otherwise `~/.agent-office`. Use a separate temporary directory for tests.
 
 Launchers are built separately from the changing web and runner code. Rebuild them when their protocol, runtime, platform, icon or dependencies change. The tracked binaries and compressed runtime streams let a source checkout start with its tracked `dist/` and `build/runner.cjs`. A customer ZIP contains only the runtime, notices, launchers and frozen application.
 

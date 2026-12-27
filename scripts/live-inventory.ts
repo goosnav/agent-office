@@ -3,7 +3,7 @@ import {strict as assert} from 'node:assert'
 import {once} from 'node:events'
 import {spawn} from 'node:child_process'
 import {randomUUID} from 'node:crypto'
-import {mkdtempSync,rmSync,readFileSync} from 'node:fs'
+import {mkdtempSync,rmSync,readFileSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {setTimeout as delay} from 'node:timers/promises'
@@ -60,6 +60,9 @@ try{
  await send({type:'background',value:true})
  await send({type:'bind',model,enabled:true})
  await send({type:'hire',people:analysts.map(p=>({...p,model}))})
+ const {path:workspace}=await call('workspace?company='+id)
+ assert.equal(workspace,join(home,'companies','company-001'))
+ const desk=join(workspace,'desks','E-101')
  for(const incoming of [0,4]){
   const csv='sku,location,available,order_id,incoming\nFILTER-87,East,8,PO22,'+incoming+'\nFILTER-87,East,8,PO22,'+incoming
   const job=await send({type:'assign',title:'Air filters',csv,owner:'E-101',reviewer:'E-102'})
@@ -85,6 +88,8 @@ try{
   const j=c.jobs.at(-1)!
   assert.equal(j.reason,(4-incoming)+' units short. No order placed.')
   assert.equal(c.spent,0)
+  assert.equal(readFileSync(join(desk,'files',j.report+'-stock.csv'),'utf8'),file(c,j.report).body)
+  assert.equal(readFileSync(join(workspace,'desks','E-102','files',j.result+'-review.txt'),'utf8'),file(c,j.result).body)
   assert.match(file(c,j.result).body,/Target v1 · 12 units · E-01 · W-1 · F-1/)
   assert(c.turns.every(t=>t.hold?.tokens===2248))
   assert.equal(c.turns.length,c.jobs.length*2)
@@ -134,11 +139,34 @@ try{
   if(c.jobs[2].stage==='blocked'){
    assert.match(c.jobs[2].reason,/available count/)
    assert.equal(c.turns.length,5)
+   revision=c.revision
    console.log('Blocked missing input without model spend', c.jobs[2].reason)
    break
   }
   assert(i<99,'Missing count did not block')
   await delay(150)
+ }
+ // The only source of this fresh label is a manual edit to one employee's desk.
+ const label='ORCHID-'+String(1000+Math.floor(Math.random()*9000))
+ writeFileSync(join(desk,'context.md'),'My receiving zone is '+label+'.')
+ writeFileSync(join(workspace,'desks','E-102','context.md'),'My receiving zone is ROSE-903.')
+ await send({type:'ask',recipient:'E-101',body:'What is your receiving zone in your context.md notes? Give the exact zone label.'})
+ for(let i=0;i<500;i++){
+  const c:Company=await call('snapshot?company='+id)
+  assert.notEqual(c.memos[2].state,'failed',c.memos[2].failure)
+  if(c.memos[3]){
+    const reply=c.memos[3]
+    console.log('Edited desk context',label,reply.body,c.turns[5].contextDigest)
+    assert(reply.body.includes(label)&&!reply.body.includes('ROSE-903'))
+    assert.doesNotMatch(reply.body,/not aware|unable|couldn.t|don.t know|unknown|cannot|not specified|no information/i)
+    assert.equal(c.turns.length,6)
+    assert(c.turns[5].contextDigest && !c.turns[4].contextDigest)
+    assert(readFileSync(join(desk,'messages',reply.id+'.txt'),'utf8').includes(reply.body))
+    assert.equal(budgetState(c,Date.now()).pending,0)
+    break
+  }
+  assert(i<499,'No response to the workspace question')
+  await delay(200)
  }
 }finally{
  if(proc.exitCode===null&&!proc.signalCode)await kill()

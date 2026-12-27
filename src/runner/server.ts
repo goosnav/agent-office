@@ -149,6 +149,8 @@ async function route(req: IncomingMessage, res: ServerResponse) {
       return json(res, await models())
     case '/api/issues':
       return json(res, store.issues())
+    case '/api/workspace':
+      return json(res, store.workspace(q.get('company') ?? ''))
     case '/api/list':
       return json(res, store.list())
     case '/api/snapshot': {

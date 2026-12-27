@@ -455,7 +455,8 @@ test('A manager can step straight back or use a different method without changin
   assert.equal(c.jobs[0].stage, 'complete')
   const tampered = structuredClone(c)
   if (tampered.management) tampered.management[0].guidance = 'Something else'
-  assert.notEqual(dispatchDigest(tampered, tampered.dispatches![0]), c.dispatches?.[0].digest)
+  assert(tampered.dispatches)
+  assert.notEqual(dispatchDigest(tampered, tampered.dispatches[0]), c.dispatches?.[0].digest)
   const revised = send(c, { ...policy, guidance: '' })
   const disabled = count(revised, 16)
   assert(!dispatchPrompt(disabled, 'D-2').includes(guide))
@@ -483,7 +484,7 @@ test('A manager gets at most two matching recent reviewed examples, never a requ
 test('Paused manager leaves a skipped review receipt and cannot trigger a hidden backlog', () => {
   let c = count(send(enabled(), { type: 'pause', id: manager, value: true }))
   assert.equal(c.jobs[0].stage, 'complete')
-  assert.match(c.events.at(-1)!.description, /Skipped review.*W-1.*E-103/)
+  assert.match(c.events.at(-1)?.description ?? '', /Skipped review.*W-1.*E-103/)
   c = send(c, { type: 'pause', id: manager, value: false })
   assert(!nextDispatch(c, now(c)))
   assert.equal(count(c, 15).dispatches?.[0].work, 'W-2')

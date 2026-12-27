@@ -165,6 +165,7 @@ export function advance(c: Company, x: WorkerCommand, at: number) {
     x.outputTokens !== undefined &&
     t.input === undefined
   ) {
+    if (x.contextDigest) t.contextDigest = x.contextDigest
     t.input = x.inputTokens
     t.output = x.outputTokens
     if (t.status === 'unknown') {

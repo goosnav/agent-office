@@ -124,6 +124,12 @@ async function writing(){
   assert.match(review.body,/Jules/)
   assert.match(review.body,/Editor decision: accept/)
   assert(review.body.includes(draft.hash)&&review.body.includes(source.hash))
+  const companyDir=join(home,'.config','Agent Office','companies','company-001')
+  for(const [id,doc] of [['E-01',source],['E-101',draft],['E-102',review]]){
+    const folder=join(companyDir,'desks',id,'files')
+    assert(readdirSync(folder).some(name=>digest(readFileSync(join(folder,name)))===doc.hash),'Missing matching desk file for '+id)
+  }
+  console.log('Verified signed work copies in three distinct desk folders.')
   console.log({draft,review})
   await btn('Server Rack').click()
   const usage=await inspector().innerText()

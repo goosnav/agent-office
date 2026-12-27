@@ -45,6 +45,8 @@ Use a small dialogue panel anchored to the employee with their name, role, one c
 
 Omit choices unavailable to the acting role. An authorized manager can pause or reassign work from Progress. Inside Workspace, show job description, memory and access on demand. Opening a folder exposes only authorized company records. Inspecting the human’s own station opens **My work** and **My job**. Presence follows the signed-in user. No AI impersonates that user when they are away.
 
+In a live desktop company, **Workspace** includes one read-only **Local desk folder** field above the files. Selecting the field selects the full native path for copying to a file manager. Resolve it through the authenticated runner for the active company and employee. Clear it immediately on a switch and discard late replies. Keep the path out of File Room, the web edition, the example and review copies. If access fails, give a repair step and leave the verified files available in the app. See [local desk files](company-file.md#local-desk-files).
+
 ### Checking how a task is going
 
 From **Progress → Performance** or **Company → Performance**, select the AI employee and choose **Download report**. Keep [task mood](performance.md#task-mood-and-follow-up) in the written report. The app can identify a check-in by assignment and date for follow-up. Distinguish a check-in from an observed blocker and a request for help. Keep the next action visible even if mood is unknown.
