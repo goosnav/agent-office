@@ -14,6 +14,15 @@ export function preference(key: string, value?: string) {
     return null
   }
 }
+// A same-origin new tab inherits the current session once. Later view changes stay in that tab.
+export function tabPreference(key: string, value?: string) {
+  try {
+    if (value !== undefined) sessionStorage.setItem(`ao/${key}`, value)
+    return sessionStorage.getItem(`ao/${key}`)
+  } catch {
+    return null
+  }
+}
 let auth = ''
 export let desktop = false
 async function rpc<T>(path: string, data: unknown = {}): Promise<T> {
@@ -30,7 +39,10 @@ async function rpc<T>(path: string, data: unknown = {}): Promise<T> {
 let db: IDBDatabase
 export async function connect() {
   const ticket = new URLSearchParams(location.hash.slice(1)).get('ticket')
-  if (ticket) history.replaceState(null, '', location.pathname + location.search)
+  if (ticket) {
+    history.replaceState(null, '', location.pathname + location.search)
+    tabPreference('company', '')
+  }
   let prior = ''
   try {
     prior = sessionStorage.getItem('office-session') ?? ''

@@ -1,0 +1,256 @@
+// Run against a built desktop app with node scripts/setup.mjs.
+// Drive every change through Chromium. The runner API is used only to verify what persisted.
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { chromium } from 'playwright'
+
+const port = '43996'
+const origin = `http://127.0.0.1:${port}`
+const home = mkdtempSync(join(tmpdir(), 'Agent Office setup — '))
+const errors = []
+let browser, context, runner, exit
+
+async function stop() {
+  try {
+    await context?.close()
+  } finally {
+    if (runner) {
+      runner.kill()
+      await exit
+      runner = undefined
+    }
+  }
+}
+
+async function launch() {
+  // No carried browser state, copied session, or remembered company on a fresh launch.
+  await stop()
+  runner = spawn(process.execPath, ['build/runner.cjs'], {
+    env: { AO_PORT: port, AO_HOME: home },
+    stdio: ['ignore', 'pipe', 'inherit'],
+  })
+  exit = once(runner, 'exit')
+  const [line] = await Promise.race([
+    once(runner.stdout, 'data', { signal: AbortSignal.timeout(12000) }),
+    exit.then(() => {
+      throw Error('Setup runner exited before issuing a ticket.')
+    }),
+  ])
+  const url = new URL(String(line).trim().split(' ').at(-1))
+  assert.equal(url.origin, origin)
+  assert(new URLSearchParams(url.hash.slice(1)).has('ticket'))
+  context = await browser.newContext({ viewport: { width: 1360, height: 850 } })
+  context.setDefaultTimeout(10000)
+  context.on('page', (page) => page.on('pageerror', (err) => errors.push(err.message)))
+  await context.route('**/*', (route) =>
+    new URL(route.request().url()).origin === origin ? route.continue() : route.abort(),
+  )
+  const page = await context.newPage()
+  await page.goto(url.href)
+  return page
+}
+
+const button = (scope, name) => scope.getByRole('button', { name, exact: true })
+const click = (scope, name) => button(scope, name).click()
+const dialog = (page, name) => page.getByRole('dialog', { name, exact: true })
+const wizard = (page) => dialog(page, 'New company')
+const combo = (scope, name) => scope.getByRole('combobox', { name, exact: true })
+const picker = (page) => combo(page, 'Company')
+const label = (scope, name) => scope.getByRole('textbox', { name, exact: true })
+async function menu(page, name, choice) {
+  const bar = page.locator('header.menus')
+  await click(bar, name)
+  await click(bar, choice)
+}
+async function read(page, endpoint) {
+  return page.evaluate(async (path) => {
+    const session = sessionStorage.getItem('office-session')
+    if (!session) throw Error('This tab has no desktop runner session.')
+    const response = await fetch('/api/' + path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session },
+      body: '{}',
+    })
+    if (!response.ok) throw Error(`Runner read failed with HTTP ${response.status}.`)
+    return response.json()
+  }, endpoint)
+}
+async function current(page) {
+  const id = await picker(page).inputValue()
+  const c = await read(page, 'snapshot?company=' + encodeURIComponent(id))
+  assert.equal(c.id, id)
+  return c
+}
+async function sameCompany(page, expected, view) {
+  const { id, revision, paused, employees } = expected
+  await page.getByText(`Synced · Rev ${revision}`, { exact: true }).waitFor()
+  await button(page, paused ? 'Resume company' : 'Pause company').waitFor()
+  if (view) await page.getByRole('button', { name: view, pressed: true, exact: true }).waitFor()
+  const c = await current(page)
+  assert.equal(c.id, id)
+  assert.equal(c.revision, revision)
+  assert.equal(c.paused, paused)
+  assert.deepEqual(c.employees, employees)
+  assert.deepEqual(c.turns, [])
+}
+async function openTab(page, company, view) {
+  const [tab] = await Promise.all([context.waitForEvent('page'), menu(page, 'View', 'Open in new tab')])
+  await sameCompany(tab, company, view)
+  assert.equal(new URL(tab.url()).origin, origin)
+  return tab
+}
+
+async function create(page, { name, owner, purpose, team, size }) {
+  await menu(page, 'File', 'New company…')
+  const form = wizard(page)
+  await combo(form, 'Company template').selectOption({ label: team ? 'Inventory team' : 'Blank company' })
+  await label(form, 'Company name').fill(name)
+  await label(form, 'Your name').fill(owner)
+  await label(form, 'Company purpose').fill(purpose)
+  await click(form, 'Next')
+  await click(form, size + ' positions')
+  await click(form, 'Next')
+  await button(form, 'Add employee').waitFor()
+  const employees = combo(form, 'Employee')
+  const personality = 'Precise, practical and quick to flag duplicate orders.'
+  if (team) {
+    const options = await employees.locator('option').allTextContents()
+    assert.equal(options.length, 2)
+    assert.match(options[0], /Miles/)
+    assert.match(options[1], /Julian/)
+    await employees.selectOption({ index: 1 })
+    await label(form, 'Personality').fill(personality)
+  } else assert.equal(await employees.count(), 0)
+  await click(form, 'Next')
+  assert.match(await combo(form, 'AI model').locator('option:checked').innerText(), /Local rules/i)
+  await click(form, 'Create company')
+  await form.waitFor({ state: 'hidden' })
+  await page
+    .getByRole('navigation')
+    .getByText(`Directory · ${team ? 3 : 1}/${size}`)
+    .waitFor()
+  const c = await current(page)
+  assert.equal(c.name, name)
+  assert.equal(c.positions, size)
+  assert.equal(c.purpose, purpose)
+  assert.equal(c.revision, 1, 'Company and starter team must save in one transaction')
+  assert.deepEqual(c.models, [])
+  assert.deepEqual(
+    c.employees.filter((e) => e.kind === 'human').map((e) => [e.name, e.roles]),
+    [[owner, ['CEO']]],
+  )
+  const staff = c.employees.filter((e) => e.kind === 'ai')
+  assert.deepEqual(
+    staff.map((e) => e.name),
+    team ? ['Miles', 'Julian'] : [],
+  )
+  if (team) {
+    assert.equal(staff[1].personality, personality)
+    assert.notEqual(staff[0].color, staff[1].color)
+    assert(staff.every((e) => e.model === 'Local rules'))
+  }
+  return c
+}
+
+try {
+  browser = await chromium.launch()
+  const first = await launch()
+  const form = wizard(first)
+  await form.waitFor()
+  assert.deepEqual(await read(first, 'list'), [])
+  const templates = combo(form, 'Company template')
+  await templates.selectOption({ label: 'Writing team' })
+  await label(form, 'Company name').fill('Abandoned company')
+  await label(form, 'Your name').fill('Quinn')
+  await click(form, 'Next')
+  await click(form, '64 positions')
+  await click(form, 'Next')
+  assert.match(await combo(form, 'Employee').locator('option:checked').innerText(), /Marco/)
+  await click(form, 'Cancel')
+  await form.waitFor({ state: 'hidden' })
+  await click(first, 'New company…')
+  await form.waitFor()
+  assert.deepEqual(await read(first, 'list'), [])
+  assert.equal(await label(form, 'Company name').inputValue(), '')
+  await click(form, 'Try Northstar')
+  await picker(first).waitFor()
+  const demo = await current(first)
+  assert(demo.example && demo.name === 'Northstar')
+  assert.equal((await read(first, 'list')).length, 1)
+  await click(first, 'Floor')
+  const inventory = await create(first, {
+    name: 'Mosaic Supply',
+    owner: 'Ari',
+    purpose: 'Track shortages for our workshop.',
+    team: true,
+    size: 16,
+  })
+  const second = await openTab(first, inventory, 'Floor')
+  await click(second, 'Logic')
+  // The originating tab still uses Floor even if the last view preference is Logic.
+  const third = await openTab(first, inventory, 'Floor')
+  await click(third, 'Office')
+  const tabs = [first, second, third]
+  assert.equal(context.pages().length, 3)
+  const verify = (company) =>
+    Promise.all(tabs.map((page, i) => sameCompany(page, company, ['Floor', 'Logic', 'Office'][i])))
+  await verify(inventory)
+  await click(second, 'Pause company')
+  await verify({ ...inventory, revision: 2, paused: true })
+  await click(third, 'Resume company')
+  const resumed = { ...inventory, revision: 3 }
+  await verify(resumed)
+  const blank = await create(first, {
+    name: 'Iris Studio',
+    owner: 'Robin',
+    purpose: 'Prepare internal briefs.',
+    team: false,
+    size: 32,
+  })
+  assert.notEqual(blank.id, inventory.id)
+  await sameCompany(second, resumed, 'Logic')
+  await sameCompany(third, resumed, 'Office')
+  // An explicit second look at the sample must reuse the original company.
+  const trial = await launch()
+  await click(dialog(trial, 'Open company'), 'New company…')
+  await click(wizard(trial), 'Try Northstar')
+  await sameCompany(trial, demo)
+  const reopened = await launch()
+  const chooser = dialog(reopened, 'Open company')
+  await chooser.waitFor()
+  const companies = await read(reopened, 'list')
+  assert.deepEqual(companies.map((c) => c.id).sort(), [demo.id, inventory.id, blank.id].sort())
+  assert.equal(companies.filter((c) => c.example).length, 1)
+  await chooser.getByRole('button', { name: /Iris Studio/ }).waitFor()
+  await chooser.getByRole('button', { name: /Mosaic Supply/ }).click()
+  await chooser.waitFor({ state: 'hidden' })
+  await sameCompany(reopened, resumed)
+  assert.equal((await current(reopened)).purpose, inventory.purpose)
+  assert.deepEqual(errors, [])
+  console.log(
+    'PASS',
+    browser.version(),
+    'setup cancellation, one demo, templates, company creation, shared revisions in three tabs, restart and picker',
+  )
+} catch (error) {
+  for (const page of context?.pages() ?? []) {
+    console.error(
+      (
+        await page
+          .locator('body')
+          .innerText({ timeout: 1200 })
+          .catch(() => '')
+      ).slice(-1000),
+    )
+  }
+  if (errors.length) console.error(errors)
+  throw error
+} finally {
+  await stop()
+  await browser?.close()
+  rmSync(home, { recursive: true, force: true })
+}

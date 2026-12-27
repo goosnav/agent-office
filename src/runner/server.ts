@@ -7,7 +7,7 @@ import { Store } from './store'
 import { Scheduler } from './scheduler'
 import { check } from '../core/inventory'
 import { EnvelopeSchema } from '../core/types'
-import { models } from './ollama'
+import { models, validateModelSelection } from './ollama'
 
 const port = Number(process.env.AO_PORT ?? 43851)
 const host = `127.0.0.1:${port}`,
@@ -161,12 +161,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     case '/api/command': {
       const parsed = EnvelopeSchema.safeParse(await body(req))
       check(parsed.success, 'Invalid command. Check required fields, file size and values.')
-      const x = parsed.data.command
-      if (x.type === 'bind' && x.enabled)
-        check(
-          (await models()).some((m) => m.model === x.model),
-          'Install the selected model in Ollama first.',
-        )
+      await validateModelSelection(parsed.data.command)
       const result = store.apply(parsed.data)
       scheduler.visit(result.snapshot.id)
       scheduler.fence()

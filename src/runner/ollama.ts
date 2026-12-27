@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { check, file, readEvidence } from '../core/inventory'
 import { checkIn, moodField } from '../core/mood'
 import { person } from '../core/team'
-import type { Company, Job } from '../core/types'
+import type { Command, Company, Job } from '../core/types'
 import { assignee } from '../core/work'
 import { writingLimits } from '../core/writing'
 import { reviewFields, writingPrompt } from './writing'
@@ -35,6 +35,16 @@ export async function models(signal = AbortSignal.timeout(3000)) {
     .filter((m) => !m.remote_host && !/cloud/i.test(m.name) && m.size > 10000000)
     .map((m) => ({ model: `${m.name}@${m.digest}`, bytes: m.size }))
 }
+export async function validateModelSelection(command: Command) {
+  const selected =
+    command.type === 'create' || (command.type === 'bind' && command.enabled) ? command.model : undefined
+  if (selected)
+    check(
+      (await models()).some((m) => m.model === selected),
+      'Install the selected model in Ollama first.',
+    )
+}
+
 const numberField = { type: 'integer', minimum: 0 }
 const fields = {
   available: numberField,

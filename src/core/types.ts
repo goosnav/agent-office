@@ -2,6 +2,11 @@ import { managementCommands, managementFields } from './managementTypes'
 import { z } from 'zod'
 
 const text = z.string().trim().min(1).max(180)
+export const PurposeSchema = z
+  .string()
+  .trim()
+  .max(800)
+  .refine((value) => value.isWellFormed() && !value.includes('\0'))
 const note = z.string().trim().min(1).max(4000)
 const id = z.string().regex(/^[a-zA-Z0-9_-]{1,80}$/)
 const count = z.int().nonnegative()
@@ -156,6 +161,7 @@ export const CompanySchema = z.strictObject({
   responses: z.array(z.strictObject({ dispatch: id, author: id, body: note, at: count })).optional(),
   id,
   name: text,
+  purpose: PurposeSchema.optional(),
   positions,
   zone: text,
   example: z.boolean(),
@@ -193,12 +199,22 @@ export const CompanySchema = z.strictObject({
   models: z.array(text),
 })
 const assignFields = { owner: id, reviewer: id, title: text, target: count.optional(), csv: source }
+export const CreateSchema = z.strictObject({
+  type: z.literal('create'),
+  name: text,
+  positions,
+  owner: text,
+  zone: text,
+  purpose: PurposeSchema.optional(),
+  model: text.regex(/^[^\s@]+@[a-f0-9]{64}$/).optional(),
+  people: z.array(z.strictObject(profile)).max(12).optional(),
+})
 export const CommandSchema = z.discriminatedUnion('type', [
   ...managementCommands,
   z.strictObject({ type: z.literal('respond'), dispatch: id, body: note }),
-  z.strictObject({ type: z.literal('create'), name: text, positions, owner: text, zone: text }),
+  CreateSchema,
   z.strictObject({ type: z.literal('example') }),
-  z.strictObject({ type: z.literal('rename'), name: text }),
+  z.strictObject({ type: z.literal('rename'), name: text, purpose: PurposeSchema.optional() }),
   z.strictObject({
     type: z.literal('hire'),
     people: z

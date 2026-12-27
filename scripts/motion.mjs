@@ -60,6 +60,7 @@ try {
   }
 
   await page.goto(url.href)
+  await click('Try Northstar')
   await seen('Awaiting approval')
   await click('Floor')
   await page.locator('[data-seat=C16]').click()

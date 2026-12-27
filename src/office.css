@@ -448,10 +448,6 @@ html[data-layout="mobile"]
   :is(.wide, .appearance, .brand, .rule, .mainbar > .space, .status span:nth-child(3)) {
   display: none;
 }
-html[data-layout="mobile"] .mainbar select {
-  max-width: calc(100% - 80px);
-  flex: 1;
-}
 html[data-layout="mobile"] .mainbar {
   gap: 3px;
 }
@@ -468,12 +464,21 @@ html[data-layout="mobile"] .menu {
 html[data-layout="mobile"] .status {
   gap: 3px;
 }
-html[data-layout="mobile"] .mainbar select {
-  min-width: calc(100% - 65px);
-  max-width: calc(100% - 65px);
+html[data-layout="mobile"] .shell .mainbar select {
+  flex: 1 1 120px;
+  min-width: 110px;
+  max-width: none;
+}
+/* New company is also in the switcher and File menu. */
+html[data-layout="mobile"] .mainbar select + button {
+  display: none;
+}
+html[data-layout="mobile"] .mainbar > .tabs,
+html[data-layout="mobile"] .mainbar > .mobileOnly {
+  order: 1;
 }
 html[data-layout="mobile"] .mainbar > .tabs {
-  flex: 1;
+  flex: 1 1 210px;
 }
 html[data-layout="mobile"] .mainbar > .tabs button {
   flex: 1;

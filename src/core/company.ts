@@ -8,7 +8,7 @@ import { seats, available } from './seats'
 import { analysts, ceo, checkTeam, colors, exampleOwner, hire, human, offline, person, roster } from './team'
 import { checkWriters, admitWriting } from './writing'
 import { advance, createJob, interrupt, isOpen, pair } from './work'
-import type { Company, Command, WorkerCommand } from './types'
+import { CreateSchema, PurposeSchema, type Company, type Command, type WorkerCommand } from './types'
 import { validateSnapshot } from './restore'
 
 function start(
@@ -108,9 +108,14 @@ function op(c: Company, x: Command, at: number, request: string): string {
       return recordFollowUp(c, x, at)
     case 'budget':
       return configureBudget(c, x, at)
-    case 'rename':
+    case 'rename': {
+      const purpose = x.purpose === undefined ? c.purpose : PurposeSchema.parse(x.purpose) || undefined
+      const changed = purpose !== c.purpose
+      if (purpose) c.purpose = purpose
+      else delete c.purpose
       c.name = x.name
-      return `Renamed company to ${x.name}`
+      return changed ? `Updated company and purpose · ${x.name}` : `Renamed company to ${x.name}`
+    }
     case 'background':
       c.background = x.value
       return `Background work ${x.value ? 'enabled' : 'disabled'}`
@@ -382,8 +387,14 @@ export function commit(
 ): Company {
   let c: Company, description: string, actor: string
   if (!previous) {
-    if (x.type === 'create') c = start(id, x.name, x.owner, x.positions, x.zone)
-    else if (x.type === 'example') c = northstar(id, at)
+    if (x.type === 'create') {
+      // Build the complete roster before the single create receipt is persisted.
+      const setup = CreateSchema.parse(x)
+      c = start(id, setup.name, setup.owner, setup.positions, setup.zone)
+      if (setup.purpose) c.purpose = setup.purpose
+      if (setup.model) c.models.push(setup.model)
+      for (const employee of setup.people ?? []) hire(c, employee, `E-${100 + c.employees.length}`)
+    } else if (x.type === 'example') c = northstar(id, at)
     else if (x.type === 'restore') {
       c = validateSnapshot(x.snapshot, request)
       c.id = id

@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Command, Positions } from '../core/types'
+import type { Command } from '../core/types'
 import { analysts } from '../core/team'
 import { attempt, Icon, useOffice } from './shared'
 import { backup, download, unlock } from './backup'
 import { preference } from './client'
-import { plan } from '../views/spatialPlan'
 
 type Setting = Record<string, (value: string | boolean) => void>
 export function Appearance() {
@@ -43,44 +42,6 @@ export function Appearance() {
     </>
   )
 }
-function Mini({ size }: { size: Positions }) {
-  const layout = plan(size)
-  return (
-    <svg viewBox="-21 -21 42 42" width="82" height="82" aria-hidden="true">
-      <rect
-        x={-layout.half}
-        y={-layout.half}
-        width={2 * layout.half}
-        height={2 * layout.half}
-        fill="#fffbea"
-        stroke="#555"
-        strokeWidth=".65"
-      />
-      {layout.rooms.map((r) => (
-        <rect
-          key={r.name}
-          x={r.x - r.w / 2}
-          y={r.z - r.d / 2}
-          width={r.w}
-          height={r.d}
-          fill={r.name.startsWith('Conference') ? '#b6d3e0' : '#c2dbce'}
-          stroke="#777"
-          strokeWidth=".25"
-        />
-      ))}
-      {layout.stations.map((s) => (
-        <rect
-          key={s.id}
-          x={s.x - 0.85}
-          y={s.z - 0.65}
-          width="1.7"
-          height="1.3"
-          fill={s.id === 'O01' ? '#ad3721' : '#5a6765'}
-        />
-      ))}
-    </svg>
-  )
-}
 export function Dialogs({
   dialog,
   close,
@@ -93,12 +54,10 @@ export function Dialogs({
   const { c, stop, send } = useOffice()
   const ref = useRef<HTMLDialogElement>(null)
   const [err, error] = useState('')
-  const [size, setSize] = useState<Positions>()
   const [busy, setBusy] = useState(false)
   useEffect(() => {
     ref.current?.showModal()
   }, [])
-  const newCompany = dialog === 'New company'
   const save = dialog === 'Back up company'
   const restore = dialog === 'Open backup'
   return (
@@ -118,21 +77,9 @@ export function Dialogs({
           const get = (k: string) => String(data.get(k) ?? '')
           setBusy(true)
           await attempt(async () => {
-            if (newCompany) {
-              if (!size) throw Error('Select an office size.')
-              if (
-                !(await create({
-                  type: 'create',
-                  owner: get('owner'),
-                  name: get('name'),
-                  zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-                  positions: size,
-                }))
-              )
-                throw Error('Could not create the company.')
-            } else if (dialog === 'Rename company') {
-              if (!(await send({ type: 'rename', name: get('name') })))
-                throw Error('Rename failed. Please retry.')
+            if (dialog === 'Company details') {
+              if (!(await send({ type: 'rename', name: get('name'), purpose: get('purpose') })))
+                throw Error('Could not save company details. Please retry.')
             } else if (save) {
               if (get('password') !== get('confirm')) throw Error('Passphrases do not match.')
               download(`${c.name}.office`, await backup(c, get('password')))
@@ -146,40 +93,17 @@ export function Dialogs({
           setBusy(false)
         }}
       >
-        {(newCompany || dialog === 'Rename company') && (
-          <label>
-            Company name
-            <input required name="name" maxLength={180} defaultValue={newCompany ? '' : c.name} />
-          </label>
-        )}
-        {newCompany && (
+        {dialog === 'Company details' && (
           <>
             <label>
-              Your name
-              <input required name="owner" maxLength={180} />
+              Company name
+              <input required name="name" maxLength={180} defaultValue={c.name} />
             </label>
-            <fieldset>
-              <legend>Choose office size</legend>
-              <div className="plans">
-                {([16, 32, 64] as const).map((n) => (
-                  <button key={n} type="button" aria-pressed={size === n} onClick={() => setSize(n)}>
-                    <Mini size={n} />
-                    {n} positions
-                  </button>
-                ))}
-              </div>
-            </fieldset>
-            <p>
-              {size
-                ? 'Your desk and ' +
-                  (size - 1) +
-                  ' vacancies · ' +
-                  (size * 3) / 4 +
-                  ' cubicles, ' +
-                  (size / 4 - 2) +
-                  ' other offices and reception.'
-                : 'You start as CEO. Each plan includes four conference rooms and all services.'}
-            </p>
+            <label>
+              Company purpose
+              <textarea name="purpose" maxLength={800} rows={4} defaultValue={c.purpose ?? ''} />
+            </label>
+            <p>Employees receive this context on their next AI turn.</p>
           </>
         )}
         {(restore || save) && (
@@ -250,15 +174,7 @@ export function Dialogs({
             Cancel
           </button>
           <button className="primary" disabled={busy} type="submit">
-            {busy
-              ? 'Working…'
-              : newCompany
-                ? 'Create company'
-                : save
-                  ? 'Save backup'
-                  : restore
-                    ? 'Open read-only'
-                    : 'Done'}
+            {busy ? 'Working…' : save ? 'Save backup' : restore ? 'Open read-only' : 'Done'}
           </button>
         </div>
       </form>

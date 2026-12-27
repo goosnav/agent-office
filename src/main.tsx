@@ -14,6 +14,7 @@ import {
   send,
   snapshot,
   stopAll,
+  tabPreference,
   uuid,
 } from './browser/client'
 import {
@@ -28,6 +29,7 @@ import {
   workFor,
 } from './browser/shared'
 import { Inspector } from './browser/Inspector'
+import { Setup, companyLabel, type OpenCompany } from './browser/Setup'
 import { Dialogs } from './browser/Dialogs'
 import Floor from './views/Floor'
 import type { ViewProps } from './views/spatialPlan'
@@ -52,15 +54,6 @@ const places = [
   ['activity', 'Activity', 'file'],
   ['plan', 'Floor plan', 'tree'],
 ]
-function companyLabel(item: Summary, list: Summary[]) {
-  const label = (s: Summary) => s.name + (s.reviewOnly ? ' · Backup' : s.example ? ' · Example' : '')
-  const title = label(item)
-  const matches = list.filter((other) => label(other).toLowerCase() === title.toLowerCase())
-  if (matches.length === 1) return title
-  const short = item.id.slice(0, 8)
-  const id = matches.some((s) => s.id !== item.id && s.id.startsWith(short)) ? item.id : short
-  return `${item.folder ?? id} · ${title}`
-}
 function Rail() {
   const { c, e, section, select, open } = useOffice()
   const [query, Q] = useState('')
@@ -159,8 +152,19 @@ function App({
   const [showIssues, setShowIssues] = useState(!!issues.length)
   const [c, setCompany] = useState(initial),
     [all, setAll] = useState(list)
-  const [mode, switchMode] = useState(Number(preference('view') ?? 1))
-  const [selected, choose] = useState(preference(`${c.id}/selection`) ?? (c.example ? 'E-17' : human(c).id))
+  useEffect(() => {
+    tabPreference('company', c.id)
+    document.title = `${c.name} · Agent Office`
+  }, [c.id, c.name])
+  useEffect(() => {
+    const refresh = () => attempt(async () => setAll(await companies()), error)
+    window.addEventListener('focus', refresh)
+    return () => window.removeEventListener('focus', refresh)
+  }, [])
+  const [mode, switchMode] = useState(Number(tabPreference('view') ?? 1))
+  const [selected, choose] = useState(
+    tabPreference(`${c.id}/selection`) ?? (c.example ? 'E-17' : human(c).id),
+  )
   const [section, inspect] = useState('progress'),
     [panel, show] = useState('canvas')
   const [menu, setMenu] = useState(''),
@@ -207,20 +211,20 @@ function App({
     show('inspector')
   }
   function select(id: string) {
-    preference(`${c.id}/selection`, id)
+    tabPreference(`${c.id}/selection`, id)
     choose(id)
     open(mode === 0 ? 'talk' : 'progress')
   }
   function change(index: number) {
-    preference('view', String(index))
+    tabPreference('view', String(index))
     switchMode(index)
     show('canvas')
   }
   function load(next: Company) {
     selection.current++
     active.current = next.id
-    preference('company', next.id)
-    choose(preference(`${next.id}/selection`) ?? (next.example ? 'E-17' : human(next).id))
+    tabPreference('company', next.id)
+    choose(tabPreference(`${next.id}/selection`) ?? (next.example ? 'E-17' : human(next).id))
     setCompany(next)
     inspect('progress')
     show('canvas')
@@ -384,7 +388,8 @@ function App({
   const menus: Record<string, Record<string, () => void>> = {
     File: {
       'New company…': () => modal('New company'),
-      'Rename company…': () => modal('Rename company'),
+      'Open company…': () => modal('Open company'),
+      'Company details…': () => modal('Company details'),
       'Back up company…': () => modal('Back up company'),
       'Open backup…': () => modal('Open backup'),
       'File Room': () => open('files'),
@@ -401,6 +406,11 @@ function App({
       Floor: () => change(1),
       Logic: () => change(2),
       Directory: () => open('directory'),
+      'Open in new tab': () => {
+        const next = window.open(location.href, '_blank')
+        if (next) next.opener = null
+        else error('Allow a new tab for Agent Office or duplicate this tab in your browser.')
+      },
       Appearance: () => modal('Appearance'),
     },
     Tools: {
@@ -616,9 +626,81 @@ function App({
           </span>
           <span className="wide">External dispatch off</span>
         </footer>
-        {dialog && <Dialogs dialog={dialog} close={() => modal('')} create={(x) => write(x, true)} />}
+        {dialog === 'New company' || dialog === 'Open company' ? (
+          <Setup
+            start={dialog}
+            list={all}
+            close={() => modal('')}
+            stop={stop}
+            open={(next, updated) => {
+              setAll(updated)
+              load(next)
+              modal('')
+            }}
+          />
+        ) : (
+          dialog && <Dialogs dialog={dialog} close={() => modal('')} create={(x) => write(x, true)} />
+        )}
       </div>
     </OfficeContext.Provider>
+  )
+}
+type Issues = Awaited<ReturnType<typeof companyIssues>>
+function Welcome({ list, issues, open }: { list: Summary[]; issues: Issues; open: OpenCompany }) {
+  const [dialog, show] = useState<'New company' | 'Open company' | ''>(
+    list.some((a) => !a.example || a.reviewOnly) ? 'Open company' : 'New company',
+  )
+  const [message, notice] = useState('')
+  const [closed, close] = useState(false)
+  if (closed) return <div className="window ended">Runner closed. Open Agent Office again to resume.</div>
+  function stop() {
+    void attempt(async () => {
+      await stopAll()
+      show('')
+      notice('All companies paused.')
+    }, notice)
+  }
+  return (
+    <>
+      {!dialog && (
+        <section className="window welcome">
+          <h1>
+            <Icon name="home" /> Agent Office
+          </h1>
+          <button type="button" className="primary" onClick={() => show('New company')}>
+            New company…
+          </button>
+          {list.length > 0 && (
+            <button type="button" onClick={() => show('Open company')}>
+              Open company…
+            </button>
+          )}
+          {list.length > 0 && (
+            <button type="button" className="danger" onClick={stop}>
+              Stop all
+            </button>
+          )}
+          {desktop && (
+            <button
+              type="button"
+              onClick={() =>
+                attempt(async () => {
+                  await quit()
+                  close(true)
+                }, notice)
+              }
+            >
+              Quit runner
+            </button>
+          )}
+          {issues.map((issue) => (
+            <p key={issue.id}>{issue.message}</p>
+          ))}
+          {message && <p role="alert">{message}</p>}
+        </section>
+      )}
+      {dialog && <Setup start={dialog} list={list} close={() => show('')} open={open} stop={stop} startup />}
+    </>
   )
 }
 async function start() {
@@ -628,14 +710,19 @@ async function start() {
   try {
     await connect()
     const issues = await companyIssues()
-    let list = await companies()
-    const existing = list.find((a) => a.id === preference('company')) ?? list[0]
-    const initial = existing
-      ? await snapshot(existing.id)
-      : await send({ company: uuid(), request: uuid(), expected: 0, command: { type: 'example' } })
-    if (!initial) throw Error('Company unavailable.')
-    if (!existing) list = await companies()
-    root.render(<App initial={initial} list={list} issues={issues} />)
+    const list = await companies()
+    const live = list.filter((a) => !a.example && !a.reviewOnly)
+    const remembered = list.find((a) => a.id === tabPreference('company'))
+    const existing = remembered ?? (live.length === 1 ? live[0] : undefined)
+    const open: OpenCompany = (initial, updated) => {
+      tabPreference('company', initial.id)
+      root.render(<App initial={initial} list={updated} issues={issues} />)
+    }
+    if (existing) {
+      const initial = await snapshot(existing.id)
+      if (!initial) throw Error('Company unavailable.')
+      open(initial, list)
+    } else root.render(<Welcome list={list} issues={issues} open={open} />)
   } catch (err) {
     root.render(
       <section className="ended">

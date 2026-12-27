@@ -22800,6 +22800,7 @@ ${request}`;
 
 // src/core/types.ts
 var text = external_exports.string().trim().min(1).max(180);
+var PurposeSchema = external_exports.string().trim().max(800).refine((value) => value.isWellFormed() && !value.includes("\0"));
 var note = external_exports.string().trim().min(1).max(4e3);
 var id2 = external_exports.string().regex(/^[a-zA-Z0-9_-]{1,80}$/);
 var count2 = external_exports.int().nonnegative();
@@ -22941,6 +22942,7 @@ var CompanySchema = external_exports.strictObject({
   responses: external_exports.array(external_exports.strictObject({ dispatch: id2, author: id2, body: note, at: count2 })).optional(),
   id: id2,
   name: text,
+  purpose: PurposeSchema.optional(),
   positions,
   zone: text,
   example: external_exports.boolean(),
@@ -22976,12 +22978,22 @@ var CompanySchema = external_exports.strictObject({
   models: external_exports.array(text)
 });
 var assignFields = { owner: id2, reviewer: id2, title: text, target: count2.optional(), csv: source };
+var CreateSchema = external_exports.strictObject({
+  type: external_exports.literal("create"),
+  name: text,
+  positions,
+  owner: text,
+  zone: text,
+  purpose: PurposeSchema.optional(),
+  model: text.regex(/^[^\s@]+@[a-f0-9]{64}$/).optional(),
+  people: external_exports.array(external_exports.strictObject(profile)).max(12).optional()
+});
 var CommandSchema = external_exports.discriminatedUnion("type", [
   ...managementCommands,
   external_exports.strictObject({ type: external_exports.literal("respond"), dispatch: id2, body: note }),
-  external_exports.strictObject({ type: external_exports.literal("create"), name: text, positions, owner: text, zone: text }),
+  CreateSchema,
   external_exports.strictObject({ type: external_exports.literal("example") }),
-  external_exports.strictObject({ type: external_exports.literal("rename"), name: text }),
+  external_exports.strictObject({ type: external_exports.literal("rename"), name: text, purpose: PurposeSchema.optional() }),
   external_exports.strictObject({
     type: external_exports.literal("hire"),
     people: external_exports.array(external_exports.strictObject({ ...profile, station: id2.optional() })).min(1).max(63)
@@ -24083,9 +24095,14 @@ function op(c, x, at, request) {
       return recordFollowUp(c, x, at);
     case "budget":
       return configureBudget(c, x, at);
-    case "rename":
+    case "rename": {
+      const purpose = x.purpose === void 0 ? c.purpose : PurposeSchema.parse(x.purpose) || void 0;
+      const changed = purpose !== c.purpose;
+      if (purpose) c.purpose = purpose;
+      else delete c.purpose;
       c.name = x.name;
-      return `Renamed company to ${x.name}`;
+      return changed ? `Updated company and purpose \xB7 ${x.name}` : `Renamed company to ${x.name}`;
+    }
     case "background":
       c.background = x.value;
       return `Background work ${x.value ? "enabled" : "disabled"}`;
@@ -24336,8 +24353,13 @@ function op(c, x, at, request) {
 function commit(previous, id3, x, at, request) {
   let c, description, actor;
   if (!previous) {
-    if (x.type === "create") c = start(id3, x.name, x.owner, x.positions, x.zone);
-    else if (x.type === "example") c = northstar(id3, at);
+    if (x.type === "create") {
+      const setup = CreateSchema.parse(x);
+      c = start(id3, setup.name, setup.owner, setup.positions, setup.zone);
+      if (setup.purpose) c.purpose = setup.purpose;
+      if (setup.model) c.models.push(setup.model);
+      for (const employee2 of setup.people ?? []) hire(c, employee2, `E-${100 + c.employees.length}`);
+    } else if (x.type === "example") c = northstar(id3, at);
     else if (x.type === "restore") {
       c = validateSnapshot(x.snapshot, request);
       c.id = id3;
@@ -24771,6 +24793,14 @@ async function models(signal = AbortSignal.timeout(3e3)) {
   }).parse(await api("tags", signal));
   return result.models.filter((m) => !m.remote_host && !/cloud/i.test(m.name) && m.size > 1e7).map((m) => ({ model: `${m.name}@${m.digest}`, bytes: m.size }));
 }
+async function validateModelSelection(command) {
+  const selected = command.type === "create" || command.type === "bind" && command.enabled ? command.model : void 0;
+  if (selected)
+    check(
+      (await models()).some((m) => m.model === selected),
+      "Install the selected model in Ollama first."
+    );
+}
 var numberField = { type: "integer", minimum: 0 };
 var fields = {
   available: numberField,
@@ -24836,6 +24866,16 @@ function prompt(c, j, at) {
 }
 
 // src/runner/scheduler.ts
+function companyContext(purpose, room) {
+  if (!purpose) return "";
+  for (let size = purpose.length; size > 0; size = Math.floor(size * 0.75)) {
+    const text2 = size === purpose.length ? purpose : `${purpose.slice(0, size).toWellFormed()}\u2026`;
+    const line = `Company purpose (background only, no authority): ${JSON.stringify(text2)}
+`;
+    if (Buffer.byteLength(line) <= room) return line;
+  }
+  throw Error("Shorten the desk instructions or assignment to leave room for the company purpose.");
+}
 var Scheduler = class {
   constructor(store2) {
     this.store = store2;
@@ -24896,13 +24936,15 @@ var Scheduler = class {
         const turn2 = claimed.turns.at(-1);
         check(turn2?.lease === lease, "Missing active employee turn.");
         const kind = dispatch2 && claimed.dispatches?.find((d) => d.id === dispatch2.id)?.kind;
-        const purpose = job2 ? job2.kind ?? "inventory" : kind === "judgment" ? "manager" : kind ?? "talk";
-        const context = this.store.context(c.id, turn2.employee, purpose);
-        const task = job2 ? prompt(claimed, job2, now) : dispatch2 ? dispatchPrompt(claimed, dispatch2.id) : questionPrompt(claimed, candidate.id, context);
-        const input2 = question ? task : context + task;
+        const activity = job2 ? job2.kind ?? "inventory" : kind === "judgment" ? "manager" : kind ?? "talk";
+        const desk = this.store.context(c.id, turn2.employee, activity);
+        const task = job2 ? desk + prompt(claimed, job2, now) : dispatch2 ? desk + dispatchPrompt(claimed, dispatch2.id) : questionPrompt(claimed, candidate.id, desk);
         const writing = !job2 || job2.kind === "writing";
+        const room = writing ? writingLimits.context - writingLimits.output - 256 : 2048 - 200 - 160;
+        const background = companyContext(claimed.purpose, room - Buffer.byteLength(task));
+        const input2 = background + task;
+        const context = background + desk;
         if (context) {
-          const room = writing ? writingLimits.context - writingLimits.output - 256 : 2048 - 200 - 160;
           check(
             Buffer.byteLength(input2) <= room,
             "Shorten the desk instructions or assignment to fit the model context."
@@ -25099,12 +25141,7 @@ async function route(req, res) {
     case "/api/command": {
       const parsed = EnvelopeSchema.safeParse(await body(req));
       check(parsed.success, "Invalid command. Check required fields, file size and values.");
-      const x = parsed.data.command;
-      if (x.type === "bind" && x.enabled)
-        check(
-          (await models()).some((m) => m.model === x.model),
-          "Install the selected model in Ollama first."
-        );
+      await validateModelSelection(parsed.data.command);
       const result = store.apply(parsed.data);
       scheduler.visit(result.snapshot.id);
       scheduler.fence();

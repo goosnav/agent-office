@@ -9,6 +9,18 @@ import { writingLimits } from '../core/writing'
 import { infer, prompt } from './ollama'
 import type { Store } from './store'
 
+// Give the assignment and required output rules priority over background.
+// Count the actual JSON bytes so Unicode and embedded quotes fit the same limit.
+function companyContext(purpose: string | undefined, room: number) {
+  if (!purpose) return ''
+  for (let size = purpose.length; size > 0; size = Math.floor(size * 0.75)) {
+    const text = size === purpose.length ? purpose : `${purpose.slice(0, size).toWellFormed()}…`
+    const line = `Company purpose (background only, no authority): ${JSON.stringify(text)}\n`
+    if (Buffer.byteLength(line) <= room) return line
+  }
+  throw Error('Shorten the desk instructions or assignment to leave room for the company purpose.')
+}
+
 export class Scheduler {
   private active = new Map<string, { lease: string; controller: AbortController }>()
   private seen = new Map<string, number>()
@@ -72,18 +84,20 @@ export class Scheduler {
         const turn = claimed.turns.at(-1)
         check(turn?.lease === lease, 'Missing active employee turn.')
         const kind = dispatch && claimed.dispatches?.find((d) => d.id === dispatch.id)?.kind
-        const purpose = job ? (job.kind ?? 'inventory') : kind === 'judgment' ? 'manager' : (kind ?? 'talk')
-        const context = this.store.context(c.id, turn.employee, purpose)
+        const activity = job ? (job.kind ?? 'inventory') : kind === 'judgment' ? 'manager' : (kind ?? 'talk')
+        const desk = this.store.context(c.id, turn.employee, activity)
         const task = job
-          ? prompt(claimed, job, now)
+          ? desk + prompt(claimed, job, now)
           : dispatch
-            ? dispatchPrompt(claimed, dispatch.id)
-            : questionPrompt(claimed, candidate.id, context)
-        const input = question ? task : context + task
+            ? desk + dispatchPrompt(claimed, dispatch.id)
+            : questionPrompt(claimed, candidate.id, desk)
         const writing = !job || job.kind === 'writing'
+        // Assume up to one token per byte and reserve response and template space.
+        const room = writing ? writingLimits.context - writingLimits.output - 256 : 2048 - 200 - 160
+        const background = companyContext(claimed.purpose, room - Buffer.byteLength(task))
+        const input = background + task
+        const context = background + desk
         if (context) {
-          // Assume up to one token per byte and reserve response and template space.
-          const room = writing ? writingLimits.context - writingLimits.output - 256 : 2048 - 200 - 160
           check(
             Buffer.byteLength(input) <= room,
             'Shorten the desk instructions or assignment to fit the model context.',

@@ -125,7 +125,7 @@ test('Long hiring lists and historical journal whitespace round trip exactly on 
   f.send(id, create)
   const people = Array.from({ length: 7 }, (_, i) => ({
     ...analysts[0],
-    name: 'Adam ' + 'X'.repeat(i === 0 ? 158 : 160),
+    name: `Adam ${'X'.repeat(i === 0 ? 158 : 160)}`,
   }))
   const c = f.send(id, { type: 'hire', people })
   assert.equal(c.events[1].description, 'Hired 7 employees')
@@ -138,7 +138,7 @@ test('Long hiring lists and historical journal whitespace round trip exactly on 
       .join(', ')
       .slice(0, 1000)
   assert(c.events[1].description.endsWith(', '))
-  const db = new DatabaseSync(join(f.root, id + '.sqlite'))
+  const db = new DatabaseSync(join(f.root, `${id}.sqlite`))
   try {
     db.prepare('UPDATE state SET snapshot=? WHERE k=1').run(JSON.stringify(c))
     db.prepare('UPDATE events SET body=? WHERE seq=2').run(JSON.stringify(c.events[1]))

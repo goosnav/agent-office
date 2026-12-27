@@ -4,7 +4,7 @@ Give work to named employees, inspect the evidence they use and reopen a result 
 
 **Development build** · [Launch and recovery](docs/launch.md) · [Build evidence](dev/progress.md) · [Roadmap](dev/roadmap.md) · [Requirements](dev/README.md) · [Acceptance](dev/acceptance.md)
 
-[Office view](docs/screenshots/office.png) · [Walk-up conversation](docs/screenshots/conversation.png) · [Floor plan](docs/screenshots/floor.png)
+[Company setup](docs/screenshots/setup.png) · [Office view](docs/screenshots/office.png) · [Walk-up conversation](docs/screenshots/conversation.png) · [Floor plan](docs/screenshots/floor.png)
 
 ## Start locally
 
@@ -22,7 +22,11 @@ The launcher opens the default browser and keeps a local SQLite runner on this c
 
 ## Try an assignment
 
-Northstar is an isolated offline example with a simulated order. No supplier receives it. Create a new company for your own data.
+The first launch opens **New company**. Choose **Try Northstar** for an isolated example with a simulated order. Use **File → New company…** for another company. A fresh launch opens your only live company automatically or asks which to open when you have several. **View → Open in new tab** keeps you signed in to the same company. Each tab can show a different view. They share work and one owner.
+
+Choose **Blank company**, **Inventory team** or **Writing team**. Review the company purpose, office size, team and local model. You can edit or remove each starter employee. **Local rules** works offline for inventory. Select an installed Ollama model for AI work. Creating a company never starts a task. Change its purpose later in **File → Company details…**.
+
+For this stock exercise start with a blank company.
 
 1. Choose **New…**, enter your name and select a 16, 32 or 64 position plan.
 2. For AI, start an installed local Ollama model service on the same computer. Use **Server Rack → Find local models → Connect**. The app pins the selected model digest and records usage. No API key is needed. **Local rules** runs the stock calculation without inference.
