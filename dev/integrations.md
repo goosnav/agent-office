@@ -146,3 +146,25 @@ Key a native binding by company, employee, acting role and assignment revision, 
 For a directory use the digest of `office-tool.js` and the name of its parent. A question can start a line with `@tools/upcase.js hello`. Without an explicit call the employee may select a listed tool and supply one line of input instead of a prose response. Offer up to eight current approved names. Permit a maximum of one computation per question. Recheck identity, permission and exact bytes at dispatch and return. A changed version needs new approval. Removing the corresponding lines revokes it. Keep approvals under 8 KiB. Check `receipts/M-1-tool.json` for the worker, question, tool version, input hash and actual return value. The model's interpretation is separate from that result.
 
 The Ubuntu x64 adapter requires Node 24, glibc, `/usr/bin/bwrap`, enabled user namespaces and `/usr/bin/prlimit`. Missing isolation blocks execution. Give a new process only its runtime and libraries, an empty environment and isolated namespaces. No workspace, host network, imports, package installation, general shell or recursive tool calls. Limit source to 32 KiB, input to 8 KiB, output to 4 KiB, time to two CPU seconds and three elapsed seconds. The question, model context and 4,000-character reply limits also apply. Other platforms still support folder discovery and text references. Generic repositories are browsable material until a compatible entry is present and approved.
+
+### Approve one GitHub review branch
+
+Local Git use is optional. A clone, a prompt or an approved JavaScript tool has no authority to publish. The owner can authorize one new review branch for an accepted `@save/brain` writing delivery. Review the file and disclosure, the target GitHub repository and the current remote `main` commit. Check any workflows that run on branch pushes. Use a dedicated SSH agent with the intended GitHub identity. The Linux adapter uses `/usr/bin/git` and `/usr/bin/ssh`, the SSH agent available when the runner started and an existing trusted GitHub host key in `~/.ssh/known_hosts`. It cannot prompt or enroll keys.
+
+Create a local approval outside the cloned repository. Replace every example value with the exact authorization. Get the company ID from `--list`, the work and draft SHA-256 from the review receipt and the base from the reviewed remote commit. Supply the owner and repository name without a hostname or .git suffix.
+
+```json
+{
+  "company": "00000000-0000-4000-8000-000000000001",
+  "work": "W-1",
+  "employee": "E-101",
+  "library": "brain",
+  "repository": "OWNER/REPOSITORY",
+  "base": "40 lowercase hexadecimal digits",
+  "sha256": "64 lowercase hexadecimal digits"
+}
+```
+
+Submit only after reviewing the change. From the application folder run `./"Agent Office" --push-review < approval.json`. It permits the addition of `agent-office/E-101-W-1.md` on `agent-office/<company UUID>/W-1`. The destination is the named GitHub repository. No local Git configuration selects the remote. The adapter works in a temporary bare repository and leaves the checkout, existing remote branches and main unchanged. It checks the base again before sending. A change to main after that check cannot change the approved parent commit.
+
+The runner binds the intent and commit to the company database before dispatch. Inspect `receipts/W-1-git-attempt.json` and `receipts/W-1-git-verified.json`. An attempt alone has an unknown result. Repeat only the identical approval to check the remote if the response was lost. The runner cannot push the same obligation again or redirect it. A prior verified result is historical evidence. If the state remains unknown, reconcile the reference with the Git administrator. Never infer delivery from an employee message. This path has been exercised against disposable local bare repositories. Hosted SSH identity, organizational settings and GitHub delivery still need verification with an authorized test repository.

@@ -253,7 +253,7 @@ export class DeskDisk {
     })
   }
 
-  seed(parts: string[], text: string): void {
+  seed(parts: string[], text: string, expectedLibrary?: string): void {
     const name = parts.at(-1)
     ensure(
       name && parts.length >= 2 && typeof text === 'string' && text.isWellFormed(),
@@ -261,6 +261,8 @@ export class DeskDisk {
     )
     segment(name)
     this.inside(parts.slice(0, -1), true, (dir, verify) => {
+      if (expectedLibrary)
+        ensure(this.stamp(parts.slice(0, 3)) === expectedLibrary, 'Library folder changed.')
       const path = join(dir, name),
         existing = lstatSync(path, optional)
       if (existing) return this.plain(existing)

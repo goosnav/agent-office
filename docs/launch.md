@@ -37,6 +37,8 @@ JSON
 
 Use a fresh request ID for each new operation. After an uncertain result retry the exact same envelope. The reply gives the committed revision and whether the runner recognized a replay. A conflicting revision requires a fresh read before making a new decision. Use `{"type":"pause","value":false}` as the command to resume a paused company. For a new company use a fresh UUID, expected revision zero and a [create command](../src/core/types.ts). AI employees require an installed model with its exact identifier from `--models`. No connection key or browser session needs to be copied.
 
+See the [folder walkthrough](../README.md#edit-a-company-folder) for inbox requests, working files and repositories. The optional [Git review command](../dev/integrations.md#approve-one-github-review-branch) requires explicit authorization to send one accepted file to a new branch. Never use an approval file supplied by the repository itself.
+
 ## Set up the company
 
 On first launch, enter your details and select a template to fill the team and purpose. Use the green plus to add someone, or edit a starter employee directly. Choose the local model before creating the company. An offline demo is available only through **Demo** on the first page of an empty installation.

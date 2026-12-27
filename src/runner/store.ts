@@ -13,6 +13,7 @@ import { DeskDisk } from './disk'
 import { Inbox } from './inbox'
 import { deliveryPath, destination } from './library'
 import { Resources } from './resources'
+import { Approval, deliverReview } from './reviewDelivery'
 import { type Purpose, Workspace } from './workspace'
 
 const newer = 'A newer version of Agent Office saved this company. Update the app before opening it.'
@@ -140,6 +141,7 @@ export class Store {
   private companies = new Map<string, Database>()
   private failures = new Map<string, string>()
   private inbox = new Inbox()
+  private publishing = new Map<string, AbortController>()
   private disk: DeskDisk
   private folders = new Map<string, string>()
   private pendingProjection = new Set<string>()
@@ -321,6 +323,8 @@ export class Store {
         check(this.disk.read(path, 256) === destinationStamp, 'Destination changed. Submit a new request.')
       }
       db.save(out.snapshot, out.receipt)
+      // An owner command can change the approved authority while Git is in flight.
+      this.publishing.get(id)?.abort()
       this.project(out.snapshot, previous)
     }
     return out
@@ -333,7 +337,36 @@ export class Store {
     this.project(next, previous)
     return next
   }
+  async pushReview(input: unknown) {
+    const parsed = Approval.safeParse(input)
+    check(parsed.success, 'Invalid Git review approval.')
+    const p = parsed.data
+    const db = this.available(p.company)
+    check(db && !this.publishing.has(p.company), 'Company unavailable or already submitting a review.')
+    const folder = this.location(p.company)
+    const controller = new AbortController()
+    this.publishing.set(p.company, controller)
+    try {
+      return await deliverReview(
+        db.db,
+        this.disk,
+        folder,
+        () => {
+          check(folder === this.location(p.company), 'Company directory changed.')
+          return this.get(p.company)
+        },
+        p,
+        controller.signal,
+      )
+    } finally {
+      this.publishing.delete(p.company)
+    }
+  }
+  cancelReviews() {
+    for (const controller of this.publishing.values()) controller.abort()
+  }
   pauseAll() {
+    this.cancelReviews()
     for (const c of this.all())
       if (!c.reviewOnly && !c.paused)
         this.apply({
@@ -344,6 +377,7 @@ export class Store {
         })
   }
   close() {
+    this.cancelReviews()
     for (const db of this.companies.values()) if (db.db.isOpen) db.db.close()
   }
 }

@@ -285,7 +285,7 @@ var require_papaparse = __commonJS({
           return false;
         }
       }
-      function ChunkStreamer(config2) {
+      function ChunkStreamer(config3) {
         this._handle = null;
         this._finished = false;
         this._completed = false;
@@ -302,7 +302,7 @@ var require_papaparse = __commonJS({
           errors: [],
           meta: {}
         };
-        replaceConfig.call(this, config2);
+        replaceConfig.call(this, config3);
         this.parseChunk = function(chunk, isFakeChunk) {
           const skipFirstNLines = parseInt(this._config.skipFirstNLines) || 0;
           if (this.isFirstChunk && skipFirstNLines > 0) {
@@ -375,21 +375,21 @@ var require_papaparse = __commonJS({
             });
           }
         };
-        function replaceConfig(config3) {
-          var configCopy = copy(config3);
+        function replaceConfig(config4) {
+          var configCopy = copy(config4);
           configCopy.chunkSize = parseInt(configCopy.chunkSize);
-          if (!config3.step && !config3.chunk)
+          if (!config4.step && !config4.chunk)
             configCopy.chunkSize = null;
           this._handle = new ParserHandle(configCopy);
           this._handle.streamer = this;
           this._config = configCopy;
         }
       }
-      function NetworkStreamer(config2) {
-        config2 = config2 || {};
-        if (!config2.chunkSize)
-          config2.chunkSize = Papa2.RemoteChunkSize;
-        ChunkStreamer.call(this, config2);
+      function NetworkStreamer(config3) {
+        config3 = config3 || {};
+        if (!config3.chunkSize)
+          config3.chunkSize = Papa2.RemoteChunkSize;
+        ChunkStreamer.call(this, config3);
         var xhr;
         if (IS_WORKER) {
           this._nextChunk = function() {
@@ -469,11 +469,11 @@ var require_papaparse = __commonJS({
       }
       NetworkStreamer.prototype = Object.create(ChunkStreamer.prototype);
       NetworkStreamer.prototype.constructor = NetworkStreamer;
-      function FileStreamer(config2) {
-        config2 = config2 || {};
-        if (!config2.chunkSize)
-          config2.chunkSize = Papa2.LocalChunkSize;
-        ChunkStreamer.call(this, config2);
+      function FileStreamer(config3) {
+        config3 = config3 || {};
+        if (!config3.chunkSize)
+          config3.chunkSize = Papa2.LocalChunkSize;
+        ChunkStreamer.call(this, config3);
         var reader, slice;
         var usingAsyncReader = typeof FileReader !== "undefined";
         this.stream = function(file3) {
@@ -512,9 +512,9 @@ var require_papaparse = __commonJS({
       }
       FileStreamer.prototype = Object.create(ChunkStreamer.prototype);
       FileStreamer.prototype.constructor = FileStreamer;
-      function StringStreamer(config2) {
-        config2 = config2 || {};
-        ChunkStreamer.call(this, config2);
+      function StringStreamer(config3) {
+        config3 = config3 || {};
+        ChunkStreamer.call(this, config3);
         var remaining2;
         this.stream = function(s) {
           remaining2 = s;
@@ -537,9 +537,9 @@ var require_papaparse = __commonJS({
       }
       StringStreamer.prototype = Object.create(StringStreamer.prototype);
       StringStreamer.prototype.constructor = StringStreamer;
-      function ReadableStreamStreamer(config2) {
-        config2 = config2 || {};
-        ChunkStreamer.call(this, config2);
+      function ReadableStreamStreamer(config3) {
+        config3 = config3 || {};
+        ChunkStreamer.call(this, config3);
         var queue = [];
         var parseOnData = true;
         var streamHasEnded = false;
@@ -601,7 +601,7 @@ var require_papaparse = __commonJS({
       ReadableStreamStreamer.prototype.constructor = ReadableStreamStreamer;
       function DuplexStreamStreamer(_config) {
         var Duplex = require("stream").Duplex;
-        var config2 = copy(_config);
+        var config3 = copy(_config);
         var parseOnWrite = true;
         var writeStreamHasFinished = false;
         var parseCallbackQueue = [];
@@ -615,9 +615,9 @@ var require_papaparse = __commonJS({
         this._onCsvComplete = function() {
           stream.push(null);
         };
-        config2.step = bindFunction(this._onCsvData, this);
-        config2.complete = bindFunction(this._onCsvComplete, this);
-        ChunkStreamer.call(this, config2);
+        config3.step = bindFunction(this._onCsvData, this);
+        config3.complete = bindFunction(this._onCsvComplete, this);
+        ChunkStreamer.call(this, config3);
         this._nextChunk = function() {
           if (writeStreamHasFinished && parseCallbackQueue.length === 1) {
             this._finished = true;
@@ -630,7 +630,7 @@ var require_papaparse = __commonJS({
         };
         this._addToParseQueue = function(chunk, callback) {
           parseCallbackQueue.push(bindFunction(function() {
-            this.parseChunk(typeof chunk === "string" ? chunk : chunk.toString(config2.encoding));
+            this.parseChunk(typeof chunk === "string" ? chunk : chunk.toString(config3.encoding));
             if (isFunction(callback)) {
               return callback();
             }
@@ -937,25 +937,25 @@ var require_papaparse = __commonJS({
       function escapeRegExp(string4) {
         return string4.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       }
-      function Parser(config2) {
-        config2 = config2 || {};
-        var delim = config2.delimiter;
-        var newline = config2.newline;
-        var comments = config2.comments;
-        var step = config2.step;
-        var preview = config2.preview;
-        var fastMode = config2.fastMode;
+      function Parser(config3) {
+        config3 = config3 || {};
+        var delim = config3.delimiter;
+        var newline = config3.newline;
+        var comments = config3.comments;
+        var step = config3.step;
+        var preview = config3.preview;
+        var fastMode = config3.fastMode;
         var quoteChar;
         var renamedHeaders = null;
         var headerParsed = false;
-        if (config2.quoteChar === void 0 || config2.quoteChar === null) {
+        if (config3.quoteChar === void 0 || config3.quoteChar === null) {
           quoteChar = '"';
         } else {
-          quoteChar = config2.quoteChar;
+          quoteChar = config3.quoteChar;
         }
         var escapeChar = quoteChar;
-        if (config2.escapeChar !== void 0) {
-          escapeChar = config2.escapeChar;
+        if (config3.escapeChar !== void 0) {
+          escapeChar = config3.escapeChar;
         }
         if (typeof delim !== "string" || delim === "" || Papa2.BAD_DELIMITERS.indexOf(delim) > -1)
           delim = ",";
@@ -1150,15 +1150,15 @@ var require_papaparse = __commonJS({
             nextNewline = input2.indexOf(newline, cursor);
           }
           function returnable(stopped) {
-            if (config2.header && !baseIndex && data.length && !headerParsed) {
+            if (config3.header && !baseIndex && data.length && !headerParsed) {
               const result = data[0];
               const headerCount = /* @__PURE__ */ Object.create(null);
               const usedHeaders = new Set(result);
               let duplicateHeaders = false;
               for (let i2 = 0; i2 < result.length; i2++) {
                 let header2 = stripBom(result[i2]);
-                if (isFunction(config2.transformHeader))
-                  header2 = config2.transformHeader(header2, i2);
+                if (isFunction(config3.transformHeader))
+                  header2 = config3.transformHeader(header2, i2);
                 if (!headerCount[header2]) {
                   headerCount[header2] = 1;
                   result[i2] = header2;
@@ -1309,10 +1309,10 @@ var require_papaparse = __commonJS({
 
 // src/runner/server.ts
 var import_node_crypto5 = require("node:crypto");
-var import_node_fs3 = require("node:fs");
+var import_node_fs4 = require("node:fs");
 var import_node_http = require("node:http");
 var import_node_os = require("node:os");
-var import_node_path4 = require("node:path");
+var import_node_path5 = require("node:path");
 
 // node_modules/@noble/hashes/_u64.js
 var fromNumH = (n) => n / 2 ** 32 | 0;
@@ -3003,7 +3003,7 @@ function attachSchema(issues, start2, inst) {
     (_a3 = issues[i]).schema ?? (_a3.schema = inst);
   }
 }
-function finalizeIssue(iss, ctx, config2) {
+function finalizeIssue(iss, ctx, config3) {
   var _a3;
   const traits = iss.inst?._zod?.traits;
   if (traits?.has("$ZodType")) {
@@ -3013,7 +3013,7 @@ function finalizeIssue(iss, ctx, config2) {
       iss.schema = iss.inst;
   }
   const schemaError = iss.schema !== iss.inst ? iss.schema?._zod.def?.error : void 0;
-  const message = iss.message ? iss.message : unwrapMessage(iss.inst?._zod.def?.error?.(iss)) ?? unwrapMessage(schemaError?.(iss)) ?? unwrapMessage(ctx?.error?.(iss)) ?? unwrapMessage(config2.customError?.(iss)) ?? unwrapMessage(config2.localeError?.(iss)) ?? "Invalid input";
+  const message = iss.message ? iss.message : unwrapMessage(iss.inst?._zod.def?.error?.(iss)) ?? unwrapMessage(schemaError?.(iss)) ?? unwrapMessage(ctx?.error?.(iss)) ?? unwrapMessage(config3.customError?.(iss)) ?? unwrapMessage(config3.localeError?.(iss)) ?? "Invalid input";
   const full = {};
   for (const k of Object.keys(iss)) {
     if (k === "inst" || k === "schema" || k === "continue" || k === "input" || k === "__proto__")
@@ -22121,10 +22121,10 @@ function budgetState(c, at) {
     debt = Math.max(0, debt - Math.max(0, time4 - last) * ordinary(limits));
     last = Math.max(last, time4);
   }
-  const changes = c.budget ?? [];
+  const changes2 = c.budget ?? [];
   for (let i = 0; i <= c.turns.length; i++) {
-    while (changes[index2]?.from === i) {
-      const change = changes[index2++];
+    while (changes2[index2]?.from === i) {
+      const change = changes2[index2++];
       refill(change.at);
       if (change.hours !== limits.hours) debt = Math.ceil(debt / period(limits) * period(change));
       limits = change;
@@ -23564,8 +23564,10 @@ var Scheduler = class {
     const companies = this.store.all();
     const checkSchedule = now - this.lastCheck >= 1e4;
     if (checkSchedule) this.lastCheck = now;
+    const first = this.cursor;
     for (let i = 0; i < companies.length; i++) {
-      const index2 = (this.cursor + i) % companies.length;
+      const index2 = (first + i) % companies.length;
+      this.cursor = (index2 + 1) % companies.length;
       let c = companies[index2];
       if (c.reviewOnly) continue;
       const expired = c.meetings?.find((m) => isMeetingOpen(m) && now >= meetingDeadline(m));
@@ -23589,7 +23591,6 @@ var Scheduler = class {
       const model = work ? person(c, assignee(work)).model : question?.model ?? dispatch2?.model ?? meeting2?.model;
       if (!model) continue;
       if (model !== offline && this.active.size) continue;
-      this.cursor = (index2 + 1) % companies.length;
       const lease = (0, import_node_crypto.randomUUID)();
       const claimed = this.store.step(
         c.id,
@@ -23610,11 +23611,11 @@ var Scheduler = class {
         }
         const turn2 = claimed.turns.at(-1);
         check(turn2?.lease === lease, "Missing active employee turn.");
-        const kind = dispatch2 && claimed.dispatches?.find((d) => d.id === dispatch2.id)?.kind;
+        const decision = dispatch2 && claimed.dispatches?.find((d) => d.id === dispatch2.id);
+        const kind = decision?.kind;
         const activity = meeting2 ? "meeting" : job2 ? job2.kind ?? "inventory" : kind === "judgment" ? "manager" : kind ?? "talk";
         const notes = this.store.context(c.id, turn2.employee, activity);
         const resources = this.store.resources(c.id, turn2.employee);
-        const decision = dispatch2 && claimed.dispatches?.find((d) => d.id === dispatch2.id);
         const objective = decision?.kind === "judgment" ? claimed.management?.[decision.policy - 1]?.objective : "";
         const refs = resources.references([notes, objective].join("\n"));
         const signal = question ? AbortSignal.any([controller.signal, AbortSignal.timeout(9e4)]) : controller.signal;
@@ -23694,8 +23695,8 @@ var Scheduler = class {
 
 // src/runner/store.ts
 var import_node_crypto4 = require("node:crypto");
-var import_node_fs2 = require("node:fs");
-var import_node_path3 = require("node:path");
+var import_node_fs3 = require("node:fs");
+var import_node_path4 = require("node:path");
 var import_node_sqlite = require("node:sqlite");
 
 // src/core/performance.ts
@@ -25024,7 +25025,7 @@ var DeskDisk = class {
       return { entries, more };
     });
   }
-  seed(parts, text2) {
+  seed(parts, text2, expectedLibrary) {
     const name = parts.at(-1);
     ensure(
       name && parts.length >= 2 && typeof text2 === "string" && text2.isWellFormed(),
@@ -25032,6 +25033,8 @@ var DeskDisk = class {
     );
     segment(name);
     this.inside(parts.slice(0, -1), true, (dir, verify) => {
+      if (expectedLibrary)
+        ensure(this.stamp(parts.slice(0, 3)) === expectedLibrary, "Library folder changed.");
       const path = (0, import_node_path.join)(dir, name), existing = (0, import_node_fs.lstatSync)(path, optional2);
       if (existing) return this.plain(existing);
       const temp = (0, import_node_path.join)(dir, `.${(0, import_node_crypto2.randomUUID)()}.tmp`);
@@ -25284,7 +25287,7 @@ function recordOutcome(disk, folder, c, job2) {
           "Wrong source."
         );
         const path = ["library", name, "agent-office", `${job2.owner}-${job2.id}.md`];
-        disk.seed([folder, ...path], checkReference(draft.body));
+        disk.seed([folder, ...path], checkReference(draft.body), stamp);
         check(disk.read([folder, ...path], 16e3) === draft.body, "A different file exists.");
         record2.push(`Saved locally \xB7 ${path.join("/")} \xB7 SHA-256 ${draft.digest}`);
       }
@@ -25539,9 +25542,9 @@ ${JSON.stringify(used)}
 ` : "");
     const reply = async (text2) => {
       signal.throwIfAborted();
-      const line = text2.trim();
-      const chosen = !used && !line.includes("\n") && tools.some((t) => line === t || line.startsWith(`${t} `));
-      const result = used ?? (chosen ? await this.execute(work, line, signal, grants) : void 0);
+      const proposed = used ? [] : text2.split(/\r?\n/).map((line) => line.trim()).filter((line) => tools.some((t) => line === t || line.startsWith(`${t} `)));
+      check(proposed.length <= 1, "Choose one approved local tool per question.");
+      const result = used ?? (proposed.length ? await this.execute(work, proposed[0], signal, grants) : void 0);
       if (!result) return text2;
       this.approved(result.name, result.hash);
       const receipt = `Local tool \xB7 ${result.name} \xB7 SHA-256 ${result.hash}
@@ -25554,6 +25557,265 @@ ${receipt}` : receipt;
     return { notes, tools, reply };
   }
 };
+
+// src/runner/gitReview.ts
+var import_node_child_process2 = require("node:child_process");
+var import_node_fs2 = require("node:fs");
+var import_node_path3 = require("node:path");
+var oid = /^[a-f0-9]{40}$/;
+var branchPattern = /^agent-office\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\/(W-[1-9]\d*)$/;
+var main = "refs/heads/main";
+var failure2 = "Review transport unavailable. Verify the remote branch before retrying.";
+function validate2({ repository, base, branch, path, body: body2 }) {
+  const work = branchPattern.exec(branch)?.[1];
+  if (!/^[a-z\d](?:[a-z\d-]{0,37}[a-z\d])?\/[a-z\d_][a-z\d._-]{0,99}$/i.test(repository) || repository.includes("..") || /(?:\.git|\.)$/i.test(repository) || !oid.test(base) || !work || /^agent-office\/E-\d+-(W-[1-9]\d*)\.md$/.exec(path)?.[1] !== work || !body2.trim() || Buffer.byteLength(body2) > 16e3)
+    throw Error("Invalid review destination, base or document.");
+  checkReference(body2);
+}
+function github(repository) {
+  const agent = process.env.SSH_AUTH_SOCK;
+  try {
+    if (!agent || !(0, import_node_path3.isAbsolute)(agent) || !(0, import_node_fs2.lstatSync)(agent).isSocket()) throw Error();
+  } catch {
+    throw Error("Start an SSH agent and verify the GitHub host key first.");
+  }
+  return {
+    url: `git@github.com:${repository}.git`,
+    env: {
+      GIT_ALLOW_PROTOCOL: "ssh",
+      SSH_AUTH_SOCK: agent,
+      SSH_ASKPASS_REQUIRE: "never",
+      GIT_SSH_VARIANT: "ssh",
+      GIT_SSH_COMMAND: "/usr/bin/ssh -F /dev/null -oBatchMode=yes -oConnectTimeout=5 -oForwardAgent=no -oPreferredAuthentications=publickey -oIdentityFile=none -oStrictHostKeyChecking=yes -oGlobalKnownHostsFile=/dev/null -oUserKnownHostsFile=~/.ssh/known_hosts -oUpdateHostKeys=no"
+    }
+  };
+}
+var config2 = [
+  "core.hooksPath=/dev/null",
+  "credential.helper=",
+  "transfer.fsckObjects=true",
+  "submodule.recurse=false"
+].flatMap((k) => ["-c", k]);
+var fetchMain = [
+  "fetch",
+  "-q",
+  "--depth=1",
+  "--filter=blob:none",
+  "--no-tags",
+  "--no-recurse-submodules",
+  "--no-auto-maintenance",
+  "origin",
+  main
+];
+var changes = ["diff-tree", "--no-ext-diff", "--no-renames", "--no-abbrev", "-r", "-z"];
+var create = ["push", "--porcelain", "--no-verify", "--no-recurse-submodules"];
+function runner(cwd, env, signal) {
+  return (args, body2) => new Promise((resolve2, reject) => {
+    if (signal.aborted) return reject(Error(failure2));
+    const child = (0, import_node_child_process2.spawn)("/usr/bin/git", [...config2, ...args], {
+      cwd,
+      env,
+      detached: true,
+      stdio: ["pipe", "pipe", "ignore"]
+    });
+    const cancel2 = () => {
+      if (child.pid)
+        try {
+          process.kill(-child.pid, "SIGKILL");
+        } catch {
+        }
+    };
+    signal.addEventListener("abort", cancel2, { once: true });
+    let output2 = "";
+    child.stdout.setEncoding("utf8").on("data", (data) => {
+      if (output2.length < 8192) output2 += data;
+      if (output2.length >= 8192) cancel2();
+    });
+    child.stdin.on("error", () => {
+    }).end(body2);
+    child.on("error", () => reject(Error(failure2)));
+    child.on("close", (code) => {
+      signal.removeEventListener("abort", cancel2);
+      if (signal.aborted || code !== 0 || output2.length >= 8192) reject(Error(failure2));
+      else resolve2(output2.trimEnd());
+    });
+  });
+}
+async function isolated(remote, update, signal, operation) {
+  validate2(update);
+  if (signal.aborted) throw Error(failure2);
+  const { url: url2, env } = remote(update.repository);
+  const dir = (0, import_node_fs2.mkdtempSync)("/tmp/agent-office-review-");
+  try {
+    const run = runner(
+      dir,
+      {
+        HOME: dir,
+        PATH: "/usr/bin:/bin",
+        LC_ALL: "C",
+        GIT_CONFIG_NOSYSTEM: "1",
+        GIT_DIR: dir,
+        GIT_CONFIG_GLOBAL: "/dev/null",
+        GIT_ATTR_NOSYSTEM: "1",
+        GIT_TERMINAL_PROMPT: "0",
+        GIT_AUTHOR_NAME: "Agent Office",
+        GIT_COMMITTER_NAME: "Agent Office",
+        GIT_AUTHOR_EMAIL: "review@agent-office.invalid",
+        GIT_COMMITTER_EMAIL: "review@agent-office.invalid",
+        ...env
+      },
+      AbortSignal.any([signal, AbortSignal.timeout(3e4)])
+    );
+    await run(["init", "--quiet", "--bare", "--template=", "."]);
+    return await operation(run, url2, `refs/heads/${update.branch}`);
+  } finally {
+    (0, import_node_fs2.rmSync)(dir, { recursive: true, force: true });
+  }
+}
+function reviewTransport(remote) {
+  const lookup2 = (run, url2, ...refs) => run(["ls-remote", "--refs", "--", url2, ...refs]);
+  const verifyReview2 = async (update, commit2, signal) => {
+    if (!oid.test(commit2)) throw Error("Invalid review commit.");
+    return isolated(
+      remote,
+      { ...update },
+      signal,
+      async (run, url2, ref) => await lookup2(run, url2, ref) === `${commit2}	${ref}`
+    );
+  };
+  const pushReview2 = async (update, signal, authorize) => {
+    const request = { ...update };
+    return isolated(remote, request, signal, async (run, url2, ref) => {
+      const { path, body: body2, base } = request;
+      await run(["remote", "add", "origin", url2]);
+      await run(fetchMain);
+      if (await run(["rev-parse", "--verify", "FETCH_HEAD^{commit}"]) !== base)
+        throw Error("Remote main changed. Review the new base first.");
+      const parent = await run(["ls-tree", base, "--", "agent-office"]);
+      if (parent && !parent.startsWith("040000 tree ") || await run(["ls-tree", base, "--", path]))
+        throw Error("Review path is occupied or unsafe.");
+      const blob = await run(["hash-object", "-w", "--no-filters", "--stdin"], body2);
+      await run(["read-tree", base]);
+      await run(["update-index", "--add", "--cacheinfo", "100644", blob, path]);
+      const tree = await run(["write-tree", "--missing-ok"]);
+      const commit2 = await run(["commit-tree", tree, "-p", base, "-m", `Review ${path}`]);
+      const diff = await run([...changes, base, commit2]);
+      if (!oid.test(commit2) || diff !== `:000000 100644 ${"0".repeat(40)} ${blob} A\0${path}\0`)
+        throw Error("Expected one Markdown addition.");
+      if (await lookup2(run, url2, main, ref) !== `${base}	${main}`)
+        throw Error("Remote main changed or the review branch already exists.");
+      if (signal.aborted) throw Error(failure2);
+      try {
+        const decision = authorize(commit2);
+        if (decision !== void 0) {
+          if (decision instanceof Promise) void decision.catch(() => {
+          });
+          throw Error();
+        }
+      } catch {
+        throw Error("Review authorization denied.");
+      }
+      const spec = `${commit2}:${ref}`;
+      const result = await run([...create, `--force-with-lease=${ref}:`, "--", url2, spec]);
+      if (!result.split("\n").some((line) => line.startsWith(`*	${spec}	`))) throw Error(failure2);
+      if (await lookup2(run, url2, ref) !== `${commit2}	${ref}`) throw Error(failure2);
+      return commit2;
+    });
+  };
+  return { pushReview: pushReview2, verifyReview: verifyReview2 };
+}
+var { pushReview, verifyReview } = reviewTransport(github);
+
+// src/runner/reviewDelivery.ts
+var Approval = external_exports.strictObject({
+  company: external_exports.string().regex(/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/),
+  work: external_exports.string().regex(/^W-[1-9]\d{0,10}$/),
+  employee: external_exports.string().regex(/^E-\d{1,10}$/),
+  library: external_exports.string().min(1).max(255),
+  repository: external_exports.string().min(3).max(140),
+  base: external_exports.string().regex(/^[a-f0-9]{40}$/),
+  sha256: external_exports.string().regex(/^[a-f0-9]{64}$/)
+});
+var unavailable3 = "Review the completed assignment, employee access, Library copy and exact draft digest.";
+var uncertain = "Push outcome unknown. Check the branch or repeat the identical approval to verify it.";
+function prepare(disk, folder, c, p) {
+  check(c.id === p.company && !c.example && !c.reviewOnly && !c.paused && !c.allHands, unavailable3);
+  const job2 = c.jobs.find((j) => j.id === p.work);
+  check(
+    job2?.kind === "writing" && job2.stage === "complete" && job2.owner === p.employee && job2.result && job2.report,
+    unavailable3
+  );
+  const draft = file(c, job2.report);
+  const review = file(c, job2.result);
+  const target = destination(disk, folder, file(c, job2.source).body);
+  check(
+    target?.name === p.library && target.stamp === disk.read(deliveryPath(folder, job2.occurrence), 256),
+    unavailable3
+  );
+  const path = `agent-office/${p.employee}-${p.work}.md`;
+  const employee2 = person(c, p.employee);
+  check(
+    employee2.kind === "ai" && !employee2.paused && c.models.includes(employee2.model) && draft.work === p.work && draft.author === p.employee && draft.digest === p.sha256 && review.author === job2.reviewer && review.author !== draft.author && review.work === p.work && review.body.endsWith(`Draft ${draft.id} \xB7 SHA-256 ${draft.digest}`) && disk.read([folder, "library", p.library, ...path.split("/")], 16e3) === draft.body,
+    unavailable3
+  );
+  return {
+    repository: p.repository,
+    base: p.base,
+    branch: `agent-office/${p.company}/${p.work}`,
+    path,
+    body: draft.body
+  };
+}
+async function deliverReview(db, disk, folder, current, p, signal, transport = { pushReview, verifyReview }) {
+  const update = prepare(disk, folder, current(), p);
+  const { branch, path } = update;
+  const binding2 = JSON.stringify(p);
+  db.exec(
+    "CREATE TABLE IF NOT EXISTS git_delivery(work TEXT PRIMARY KEY, approval TEXT NOT NULL, oid TEXT NOT NULL, attempted INTEGER NOT NULL, verified INTEGER)"
+  );
+  const read = () => db.prepare("SELECT * FROM git_delivery WHERE work=?").get(p.work);
+  const prior = read();
+  const receipt = (commit2, verified) => {
+    const details = { ...p, branch, path, commit: commit2, verified };
+    const name = `${p.work}-git-${verified ? "verified" : "attempt"}.json`;
+    const filename = [folder, "receipts", name];
+    const text2 = JSON.stringify(details, null, 2);
+    disk.seed(filename, text2);
+    check(disk.read(filename, 4096) === text2, "Git receipt changed on disk.");
+    return { branch, commit: commit2, verified };
+  };
+  if (prior) {
+    check(prior.approval === binding2, "Only the original Git delivery can be verified for this work.");
+    const commit2 = String(prior.oid);
+    if (prior.verified) return receipt(commit2, true);
+    check(await transport.verifyReview(update, commit2, signal), uncertain);
+  } else {
+    const pushed = await transport.pushReview(update, signal, (commit2) => {
+      signal.throwIfAborted();
+      prepare(disk, folder, current(), p);
+      db.exec("BEGIN IMMEDIATE");
+      try {
+        db.prepare("INSERT INTO git_delivery(work,approval,oid,attempted) VALUES(?,?,?,?)").run(
+          p.work,
+          binding2,
+          commit2,
+          Date.now()
+        );
+        receipt(commit2, false);
+        db.exec("COMMIT");
+      } catch (err) {
+        if (db.isTransaction) db.exec("ROLLBACK");
+        throw err;
+      }
+    });
+    check(read()?.oid === pushed, uncertain);
+  }
+  signal.throwIfAborted();
+  const row = read();
+  check(row?.approval === binding2, uncertain);
+  db.prepare("UPDATE git_delivery SET verified=? WHERE work=? AND oid=?").run(Date.now(), p.work, row.oid);
+  return receipt(String(row.oid), true);
+}
 
 // src/prompts/sustainability.json
 var sustainability_default = [
@@ -25691,6 +25953,7 @@ var Workspace = class {
     check(!previous || c.id === previous.id, "Workspace company mismatch.");
     const { disk, name } = this;
     if (!previous) {
+      disk.seed([name, ".gitignore"], "# Private Agent Office workspace\n*\n");
       disk.seed([name, "README.md"], readme(c));
       disk.seed([name, "FOLDERS.md"], folderGuide);
       for (const dir of ["library", "tools", "inbox", "receipts"]) disk.mkdir(name, dir);
@@ -25837,7 +26100,7 @@ ${content}
 // src/runner/store.ts
 var newer = "A newer version of Agent Office saved this company. Update the app before opening it.";
 var damaged = "Company data could not be verified. Keep the original file and open a verified backup for review.";
-function unavailable3(error62) {
+function unavailable4(error62) {
   if (error62 instanceof Error && error62.message === newer) return newer;
   const code = Number(error62?.errcode) & 255;
   if (code === 5 || code === 6) return "Company is locked. Quit the other runner and reopen Agent Office.";
@@ -25880,18 +26143,18 @@ function load(db, id4) {
   return c;
 }
 var Database = class {
-  constructor(root2, id4, create = false) {
+  constructor(root2, id4, create2 = false) {
     this.id = id4;
     check(/^[a-f0-9-]{36}$/.test(id4), "Invalid company identifier.");
-    const path = (0, import_node_path3.join)(root2, `${id4}.sqlite`);
-    if (create) (0, import_node_fs2.closeSync)((0, import_node_fs2.openSync)(path, "wx", 384));
-    check((0, import_node_fs2.lstatSync)(path).isFile(), damaged);
+    const path = (0, import_node_path4.join)(root2, `${id4}.sqlite`);
+    if (create2) (0, import_node_fs3.closeSync)((0, import_node_fs3.openSync)(path, "wx", 384));
+    check((0, import_node_fs3.lstatSync)(path).isFile(), damaged);
     this.db = new import_node_sqlite.DatabaseSync(path);
     try {
       this.db.exec(
         "PRAGMA trusted_schema=OFF; PRAGMA locking_mode=EXCLUSIVE; PRAGMA synchronous=FULL; BEGIN EXCLUSIVE;"
       );
-      if (create) {
+      if (create2) {
         this.db.exec(`
           CREATE TABLE state (k INTEGER PRIMARY KEY CHECK(k=1), snapshot TEXT NOT NULL);
           CREATE TABLE events (seq INTEGER PRIMARY KEY, body TEXT NOT NULL);
@@ -25951,9 +26214,9 @@ var Database = class {
 var Store = class {
   constructor(root2) {
     this.root = root2;
-    (0, import_node_fs2.mkdirSync)(root2, { recursive: true, mode: 448 });
+    (0, import_node_fs3.mkdirSync)(root2, { recursive: true, mode: 448 });
     this.disk = new DeskDisk(root2);
-    for (const path of (0, import_node_fs2.readdirSync)(root2)) {
+    for (const path of (0, import_node_fs3.readdirSync)(root2)) {
       if (!/^[a-f0-9-]{36}\.sqlite$/.test(path)) continue;
       const id4 = path.slice(0, -7);
       let db;
@@ -25970,7 +26233,7 @@ var Store = class {
       } catch (error62) {
         this.companies.delete(id4);
         db?.db.close();
-        this.failures.set(id4, unavailable3(error62));
+        this.failures.set(id4, unavailable4(error62));
       }
     }
     for (const [id4, db] of this.companies) {
@@ -25987,7 +26250,7 @@ var Store = class {
       } catch (error62) {
         this.companies.delete(id4);
         db?.db.close();
-        this.failures.set(id4, unavailable3(error62));
+        this.failures.set(id4, unavailable4(error62));
       }
     }
   }
@@ -25995,6 +26258,7 @@ var Store = class {
   companies = /* @__PURE__ */ new Map();
   failures = /* @__PURE__ */ new Map();
   inbox = new Inbox();
+  publishing = /* @__PURE__ */ new Map();
   disk;
   folders = /* @__PURE__ */ new Map();
   pendingProjection = /* @__PURE__ */ new Set();
@@ -26118,6 +26382,7 @@ var Store = class {
         check(this.disk.read(path, 256) === destinationStamp, "Destination changed. Submit a new request.");
       }
       db.save(out.snapshot, out.receipt);
+      this.publishing.get(id4)?.abort();
       this.project(out.snapshot, previous);
     }
     return out;
@@ -26130,7 +26395,36 @@ var Store = class {
     this.project(next, previous);
     return next;
   }
+  async pushReview(input2) {
+    const parsed = Approval.safeParse(input2);
+    check(parsed.success, "Invalid Git review approval.");
+    const p = parsed.data;
+    const db = this.available(p.company);
+    check(db && !this.publishing.has(p.company), "Company unavailable or already submitting a review.");
+    const folder = this.location(p.company);
+    const controller = new AbortController();
+    this.publishing.set(p.company, controller);
+    try {
+      return await deliverReview(
+        db.db,
+        this.disk,
+        folder,
+        () => {
+          check(folder === this.location(p.company), "Company directory changed.");
+          return this.get(p.company);
+        },
+        p,
+        controller.signal
+      );
+    } finally {
+      this.publishing.delete(p.company);
+    }
+  }
+  cancelReviews() {
+    for (const controller of this.publishing.values()) controller.abort();
+  }
   pauseAll() {
+    this.cancelReviews();
     for (const c of this.all())
       if (!c.reviewOnly && !c.paused)
         this.apply({
@@ -26141,6 +26435,7 @@ var Store = class {
         });
   }
   close() {
+    this.cancelReviews();
     for (const db of this.companies.values()) if (db.db.isOpen) db.db.close();
   }
 };
@@ -26149,11 +26444,11 @@ var Store = class {
 var port = Number(process.env.AO_PORT ?? 43851);
 var host = `127.0.0.1:${port}`;
 var origin = `http://${host}`;
-var root = (0, import_node_fs3.realpathSync)(process.env.AO_WEB ?? "dist");
-var home = process.env.AO_HOME ?? (0, import_node_path4.join)((0, import_node_os.homedir)(), ".agent-office");
+var root = (0, import_node_fs4.realpathSync)(process.env.AO_WEB ?? "dist");
+var home = process.env.AO_HOME ?? (0, import_node_path5.join)((0, import_node_os.homedir)(), ".agent-office");
 var token = () => (0, import_node_crypto5.randomBytes)(32).toString("hex");
 var key = process.env.AO_LAUNCH_KEY ?? token();
-var runner = (0, import_node_crypto5.createHash)("sha256").update((0, import_node_fs3.readFileSync)(__filename)).digest("hex");
+var runner2 = (0, import_node_crypto5.createHash)("sha256").update((0, import_node_fs4.readFileSync)(__filename)).digest("hex");
 var challenges = /* @__PURE__ */ new Map();
 var tickets = /* @__PURE__ */ new Map();
 var sessions = /* @__PURE__ */ new Map();
@@ -26186,12 +26481,12 @@ function json2(res, data, status = 200) {
   res.writeHead(status, { "Content-Type": "application/json" });
   res.end(JSON.stringify(data));
 }
-async function body(req) {
+async function body(req, limit2 = 32e6) {
   const chunks = [];
   let size = 0;
   for await (const chunk of req) {
     size += chunk.length;
-    check(size <= 32e6, "Request too large.");
+    check(size <= limit2, "Request too large.");
     chunks.push(chunk);
   }
   return JSON.parse(Buffer.concat(chunks).toString("utf8"));
@@ -26203,6 +26498,7 @@ function control(action, res) {
   }
   if (action === "quit") {
     clearInterval(timer);
+    store.cancelReviews();
     scheduler.shutdown();
     server.close();
     setTimeout(() => process.exit(), 300).unref();
@@ -26227,29 +26523,29 @@ async function route(req, res) {
   if (!path.startsWith("/api/")) {
     if (req.method !== "GET" && req.method !== "HEAD") return json2(res, {}, 405);
     const name = path === "/" ? "/index.html" : path;
-    const type = mime[(0, import_node_path4.extname)(name)];
+    const type = mime[(0, import_node_path5.extname)(name)];
     if (!type || !/^\/[\w./-]+$/.test(name) || name.includes("..")) return json2(res, {}, 404);
     let target;
     try {
-      target = (0, import_node_fs3.realpathSync)((0, import_node_path4.join)(root, name));
+      target = (0, import_node_fs4.realpathSync)((0, import_node_path5.join)(root, name));
     } catch {
       return json2(res, {}, 404);
     }
-    if (!target.startsWith(root + import_node_path4.sep) || !(0, import_node_fs3.statSync)(target).isFile()) return json2(res, {}, 404);
+    if (!target.startsWith(root + import_node_path5.sep) || !(0, import_node_fs4.statSync)(target).isFile()) return json2(res, {}, 404);
     res.writeHead(200, { "Content-Type": type });
-    res.end(req.method === "GET" ? (0, import_node_fs3.readFileSync)(target) : void 0);
+    res.end(req.method === "GET" ? (0, import_node_fs4.readFileSync)(target) : void 0);
     return;
   }
   for (const map2 of [challenges, tickets, sessions])
     for (const [id4, expiry] of map2) if (expiry <= Date.now()) map2.delete(id4);
   if (path === "/api/ready" && req.method === "GET") {
-    const info = { product: "agent-office", protocol: 2, runner };
+    const info = { product: "agent-office", protocol: 2, runner: runner2 };
     if (!nonce) return json2(res, info);
     if (!/^[a-f0-9]{64}$/.test(nonce)) return json2(res, {}, 400);
     if (challenges.size >= 1024) return json2(res, {}, 429);
     const salt = token();
     challenges.set(`${nonce}:${salt}`, Date.now() + 6e4);
-    const challenge = (0, import_node_crypto5.createHmac)("sha256", key).update(`ready:${nonce}:${salt}:${runner}`).digest("hex");
+    const challenge = (0, import_node_crypto5.createHmac)("sha256", key).update(`ready:${nonce}:${salt}:${runner2}`).digest("hex");
     return json2(res, { ...info, salt, challenge });
   }
   if (post && (path === "/api/launch" || path === "/api/control") && !req.headers.origin) {
@@ -26280,6 +26576,8 @@ async function route(req, res) {
       return json2(res, await models());
     case "/api/issues":
       return json2(res, store.issues());
+    case "/api/git-review":
+      return json2(res, await store.pushReview(await body(req, 4096)));
     case "/api/catalog": {
       const input2 = await body(req);
       return json2(res, store.catalog(q.get("company") ?? "", input2?.root, input2?.parts));
@@ -26314,7 +26612,7 @@ var server = (0, import_node_http.createServer)((req, res) => {
 });
 server.on("close", () => store?.close());
 server.listen(port, "127.0.0.1", () => {
-  store = new Store((0, import_node_path4.join)(home, "companies"));
+  store = new Store((0, import_node_path5.join)(home, "companies"));
   scheduler = new Scheduler(store);
   timer = setInterval(
     () => scheduler.tick().catch(() => console.error("Could not checkpoint the current job. Check local storage.")),

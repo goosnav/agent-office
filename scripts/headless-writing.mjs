@@ -213,6 +213,7 @@ async function trial() {
   assert.deepEqual(JSON.parse(cli('--status')), { running: true, active: 1 })
   assert.equal(list()[0].folder, 'company-001')
   assert.equal(read(join(folder, '.company-id')).trim(), company)
+  assert.match(read(join(folder, '.gitignore')), /^\*$/m)
   const head = clone()
   writeFileSync(join(folder, 'inbox', filename), brief)
   const receipt = await waitForDelivery()

@@ -13,6 +13,7 @@
     "check": "npm run lint && npm test && npm run build && python3 -B dev/check_spec.py",
     "test:manager": "tsx scripts/live-management.ts",
     "test:browser": "node scripts/browser.mjs && node scripts/setup.mjs && node scripts/motion.mjs",
+    "test:tools": "tsx scripts/live-tool.ts",
     "test:folders": "node scripts/live-folders.mjs",
     "test:headless": "node scripts/headless-writing.mjs",
     "test:live": "npm run build:runner && tsx scripts/live-inventory.ts",

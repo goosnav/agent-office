@@ -42,7 +42,7 @@ export function recordOutcome(disk: DeskDisk, folder: string, c: Company, job: J
           'Wrong source.',
         )
         const path = ['library', name, 'agent-office', `${job.owner}-${job.id}.md`]
-        disk.seed([folder, ...path], checkReference(draft.body))
+        disk.seed([folder, ...path], checkReference(draft.body), stamp)
         check(disk.read([folder, ...path], 16000) === draft.body, 'A different file exists.')
         record.push(`Saved locally · ${path.join('/')} · SHA-256 ${draft.digest}`)
       }

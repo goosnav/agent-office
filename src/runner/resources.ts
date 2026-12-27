@@ -133,10 +133,17 @@ export class Resources {
     // or write back. A model may opt into one computation instead of prose.
     const reply = async (text: string) => {
       signal.throwIfAborted()
-      const line = text.trim()
-      const chosen =
-        !used && !line.includes('\n') && tools.some((t) => line === t || line.startsWith(`${t} `))
-      const result = used ?? (chosen ? await this.execute(work, line, signal, grants) : undefined)
+      // Some models preface a valid request with a sentence. Execute only
+      // one complete, separately addressed line. Never scan prose for code.
+      const proposed = used
+        ? []
+        : text
+            .split(/\r?\n/)
+            .map((line) => line.trim())
+            .filter((line) => tools.some((t) => line === t || line.startsWith(`${t} `)))
+      check(proposed.length <= 1, 'Choose one approved local tool per question.')
+      const result =
+        used ?? (proposed.length ? await this.execute(work, proposed[0], signal, grants) : undefined)
       if (!result) return text
       this.approved(result.name, result.hash)
       const receipt = `Local tool · ${result.name} · SHA-256 ${result.hash}\n${result.output}`

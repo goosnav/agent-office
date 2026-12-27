@@ -116,6 +116,8 @@ async function writing(){
   assert.match(review.body,/Editor decision: accept/)
   assert(review.body.includes(draft.hash)&&review.body.includes(source.hash))
   const companyDir=join(home,'.config','Agent Office','companies','company-001')
+  assert.match(readFileSync(join(companyDir,'.gitignore'),'utf8'),/^\*$/m)
+  for (const name of ['library','tools','inbox','receipts']) assert(readdirSync(companyDir).includes(name))
   for(const [id,doc] of [['E-01',source],['E-101',draft],['E-102',review]]){
     const folder=join(companyDir,'desks',id,'files')
     assert(readdirSync(folder).some(name=>digest(readFileSync(join(folder,name)))===doc.hash),'Missing matching desk file for '+id)

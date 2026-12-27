@@ -47,12 +47,12 @@ function json(res: ServerResponse, data: unknown, status = 200) {
   res.writeHead(status, { 'Content-Type': 'application/json' })
   res.end(JSON.stringify(data))
 }
-async function body(req: IncomingMessage) {
+async function body(req: IncomingMessage, limit = 32000000) {
   const chunks: Buffer[] = []
   let size = 0
   for await (const chunk of req) {
     size += chunk.length
-    check(size <= 32000000, 'Request too large.')
+    check(size <= limit, 'Request too large.')
     chunks.push(chunk)
   }
   return JSON.parse(Buffer.concat(chunks).toString('utf8'))
@@ -64,6 +64,7 @@ function control(action: string, res: ServerResponse) {
   }
   if (action === 'quit') {
     clearInterval(timer)
+    store.cancelReviews()
     scheduler.shutdown()
     server.close()
     setTimeout(() => process.exit(), 300).unref()
@@ -149,6 +150,8 @@ async function route(req: IncomingMessage, res: ServerResponse) {
       return json(res, await models())
     case '/api/issues':
       return json(res, store.issues())
+    case '/api/git-review':
+      return json(res, await store.pushReview(await body(req, 4096)))
     case '/api/catalog': {
       const input = await body(req)
       return json(res, store.catalog(q.get('company') ?? '', input?.root, input?.parts))

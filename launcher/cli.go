@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"syscall"
 	"time"
@@ -19,20 +20,28 @@ import (
 const usage = `Agent Office [option]
 
 With no option, open the desktop app.
-  --headless  Start or attach without a browser or tray. Print the companies path.
-  --status    Report whether the runner is running and count active companies.
-  --stop      Pause all companies. Keep the runner running.
-  --quit      Shut down the runner.
-  --list      List companies and revisions as JSON.
-  --models    List installed local models as JSON.
-  --command   Read one JSON envelope from standard input. Print revision and replay.
-  --help      Show this help.
+  --headless     Start or attach without a browser or tray. Print the companies path.
+  --status       Report whether the runner is running and count active companies.
+  --stop         Pause all companies. Keep the runner running.
+  --quit         Shut down the runner.
+  --list         List companies and revisions as JSON.
+  --models       List installed local models as JSON.
+  --command      Read one JSON envelope from standard input. Print revision and replay.
+  --push-review  Approve one GitHub review branch for one assignment. Read the
+                 owner's JSON approval from standard input (maximum 4096 bytes).
+  --help         Show this help.
 
 Only --headless starts a runner in terminal mode. Use a new request ID for
 each command. To retry an uncertain result, submit the identical envelope.
 Example for pausing one company, using its ID and revision from --list
 {"company":"00000000-0000-4000-8000-000000000001","request":"pause-1","expected":1,"command":{"type":"pause","value":true}}
+
+For --push-review, check the company's receipts/ folder if uncertain.
+Retry only the exact same approval.
 `
+
+var reviewBranch = regexp.MustCompile(`^agent-office/[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}/W-[1-9][0-9]*$`)
+var reviewCommit = regexp.MustCompile(`^[0-9a-f]{40}$`)
 
 func cli(args []string, in io.Reader, out io.Writer) error {
 	if len(args) != 1 {
@@ -43,7 +52,7 @@ func cli(args []string, in io.Reader, out io.Writer) error {
 	case "--help", "-h":
 		_, err := io.WriteString(out, usage)
 		return err
-	case "--headless", "--status", "--stop", "--quit", "--list", "--models", "--command":
+	case "--headless", "--status", "--stop", "--quit", "--list", "--models", "--command", "--push-review":
 	default:
 		return errors.New("unknown option. See --help")
 	}
@@ -131,6 +140,9 @@ func post(base, endpoint, session string, body []byte, target any) error {
 	// A model inventory check may take up to three seconds.
 	httpClient := *client
 	httpClient.Timeout = 12 * time.Second
+	if endpoint == "git-review" {
+		httpClient.Timeout = 90 * time.Second
+	}
 	res, err := httpClient.Do(req)
 	if err != nil {
 		return fmt.Errorf("could not confirm %s. Check --status before retrying", endpoint)
@@ -145,7 +157,8 @@ func post(base, endpoint, session string, body []byte, target any) error {
 		}
 		return fmt.Errorf("runner rejected %s (HTTP %d). Check --status", endpoint, res.StatusCode)
 	}
-	if json.NewDecoder(io.LimitReader(res.Body, 64<<20)).Decode(target) != nil {
+	decoder := json.NewDecoder(io.LimitReader(res.Body, 64<<20))
+	if decoder.Decode(target) != nil || (endpoint == "git-review" && decoder.Decode(new(json.RawMessage)) != io.EOF) {
 		return fmt.Errorf("invalid %s reply. Check --list before retrying", endpoint)
 	}
 	return nil
@@ -153,11 +166,30 @@ func post(base, endpoint, session string, body []byte, target any) error {
 
 func cliAPI(base, key string, p payload, action string, in io.Reader, out io.Writer) error {
 	body := []byte("{}")
-	if action == "--command" {
-		const limit = 32_000_000
+	var branch string
+	if action == "--command" || action == "--push-review" {
+		limit := int64(32_000_000)
+		message := "supply one UTF-8 JSON command envelope on standard input (maximum 32,000,000 bytes)"
+		if action == "--push-review" {
+			limit = 4096
+			message = "supply one UTF-8 JSON review approval on standard input (maximum 4096 bytes)"
+		}
+		if in == nil {
+			return errors.New(message)
+		}
 		data, err := io.ReadAll(io.LimitReader(in, limit+1))
-		if err != nil || len(data) > limit || !utf8.Valid(data) || !json.Valid(data) || bytes.TrimSpace(data)[0] != '{' {
-			return errors.New("supply one UTF-8 JSON command envelope on standard input (maximum 32,000,000 bytes)")
+		if err != nil || int64(len(data)) > limit || !utf8.Valid(data) || !json.Valid(data) || bytes.TrimSpace(data)[0] != '{' {
+			return errors.New(message)
+		}
+		if action == "--push-review" {
+			var approval struct{ Company, Work string }
+			if json.Unmarshal(data, &approval) != nil {
+				return errors.New(message)
+			}
+			branch = "agent-office/" + approval.Company + "/" + approval.Work
+			if !reviewBranch.MatchString(branch) {
+				return errors.New("supply the company ID and assignment ID in the JSON review approval")
+			}
 		}
 		body = data
 	}
@@ -172,6 +204,18 @@ func cliAPI(base, key string, p payload, action string, in io.Reader, out io.Wri
 	}
 	if _, err := hex.DecodeString(access.Session); err != nil || len(access.Session) != 64 {
 		return errors.New("runner did not open a local session")
+	}
+	if action == "--push-review" {
+		var review struct {
+			Branch   string `json:"branch"`
+			Commit   string `json:"commit"`
+			Verified *bool  `json:"verified"`
+		}
+		err = post(base, "git-review", access.Session, body, &review)
+		if err != nil || review.Branch != branch || !reviewCommit.MatchString(review.Commit) || review.Verified == nil {
+			return errors.New("could not confirm the review branch. Check the company's receipts/ folder. If uncertain, retry only the exact same approval")
+		}
+		return json.NewEncoder(out).Encode(review)
 	}
 	var result struct {
 		Receipt struct{ Revision int }

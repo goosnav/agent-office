@@ -41,8 +41,11 @@ export class Scheduler {
     const companies = this.store.all()
     const checkSchedule = now - this.lastCheck >= 10000
     if (checkSchedule) this.lastCheck = now
+    const first = this.cursor
     for (let i = 0; i < companies.length; i++) {
-      const index = (this.cursor + i) % companies.length
+      const index = (first + i) % companies.length
+      // A checkpoint error must not starve every other company on the next tick.
+      this.cursor = (index + 1) % companies.length
       let c = companies[index]
       if (c.reviewOnly) continue
       const expired = c.meetings?.find((m) => isMeetingOpen(m) && now >= meetingDeadline(m))
@@ -73,7 +76,6 @@ export class Scheduler {
         : (question?.model ?? dispatch?.model ?? meeting?.model)
       if (!model) continue
       if (model !== offline && this.active.size) continue
-      this.cursor = (index + 1) % companies.length
       const lease = randomUUID()
       const claimed = this.store.step(
         c.id,
@@ -96,7 +98,8 @@ export class Scheduler {
         }
         const turn = claimed.turns.at(-1)
         check(turn?.lease === lease, 'Missing active employee turn.')
-        const kind = dispatch && claimed.dispatches?.find((d) => d.id === dispatch.id)?.kind
+        const decision = dispatch && claimed.dispatches?.find((d) => d.id === dispatch.id)
+        const kind = decision?.kind
         const activity = meeting
           ? 'meeting'
           : job
@@ -106,7 +109,6 @@ export class Scheduler {
               : (kind ?? 'talk')
         const notes = this.store.context(c.id, turn.employee, activity)
         const resources = this.store.resources(c.id, turn.employee)
-        const decision = dispatch && claimed.dispatches?.find((d) => d.id === dispatch.id)
         const objective =
           decision?.kind === 'judgment' ? claimed.management?.[decision.policy - 1]?.objective : ''
         const refs = resources.references([notes, objective].join('\n'))

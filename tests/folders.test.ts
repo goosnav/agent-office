@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import {
   existsSync,
@@ -13,10 +14,14 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { type TestContext, test } from 'node:test'
 import { digest, file } from '../src/core/inventory'
 import { analysts } from '../src/core/team'
 import type { Command, Envelope } from '../src/core/types'
+import { DeskDisk } from '../src/runner/disk'
+import { type ReviewUpdate, reviewTransport } from '../src/runner/gitReview'
+import { Approval, deliverReview } from '../src/runner/reviewDelivery'
 import { Scheduler } from '../src/runner/scheduler'
 import { Store } from '../src/runner/store'
 import { writingPrompt } from '../src/runner/writing'
@@ -266,7 +271,9 @@ test('Tool grants are desk-specific and pinned from prompt to execution and deli
   await assert.rejects(f.resources('E-102').question('M-1', command, signal), /approve/)
   const choice = await ask.question('M-1', 'Capitalize this word', signal)
   assert.deepEqual(choice.tools, ['@"tools/all caps.js"'])
-  assert.match(await choice.reply(command), /TWELVE/)
+  assert.equal(await choice.reply(`A sample ${command}`), `A sample ${command}`)
+  await assert.rejects(choice.reply(`${command}\n${command}`), /one approved/)
+  assert.match(await choice.reply(`Here is the calculation.\n\n${command}`), /TWELVE/)
   const receipt = JSON.parse(f.read('receipts/M-1-tool.json'))
   assert.equal(receipt.source, digest(source))
   assert.equal(receipt.output, 'TWELVE')
@@ -281,4 +288,177 @@ test('Tool grants are desk-specific and pinned from prompt to execution and deli
   rmSync(f.path(grants))
   symlinkSync(f.path('desks/E-102/tools.txt'), f.path(grants))
   await assert.rejects(ask.question('M-5', command, signal), /approve/)
+})
+
+test('One explicit review approval recovers after a lost response without a second push', async (t) => {
+  const f = setup(t)
+  mkdirSync(f.path('library/brain'))
+  f.write('library/brain/notice.md', 'Tuesday at Willow')
+  f.send(writing)
+  f.turn(draft)
+  f.turn(accepted)
+  const disk = new DeskDisk(f.path('..'))
+  const database = f.path('..', 'ledger.db')
+  let db = new DatabaseSync(database)
+  t.after(() => db.close())
+  const permission = Approval.parse({
+    company: f.company,
+    employee: 'E-101',
+    work: 'W-1',
+    library: 'brain',
+    repository: 'studio/brain',
+    base: 'c'.repeat(40),
+    sha256: digest(draft),
+  })
+  const oid = 'f'.repeat(40)
+  const branch = `agent-office/${f.company}/W-1`
+  let sent = 0,
+    reads = 0,
+    visible = false
+  const adapter = {
+    async pushReview(
+      update: ReviewUpdate,
+      signal: AbortSignal,
+      authorize: (commit: string) => void,
+    ): Promise<string> {
+      assert.equal(update.branch, branch)
+      assert.equal(signal.aborted, false)
+      assert.equal(update.body, draft)
+      assert.equal(update.path, 'agent-office/E-101-W-1.md')
+      authorize(oid)
+      assert.equal(db.prepare('SELECT oid FROM git_delivery').get()?.oid, oid)
+      sent++
+      throw Error('Reply lost')
+    },
+    async verifyReview(update: ReviewUpdate, commit: string) {
+      assert.equal(update.branch, branch)
+      assert.equal(commit, oid)
+      reads++
+      return visible
+    },
+  }
+  const invoke = (p = permission) => deliverReview(db, disk, 'company-001', f.get, p, signal, adapter)
+  await assert.rejects(invoke({ ...permission, sha256: digest('different') }))
+  await assert.rejects(invoke({ ...permission, employee: 'E-102' }))
+  await assert.rejects(invoke({ ...permission, library: 'other' }))
+  f.send({ type: 'pause', value: true })
+  await assert.rejects(invoke())
+  f.send({ type: 'pause', value: false })
+  f.write('library/brain/agent-office/E-101-W-1.md', 'Owner edited')
+  await assert.rejects(invoke())
+  assert.equal(sent, 0)
+  f.write('library/brain/agent-office/E-101-W-1.md', draft)
+  await assert.rejects(invoke(), /Reply lost/)
+  assert.equal(JSON.parse(f.read('receipts/W-1-git-attempt.json')).verified, false)
+  db.close()
+  db = new DatabaseSync(database)
+  await assert.rejects(invoke({ ...permission, repository: 'studio/other' }), /original/)
+  await assert.rejects(invoke(), /unknown/)
+  visible = true
+  const result = { branch, commit: oid, verified: true }
+  assert.deepEqual(await invoke(), result)
+  assert.deepEqual(await invoke(), result)
+  assert.equal(JSON.parse(f.read('receipts/W-1-git-verified.json')).commit, oid)
+  assert.equal(sent, 1)
+  assert.equal(reads, 2)
+})
+
+test('Review transport sees no changed file or paused company at dispatch', async (t) => {
+  const f = setup(t)
+  mkdirSync(f.path('library/brain'))
+  f.write('library/brain/notice.md', 'Tuesday at Willow')
+  f.send(writing)
+  f.turn(draft)
+  f.turn(accepted)
+  const db = new DatabaseSync(':memory:')
+  t.after(() => db.close())
+  const permission = Approval.parse({
+    company: f.company,
+    employee: 'E-101',
+    work: 'W-1',
+    library: 'brain',
+    repository: 'studio/brain',
+    base: 'c'.repeat(40),
+    sha256: digest(draft),
+  })
+  const disk = new DeskDisk(f.path('..'))
+  const approved = async (change: () => void) =>
+    deliverReview(db, disk, 'company-001', f.get, permission, signal, {
+      async pushReview(_update, _signal, authorize) {
+        change()
+        authorize('e'.repeat(40))
+        throw Error('Authorization unexpectedly succeeded.')
+      },
+      async verifyReview() {
+        throw Error('No verification expected.')
+      },
+    })
+  await assert.rejects(
+    approved(() => f.send({ type: 'pause', value: true })),
+    /Review the completed/,
+  )
+  f.send({ type: 'pause', value: false })
+  await assert.rejects(
+    approved(() => f.write('library/brain/agent-office/E-101-W-1.md', 'New content')),
+    /Review the completed/,
+  )
+  assert.equal(db.prepare('SELECT count(*) AS n FROM git_delivery').get()?.n, 0)
+  await assert.rejects(f.store.pushReview({ ...permission, body: 'Replace draft' }), /Invalid Git review/)
+})
+
+test('A reviewed checkout reaches one real Git branch without changing main or publishing adjacent files', {
+  skip: process.platform !== 'linux',
+}, async (t) => {
+  const f = setup(t)
+  const repo = f.path('../isolated.git')
+  const home = f.path('..')
+  const git = (...args: string[]) =>
+    execFileSync('/usr/bin/git', args, {
+      cwd: home,
+      encoding: 'utf8',
+      env: { HOME: home, PATH: '/usr/bin:/bin', GIT_CONFIG_NOSYSTEM: '1', GIT_ALLOW_PROTOCOL: 'file' },
+    }).trim()
+  git('init', '--bare', '--template=', '--initial-branch=main', repo)
+  const tree = git('--git-dir', repo, 'mktree')
+  const base = git(
+    '--git-dir',
+    repo,
+    '-c',
+    'user.name=Owner',
+    '-c',
+    'user.email=owner@example.invalid',
+    'commit-tree',
+    tree,
+    '-m',
+    'Initial',
+  )
+  git('--git-dir', repo, 'update-ref', 'refs/heads/main', base)
+  git('clone', '-q', repo, f.path('library/brain'))
+  f.write('library/brain/notice.md', 'Tuesday at Willow')
+  f.send(writing)
+  f.turn(draft)
+  f.turn(accepted)
+  const disk = new DeskDisk(home)
+  const db = new DatabaseSync(':memory:')
+  t.after(() => db.close())
+  const p = Approval.parse({
+    company: f.company,
+    employee: 'E-101',
+    work: 'W-1',
+    library: 'brain',
+    repository: 'studio/brain',
+    base,
+    sha256: digest(draft),
+  })
+  const adapter = reviewTransport(() => ({ url: repo, env: { GIT_ALLOW_PROTOCOL: 'file' } }))
+  const receipt = await deliverReview(db, disk, 'company-001', f.get, p, signal, adapter)
+  assert.equal(receipt.verified, true)
+  assert.equal(git('--git-dir', repo, 'rev-parse', 'main'), base)
+  assert.equal(git('--git-dir', repo, 'rev-parse', receipt.branch), receipt.commit)
+  assert.equal(
+    git('--git-dir', repo, 'ls-tree', '-r', '--name-only', receipt.branch),
+    'agent-office/E-101-W-1.md',
+  )
+  assert.equal(git('--git-dir', repo, 'show', `${receipt.branch}:agent-office/E-101-W-1.md`), draft)
+  assert.equal(git('-C', f.path('library/brain'), 'rev-parse', 'HEAD'), base)
 })
