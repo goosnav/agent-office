@@ -75,6 +75,14 @@ func proofFor(key, message string) string {
 }
 
 func openTicket(base string, p payload, key string, deadline time.Time) (string, error) {
+	ticket, err := issueTicket(base, p, key, deadline)
+	if ticket == "" {
+		return "", err
+	}
+	return base + "/#ticket=" + url.QueryEscape(ticket), err
+}
+
+func issueTicket(base string, p payload, key string, deadline time.Time) (string, error) {
 	// The runner can bind before it finishes opening the company stores.
 	// Retry only the unauthenticated GET on transport timeout. Socket polling,
 	// the index check and the single ticket request share the original deadline.
@@ -119,14 +127,13 @@ func openTicket(base string, p payload, key string, deadline time.Time) (string,
 	if res.StatusCode != 200 || json.NewDecoder(io.LimitReader(res.Body, 4096)).Decode(&grant) != nil || grant.Ticket == "" {
 		return "", errors.New("could not open a local session. Try reopening Agent Office")
 	}
-	address := base + "/#ticket=" + url.QueryEscape(grant.Ticket)
 	if info.Runner != p.runnerHash || hex.EncodeToString(actual.Sum(nil)) != p.indexHash {
-		return address, errors.New("a different version is running. Open that version and choose File > Quit runner before updating")
+		return grant.Ticket, errors.New("a different version is running. Open that version and choose File > Quit runner before updating")
 	}
-	return address, nil
+	return grant.Ticket, nil
 }
 
-func launchEngine(p payload, key string) (*exec.Cmd, error) {
+func launchEngine(p payload, key, port string) (*exec.Cmd, error) {
 	engine, err := prepareRuntime(p.root, p.home)
 	if err != nil {
 		return nil, fmt.Errorf("could not prepare the bundled runtime. Check available disk space and extract a fresh copy. %w", err)
@@ -151,7 +158,8 @@ func launchEngine(p payload, key string) (*exec.Cmd, error) {
 	return c, c.Start()
 }
 
-func start(p payload) (string, error) {
+func start(p payload, port string) (string, error) {
+	host := "127.0.0.1:" + port
 	lock, err := ownedLock(filepath.Join(p.home, "startup.lock"), 180)
 	if err != nil {
 		return "", fmt.Errorf("could not acquire startup lock. Retry when the other launch finishes. %w", err)
@@ -168,7 +176,7 @@ func start(p payload) (string, error) {
 		conn.Close()
 		return openTicket(base, p, key, time.Now().Add(startupTimeout))
 	}
-	c, err := launchEngine(p, key)
+	c, err := launchEngine(p, key, port)
 	if err != nil {
 		return "", err
 	}
@@ -198,11 +206,7 @@ func start(p payload) (string, error) {
 	return "", fmt.Errorf("runner startup timed out. Review %s", filepath.Join(p.home, "runner.log"))
 }
 
-func launch() (string, error) {
-	exe, err := os.Executable()
-	if err != nil {
-		return "", err
-	}
+func installation(exe, home string) (payload, error) {
 	root := filepath.Dir(exe)
 	if runtime.GOOS == "darwin" {
 		// A downloaded .app can be relocated by macOS. Packaged copies
@@ -214,15 +218,23 @@ func launch() (string, error) {
 			root = filepath.Clean(filepath.Join(root, "..", "..", ".."))
 		}
 	}
+	return inspect(root, home)
+}
+
+func launch() (string, error) {
+	exe, err := os.Executable()
+	if err != nil {
+		return "", err
+	}
 	home, err := userHome()
 	if err != nil {
 		return "", err
 	}
-	p, err := inspect(root, home)
+	p, err := installation(exe, home)
 	if err != nil {
 		return "", err
 	}
-	address, err := start(p)
+	address, err := start(p, port)
 	if err == nil {
 		// The tray process takes an advisory lock. A second launch simply
 		// reattaches a missing tray or opens a new browser session.
@@ -238,6 +250,14 @@ func launch() (string, error) {
 func main() {
 	if len(os.Args) == 2 && os.Args[1] == "--tray" {
 		watch()
+		return
+	}
+	if len(os.Args) > 1 && !(runtime.GOOS == "darwin" && strings.HasPrefix(os.Args[1], "-psn_")) {
+		attachTerminal()
+		if err := cli(os.Args[1:], os.Stdin, os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, "Agent Office:", err)
+			os.Exit(1)
+		}
 		return
 	}
 	for {

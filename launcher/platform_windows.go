@@ -54,3 +54,21 @@ func retry(message string) bool {
 	result, _, _ := dialog.Call(0, uintptr(unsafe.Pointer(wide(message))), uintptr(unsafe.Pointer(wide("Agent Office"))), retryCancelWarning)
 	return result == 4
 }
+
+// The packaged executable uses the GUI subsystem. Attach only for CLI calls,
+// retaining any existing stdin/stdout pipes from the invoking shell.
+func attachTerminal() {
+	const parent = 0xffffffff
+	if ok, _, _ := syscall.NewLazyDLL("kernel32.dll").NewProc("AttachConsole").Call(parent); ok == 0 {
+		return
+	}
+	for id, stream := range map[int]**os.File{
+		syscall.STD_INPUT_HANDLE: &os.Stdin, syscall.STD_OUTPUT_HANDLE: &os.Stdout, syscall.STD_ERROR_HANDLE: &os.Stderr,
+	} {
+		if _, err := (*stream).Stat(); err != nil {
+			if handle, err := syscall.GetStdHandle(id); err == nil && handle != 0 {
+				*stream = os.NewFile(uintptr(handle), "console")
+			}
+		}
+	}
+}

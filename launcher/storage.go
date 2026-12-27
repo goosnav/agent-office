@@ -16,7 +16,7 @@ import (
 
 // Launcher's own state lives outside the application so replacing the folder,
 // launching a second copy or using a read-only volume preserves the owner.
-func userHome() (string, error) {
+func configHome() (string, error) {
 	parent, err := os.UserConfigDir()
 	if runtime.GOOS == "windows" && filepath.IsAbs(os.Getenv("LOCALAPPDATA")) {
 		parent, err = os.Getenv("LOCALAPPDATA"), nil
@@ -24,7 +24,14 @@ func userHome() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	home := filepath.Join(parent, "Agent Office")
+	return filepath.Join(parent, "Agent Office"), nil
+}
+
+func userHome() (string, error) {
+	home, err := configHome()
+	if err != nil {
+		return "", err
+	}
 	return home, os.MkdirAll(home, 0700)
 }
 
@@ -36,12 +43,16 @@ func randomToken() string {
 
 // Caller holds the startup lock. A malformed key is never silently overwritten.
 func ownerKey(home string) (string, error) {
-	name := filepath.Join(home, "launcher.key")
-	value, err := os.ReadFile(name)
+	key, err := readKey(home)
 	if errors.Is(err, os.ErrNotExist) {
-		key := randomToken()
-		return key, atomicWrite(name, strings.NewReader(key), 0600, "")
+		key = randomToken()
+		return key, atomicWrite(filepath.Join(home, "launcher.key"), strings.NewReader(key), 0600, "")
 	}
+	return key, err
+}
+
+func readKey(home string) (string, error) {
+	value, err := os.ReadFile(filepath.Join(home, "launcher.key"))
 	if err != nil {
 		return "", err
 	}

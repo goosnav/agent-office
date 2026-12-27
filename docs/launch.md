@@ -16,6 +16,27 @@ The tray menu shows the count of active companies and contains Open Agent Office
 
 Completed meeting transcripts are copied to each participant’s `messages/` directory. The owner can inspect all meetings. Keep the state directory private. It contains the company databases under `companies/`, a per-user launcher key, two advisory lock files, the unpacked engine and the most recent runner log. Local databases use ordinary OS user-directory protection. Keep separate encrypted company backups. Never transfer the launcher key or live database to share work.
 
+## Work from a terminal
+
+The native launcher supports the same local account as the browser. On Ubuntu run these commands from the installation folder. On macOS use the executable inside the app at `Agent Office.app/Contents/MacOS/AgentOffice`. On Windows use `Agent Office.exe`.
+
+```sh
+./"Agent Office" --headless
+./"Agent Office" --status
+./"Agent Office" --list
+./"Agent Office" --models
+```
+
+`--headless` starts or attaches to the runner, prints the companies path and exits without opening a tab or starting the tray. `--list` returns each ID, current revision and assigned folder. `--stop` pauses all companies. `--quit` shuts down the runner. A company works unattended only when **File → Keep working after close** is enabled. To enable this from a terminal, replace the example UUID and revision with values from `--list` and submit the following from the installation folder.
+
+```sh
+./"Agent Office" --command <<'JSON'
+{"company":"00000000-0000-4000-8000-000000000001","request":"background-1","expected":1,"command":{"type":"background","value":true}}
+JSON
+```
+
+Use a fresh request ID for each new operation. After an uncertain result retry the exact same envelope. The reply gives the committed revision and whether the runner recognized a replay. A conflicting revision requires a fresh read before making a new decision. Use `{"type":"pause","value":false}` as the command to resume a paused company. For a new company use a fresh UUID, expected revision zero and a [create command](../src/core/types.ts). AI employees require an installed model with its exact identifier from `--models`. No connection key or browser session needs to be copied.
+
 ## Set up the company
 
 On first launch, enter your details and select a template to fill the team and purpose. Use the green plus to add someone, or edit a starter employee directly. Choose the local model before creating the company. An offline demo is available only through **Demo** on the first page of an empty installation.

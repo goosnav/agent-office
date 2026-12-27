@@ -65,3 +65,5 @@ end run`
 	}
 	return exec.Command("xmessage", "-center", "-title", "Agent Office", "-buttons", "Retry:0,Close:1", message).Run() == nil
 }
+
+func attachTerminal() {}

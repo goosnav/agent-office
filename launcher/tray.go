@@ -51,11 +51,11 @@ func watch() {
 		return
 	}
 	defer lock.Close()
-	key, err := os.ReadFile(filepath.Join(home, "launcher.key"))
-	if err != nil || len(key) != 64 {
+	key, err := readKey(home)
+	if err != nil {
 		return
 	}
-	trayUI(string(key))
+	trayUI(key)
 }
 
 func observe(key string, update func(string), quit func()) {
