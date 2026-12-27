@@ -4,7 +4,7 @@
 
 **Build the smallest company that can finish a real job while the owner is away.** The first demo ends with two employees, one independent check, a useful file and a record of everything the company did after the window closed. Kill the runner halfway through. If the team loses the job, repeats it, or needs someone to explain the task again, stay here.
 
-This is the build order for baseline 1.3. The repository currently contains design documents, fixtures and executable examples. All product milestones below are open. The sequence depends on observable results. Calendar estimates come after measuring the first real integration.
+This is the build order for baseline 1.3. Implementation is active. See [current evidence](progress.md) for work in progress. All product milestones below remain open until their full acceptance checks pass. The sequence depends on observable results. Calendar estimates come after measuring the first real integration.
 
 ## Where the code belongs
 
@@ -37,6 +37,8 @@ The first usable internal build is **M1**. The first build that can run a recurr
 The table assigns each test to one gate. Run the applicable parts earlier and rerun the full test whenever another adapter, platform or view becomes available. In particular, implement stop, deny-by-default external access, usage recording, company isolation and durable writes before the first live model call. Later gates extend those controls to more failure modes.
 
 ## M1 · An employee finishes a job
+
+**Active.** The first runner checkpoint is recorded in [progress](progress.md). Validate actual desktop operation, delivery and recovery before closing the gate.
 
 **Start with one reference desktop and one permitted Codex connection.** Work against a user-selected read-only inventory export in a new company. Keep the [Northstar example](examples/stock-check.json) offline. Use its numbers as a control, never as the live adapter’s response. The human supplies one missing target in My work. Mina prepares the report. A second named employee evaluates the evidence and returns a sourced exception note. Code independently recomputes the numbers.
 

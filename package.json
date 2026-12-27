@@ -1,0 +1,49 @@
+{
+  "name": "agent-office",
+  "version": "0.1.0",
+  "description": "A local-first company run by people and AI employees, with one operating record shared by a 3D office, a top-down floor plan and a workflow editor.",
+  "scripts": {
+    "test": "tsx --test tests/*.test.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "build:runner": "esbuild src/runner/server.ts --platform=node --format=cjs --target=node24 --bundle --outfile=build/runner.cjs",
+    "build": "npm run typecheck && npm run build:runner && vite build",
+    "start": "node build/runner.cjs",
+    "dev": "vite",
+    "lint": "biome lint src tests",
+    "check": "npm run lint && npm test && npm run build && python3 -B dev/check_spec.py",
+    "test:live": "npm run build:runner && tsx scripts/live-inventory.ts"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/goosnav/agent-office.git"
+  },
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/goosnav/agent-office/issues"
+  },
+  "homepage": "https://github.com/goosnav/agent-office#readme",
+  "private": true,
+  "dependencies": {
+    "@noble/hashes": "2.5.1",
+    "fflate": "0.8.4",
+    "papaparse": "5.7.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "three": "0.188.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "@types/node": "24.19.5",
+    "@types/papaparse": "5.5.3",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@types/three": "0.188.0",
+    "esbuild": "0.28.2",
+    "playwright": "1.66.1",
+    "tsx": "4.23.16",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
+    "wrangler": "4.177.0"
+  }
+}

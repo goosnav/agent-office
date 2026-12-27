@@ -1,0 +1,192 @@
+import { z } from 'zod'
+
+const text = z.string().trim().min(1).max(180)
+const note = z.string().trim().min(1).max(4000)
+const id = z.string().regex(/^[a-zA-Z0-9_-]{1,80}$/)
+const count = z.int().nonnegative()
+const positions = z.union([z.literal(16), z.literal(32), z.literal(64)])
+const profile = {
+  name: text,
+  roles: z.array(text).min(1).max(12),
+  personality: note,
+  charter: note,
+  color: z.string().regex(/^#[\da-f]{6}$/i),
+  model: text,
+  avatar: z
+    .string()
+    .max(12_000_000)
+    .regex(/^data:model\/gltf-binary;base64,[A-Za-z0-9+/]+=*$/)
+    .optional(),
+}
+const employee = z.strictObject({
+  ...profile,
+  id,
+  station: id,
+  kind: z.enum(['human', 'ai']),
+  paused: z.boolean(),
+  archived: z.boolean(),
+  revision: count,
+})
+const source = z.string().max(200000)
+const job = z.strictObject({
+  id,
+  title: text,
+  owner: id,
+  reviewer: id,
+  stage: z.enum([
+    'target',
+    'prepare',
+    'review',
+    'blocked',
+    'complete',
+    'vetoed',
+    'approval',
+    'ordered',
+    'declined',
+  ]),
+  source: id,
+  target: count.optional(),
+  report: id.optional(),
+  result: id.optional(),
+  reason: z.string(),
+  created: count,
+  updated: count,
+  lease: id.optional(),
+  attempts: count,
+  occurrence: text,
+  workflow: count,
+  collaborators: z.array(id),
+})
+const artifact = z.strictObject({
+  id,
+  name: text,
+  body: source,
+  digest: text,
+  at: count,
+  author: id,
+  work: id.optional(),
+})
+const event = z.strictObject({ seq: count, at: count, request: id, actor: text, description: note })
+const turn = z.strictObject({
+  lease: id,
+  work: id,
+  employee: id,
+  model: text,
+  started: count,
+  ended: count.optional(),
+  input: count.optional(),
+  output: count.optional(),
+  response: z.string().max(6000).optional(),
+  status: z.enum(['running', 'verified', 'failed', 'unknown']),
+})
+const workflow = z.strictObject({
+  revision: count,
+  owner: id,
+  reviewer: id,
+  source: id,
+  target: count.optional(),
+  weekdays: z.boolean(),
+  time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+  published: count,
+})
+const memo = z.strictObject({
+  id,
+  kind: z.enum(['board', 'library', 'message', 'address']),
+  author: id,
+  recipient: id.optional(),
+  body: note,
+  at: count,
+})
+export const CompanySchema = z.strictObject({
+  schema: z.literal(1),
+  id,
+  name: text,
+  positions,
+  zone: text,
+  example: z.boolean(),
+  paused: z.boolean(),
+  background: z.boolean(),
+  reviewOnly: z.boolean(),
+  revision: count,
+  employees: z.array(employee),
+  released: z.array(id),
+  jobs: z.array(job),
+  files: z.array(artifact),
+  events: z.array(event),
+  turns: z.array(turn),
+  workflows: z.array(workflow),
+  memos: z.array(memo),
+  allHands: z.boolean(),
+  incoming: count,
+  spent: count,
+  models: z.array(text),
+})
+const assignFields = { owner: id, reviewer: id, title: text, target: count.optional(), csv: source }
+export const CommandSchema = z.discriminatedUnion('type', [
+  z.strictObject({ type: z.literal('create'), name: text, positions, owner: text, zone: text }),
+  z.strictObject({ type: z.literal('example') }),
+  z.strictObject({ type: z.literal('rename'), name: text }),
+  z.strictObject({
+    type: z.literal('hire'),
+    people: z
+      .array(z.strictObject({ ...profile, station: id.optional() }))
+      .min(1)
+      .max(63),
+  }),
+  z.strictObject({ type: z.literal('edit'), id, ...profile }),
+  z.strictObject({ type: z.literal('transfer'), id, swap: z.boolean() }),
+  z.strictObject({ type: z.literal('move'), id, station: id }),
+  z.strictObject({ type: z.literal('release'), station: id }),
+  z.strictObject({ type: z.literal('retire'), id }),
+  z.strictObject({ type: z.literal('resize'), positions, mapping: z.record(id, id) }),
+  z.strictObject({ type: z.literal('pause'), id: id.optional(), value: z.boolean() }),
+  z.strictObject({ type: z.literal('background'), value: z.boolean() }),
+  z.strictObject({
+    type: z.literal('assign'),
+    ...assignFields,
+    collaborators: z.array(id).max(63).optional(),
+    copies: z.boolean().optional(),
+  }),
+  z.strictObject({
+    type: z.literal('publish'),
+    ...assignFields,
+    time: workflow.shape.time,
+    weekdays: z.boolean(),
+  }),
+  z.strictObject({ type: z.literal('run'), revision: count }),
+  z.strictObject({ type: z.literal('reply'), id, target: count }),
+  z.strictObject({ type: z.literal('veto'), id, reason: note }),
+  z.strictObject({ type: z.literal('repair'), id, csv: source }),
+  z.strictObject({ type: z.literal('reassign'), id, owner: id }),
+  z.strictObject({ type: z.literal('decide'), id, decision: z.enum(['approve', 'reject', 'change']) }),
+  z.strictObject({ type: z.literal('memo'), kind: memo.shape.kind, body: note, recipient: id.optional() }),
+  z.strictObject({ type: z.literal('adjourn') }),
+  z.strictObject({ type: z.literal('bind'), model: text, enabled: z.boolean() }),
+  z.strictObject({ type: z.literal('restore'), snapshot: CompanySchema }),
+])
+export const EnvelopeSchema = z.strictObject({
+  company: id,
+  request: id,
+  expected: count,
+  command: CommandSchema,
+})
+export type Positions = z.infer<typeof positions>
+export type Company = z.infer<typeof CompanySchema>
+export type Employee = z.infer<typeof employee>
+export type Job = z.infer<typeof job>
+export type Artifact = z.infer<typeof artifact>
+export type Command = z.infer<typeof CommandSchema>
+export type Envelope = z.infer<typeof EnvelopeSchema>
+export type Profile = Omit<Employee, 'id' | 'station' | 'kind' | 'paused' | 'archived' | 'revision'>
+export type WorkerCommand =
+  | { type: 'claim'; id: string; lease: string }
+  | {
+      type: 'finish'
+      lease: string
+      output?: string
+      inputTokens?: number
+      outputTokens?: number
+      error?: string
+    }
+  | { type: 'due'; date: string }
+  | { type: 'interrupt'; lease: string; reason: string }

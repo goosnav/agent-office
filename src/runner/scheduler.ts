@@ -1,0 +1,84 @@
+import { randomUUID } from 'node:crypto'
+import { ready, dueDate, assignee } from '../core/work'
+import { offline, person } from '../core/team'
+import type { Store } from './store'
+import { infer, prompt } from './ollama'
+
+export class Scheduler {
+  private active = new Map<string, { lease: string; controller: AbortController }>()
+  private seen = new Map<string, number>()
+  private cursor = 0
+  private lastCheck = 0
+  constructor(private store: Store) {}
+  visit(id: string) {
+    this.seen.set(id, Date.now())
+  }
+  fence() {
+    for (const [id, { lease, controller }] of this.active)
+      if (!this.store.get(id).jobs.some((j) => j.lease === lease)) controller.abort()
+  }
+  async tick(now = Date.now()) {
+    this.fence()
+    const companies = this.store.all()
+    const checkSchedule = now - this.lastCheck >= 10000
+    if (checkSchedule) this.lastCheck = now
+    for (let i = 0; i < companies.length; i++) {
+      const index = (this.cursor + i) % companies.length
+      let c = companies[index]
+      if (
+        c.reviewOnly ||
+        c.paused ||
+        c.allHands ||
+        this.active.has(c.id) ||
+        (!c.background && now - (this.seen.get(c.id) ?? 0) > 8000)
+      )
+        continue
+      const date = checkSchedule && dueDate(c, now)
+      if (date) c = this.store.step(c.id, { type: 'due', date }, now)
+      const work = ready(c)
+      if (!work) continue
+      const model = person(c, assignee(work)).model
+      if (model !== offline && this.active.size) continue
+      this.cursor = (index + 1) % companies.length
+      const lease = randomUUID()
+      const claimed = this.store.step(c.id, { type: 'claim', id: work.id, lease }, now)
+      const job = claimed.jobs.find((j) => j.lease === lease)
+      if (!job) return
+      const controller = new AbortController()
+      this.active.set(c.id, { controller, lease })
+      try {
+        const result =
+          model === offline
+            ? {}
+            : await infer(
+                model,
+                prompt(claimed, job, now),
+                AbortSignal.any([controller.signal, AbortSignal.timeout(90000)]),
+              )
+        this.store.step(c.id, { type: 'finish', lease, ...result })
+      } catch (e) {
+        if (this.store.get(c.id).jobs.some((j) => j.lease === lease)) {
+          this.store.step(c.id, {
+            type: 'finish',
+            lease,
+            error: e instanceof Error ? e.message.slice(0, 400) : 'Provider unavailable.',
+          })
+        }
+      } finally {
+        this.active.delete(c.id)
+      }
+      return
+    }
+  }
+  shutdown() {
+    for (const [id, { lease, controller }] of this.active) {
+      if (this.store.get(id).jobs.some((j) => j.lease === lease))
+        this.store.step(id, {
+          type: 'interrupt',
+          lease,
+          reason: 'Runner quit during turn. Review before resuming.',
+        })
+      controller.abort()
+    }
+  }
+}

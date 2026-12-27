@@ -1,0 +1,211 @@
+import { check, readEvidence, report, file, addFile } from './inventory'
+import { offline, person } from './team'
+import type { Company, Job, WorkerCommand } from './types'
+
+export const isOpen = (j: Job) => !['complete', 'vetoed', 'ordered', 'declined'].includes(j.stage)
+export function pair(c: Company, owner: string, reviewer: string) {
+  check(
+    owner !== reviewer && [owner, reviewer].every((id) => person(c, id).kind === 'ai'),
+    'Choose two different AI employees to prepare and check the report.',
+  )
+}
+export function createJob(
+  c: Company,
+  slot: Pick<Job, 'owner' | 'reviewer' | 'source' | 'target'>,
+  at: number,
+  occurrence: string,
+  title: string,
+  collaborators: string[] = [],
+  workflow = 0,
+) {
+  pair(c, slot.owner, slot.reviewer)
+  check(!c.jobs.some((j) => j.occurrence === occurrence), 'This occurrence already exists.')
+  const j: Job = {
+    id: `W-${c.jobs.length + 1}`,
+    owner: slot.owner,
+    reviewer: slot.reviewer,
+    source: slot.source,
+    target: slot.target,
+    stage: slot.target === undefined ? 'target' : 'prepare',
+    created: at,
+    updated: at,
+    title,
+    reason: slot.target === undefined ? 'Set the inventory target in My work.' : '',
+    attempts: 0,
+    occurrence,
+    collaborators,
+    workflow,
+  }
+  c.jobs.push(j)
+  return j
+}
+export function dueDate(c: Company, at: number) {
+  const wf = c.workflows.at(-1)
+  if (!wf?.weekdays || c.example || c.paused || c.allHands || c.reviewOnly) return
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: c.zone,
+    weekday: 'short',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(at)
+  const get = (k: string) => parts.find((p) => p.type === k)?.value ?? ''
+  if (['Sat', 'Sun'].includes(get('weekday')) || `${get('hour')}:${get('minute')}` < wf.time) return
+  const date = [get('year'), get('month'), get('day')].join('-')
+  if (!c.jobs.some((j) => j.occurrence === `weekday-${date}` || (j.workflow === wf.revision && isOpen(j))))
+    return date
+}
+export const assignee = (j: Job) => (j.stage === 'review' ? j.reviewer : j.owner)
+export function ready(c: Company) {
+  if (c.paused || c.allHands || c.reviewOnly) return
+  return c.jobs
+    .filter((j) => ['prepare', 'review'].includes(j.stage) && !j.lease && !person(c, assignee(j)).paused)
+    .sort((a, b) => a.updated - b.updated)[0]
+}
+export function interrupt(c: Company, j: Job, reason: string, at: number) {
+  const t = c.turns.find((t) => t.lease === j.lease)
+  if (t?.status !== 'running') return
+  t.ended = at
+  t.status = t.model === offline ? 'failed' : 'unknown'
+  j.lease = undefined
+  j.reason = reason
+  j.updated = at
+  if (t.model !== offline || j.attempts >= 3) j.stage = 'blocked'
+}
+function verifyResponse(f: ReturnType<typeof readEvidence>, result?: string) {
+  check(result, 'Missing model evidence.')
+  let answer: Record<string, unknown>
+  try {
+    answer = JSON.parse(result)
+  } catch {
+    throw Error('The model did not return a structured report.')
+  }
+  check(
+    typeof answer?.note === 'string' && answer.note.trim() && answer.note.length <= 1200,
+    'The model must explain the exception.',
+  )
+  check(
+    answer?.available === f.stock &&
+      answer?.incoming === f.incoming &&
+      answer?.target === f.target &&
+      answer?.shortfall === f.shortage,
+    'The model figures disagree with the inventory. Check the source and model.',
+  )
+}
+export function advance(c: Company, x: WorkerCommand, at: number) {
+  if (x.type === 'due') {
+    check(dueDate(c, at) === x.date, 'This check is no longer due.')
+    const w = c.workflows.at(-1)
+    check(w, 'Missing workflow.')
+    createJob(c, w, at, `weekday-${x.date}`, 'Weekday stock check', [], w.revision)
+    return `Scheduled stock check · ${x.date}`
+  }
+  if (x.type === 'claim') {
+    const j = ready(c)
+    check(j && j.id === x.id && !c.turns.some((t) => t.lease === x.lease), 'Stale claim.')
+    const e = person(c, assignee(j))
+    try {
+      check(
+        e.model === offline || (!c.example && c.models.includes(e.model)),
+        'Model disconnected. Reconnect or change the employee profile.',
+      )
+      readEvidence(c, j, at)
+    } catch (err) {
+      j.stage = 'blocked'
+      j.reason = (err as Error).message
+      j.updated = at
+      return `${j.id} blocked · ${j.reason}`
+    }
+    j.lease = x.lease
+    j.attempts++
+    j.updated = at
+    c.turns.push({
+      lease: x.lease,
+      employee: e.id,
+      model: e.model,
+      started: at,
+      status: 'running',
+      work: j.id,
+    })
+    return `${e.name} started ${j.stage} · ${j.id}`
+  }
+  const t = c.turns.find((t) => t.lease === x.lease)
+  check(t, 'Unknown attempt.')
+  const j = c.jobs.find((j) => j.id === t.work)
+  check(j, 'Missing job.')
+  if (
+    x.type === 'finish' &&
+    x.inputTokens !== undefined &&
+    x.outputTokens !== undefined &&
+    t.input === undefined
+  ) {
+    t.input = x.inputTokens
+    t.output = x.outputTokens
+    if (t.status === 'unknown') {
+      t.status = 'failed'
+      return `Recorded late usage only · ${j.id}`
+    }
+  }
+  check(j.lease === x.lease && t.status === 'running', 'Attempt expired. No output accepted.')
+  if (x.type === 'interrupt') {
+    interrupt(c, j, x.reason, at)
+    return `Interrupted ${j.id} · ${x.reason}`
+  }
+  const e = person(c, t.employee)
+  check(
+    !c.paused && !c.allHands && !e.paused && e.model === t.model && e.id === assignee(j),
+    'Attempt is no longer authorized.',
+  )
+  t.response = x.output
+  t.ended = at
+  j.lease = undefined
+  j.updated = at
+  try {
+    check(!x.error, x.error || 'Execution failed.')
+    const f = readEvidence(c, j, at)
+    if (t.model !== offline) {
+      check(t.input !== undefined && t.output !== undefined, 'Missing usage receipt. Inspect the provider.')
+      verifyResponse(f, x.output)
+    }
+    if (j.stage === 'prepare') {
+      j.report = addFile(c, 'stock.csv', report(f), e.id, at, j.id).id
+      readEvidence(c, j, at)
+      j.stage = 'review'
+      j.attempts = 0
+      j.reason = `Report verified. Waiting for ${person(c, j.reviewer).name}.`
+    } else {
+      check(
+        j.stage === 'review' && j.report && file(c, j.report).author !== e.id,
+        'Independent review required.',
+      )
+      const src = file(c, j.source)
+      const message = [
+        `${e.name} · ${f.sku} at ${f.location}`,
+        f.target +
+          ' target − ' +
+          f.stock +
+          ' available − ' +
+          f.incoming +
+          ' incoming = ' +
+          f.shortage +
+          ' units short (minimum zero).',
+        f.shortage ? 'Review the shortfall before ordering.' : 'No order needed.',
+        `Source ${src.id} · ${new Date(src.at).toISOString()} · SHA-256 ${src.digest}`,
+        `Report ${j.report} · SHA-256 ${file(c, j.report).digest}`,
+      ].join('\n')
+      j.result = addFile(c, 'review.txt', message, e.id, at, j.id).id
+      j.stage = 'complete'
+      j.reason = `${f.shortage} units short. No order placed.`
+    }
+    t.status = 'verified'
+    return `${e.name} verified ${j.result ?? j.report} · ${j.id}`
+  } catch (err) {
+    t.status = t.model !== offline && t.input === undefined ? 'unknown' : 'failed'
+    j.reason = (err as Error).message
+    j.stage = 'blocked'
+    return `${e.name} blocked · ${j.reason}`
+  }
+}

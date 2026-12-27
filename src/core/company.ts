@@ -1,0 +1,328 @@
+import { addFile, check, file, inventory, sample, report } from './inventory'
+import { seats, available } from './seats'
+import { analysts, ceo, checkTeam, colors, hire, human, offline, person, roster } from './team'
+import { advance, createJob, interrupt, isOpen, pair } from './work'
+import { CompanySchema, type Company, type Command, type WorkerCommand } from './types'
+
+function start(
+  id: string,
+  name: string,
+  owner: string,
+  positions: Company['positions'],
+  zone: string,
+): Company {
+  new Intl.DateTimeFormat('en', { timeZone: zone })
+  return {
+    schema: 1,
+    id,
+    name,
+    positions,
+    zone,
+    example: false,
+    revision: 0,
+    paused: false,
+    reviewOnly: false,
+    background: false,
+    released: [],
+    models: [],
+    employees: [
+      {
+        id: 'E-01',
+        name: owner,
+        roles: ['CEO'],
+        personality: 'Direct and thoughtful',
+        charter: 'Set company objectives and resolve exceptions.',
+        station: 'O01',
+        color: colors[0],
+        paused: false,
+        archived: false,
+        kind: 'human',
+        model: offline,
+        revision: 1,
+      },
+    ],
+    jobs: [],
+    turns: [],
+    files: [],
+    events: [],
+    workflows: [],
+    memos: [],
+    allHands: false,
+    spent: 0,
+    incoming: 0,
+  }
+}
+function northstar(id: string, at: number) {
+  const c = start(id, 'Northstar', 'Alex', 64, 'America/Los_Angeles')
+  c.example = true
+  hire(c, { ...analysts[0], station: 'C16' }, 'E-17')
+  hire(c, { ...analysts[1], station: 'O02', roles: ['Operations manager'] }, 'E-02')
+  const source = addFile(c, 'inventory.csv', sample, 'E-01', at).id
+  const slot = { owner: 'E-17', reviewer: 'E-02', source, target: 12 }
+  c.workflows.push({ ...slot, revision: 5, weekdays: true, time: '09:00', published: at })
+  const j = createJob(c, slot, at, 'S-4/2026-12-28T09:00:00-08:00', 'Carton stock', [], 5)
+  j.id = 'W-42'
+  j.report = addFile(c, 'stock.csv', report(inventory(sample, 12)), j.owner, at, j.id).id
+  j.stage = 'approval'
+  j.reason = '4 cartons short. Review the simulated purchase.'
+  return c
+}
+function stop(c: Company, at: number, employee?: string) {
+  for (const j of c.jobs)
+    if (j.lease && (!employee || [j.owner, j.reviewer].includes(employee)))
+      interrupt(c, j, 'Interrupted. Check the last attempt before retrying.', at)
+}
+function op(c: Company, x: Command, at: number, request: string): string {
+  const owner = human(c)
+  switch (x.type) {
+    case 'create':
+    case 'example':
+    case 'restore':
+      throw Error('That company already exists.')
+    case 'rename':
+      c.name = x.name
+      return `Renamed company to ${x.name}`
+    case 'background':
+      c.background = x.value
+      return `Background work ${x.value ? 'enabled' : 'disabled'}`
+    case 'bind':
+      check(!c.example, 'Northstar is offline.')
+      if (x.enabled) c.models = [...new Set([...c.models, x.model])]
+      else {
+        c.models = c.models.filter((m) => m !== x.model)
+        for (const e of roster(c)) if (e.model === x.model) stop(c, at, e.id)
+      }
+      return (x.enabled ? 'Connected ' : 'Disconnected ') + x.model
+    case 'hire': {
+      const names = x.people.map((p) => hire(c, p, `E-${100 + c.employees.length}`).name)
+      return `Hired ${names.join(', ').slice(0, 1000)}`
+    }
+    case 'edit': {
+      const e = person(c, x.id)
+      check(
+        x.roles.includes('CEO') === (e === ceo(c)) &&
+          x.roles.every((r) => r === 'CEO' || r.toUpperCase() !== 'CEO'),
+        'Use Transfer CEO for leadership changes.',
+      )
+      check(x.model === offline || (e.kind === 'ai' && c.models.includes(x.model)), 'Model unavailable.')
+      stop(c, at, e.id)
+      const { name, roles, model, color, avatar, charter, personality } = x
+      Object.assign(e, { name, roles, model, color, avatar, charter, personality, revision: e.revision + 1 })
+      return `Updated ${e.name} · ${e.id} · profile ${e.revision}`
+    }
+    case 'transfer': {
+      const prev = ceo(c),
+        next = person(c, x.id)
+      check(!next.paused && next !== prev, 'Choose a different active successor.')
+      stop(c, at)
+      prev.roles = prev.roles.filter((r) => r !== 'CEO')
+      if (!prev.roles.length) prev.roles = [prev === owner ? 'Owner' : 'Advisor']
+      next.roles.unshift('CEO')
+      if (x.swap) [next.station, prev.station] = [prev.station, next.station]
+      prev.revision++
+      next.revision++
+      return `${prev.name} transferred CEO to ${next.name}`
+    }
+    case 'pause': {
+      const who = x.id ? person(c, x.id) : c
+      if (x.value) stop(c, at, x.id)
+      who.paused = x.value
+      return (x.value ? 'Paused ' : 'Resumed ') + who.name
+    }
+    case 'retire': {
+      const e = person(c, x.id)
+      check(e !== owner && e !== ceo(c), 'Transfer leadership first. Human roles cannot be retired.')
+      check(
+        !c.jobs.some((j) => isOpen(j) && [j.owner, j.reviewer, ...j.collaborators].includes(e.id)) &&
+          !c.workflows.slice(-1).some((w) => [w.owner, w.reviewer].includes(e.id)),
+        'Reassign pending work and publish a replacement workflow first.',
+      )
+      e.archived = true
+      return `Retired ${e.name}`
+    }
+    case 'release':
+      check(
+        seats(c.positions).some((s) => s.id === x.station && s.kind !== 'cubicle'),
+        'Choose a reserved station.',
+      )
+      c.released = c.released.includes(x.station)
+        ? c.released.filter((s) => s !== x.station)
+        : [...c.released, x.station]
+      return `Changed station reservation · ${x.station}`
+    case 'resize':
+      c.positions = x.positions
+      c.released = c.released.filter((id) => seats(c.positions).some((s) => s.id === id))
+      for (const e of roster(c)) {
+        const station = x.mapping[e.id]
+        check(
+          station === e.station || available({ ...c, employees: [] }, e.roles).some((s) => s.id === station),
+          `Provide an eligible desk for ${e.name}`,
+        )
+        e.station = station
+      }
+      return `Changed plan to ${x.positions} positions`
+    case 'move': {
+      const e = person(c, x.id)
+      check(
+        available(c, e.roles).some((s) => s.id === x.station),
+        'Choose a vacant eligible station.',
+      )
+      e.station = x.station
+      return `Moved ${e.name} to ${e.station}`
+    }
+    case 'assign':
+    case 'publish': {
+      pair(c, x.owner, x.reviewer)
+      const source = addFile(c, 'inventory.csv', x.csv, owner.id, at).id
+      const slot = { owner: x.owner, reviewer: x.reviewer, target: x.target, source }
+      if (x.type === 'publish') {
+        inventory(x.csv, x.target ?? 0)
+        const revision = (c.workflows.at(-1)?.revision ?? 0) + 1
+        c.workflows.push({ ...slot, revision, weekdays: x.weekdays, time: x.time, published: at })
+        return `Published stock check v${revision}`
+      }
+      const team = [...new Set(x.collaborators ?? [])].filter((id) => id !== x.owner && id !== x.reviewer)
+      for (const id of team) pair(c, id, x.reviewer)
+      const leads = x.copies ? [x.owner, ...team] : [x.owner]
+      return (
+        'Assigned ' +
+        leads
+          .map(
+            (lead, i) =>
+              createJob(c, { ...slot, owner: lead }, at, `${request}-${i}`, x.title, x.copies ? [] : team).id,
+          )
+          .join(', ')
+      )
+    }
+    case 'run': {
+      const w = c.workflows.at(-1)
+      check(w && w.revision === x.revision, 'Refresh this workflow before running.')
+      return `Started ${createJob(c, w, at, request, 'Stock check', [], w.revision).id}`
+    }
+    case 'memo':
+      if (x.kind === 'message') person(c, x.recipient ?? '')
+      if (x.kind === 'address') {
+        stop(c, at)
+        c.allHands = true
+      }
+      c.memos.push({
+        id: `M-${c.memos.length + 1}`,
+        author: owner.id,
+        body: x.body,
+        recipient: x.recipient,
+        kind: x.kind,
+        at,
+      })
+      return `Published ${x.kind}`
+    case 'adjourn':
+      check(c.allHands, 'No active address.')
+      c.allHands = false
+      return 'Adjourned all hands'
+    default: {
+      const j = c.jobs.find((j) => j.id === x.id)
+      check(j && isOpen(j), 'This job has already closed or is unavailable.')
+      j.updated = at
+      switch (x.type) {
+        case 'reply':
+          check(j.stage === 'target', 'This request has already been answered.')
+          j.target = x.target
+          j.stage = 'prepare'
+          j.reason = ''
+          return `Set target to ${x.target} · ${j.id}`
+        case 'veto':
+          interrupt(c, j, 'Vetoed', at)
+          j.stage = 'vetoed'
+          j.reason = x.reason
+          return `Vetoed ${j.id}`
+        case 'repair':
+          check(j.stage === 'blocked', 'Only blocked work can be repaired.')
+          check(
+            j.attempts < 3 || file(c, j.source).body !== x.csv,
+            'Retry limit reached. Supply corrected evidence.',
+          )
+          if (x.csv !== file(c, j.source).body || at - file(c, j.source).at > 86400000) {
+            j.source = addFile(c, 'inventory.csv', x.csv, owner.id, at, j.id).id
+            j.report = undefined
+            j.attempts = 0
+          }
+          j.stage = j.report ? 'review' : 'prepare'
+          j.reason = ''
+          return `Reopened ${j.id}`
+        case 'reassign':
+          check(!j.report, 'A checked report retains its author.')
+          pair(c, x.owner, j.reviewer)
+          interrupt(c, j, 'Reassigned', at)
+          j.owner = x.owner
+          return `Reassigned ${j.id} to ${person(c, j.owner).name}`
+        case 'decide':
+          check(
+            c.example && j.stage === 'approval' && j.id === 'W-42' && !c.paused && !c.allHands,
+            'No pending example decision.',
+          )
+          if (x.decision === 'approve') {
+            check(c.incoming === 0 && c.spent === 0, 'Already ordered.')
+            c.incoming = 4
+            c.spent = 4800
+            j.stage = 'ordered'
+            j.reason = 'Sample order PO-90 · awaiting delivery.'
+          } else {
+            j.stage = 'declined'
+            j.reason = x.decision === 'reject' ? 'Declined' : 'Changes requested. No order placed.'
+          }
+          return `Simulated decision · ${j.reason}`
+      }
+    }
+  }
+}
+export function commit(
+  previous: Company | undefined,
+  id: string,
+  x: Command | WorkerCommand,
+  at: number,
+  request: string,
+): Company {
+  let c: Company, description: string, actor: string
+  if (!previous) {
+    if (x.type === 'create') c = start(id, x.name, x.owner, x.positions, x.zone)
+    else if (x.type === 'example') c = northstar(id, at)
+    else if (x.type === 'restore') {
+      c = CompanySchema.parse(x.snapshot)
+      check(
+        c.events.length === c.revision && c.events.every((ev, i) => ev.seq === i + 1),
+        'Invalid event sequence.',
+      )
+      for (const f of c.files) file(c, f.id)
+      for (const j of c.jobs) {
+        file(c, j.source)
+        if (j.report) file(c, j.report)
+        if (j.result) file(c, j.result)
+      }
+      c.id = id
+      c.reviewOnly = true
+      c.paused = true
+      c.background = false
+      c.models = []
+      stop(c, at)
+    } else throw Error('Company not found.')
+    actor = human(c).id
+    description = c.reviewOnly ? 'Opened a read-only backup' : `Created ${c.name}`
+  } else {
+    check(previous.id === id && !previous.reviewOnly, 'Backups open in review mode.')
+    c = structuredClone(previous)
+    switch (x.type) {
+      case 'claim':
+      case 'finish':
+      case 'interrupt':
+      case 'due':
+        actor = 'runner'
+        description = advance(c, x, at)
+        break
+      default:
+        actor = human(c).id
+        description = op(c, x, at, request)
+    }
+  }
+  checkTeam(c)
+  c.events.push({ seq: ++c.revision, at, request, actor, description })
+  return c
+}
