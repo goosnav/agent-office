@@ -31,8 +31,8 @@ function MapView({ company, selected, select, open, move, task, assign, reassign
     () => new Map(seats(company.positions).map((s) => [s.id, s.label])),
     [company.positions],
   )
-  const roster = company.employees.filter((p) => !p.archived)
-  const occupied = new Map(roster.map((p) => [p.station, p]))
+  const roster = useMemo(() => company.employees.filter((p) => !p.archived), [company.employees])
+  const occupied = useMemo(() => new Map(roster.map((p) => [p.station, p])), [roster])
   const key = `ao/floor/${company.id}/${company.positions}`
   const [camera, setCamera] = useState(() => {
     const saved = readCamera(key, initial)
@@ -56,7 +56,7 @@ function MapView({ company, selected, select, open, move, task, assign, reassign
   const frame = Math.min(size.width, size.height) / (map.half * 2 + 1.6)
   const scale = frame * camera.zoom
   const font = Math.min(0.76, 12 / scale)
-  const picked = group.filter((id) => roster.some((p) => p.id === id))
+  const picked = useMemo(() => group.filter((id) => roster.some((p) => p.id === id)), [group, roster])
   const owner = roster.find((p) => p.id === change?.owner)
   const selectedDesk = map.stations.find((s) => selected && occupied.get(s.id)?.id === selected)
 
@@ -302,6 +302,255 @@ function MapView({ company, selected, select, open, move, task, assign, reassign
     }
   }
 
+  // Keep SVG nodes and employee details stable while the viewport moves.
+  const zoomLevel = camera.zoom
+  const artwork = useMemo(
+    () => (
+      <>
+        <Symbols />
+        <g fontSize={font} textAnchor="middle" dominantBaseline="central">
+          <rect
+            x={-map.half + 0.18}
+            y={-map.half + 0.28}
+            width={2 * map.half}
+            height={2 * map.half}
+            fill="#22343850"
+          />
+          <rect x={-map.half} y={-map.half} width={2 * map.half} height={2 * map.half} fill="url(#ao-tile)" />
+          {map.rooms.map((r) => (
+            <g key={r.name} className={r.section ? 'ao-hit' : ''} onPointerEnter={() => setHint(r.name)}>
+              <rect
+                {...box(r)}
+                fill={r.section === 'meetings' ? '#ccddeb' : r.section ? 'url(#ao-oak)' : '#c2dfd2'}
+              />
+              <rect
+                x={r.x - r.w / 2 + 0.16}
+                y={r.z - r.d / 2 + 0.16}
+                width={r.w - 0.32}
+                height={r.d - 0.32}
+                stroke="#263f4828"
+                strokeWidth=".05"
+                fill="none"
+              />
+            </g>
+          ))}
+          {map.islands.map((r) => {
+            const staff = map.stations.filter((s) => s.island === r.name && occupied.has(s.id))
+            const blocked = staff.filter((s) => task?.(occupied.get(s.id)?.id ?? '')?.blocked).length
+            return (
+              <g key={r.name}>
+                <rect {...box(r)} fill="#d3dbe0" stroke="#91a2ac" strokeWidth=".06" />
+                {[-1, 1].map((sign) => (
+                  <path
+                    key={sign}
+                    d={`M${r.x + (sign * r.w) / 6} ${r.z - r.d / 2}v${r.d}`}
+                    stroke="#95a4ae"
+                    strokeWidth=".054"
+                  />
+                ))}
+                <text
+                  x={r.x}
+                  y={r.z - r.d / 2 - 0.44}
+                  fill={blocked ? '#a33817' : '#35494d'}
+                  fontWeight="bold"
+                >
+                  {r.name} · {staff.length}/{(company.positions * 3) / 16}
+                  {blocked ? `  ! ${blocked}` : ''}
+                </text>
+              </g>
+            )
+          })}
+          {map.fixtures.map((item) => (
+            <g
+              key={`${item.x}/${item.z}`}
+              data-section={item.section || undefined}
+              className={item.section ? 'ao-hit' : ''}
+              onPointerEnter={() => setHint(item.name)}
+            >
+              <Furniture item={item} />
+              {item.section && item.kit === 'shelf' && item.yaw === -Math.PI / 2 ? (
+                <text x={item.x - 1.48} y={item.z} fill="#502b0e" fontSize={Math.min(font, 0.54)}>
+                  {item.name.split(' ').map((word, i, words) => (
+                    <tspan key={word} x={item.x - 1.48} y={item.z + (i - (words.length - 1) / 2) * 0.54}>
+                      {word}
+                    </tspan>
+                  ))}
+                </text>
+              ) : item.section && item.kit !== 'table' && item.name !== 'Break room' ? (
+                <text
+                  x={item.x}
+                  y={item.z - 1.08}
+                  fill="#502b0e"
+                  fontSize={Math.min(font, ((map.half - 3.8) * 0.255) / (item.name.length * 0.59))}
+                >
+                  {item.name}
+                </text>
+              ) : null}
+            </g>
+          ))}
+          {map.rooms.map((r) => {
+            if (!r.section) return null
+            const meeting = r.section === 'meetings'
+            const lobby = r.name === 'Lobby'
+            const avoidPlant = meeting && r.yaw !== Math.PI && r.w <= 6
+            const title =
+              r.name === 'Library'
+                ? 'Reading room'
+                : r.name.replace('Conference ', r.w <= 6 ? 'Meet ' : 'Conference ')
+            const available = r.w - (avoidPlant ? 1.36 : 0.34)
+            const labelX = lobby ? -0.17 : avoidPlant ? r.x + (r.yaw < 0 ? -0.48 : 0.48) : r.x
+            return (
+              <text
+                key={r.name}
+                data-section={r.section}
+                x={labelX}
+                y={r.z - r.d / 2 + 0.62}
+                fontSize={Math.min(font, lobby ? 0.53 : available / (title.length * 0.61))}
+                fill={meeting ? '#193951' : '#5a371a'}
+              >
+                {title}
+              </text>
+            )
+          })}
+          {map.walls.map((w) => (
+            <rect key={[w.x, w.z].join('/')} {...box(w)} stroke="#36484e" strokeWidth=".04" fill="#475f62" />
+          ))}
+          <path
+            d={`M-2 ${map.half}H${-map.half}V${-map.half}H${map.half}V${map.half}H2`}
+            fill="none"
+            stroke="#304549"
+            strokeWidth=".24"
+          />
+          <text x="-0.15" y={map.half - 0.5} fontSize={Math.min(font, 0.55)} fill="#254341">
+            ENTRY
+          </text>
+          {map.stations.map((s) => {
+            const p = occupied.get(s.id)
+            const current = p && task?.(p.id)
+            const assignment =
+              p &&
+              company.jobs?.findLast(
+                (j) => j.owner === p.id && !j.report && !['complete', 'vetoed', 'declined'].includes(j.stage),
+              )
+            const active = !!p && (selected === p.id || picked.includes(p.id))
+            const label = seatsById.get(s.id)
+            const description = [
+              label,
+              p?.name ?? (s.id === 'R01' ? 'Reception' : 'Vacant'),
+              p?.roles.join(', '),
+              p?.paused ? 'Paused' : current?.status,
+              current?.title,
+            ]
+              .filter(Boolean)
+              .join(' · ')
+            const status = p?.paused ? 'Ⅱ' : current?.blocked ? '!' : ''
+            const naming = p?.name.split(' ')[0] || (s.id === 'R01' ? 'Reception' : (label ?? s.id))
+            const width = s.island ? map.islands[0].w / 3 - 0.12 : 2.54
+            const textSize = Math.min(font, !p && s.id === 'R01' ? 0.48 : 0.62)
+            const max = Math.floor(width / (textSize * 0.57))
+            const title = naming.length > max ? `${naming.slice(0, max - 1)}…` : naming
+            return (
+              <g
+                key={s.id}
+                data-seat={s.id}
+                transform={translate(s)}
+                className="ao-hit"
+                aria-label={description}
+                role="option"
+                aria-selected={active}
+                tabIndex={p ? 0 : -1}
+                onPointerEnter={() => setHint(description)}
+                onPointerLeave={() => setHint('')}
+              >
+                <title>{description}</title>
+                <rect
+                  className="ao-marker"
+                  x={-width / 2}
+                  y="-1.22"
+                  width={width}
+                  height="2.58"
+                  fill={active ? '#ffe691' : p ? '#fff7d6' : 'transparent'}
+                  stroke={active ? '#1b4437' : 'transparent'}
+                  strokeWidth=".12"
+                />
+                <Desk station={s} person={p?.avatar ? undefined : p} />
+                {p?.avatar && (
+                  <foreignObject
+                    x="0"
+                    y="0"
+                    width="120"
+                    height="120"
+                    pointerEvents="none"
+                    transform={`rotate(${(-s.yaw * 180) / Math.PI}) translate(-.6 -.97) scale(.01)`}
+                  >
+                    <Suspense fallback={null}>
+                      <ImportedSprite employee={p} overhead />
+                    </Suspense>
+                  </foreignObject>
+                )}
+                <text
+                  y={1.14}
+                  fontWeight={p ? 'bold' : 'normal'}
+                  fill={p ? '#152e29' : '#38464b'}
+                  fontSize={textSize}
+                >
+                  {title}
+                </text>
+                {p && zoomLevel > 1.5 && (
+                  <text y={-1.07} fontSize={Math.min(font, 0.29)}>
+                    <tspan>
+                      {label} ·{' '}
+                      {(p.paused ? 'Paused' : current?.status || p.roles[0].split(' ')[0]).slice(
+                        0,
+                        Math.max(6, max - 4),
+                      )}
+                    </tspan>
+                  </text>
+                )}
+                {current?.title && zoomLevel >= 3 && (
+                  <text y={1.34} fontSize={Math.min(font, 0.2)}>
+                    {current.title.slice(0, max)}
+                  </text>
+                )}
+                {p && (status || assignment) && (
+                  <g
+                    data-task={assignment ? 'true' : undefined}
+                    transform={`translate(${width / 2 - 0.25} -.8)`}
+                    className={reassign && assignment ? 'ao-task' : ''}
+                  >
+                    <rect x="-.31" y="-.31" width=".62" height=".62" fill={status ? '#a23815' : '#2e564e'} />
+                    <text fontSize=".56" y="-.02" fill="white">
+                      {status || '≡'}
+                    </text>
+                    <title>{current?.title || 'Paused'}</title>
+                  </g>
+                )}
+              </g>
+            )
+          })}
+          {roster
+            .filter((p) => p.kind === 'ai' && !p.avatar)
+            .map((p) => (
+              <g
+                key={p.id}
+                data-walking={p.id}
+                data-home={p.station}
+                className="ao-hit"
+                onPointerEnter={() => setHint(`${p.name} · ${p.roles[0]}`)}
+              >
+                <title>{p.name}</title>
+                <ellipse rx=".39" ry=".35" fill="#23383247" />
+                <g transform="scale(.7) translate(0 .38)">
+                  <Sprite person={p} />
+                </g>
+              </g>
+            ))}
+        </g>
+      </>
+    ),
+    [map, font, occupied, task, company, selected, picked, seatsById, zoomLevel, reassign, roster],
+  )
+
   const target = occupied.get(change?.station ?? '')
   return (
     <div className="ao-spatial">
@@ -329,7 +578,7 @@ function MapView({ company, selected, select, open, move, task, assign, reassign
           {roster.length} of {company.positions} staffed
         </span>
       </div>
-      <div className="ao-map">
+      <div className="ao-map ao-floor-viewport">
         <div
           className="ao-plan"
           role="listbox"
@@ -364,268 +613,11 @@ function MapView({ company, selected, select, open, move, task, assign, reassign
             viewBox={`${camera.x - size.width / (scale * 2)} ${camera.z - size.height / (scale * 2)} ${size.width / scale} ${size.height / scale}`}
           >
             <title>Floor plan</title>
-            <Symbols />
-            <g fontSize={font} textAnchor="middle" dominantBaseline="central">
-              <rect
-                x={-map.half + 0.18}
-                y={-map.half + 0.28}
-                width={2 * map.half}
-                height={2 * map.half}
-                fill="#22343850"
-              />
-              <rect
-                x={-map.half}
-                y={-map.half}
-                width={2 * map.half}
-                height={2 * map.half}
-                fill="url(#ao-tile)"
-              />
-              {map.rooms.map((r) => (
-                <g key={r.name} className={r.section ? 'ao-hit' : ''} onPointerEnter={() => setHint(r.name)}>
-                  <rect
-                    {...box(r)}
-                    fill={r.section === 'meetings' ? '#ccddeb' : r.section ? 'url(#ao-oak)' : '#c2dfd2'}
-                  />
-                  <rect
-                    x={r.x - r.w / 2 + 0.16}
-                    y={r.z - r.d / 2 + 0.16}
-                    width={r.w - 0.32}
-                    height={r.d - 0.32}
-                    stroke="#263f4828"
-                    strokeWidth=".05"
-                    fill="none"
-                  />
-                </g>
-              ))}
-              {map.islands.map((r) => {
-                const staff = map.stations.filter((s) => s.island === r.name && occupied.has(s.id))
-                const blocked = staff.filter((s) => task?.(occupied.get(s.id)?.id ?? '')?.blocked).length
-                return (
-                  <g key={r.name}>
-                    <rect {...box(r)} fill="#d3dbe0" stroke="#91a2ac" strokeWidth=".06" />
-                    {[-1, 1].map((sign) => (
-                      <path
-                        key={sign}
-                        d={`M${r.x + (sign * r.w) / 6} ${r.z - r.d / 2}v${r.d}`}
-                        stroke="#95a4ae"
-                        strokeWidth=".054"
-                      />
-                    ))}
-                    <text
-                      x={r.x}
-                      y={r.z - r.d / 2 - 0.44}
-                      fill={blocked ? '#a33817' : '#35494d'}
-                      fontWeight="bold"
-                    >
-                      {r.name} · {staff.length}/{(company.positions * 3) / 16}
-                      {blocked ? `  ! ${blocked}` : ''}
-                    </text>
-                  </g>
-                )
-              })}
-              {map.fixtures.map((item) => (
-                <g
-                  key={`${item.x}/${item.z}`}
-                  data-section={item.section || undefined}
-                  className={item.section ? 'ao-hit' : ''}
-                  onPointerEnter={() => setHint(item.name)}
-                >
-                  <Furniture item={item} />
-                  {item.section && item.kit === 'shelf' && item.yaw === -Math.PI / 2 ? (
-                    <text x={item.x - 1.48} y={item.z} fill="#502b0e" fontSize={Math.min(font, 0.54)}>
-                      {item.name.split(' ').map((word, i, words) => (
-                        <tspan key={word} x={item.x - 1.48} y={item.z + (i - (words.length - 1) / 2) * 0.54}>
-                          {word}
-                        </tspan>
-                      ))}
-                    </text>
-                  ) : item.section && item.kit !== 'table' && item.name !== 'Break room' ? (
-                    <text
-                      x={item.x}
-                      y={item.z - 1.08}
-                      fill="#502b0e"
-                      fontSize={Math.min(font, ((map.half - 3.8) * 0.255) / (item.name.length * 0.59))}
-                    >
-                      {item.name}
-                    </text>
-                  ) : null}
-                </g>
-              ))}
-              {map.rooms.map((r) => {
-                if (!r.section) return null
-                const meeting = r.section === 'meetings'
-                const lobby = r.name === 'Lobby'
-                const avoidPlant = meeting && r.yaw !== Math.PI && r.w <= 6
-                const title =
-                  r.name === 'Library'
-                    ? 'Reading room'
-                    : r.name.replace('Conference ', r.w <= 6 ? 'Meet ' : 'Conference ')
-                const available = r.w - (avoidPlant ? 1.36 : 0.34)
-                const labelX = lobby ? -0.17 : avoidPlant ? r.x + (r.yaw < 0 ? -0.48 : 0.48) : r.x
-                return (
-                  <text
-                    key={r.name}
-                    data-section={r.section}
-                    x={labelX}
-                    y={r.z - r.d / 2 + 0.62}
-                    fontSize={Math.min(font, lobby ? 0.53 : available / (title.length * 0.61))}
-                    fill={meeting ? '#193951' : '#5a371a'}
-                  >
-                    {title}
-                  </text>
-                )
-              })}
-              {map.walls.map((w) => (
-                <rect
-                  key={[w.x, w.z].join('/')}
-                  {...box(w)}
-                  stroke="#36484e"
-                  strokeWidth=".04"
-                  fill="#475f62"
-                />
-              ))}
-              <path
-                d={`M-2 ${map.half}H${-map.half}V${-map.half}H${map.half}V${map.half}H2`}
-                fill="none"
-                stroke="#304549"
-                strokeWidth=".24"
-              />
-              <text x="-0.15" y={map.half - 0.5} fontSize={Math.min(font, 0.55)} fill="#254341">
-                ENTRY
-              </text>
-              {map.stations.map((s) => {
-                const p = occupied.get(s.id)
-                const current = p && task?.(p.id)
-                const assignment =
-                  p &&
-                  company.jobs?.findLast(
-                    (j) =>
-                      j.owner === p.id && !j.report && !['complete', 'vetoed', 'declined'].includes(j.stage),
-                  )
-                const active = !!p && (selected === p.id || picked.includes(p.id))
-                const label = seatsById.get(s.id)
-                const description = [
-                  label,
-                  p?.name ?? (s.id === 'R01' ? 'Reception' : 'Vacant'),
-                  p?.roles.join(', '),
-                  p?.paused ? 'Paused' : current?.status,
-                  current?.title,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')
-                const status = p?.paused ? 'Ⅱ' : current?.blocked ? '!' : ''
-                const naming = p?.name.split(' ')[0] || (s.id === 'R01' ? 'Reception' : (label ?? s.id))
-                const width = s.island ? map.islands[0].w / 3 - 0.12 : 2.54
-                const textSize = Math.min(font, !p && s.id === 'R01' ? 0.48 : 0.62)
-                const max = Math.floor(width / (textSize * 0.57))
-                const title = naming.length > max ? `${naming.slice(0, max - 1)}…` : naming
-                return (
-                  <g
-                    key={s.id}
-                    data-seat={s.id}
-                    transform={translate(s)}
-                    className="ao-hit"
-                    aria-label={description}
-                    role="option"
-                    aria-selected={active}
-                    tabIndex={p ? 0 : -1}
-                    onPointerEnter={() => setHint(description)}
-                    onPointerLeave={() => setHint('')}
-                  >
-                    <title>{description}</title>
-                    <rect
-                      className="ao-marker"
-                      x={-width / 2}
-                      y="-1.22"
-                      width={width}
-                      height="2.58"
-                      fill={active ? '#ffe691' : p ? '#fff7d6' : 'transparent'}
-                      stroke={active ? '#1b4437' : 'transparent'}
-                      strokeWidth=".12"
-                    />
-                    <Desk station={s} person={p?.avatar ? undefined : p} />
-                    {p?.avatar && (
-                      <foreignObject
-                        x="0"
-                        y="0"
-                        width="120"
-                        height="120"
-                        pointerEvents="none"
-                        transform={`rotate(${(-s.yaw * 180) / Math.PI}) translate(-.6 -.97) scale(.01)`}
-                      >
-                        <Suspense fallback={null}>
-                          <ImportedSprite employee={p} overhead />
-                        </Suspense>
-                      </foreignObject>
-                    )}
-                    <text
-                      y={1.14}
-                      fontWeight={p ? 'bold' : 'normal'}
-                      fill={p ? '#152e29' : '#38464b'}
-                      fontSize={textSize}
-                    >
-                      {title}
-                    </text>
-                    {p && camera.zoom > 1.5 && (
-                      <text y={-1.07} fontSize={Math.min(font, 0.29)}>
-                        <tspan>
-                          {label} ·{' '}
-                          {(p.paused ? 'Paused' : current?.status || p.roles[0].split(' ')[0]).slice(
-                            0,
-                            Math.max(6, max - 4),
-                          )}
-                        </tspan>
-                      </text>
-                    )}
-                    {current?.title && camera.zoom >= 3 && (
-                      <text y={1.34} fontSize={Math.min(font, 0.2)}>
-                        {current.title.slice(0, max)}
-                      </text>
-                    )}
-                    {p && (status || assignment) && (
-                      <g
-                        data-task={assignment ? 'true' : undefined}
-                        transform={`translate(${width / 2 - 0.25} -.8)`}
-                        className={reassign && assignment ? 'ao-task' : ''}
-                      >
-                        <rect
-                          x="-.31"
-                          y="-.31"
-                          width=".62"
-                          height=".62"
-                          fill={status ? '#a23815' : '#2e564e'}
-                        />
-                        <text fontSize=".56" y="-.02" fill="white">
-                          {status || '≡'}
-                        </text>
-                        <title>{current?.title || 'Paused'}</title>
-                      </g>
-                    )}
-                  </g>
-                )
-              })}
-              {roster
-                .filter((p) => p.kind === 'ai' && !p.avatar)
-                .map((p) => (
-                  <g
-                    key={p.id}
-                    data-walking={p.id}
-                    data-home={p.station}
-                    className="ao-hit"
-                    onPointerEnter={() => setHint(`${p.name} · ${p.roles[0]}`)}
-                  >
-                    <title>{p.name}</title>
-                    <ellipse rx=".39" ry=".35" fill="#23383247" />
-                    <g transform="scale(.7) translate(0 .38)">
-                      <Sprite person={p} />
-                    </g>
-                  </g>
-                ))}
-              {area && <rect {...box(area)} fill="#3363b62a" stroke="#274986" strokeWidth=".07" />}
-              {drag && (
-                <circle cx={drag.x} cy={drag.z} r=".8" fill="#3363b62a" stroke="#274986" strokeWidth=".09" />
-              )}
-            </g>
+            {artwork}
+            {area && <rect {...box(area)} fill="#3363b62a" stroke="#274986" strokeWidth=".07" />}
+            {drag && (
+              <circle cx={drag.x} cy={drag.z} r=".8" fill="#3363b62a" stroke="#274986" strokeWidth=".09" />
+            )}
           </svg>
         </div>
         {list && (

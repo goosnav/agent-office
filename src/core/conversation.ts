@@ -86,7 +86,16 @@ export function questionPrompt(c: Company, id: string) {
     : 'No assigned work yet.'
   // Correspondence is data for its participants. It grants no new tool permissions.
   const inbox =
-    c.dispatches?.filter((d) => d.recipient === e.id && d.state === 'complete' && d.body).slice(-2) ?? []
+    c.dispatches
+      ?.filter(
+        (d) =>
+          d.kind !== 'interview' &&
+          d.action !== 'interview' &&
+          d.recipient === e.id &&
+          d.state === 'complete' &&
+          d.body,
+      )
+      .slice(-2) ?? []
   const sent = c.responses
     ?.filter((r) => c.dispatches?.some((d) => d.id === r.dispatch && d.employee === e.id))
     .at(-1)

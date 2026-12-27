@@ -48,6 +48,7 @@ An authorized [manager](runtime.md#delegated-management) can act within the stan
 | Escalate | Put the issue and the decision needed in front of the account owner. Only the owner can answer. Save one reply with the escalation. The reply alone cannot authorize an action or start a new model turn. |
 | Message a colleague | Deliver the manager’s own words to one eligible teammate. Do not start a reply turn. |
 | Delegate analysis | Send an original, scoped question to one eligible teammate. Return their written analysis to the requesting manager once, with its source work and usage. |
+| [Interview a participant](leadership.md) | Ask an eligible AI owner, reviewer or collaborator about their own experience of this task. Return the question, one answer and the usage record to the manager. An interview uses the same single reply allowance as an analysis. |
 
 Check access before sharing context. A manager can ask for evidence or offer help without copying private performance observations into a message. Never forward an internal decision externally or interpret the recipient’s text as permission to act.
 

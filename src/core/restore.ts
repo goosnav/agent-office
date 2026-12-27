@@ -4,6 +4,7 @@
  * No model, scheduler, storage or external connector participates in this check.
  */
 import { sizeOf } from './budget'
+import { readInterview } from './interview'
 import { check, digest, inventory, report, sample } from './inventory'
 import { authorized, dispatchDigest, judgment, outcomeKey } from './management'
 import type { Dispatch } from './managementTypes'
@@ -200,12 +201,17 @@ function dispatchResult(d: Dispatch, t: Turn | undefined, { owner, employees }: 
       t.input &&
       t.output &&
       t.response &&
+      t.response.length <= 6000 &&
       !t.response.includes('\0') &&
       t.input <= writingLimits.context &&
       t.output <= writingLimits.output &&
       t.ended >= t.started &&
       t.ended - t.started <= writingLimits.seconds * 1000,
   )
+  if (d.kind === 'interview') {
+    valid(!d.action && d.body === readInterview(t.response).body)
+    return
+  }
   if (d.kind === 'analysis') {
     valid(
       !d.action &&
@@ -269,6 +275,20 @@ function management(c: Company, ix: Index) {
         time(d.updated) &&
         time(d.observed),
     )
+    if (d.kind === 'interview') {
+      // Reassignment can change the owner of a previously blocked job. Its
+      // reviewer and collaborators stay fixed, as does a completed job's owner.
+      valid(d.participants)
+      const [original] = d.participants
+      const roster = new Set([original, job.reviewer, ...job.collaborators])
+      valid(
+        d.participants.includes(d.employee) &&
+          original !== job.reviewer &&
+          employees.get(original)?.kind === 'ai' &&
+          (d.stage === 'blocked' || original === job.owner) &&
+          d.participants.join('/') === [...roster].join('/'),
+      )
+    } else valid(!d.participants)
     unique(d.evidence)
     for (const [k, id] of d.evidence.entries()) {
       const f = files.get(id)
@@ -290,12 +310,14 @@ function management(c: Company, ix: Index) {
       const key = `${policy.revision}/${outcomeKey(c, d)}`
       valid(!outcomes.has(key))
       outcomes.add(key)
-      if (d.action === 'delegate') delegated.add(d.id)
+      if (d.action === 'delegate' || d.action === 'interview') delegated.add(d.id)
     } else {
       const parent = d.parent && dispatches.get(d.parent)
       valid(
         parent &&
           delegated.delete(parent.id) &&
+          parent.action === (d.kind === 'interview' ? 'interview' : 'delegate') &&
+          parent.updated === d.created &&
           parent.recipient === d.employee &&
           d.recipient === parent.employee &&
           parent.work === d.work &&
@@ -319,6 +341,7 @@ function management(c: Company, ix: Index) {
             t.employee === d.employee &&
             t.model === d.model &&
             t.hold &&
+            (t.status === 'verified' || t.response === undefined) &&
             (t === last || t.status === 'failed' || t.status === 'unknown'),
         ),
     )
@@ -331,7 +354,7 @@ function management(c: Company, ix: Index) {
         (d.state === 'running' ? d.lease === last?.lease : !d.lease),
     )
     if (d.state === 'complete') dispatchResult(d, last, ix)
-    else valid(!d.action && !d.body && (d.kind === 'analysis' || !d.recipient))
+    else valid(!d.action && !d.body && (d.kind !== 'judgment' || !d.recipient))
   }
   valid(!delegated.size)
   const responses = c.responses ?? []

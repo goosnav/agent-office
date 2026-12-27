@@ -13,7 +13,8 @@
     "check": "npm run lint && npm test && npm run build && python3 -B dev/check_spec.py",
     "test:manager": "tsx scripts/live-management.ts",
     "test:browser": "node scripts/browser.mjs && node scripts/motion.mjs",
-    "test:live": "npm run build:runner && tsx scripts/live-inventory.ts"
+    "test:live": "npm run build:runner && tsx scripts/live-inventory.ts",
+    "test:interview": "tsx scripts/live-interview.ts"
   },
   "repository": {
     "type": "git",

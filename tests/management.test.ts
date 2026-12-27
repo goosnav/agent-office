@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { test } from 'node:test'
 import { budgetState, writingTokens } from '../src/core/budget'
 import { commit } from '../src/core/company'
+import { interviewBrief, interviewFields, readInterview } from '../src/core/interview'
 import { sample } from '../src/core/inventory'
 import {
   canRetryDispatch,
@@ -87,6 +88,136 @@ function finish(c: Company, output: string, lease = 'm') {
   return send(c, { type: 'finish', lease, output, inputTokens: 222, outputTokens: 48 })
 }
 const enabled = () => send(team(), policy)
+const question = 'What helped or hindered the carton count?'
+const answer = JSON.stringify({
+  body: '  The scanner needed practice. My reviewer helped.  ',
+  task: 'mixed',
+  relationships: 'positive',
+  conflict: 'process',
+  approach: 'constructive',
+  impact: 'positive',
+  expression: 'active',
+  ability: 'learning',
+  willingness: 'willing',
+  team: 'forming',
+  change: 'knowledge',
+})
+
+test('A manager can ask one participating employee and retain a dated answer only for related judgments', () => {
+  let c = start(count(enabled(), 12, 'frustrated'))
+  const fields = dispatchFields(c, 'D-1')
+  assert(fields && 'action' in fields && [...fields.action.enum].includes('interview'))
+  c = finish(c, action('interview', owner, question))
+  c = start(c, 'answer')
+  assert.equal(c.turns.at(-1)?.hold?.tokens, writingTokens)
+  assert.deepEqual(dispatchFields(c, 'D-2'), interviewFields)
+  const prompt = dispatchPrompt(c, 'D-2')
+  assert(prompt.includes(question))
+  assert(!prompt.includes(policy.objective) && !prompt.includes('frustrated'))
+  c = finish(c, answer, 'answer')
+  c = CompanySchema.parse(JSON.parse(JSON.stringify(c)))
+  const d = c.dispatches?.[1]
+  assert(d)
+  assert.equal(d.kind, 'interview')
+  assert.equal(d.state, 'complete')
+  assert.equal(d.employee, owner)
+  assert.equal(d.parent, 'D-1')
+  assert.equal(d.recipient, manager)
+  assert.equal(d.action, undefined)
+  assert.deepEqual(d.participants, [owner, reviewer])
+  assert.equal(d.digest, dispatchDigest(c, d))
+  assert.equal(d.body, readInterview(answer).body)
+  assert.equal(c.turns.at(-1)?.response, answer)
+  assert.equal(nextDispatch(c, now(c)), undefined)
+  assert.equal(c.dispatches?.length, 2)
+  assert.equal(c.memos.length, 0)
+  assert.equal(c.jobs.length, 1)
+  const unrelated = delivered(
+    delivered(send(c, brief), 'Join us for tea in the library.'),
+    JSON.stringify({ decision: 'accept', reason: 'Clear invitation.' }),
+  )
+  assert(!dispatchPrompt(unrelated, 'D-3').includes('scanner'))
+  const revised = send(c, { ...policy, objective: 'Help HR identify training needs.' })
+  assert(!dispatchPrompt(count(revised, 14), 'D-3').includes('scanner'))
+  c = start(count(c, 14), 'later')
+  const later = dispatchPrompt(c, 'D-3')
+  assert(later.includes(new Date(d.updated).toISOString()))
+  assert(later.includes('W-1') && later.includes(owner))
+  assert(later.includes(JSON.stringify(interviewBrief(answer))))
+  c = finish(c, action('delegate', reviewer, 'Check the revised count.'), 'later')
+  assert(!dispatchPrompt(c, 'D-4').includes('scanner'))
+})
+
+test('The interview roster excludes the manager, human, offline and unrelated staff but permits a collaborator', () => {
+  const fourth = 'E-104'
+  const base = send(enabled(), { type: 'hire', people: [{ ...analysts[0], name: 'Sam', model }] })
+  const active = start(count(base))
+  for (const id of [fourth, manager, 'E-01']) {
+    const result = finish(active, action('interview', id, question))
+    assert.equal(result.dispatches?.[0].state, 'failed')
+    assert.equal(result.dispatches?.length, 1)
+  }
+  const self = start(count(send(team(), { ...policy, manager: owner })))
+  assert.equal(finish(self, action('interview', owner, question)).dispatches?.[0].state, 'failed')
+  const disconnected = structuredClone(active)
+  for (const employee of disconnected.employees)
+    if ([owner, reviewer].includes(employee.id)) employee.model = offline
+  const fields = dispatchFields(disconnected, 'D-1')
+  assert(fields && 'action' in fields && ![...fields.action.enum].includes('interview'))
+  assert.equal(finish(disconnected, action('interview', owner, question)).dispatches?.[0].state, 'failed')
+  const assigned = send(base, { ...stock, collaborators: [fourth] })
+  const c = finish(
+    start(delivered(delivered(assigned, facts()), facts())),
+    action('interview', fourth, question),
+  )
+  const d = c.dispatches?.[1]
+  assert(d)
+  assert.deepEqual(d.participants, [owner, reviewer, fourth])
+  assert.notEqual(dispatchDigest(c, { ...d, participants: [owner, reviewer] }), d.digest)
+  assert.equal(nextDispatch(c, now(c))?.id, d.id)
+  const running = start(c, 'staff')
+  c.jobs[0].collaborators = []
+  assert.equal(nextDispatch(c, now(c)), undefined)
+  running.jobs[0].collaborators = []
+  assert.equal(finish(running, answer, 'staff').dispatches?.[1].state, 'failed')
+})
+
+test('Interview cancellation, malformed and belated answers never start another turn or gain authority', () => {
+  const active = start(finish(start(count(enabled())), action('interview', reviewer, question)), 'staff')
+  const invalid = finish(active, JSON.stringify({ action: 'delegate', recipient: owner }), 'staff')
+  assert.equal(invalid.dispatches?.[1].state, 'failed')
+  assert(!invalid.turns.at(-1)?.response)
+  assert(!nextDispatch(invalid, now(invalid)))
+  const stopped = send(active, { ...policy, enabled: false })
+  assert.equal(budgetState(stopped, now(stopped)).pending, writingTokens)
+  const late = finish(stopped, answer, 'staff')
+  assert.equal(budgetState(late, now(late)).pending, 0)
+  assert.equal(late.dispatches?.[1].state, 'canceled')
+  assert(!late.dispatches?.[1].body)
+  const extra = finish(
+    active,
+    JSON.stringify({ ...JSON.parse(answer), action: 'interview', recipient: owner }),
+    'staff',
+  )
+  assert.equal(extra.dispatches?.length, 2)
+  assert.equal(extra.dispatches?.[1].action, undefined)
+  assert(!nextDispatch(extra, now(extra)))
+})
+
+test('Only the latest related interview reaches the next judgment, including after out-of-order retries', () => {
+  let c = finish(start(count(enabled())), action('interview', owner, question))
+  c = finish(start(c, 'first'), 'invalid', 'first')
+  c = finish(start(count(c, 14), 'second'), action('interview', reviewer, question), 'second')
+  assert(!dispatchPrompt(c, 'D-4').includes('previousInterview'))
+  c = finish(start(c, 'reviewer'), JSON.stringify({ body: 'The ledger was hard to read.' }), 'reviewer')
+  assert(dispatchPrompt(count(c, 16), 'D-5').includes('ledger'))
+  c = send(c, { type: 'retryDispatch', id: 'D-2' })
+  assert(!dispatchPrompt(c, 'D-2').includes('ledger'))
+  c = finish(start(c, 'retry'), answer, 'retry')
+  const prompt = dispatchPrompt(count(c, 16), 'D-5')
+  assert(prompt.includes('scanner'))
+  assert(!prompt.includes('ledger'))
+})
 
 test('No backlog. One judgment per distinct result in the current policy, independent of mood', () => {
   let c = count(team())
@@ -128,8 +259,9 @@ test('One bounded delegation sends the original work and returns plain analysis 
   assert(text.includes(policy.objective))
   assert(!text.includes('PRIVATE unrelated exchange'))
   const fields = dispatchFields(c, 'D-1')
-  assert(fields?.recipient.enum.includes(owner))
-  assert(!fields?.recipient.enum.includes(manager))
+  assert(fields && 'recipient' in fields && 'action' in fields)
+  assert(fields.recipient.enum.includes(owner))
+  assert(!fields.recipient.enum.includes(manager))
   c = finish(c, action('delegate', owner, 'Explain the impact of the shortage.'))
   assert.equal(c.dispatches?.length, 2)
   c = CompanySchema.parse(JSON.parse(JSON.stringify(c)))

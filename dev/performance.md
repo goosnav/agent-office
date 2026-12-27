@@ -33,6 +33,8 @@ Show an observed blocker and an explicit request for help separately, each with 
 
 **Leave room for judgment.** Give a [delegated manager](runtime.md#delegated-management) the authorized observation alongside the task, evidence, constraints and previous attempts during a business review. A reviewer who reports `frustrated` might already have found a fix. A colleague reporting `happy` might still need a missing source. The manager chooses whether and how to help. Never map a word or threshold to a prescribed response.
 
+**Keep interviews separate.** If the manager chooses an [employee interview](leadership.md), show the question and verified answer with their source assignment. The respondent can describe the work and the relationships differently, report a disagreement and explain their ability and willingness on that task. An answer contributes no one-word mood, automatic grade or standing personnel label. Any guidance is optional.
+
 The account owner can record a short [follow-up note](people.md#following-up-on-a-task). A manager’s own notes, questions and analysis requests follow the [internal communication rules](communications.md#manager-decisions). Keep mood and follow-up outside scores, rankings, staffing comparisons and automatic decisions. No model call solely to assess morale, automatic personnel change or external send results from a mood. [T51](acceptance.md#task-mood-checks-for-t51) defines the release checks. See [implementation evidence](progress.md) for the current scope.
 
 ## How to measure the work

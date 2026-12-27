@@ -1,9 +1,11 @@
 import { writingTokens } from '../core/budget'
+import { interviews } from '../core/interview'
 import { canRetryDispatch } from '../core/management'
 import type { Dispatch } from '../core/managementTypes'
 import { offline, roster } from '../core/team'
 import type { Company } from '../core/types'
 import { desktop } from './client'
+import { InterviewDetails } from './Interviews'
 import { Heading, modelName, useOffice, when } from './shared'
 
 const name = (c: Company, id: string) => c.employees.find((p) => p.id === id)?.name ?? id
@@ -56,8 +58,8 @@ function Mandate() {
         ) : (
           <>
             <p>
-              The manager reviews assignments as they finish or become blocked. They can take no action,
-              message a teammate, request an analysis or ask you for a decision.
+              The manager reviews assignments as they finish or become blocked. They can leave a note,
+              interview a participant, message a teammate, request an analysis or ask you for a decision.
             </p>
             <small>
               Decisions and replies are AI suggestions. Verify claims against the linked evidence. Small
@@ -137,9 +139,15 @@ function Message({ entry: d }: { entry: Dispatch }) {
     hold: 'No further action',
     escalate: 'Asked you for a decision',
     delegate: `Requested analysis from ${recipient}`,
+    interview: `Interview question for ${recipient}`,
     message: `Message to ${recipient}`,
   }
-  const label = d.action ? action[d.action] : d.kind === 'analysis' ? `Reply to ${recipient}` : 'Review'
+  const replies = {
+    judgment: 'Review',
+    analysis: `Reply to ${recipient}`,
+    interview: `Interview answer to ${recipient}`,
+  }
+  const label = d.action ? action[d.action] : replies[d.kind]
   const pending = d.state === 'waiting' || d.state === 'running'
   return (
     <>
@@ -171,6 +179,7 @@ export default function Management() {
   const entries = c.dispatches ?? []
   const decisions = entries.filter((d) => d.kind === 'judgment').reverse()
   const responses = new Map(entries.filter((d) => d.parent).map((d) => [d.parent, d]))
+  const records = new Map(interviews(c).map((r) => [r.id, r]))
   return (
     <>
       <Mandate />
@@ -180,6 +189,7 @@ export default function Management() {
         const job = c.jobs.find((j) => j.id === d.work)
         const policy = c.management?.find((p) => p.revision === d.policy)
         const response = responses.get(d.id)
+        const interview = response && records.get(response.id)
         const answer = c.responses?.find((r) => r.dispatch === d.id)
         return (
           <section key={d.id}>
@@ -191,6 +201,7 @@ export default function Management() {
             </small>
             <Message entry={d} />
             {response && <Message entry={response} />}
+            {interview && <InterviewDetails record={interview} />}
             {answer ? (
               <>
                 <p>

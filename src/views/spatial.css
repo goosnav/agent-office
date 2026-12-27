@@ -59,6 +59,12 @@
   image-rendering: pixelated;
   cursor: crosshair;
 }
+.ao-spatial .ao-floor-viewport {
+  contain: strict;
+}
+.ao-spatial .ao-plan > svg > g {
+  will-change: transform;
+}
 .ao-spatial .ao-plan > svg:active {
   cursor: grabbing;
 }

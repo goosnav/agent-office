@@ -53,6 +53,7 @@ export function status(c: Company, e: Employee) {
   if (c.paused || e.paused) return 'Paused'
   if (c.allHands) return 'All hands'
   const handling = c.dispatches?.find((d) => d.employee === e.id && d.state === 'running')
+  if (handling?.kind === 'interview') return 'Answering interview'
   if (handling) return handling.kind === 'analysis' ? 'Preparing analysis' : 'Reviewing team work'
   const j = workFor(c, e.id)[0]
   if (!j) return e.kind === 'human' ? 'Owner' : 'Available'

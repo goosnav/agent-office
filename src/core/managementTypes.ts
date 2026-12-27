@@ -16,7 +16,7 @@ const policy = z.strictObject({
   author: id,
 })
 
-export const managementActions = ['hold', 'escalate', 'message', 'delegate'] as const
+export const managementActions = ['hold', 'escalate', 'message', 'delegate', 'interview'] as const
 const dispatch = z.strictObject({
   id,
   work: id,
@@ -24,7 +24,7 @@ const dispatch = z.strictObject({
   employee: id,
   profile: count,
   model: z.string().min(1).max(180),
-  kind: z.enum(['judgment', 'analysis']),
+  kind: z.enum(['judgment', 'analysis', 'interview']),
   state: z.enum(['waiting', 'running', 'complete', 'failed', 'canceled']),
   observed: count,
   stage: z.enum(['complete', 'blocked']),
@@ -33,6 +33,7 @@ const dispatch = z.strictObject({
   updated: count,
   digest: z.string().regex(/^[a-f0-9]{64}$/),
   evidence: z.array(id).min(1).max(5),
+  participants: z.array(id).min(1).max(65).optional(),
   parent: id.optional(),
   action: z.enum(managementActions).optional(),
   recipient: id.optional(),

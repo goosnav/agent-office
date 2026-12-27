@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { interviews } from '../core/interview'
 import { performanceReport, type PerformanceReport, type Signal } from '../core/performance'
 import type { Company, Employee } from '../core/types'
 import { download } from './backup'
+import { Interviews, interviewText } from './Interviews'
 import { Heading, useOffice, when } from './shared'
 
 function useReportTime() {
@@ -107,6 +109,9 @@ function exportText(c: Company, e: Employee, r: PerformanceReport, at: number) {
     ),
     ...(!r.signals.some((s) => s.source === 'reported' && !s.historical) ? ['No recent check-in.'] : []),
     '',
+    'Interviews',
+    ...interviewText(c, interviews(c, e.id)),
+    '',
     'Internal notes',
     ...(c.followUps ?? [])
       .filter((n) => n.employee === e.id)
@@ -118,6 +123,7 @@ export function Performance() {
   const { c, section, open } = useOffice()
   const at = useReportTime()
   const employee = c.employees.find((p) => section === `staff:${p.id}` && p.kind === 'ai')
+  const records = useMemo(() => interviews(c, employee?.id), [c, employee?.id])
   const team = c.employees.filter((p) => p.kind === 'ai')
   if (!employee)
     return (
@@ -125,7 +131,7 @@ export function Performance() {
         <Heading>Company · Performance</Heading>
         <section>
           <p>
-            Task check-ins from the past seven days and current blockers. Select an employee for their report.
+            Recent task check-ins and current blockers. Select an employee for their report and interviews.
           </p>
           {!team.length && <p>No AI employees yet.</p>}
           {team.map((p) => {
@@ -139,6 +145,7 @@ export function Performance() {
                   <br />
                   <small>
                     {r.open} open · {r.completed} completed · {digest(r) || 'No recent check-in'}
+                    {records.some((record) => record.employee === p.id) && ' · Interview available'}
                   </small>
                 </span>
               </button>
@@ -151,6 +158,13 @@ export function Performance() {
   const current = r.signals.filter((s) => !s.historical)
   const older = r.signals.filter((s) => s.historical)
   const notes = (c.followUps ?? []).filter((n) => n.employee === employee.id).reverse()
+  const dispatches = c.dispatches ?? []
+  const answered = new Set(
+    dispatches.filter((d) => d.kind === 'interview' && d.state === 'complete').map((d) => d.parent),
+  )
+  const inbox = dispatches
+    .filter((d) => d.recipient === employee.id && d.state === 'complete' && !answered.has(d.id))
+    .reverse()
   const show = (s: Signal) => <Note key={s.source + s.work + s.at} employee={employee} signal={s} />
   return (
     <>
@@ -183,24 +197,24 @@ export function Performance() {
           </button>
         </div>
       </section>
-      {c.dispatches?.some((d) => d.recipient === employee.id && d.state === 'complete') && (
+      <Interviews records={records} />
+      {inbox.length > 0 && (
         <details>
           <summary>Internal requests and reports</summary>
-          {c.dispatches
-            .filter((d) => d.recipient === employee.id && d.state === 'complete')
-            .reverse()
-            .map((d) => (
-              <section key={d.id}>
-                <strong>
-                  {c.employees.find((p) => p.id === d.employee)?.name} · {d.work}
-                </strong>
-                <p>{when(d.updated)}</p>
-                <pre>{d.body}</pre>
-                <button type="button" onClick={() => open('management')}>
-                  Decision history
-                </button>
-              </section>
-            ))}
+          {inbox.map((d) => (
+            <section key={d.id}>
+              <strong>
+                {c.employees.find((p) => p.id === d.employee)?.name} · {d.work}
+                {d.action === 'interview' && ' · Interview question'}
+                {d.kind === 'interview' && ' · Interview answer'}
+              </strong>
+              <p>{when(d.updated)}</p>
+              <pre>{d.body}</pre>
+              <button type="button" onClick={() => open('management')}>
+                Decision history
+              </button>
+            </section>
+          ))}
         </details>
       )}
       <Heading>Task check-ins</Heading>

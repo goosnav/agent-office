@@ -7,7 +7,9 @@ import { test } from 'node:test'
 import { backup, unlock } from '../src/browser/backup'
 import { commit } from '../src/core/company'
 import { nextQuestion } from '../src/core/conversation'
+import { interviews } from '../src/core/interview'
 import { digest, sample } from '../src/core/inventory'
+import { dispatchDigest } from '../src/core/management'
 import { validateSnapshot } from '../src/core/restore'
 import { analysts, ceo, offline } from '../src/core/team'
 import type { Company, Command, WorkerCommand } from '../src/core/types'
@@ -519,6 +521,116 @@ test('delegated analysis keeps its parent, evidence, recipient and independently
     (b) => (b.turns[3].work = 'D-7'),
   )
 })
+const answer = JSON.stringify({
+  body: '  Checking shipments was difficult. The reviewer helped me find a duplicate.  ',
+  task: 'negative',
+  relationships: 'positive',
+  conflict: 'task',
+  approach: 'constructive',
+  impact: 'positive',
+  expression: 'active',
+  ability: 'able',
+  willingness: 'unsure',
+  team: 'norming',
+  change: 'knowledge',
+})
+function answerInterview(c: Company, output = answer) {
+  return send(c, { type: 'finish', lease: 'participant', inputTokens: 200, outputTokens: 85, output })
+}
+const interviewTurn = { type: 'dispatch', id: 'D-2', lease: 'participant' } as const
+test('an interview retains one verified answer and cannot become an analysis or a task mood', () => {
+  const waiting = decision(managed(), 'interview', pair.reviewer)
+  assert.equal(waiting.dispatches?.[1].kind, 'interview')
+  assert.equal(restore(waiting).dispatches?.[1].state, 'canceled')
+  const active = send(waiting, interviewTurn)
+  const stopped = restore(active)
+  assert.equal(stopped.turns.at(-1)?.status, 'unknown')
+  assert.equal(stopped.dispatches?.[1].state, 'canceled')
+  assert.deepEqual(interviews(restore(stopped)), [])
+  const failed = restore(answerInterview(active, '{"body":"  "}'))
+  assert.equal(failed.dispatches?.[1].state, 'failed')
+  assert.deepEqual(interviews(failed), [])
+  reject(failed, (b) => (b.turns[3].response = answer))
+
+  const closed = send(answerInterview(active), { ...delegation, enabled: false })
+  const copy = restore(closed)
+  assert.equal(copy.dispatches?.length, 2)
+  assert.equal(copy.turns.length, 4)
+  assert.equal(copy.turns[3].response, answer)
+  assert.equal(copy.turns[3].mood, undefined)
+  const [report] = interviews(copy, pair.reviewer)
+  assert.deepEqual(report.answer, { ...JSON.parse(answer), body: JSON.parse(answer).body.trim() })
+  assert.equal(report.work, 'W-1')
+  assert.equal(report.manager, pair.owner)
+  assert.equal(report.question, copy.dispatches?.[0].body)
+  assert.deepEqual(interviews(copy, pair.owner), [])
+
+  reject(
+    closed,
+    (b) => b.dispatches?.pop(),
+    (b) => {
+      if (b.dispatches) b.dispatches[0].participants = [pair.reviewer]
+    },
+    (b) => {
+      if (b.dispatches) b.dispatches[1].body = 'Another response.'
+    },
+    (b) => {
+      if (b.dispatches) b.dispatches[1].recipient = 'E-01'
+    },
+    (b) => {
+      if (b.dispatches) b.dispatches[1].action = 'interview'
+    },
+    (b) => {
+      const d = b.dispatches?.[1]
+      assert(d)
+      d.kind = 'analysis'
+      delete d.participants
+      d.digest = dispatchDigest(b, d)
+      b.turns[3].response = d.body
+    },
+    (b) => (b.turns[3].mood = 'happy'),
+    (b) => (b.turns[3].response = 'not JSON'),
+    (b) => (b.turns[3].response = '{"body":"  "}'),
+    ...[
+      undefined,
+      [pair.owner],
+      [pair.owner, pair.reviewer, pair.reviewer],
+      ['E-01', pair.reviewer],
+      ['E-700', pair.reviewer],
+    ].map((participants) => (b: Company) => {
+      const d = b.dispatches?.[1]
+      assert(d)
+      d.participants = participants
+      d.digest = dispatchDigest(b, d)
+    }),
+  )
+})
+
+test('a reassigned job keeps the original respondent and never attributes the answer to the successor', () => {
+  const staff = send(company(local), {
+    type: 'hire',
+    people: [{ ...analysts[0], name: 'Kai', model: local }],
+  })
+  const team = send(staff, { ...delegation, manager: pair.reviewer })
+  const job = send(team, { ...assign, csv: 'Missing count.' })
+  const blocked = send(job, { type: 'claim', id: 'W-1', lease: 'invalid' })
+  const active = send(decision(blocked, 'interview', pair.owner), interviewTurn)
+  const closed = answerInterview(active, '{"body":"The count is missing.","willingness":"other"}')
+  const changed = send(closed, { type: 'reassign', id: 'W-1', owner: 'E-103' }, at + 2)
+  const copy = restore(changed)
+  const [original] = interviews(copy, pair.owner)
+  assert.equal(original.answer.willingness, 'unknown')
+  assert.equal(original.answer.task, 'unknown')
+  assert.deepEqual(interviews(copy, 'E-103'), [])
+  assert.deepEqual(copy.dispatches?.[1].participants, [pair.owner, pair.reviewer])
+  reject(copy, (b) => {
+    const d = b.dispatches?.[1]
+    assert(d)
+    d.participants = ['E-103', pair.reviewer]
+    d.digest = dispatchDigest(b, d)
+  })
+})
+
 test('internal notes, escalations and messages retain only the chosen audience', () => {
   const team = managed()
   for (const [action, recipient] of [
