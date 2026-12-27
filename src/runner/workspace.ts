@@ -74,6 +74,9 @@ export class Workspace {
     check(!previous || c.id === previous.id, 'Workspace company mismatch.')
     const { disk, name } = this
     if (!previous) {
+      // Keep private desks out of a surrounding checkout even if the owner
+      // moves the folder. Nested repositories still control their own files.
+      disk.seed([name, '.gitignore'], '# Private Agent Office workspace\n*\n')
       disk.seed([name, 'README.md'], readme(c))
       disk.seed([name, 'FOLDERS.md'], folderGuide)
       for (const dir of ['library', 'tools', 'inbox', 'receipts']) disk.mkdir(name, dir)
