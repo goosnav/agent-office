@@ -8,3 +8,20 @@ release/
 playwright-report/
 test-results/
 .env*
+
+# Private desktop and development state, including a custom AO_HOME in this checkout.
+.agent-office/
+.agent-office-*
+companies/
+company-[0-9]*/
+.company-id
+*.sqlite
+*.sqlite-*
+*.office
+E-[0-9]*-report.txt
+launcher.key
+startup.lock
+tray.lock
+node-[0-9]*-linux-amd64
+node-[0-9]*-darwin-arm64
+node-[0-9]*-windows-amd64.exe
