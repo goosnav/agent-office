@@ -1,8 +1,9 @@
 import { lazy, Suspense, useState } from 'react'
 import { available, seats } from '../core/seats'
 import { analysts, ceo, colors, offline, roster } from '../core/team'
-import type { Profile, Positions } from '../core/types'
+import type { Positions, Profile } from '../core/types'
 import { desktop } from './client'
+import { Glyph } from './Glyph'
 import { attempt, Heading, modelName, useOffice } from './shared'
 
 const Preview = lazy(() => import('../views/spatialPreview'))
@@ -99,7 +100,7 @@ export function People({ hire }: { hire: boolean }) {
                     )
                   }}
                 >
-                  Hire {analysts[0].name} and {analysts[1].name}
+                  <Glyph name="add" /> Hire {analysts[0].name} and {analysts[1].name}
                 </button>
               </>
             )}
@@ -212,6 +213,7 @@ export function People({ hire }: { hire: boolean }) {
           </label>
         )}
         <button className="primary" type="submit" disabled={busy}>
+          {hire && !busy && <Glyph name="add" />}{' '}
           {busy ? 'Checking GLB…' : hire ? 'Hire employee' : 'Save profile'}
         </button>
       </form>

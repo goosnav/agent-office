@@ -3,6 +3,7 @@ import { isMeetingOpen, meetingAvailable, meetingDeadline, meetingSpeaker } from
 import type { Meeting } from '../core/meetingTypes'
 import type { Employee } from '../core/types'
 import { desktop } from './client'
+import { Glyph } from './Glyph'
 import { Heading, stages, useOffice, when } from './shared'
 
 function Invite({ people }: { people: Employee[] }) {
@@ -126,7 +127,7 @@ function Invite({ people }: { people: Employee[] }) {
       <small>
         Guests and chair receive the agenda and excerpts from the discussion.
         {linked &&
-          ' They also receive the assignment ID, title, status, owner and reviewer IDs, and any review excerpt.'}
+          ' They also receive the assignment ID, title, status, owner and reviewer IDs, any count validation message and a review excerpt if available.'}
       </small>
       <small>
         {guests.length
@@ -138,7 +139,7 @@ function Invite({ people }: { people: Employee[] }) {
         type="submit"
         disabled={sending || !available || !guests.length || !agenda.trim() || (!!work && !linked)}
       >
-        Start meeting
+        <Glyph name="next" /> Start meeting
       </button>
     </form>
   )
@@ -177,15 +178,6 @@ function Discussion({ meeting: m }: { meeting: Meeting }) {
         </>
       )}
       {m.failure && <p>{m.failure}</p>}
-      {minutes && (
-        <>
-          <strong>Meeting minutes</strong>
-          <small>
-            {name(minutes.employee)} · {when(minutes.at)}
-          </small>
-          <pre>{minutes.body}</pre>
-        </>
-      )}
       {lines.length > 0 && (
         <details open>
           <summary>Transcript</summary>
@@ -196,6 +188,15 @@ function Discussion({ meeting: m }: { meeting: Meeting }) {
             </div>
           ))}
         </details>
+      )}
+      {minutes && (
+        <>
+          <strong>Draft minutes · AI</strong>
+          <small>
+            {name(minutes.employee)} · {when(minutes.at)}
+          </small>
+          <pre>{minutes.body}</pre>
+        </>
       )}
       {m.work && (
         <button type="button" onClick={() => open(`assignment:${m.work}`)}>

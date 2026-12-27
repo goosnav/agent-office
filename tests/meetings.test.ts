@@ -388,3 +388,22 @@ test('a second scheduler tick and a concurrent question cannot compete with an a
   assert.equal(f.c.turns[0].output, 0)
   assert.equal(f.c.meetings?.[0].lines.length, 0)
 })
+
+test('blocked discussions share fixed inventory validation without revealing source values or arbitrary diagnostics', () => {
+  const c = apply(office(), {
+    type: 'assign',
+    owner: chair,
+    reviewer: guest,
+    title: 'Monthly count',
+    csv: 'sku,location,available,order_id,incoming\nPRIVATE-SKU,West,,,0\n',
+    target: 12,
+  })
+  const blocked = apply(c, { type: 'claim', id: 'W-1', lease: 'private' })
+  assert.equal(blocked.jobs[0].stage, 'blocked')
+  const prompt = (job: Company) => meetingPrompt(apply(apply(job, { ...meet, work: 'W-1' }), speak()), 'R-1')
+  assert.match(prompt(blocked), /Missing or invalid available count/)
+  assert.doesNotMatch(prompt(blocked), /PRIVATE-SKU/)
+  blocked.jobs[0].reason = 'Conflicting quantities for order PRIVATE-ORDER'
+  assert.doesNotMatch(prompt(blocked), /PRIVATE-ORDER/)
+  assert.match(prompt(blocked), /Cause unknown/)
+})

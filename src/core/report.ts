@@ -67,7 +67,10 @@ export function exportText(c: Company, e: Employee, r: PerformanceReport, at: nu
   if (reviews.length) lines.push('', 'One-on-one meetings')
   for (const m of reviews) {
     lines.push('', [when(m.created), m.id, m.work && job(m.work), m.agenda].filter(Boolean).join(' · '))
-    for (const line of m.lines) lines.push(`${person(line.employee)} · ${line.body}`)
+    for (const [index, line] of m.lines.entries()) {
+      if (index === m.lines.length - 1) lines.push('Draft minutes · AI')
+      lines.push(`${person(line.employee)} · ${line.body}`)
+    }
   }
   const followUps = (c.followUps ?? []).filter((n) => n.employee === e.id && n.at <= at)
   if (followUps.length) lines.push('', 'Internal notes')

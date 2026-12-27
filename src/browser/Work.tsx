@@ -1,17 +1,19 @@
-import { ReportLink } from './Performance'
-import { citation, item, savedTarget } from '../core/targets'
 import { useEffect, useState } from 'react'
 import { file, inventory, sample } from '../core/inventory'
+import { citation, item, savedTarget } from '../core/targets'
 import { offline, person, roster } from '../core/team'
 import type { Artifact, Command, Job } from '../core/types'
 import { isOpen } from '../core/work'
 import { download } from './backup'
+import { desktop, workspace } from './client'
+import { Glyph } from './Glyph'
+import { ReportLink } from './Performance'
 import {
   attempt,
+  escalations,
   Heading,
   Icon,
   modelName,
-  escalations,
   pending,
   stages,
   useDraft,
@@ -19,7 +21,6 @@ import {
   when,
   workFor,
 } from './shared'
-import { desktop, workspace } from './client'
 
 function Document({ item }: { item: Artifact }) {
   const { c } = useOffice()
@@ -366,7 +367,7 @@ export function Progress() {
           </details>
           {e.kind === 'ai' && (
             <button type="button" onClick={() => send({ type: 'pause', id: e.id, value: !e.paused })}>
-              {e.paused ? 'Resume' : 'Pause'} employee
+              <Glyph name={e.paused ? 'resume' : 'pause'} /> {e.paused ? 'Resume' : 'Pause'} employee
             </button>
           )}
         </section>
@@ -412,7 +413,7 @@ export function Assignment() {
       <section>
         <p>Choose a preparer and a separate reviewer. Start by hiring two colleagues.</p>
         <button type="button" onClick={() => open('hire')}>
-          Hire employees…
+          <Glyph name="add" /> Hire employees…
         </button>
       </section>
     )
@@ -581,6 +582,7 @@ export function Assignment() {
           <p>Dry run · {preview} Publishing creates a new version. Existing jobs keep their version.</p>
         )}
         <button type="submit" className="primary" disabled={owner === reviewer}>
+          {!publish && <Glyph name="assign" />}{' '}
           {publish ? (preview ? 'Publish' : 'Preview workflow') : 'Assign now'}
         </button>
         {owner === reviewer && <p>Choose a separate reviewer.</p>}

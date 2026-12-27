@@ -1,9 +1,10 @@
-import { movement, positions } from './spatialMovement'
+import type { KeyboardEvent as Key, PointerEvent as Pointer } from 'react'
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { PointerEvent as Pointer, KeyboardEvent as Key } from 'react'
+import { Glyph } from '../browser/Glyph'
 import { seats } from '../core/seats'
-import { box, Desk, Sprite, Furniture, Symbols, translate } from './spatialArt'
-import { contains, plan, readCamera, saveCamera, type Point, type Rect, type ViewProps } from './spatialPlan'
+import { box, Desk, Furniture, Sprite, Symbols, translate } from './spatialArt'
+import { movement, positions } from './spatialMovement'
+import { contains, type Point, plan, type Rect, readCamera, saveCamera, type ViewProps } from './spatialPlan'
 import './spatial.css'
 
 const ImportedSprite = lazy(() => import('./spatialPreview'))
@@ -555,23 +556,34 @@ function MapView({ company, selected, select, open, move, task, assign, reassign
   return (
     <div className="ao-spatial">
       <div className="ao-mapbar">
-        <button type="button" aria-label="Zoom out" onClick={() => zoom(0.8)}>
+        <button type="button" title="Zoom out" aria-label="Zoom out" onClick={() => zoom(0.8)}>
           −
         </button>
-        <button type="button" title="Fit building (Home)" onClick={() => setCamera(initial)}>
-          Fit
+        <button type="button" aria-label="Fit" title="Fit building (Home)" onClick={() => setCamera(initial)}>
+          <Glyph name="fit" />
         </button>
-        <button type="button" aria-label="Zoom in" onClick={() => zoom(1.25)}>
+        <button type="button" title="Zoom in" aria-label="Zoom in" onClick={() => zoom(1.25)}>
           +
         </button>
         <span>{Math.round(camera.zoom * 100)}%</span>
         {selectedDesk && (
-          <button type="button" onClick={() => frameRoom({ ...selectedDesk, w: 10, d: 10 })}>
-            Locate
+          <button
+            type="button"
+            title="Locate selected desk"
+            aria-label="Locate"
+            onClick={() => frameRoom({ ...selectedDesk, w: 10, d: 10 })}
+          >
+            <Glyph name="locate" />
           </button>
         )}
-        <button type="button" aria-pressed={list} onClick={() => setList(!list)}>
-          {list ? 'Map' : 'List'}
+        <button
+          type="button"
+          aria-label={list ? 'Map' : 'List'}
+          title={list ? 'Show floor plan' : 'List desks and rooms'}
+          aria-pressed={list}
+          onClick={() => setList(!list)}
+        >
+          <Glyph name={list ? 'map' : 'list'} />
         </button>
         <span className="ao-spacer" />
         <span>

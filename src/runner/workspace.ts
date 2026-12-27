@@ -127,7 +127,14 @@ export class Workspace {
       check(/^R-\d+$/.test(m.id), 'Invalid meeting ID.')
       const text = [
         [m.id, m.work, m.agenda].filter(Boolean).join(' · '),
-        ...m.lines.map((line) => [new Date(line.at).toISOString(), line.employee, line.body].join(' · ')),
+        ...m.lines.map((line, index) =>
+          [
+            new Date(line.at).toISOString(),
+            line.employee,
+            ...(index === m.lines.length - 1 ? ['Draft minutes · AI'] : []),
+            line.body,
+          ].join(' · '),
+        ),
       ].join('\n\n')
       for (const participant of [m.chair, ...m.guests])
         disk.seed([...desk(participant), 'messages', `${m.id}.txt`], `${text}\n`)

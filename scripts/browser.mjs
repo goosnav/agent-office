@@ -32,7 +32,7 @@ try{
  }
  await context.route('**/*',route=>new URL(route.request().url()).origin===new URL(url).origin?route.continue():route.abort())
  await page.goto(url)
- await click('Try Northstar')
+ await click('Demo')
  await seen('Awaiting approval')
  await click('Logic')
  await page.getByText('Test with snapshot').waitFor()
@@ -44,7 +44,7 @@ try{
  await click('Review purchase…')
  await click('Simulate approval')
  await seen('Decision recorded')
- await click('New…')
+ await click('New company')
  await label('Company name').fill('Bluebird')
  await label('Your name').fill('Lee')
  await click('Next')
@@ -59,7 +59,7 @@ try{
  const picker = page.getByLabel('Company',{exact:true})
  await page.getByRole('dialog').waitFor({state:'hidden'})
  const first = await picker.inputValue()
- await click('+ Hire…')
+ await click('Hire employee…')
  await click('Hire Miles and Julian')
  await seen('Miles')
  await click('Workspace')
@@ -143,7 +143,7 @@ try{
  const ids = [first]
  const directory = page.getByRole('navigation')
  for(const size of [32,64]){
-   await click('New…')
+   await click('New company')
    await label('Company name').fill('Bluebird')
    await label('Your name').fill('Lee')
    await click('Next')

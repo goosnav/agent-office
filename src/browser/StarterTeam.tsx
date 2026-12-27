@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { analysts, colors, offline } from '../core/team'
 import type { Profile } from '../core/types'
+import { Glyph } from './Glyph'
 
 export const templates: { name: string; description: string; purpose: string; people: Profile[] }[] = [
   {
@@ -32,6 +33,85 @@ export const templates: { name: string; description: string; purpose: string; pe
         roles: ['Editor'],
         charter: 'Check staff communications against the supplied facts.',
         personality: 'Practical and concise.',
+      },
+    ],
+  },
+  {
+    name: 'Small distributor',
+    description: 'Four employees check stock, review shortages and draft warehouse updates.',
+    purpose:
+      'Keep warehouses supplied. Check incoming orders before flagging shortages and explain any gaps to staff.',
+    people: [
+      {
+        name: 'Owen',
+        roles: ['Inventory analyst'],
+        charter:
+          'Check one item at one location. Compare stock and incoming units with the target and flag any shortfall.',
+        personality: 'Methodical and precise. Names the item and location before giving the figures.',
+        color: colors[1],
+        model: offline,
+      },
+      {
+        name: 'Paul',
+        roles: ['Stock reviewer'],
+        charter:
+          'Recheck the shortfall using the stock count, distinct incoming units and target. Explain any mismatch.',
+        personality: 'Patient and skeptical. Shows the calculation behind a correction.',
+        color: colors[2],
+        model: offline,
+      },
+      {
+        name: 'Thomas',
+        roles: ['Operations manager'],
+        charter:
+          'Review unresolved shortages. Ask for missing counts and identify decisions that need the owner.',
+        personality: 'Practical and decisive. Separates urgent stock problems from routine follow-up.',
+        color: colors[3],
+        model: offline,
+      },
+      {
+        name: 'Henry',
+        roles: ['Communications writer'],
+        charter:
+          'Draft warehouse updates from the brief. Distinguish confirmed stock from expected deliveries.',
+        personality: 'Plainspoken and considerate. Leads with what the next shift needs to know.',
+        color: colors[4],
+        model: offline,
+      },
+    ],
+  },
+  {
+    name: 'Service desk',
+    description: 'A writer, reviewer and manager prepare support replies for your review.',
+    purpose:
+      'Draft accurate answers to customer questions, check each reply against the brief and flag policy gaps.',
+    people: [
+      {
+        name: 'Isaac',
+        roles: ['Support writer'],
+        charter:
+          'Draft a reply to the question in the brief. Explain the next step using only the supplied facts.',
+        personality: 'Warm and direct. Acknowledges the concern before offering help.',
+        color: colors[5],
+        model: offline,
+      },
+      {
+        name: 'Peter',
+        roles: ['Support reviewer'],
+        charter:
+          'Check the draft against the question and supplied policy. Flag unsupported promises or dates.',
+        personality: 'Thorough and tactful. Suggests a specific correction when wording is unclear.',
+        color: colors[6],
+        model: offline,
+      },
+      {
+        name: 'Victor',
+        roles: ['Service manager'],
+        charter:
+          'Review unresolved questions and identify which policy details or owner decisions would unblock a reply.',
+        personality: 'Calm and curious. Asks focused questions and explains the customer impact.',
+        color: colors[7],
+        model: offline,
       },
     ],
   },
@@ -103,7 +183,7 @@ export function StarterTeam({
               onChange([...people, newEmployee(people)])
             }}
           >
-            Add employee
+            <Glyph name="add" /> Add employee
           </button>
           {person && (
             <button
@@ -113,7 +193,7 @@ export function StarterTeam({
                 onChange(people.filter((_, i) => i !== index))
               }}
             >
-              Remove
+              <Glyph name="remove" /> Remove
             </button>
           )}
         </div>

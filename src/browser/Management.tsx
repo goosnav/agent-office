@@ -4,6 +4,7 @@ import type { Dispatch } from '../core/managementTypes'
 import { offline, roster } from '../core/team'
 import type { Company } from '../core/types'
 import { desktop } from './client'
+import { Glyph } from './Glyph'
 import { Heading, modelName, useOffice, when } from './shared'
 
 const name = (c: Company, id: string) => c.employees.find((p) => p.id === id)?.name ?? id
@@ -130,7 +131,7 @@ function Mandate() {
                   Choose an active AI employee with a connected model. Local rules cannot manage the team.
                 </p>
                 <button type="button" onClick={() => open('hire')}>
-                  Hire…
+                  <Glyph name="add" /> Hire…
                 </button>
               </>
             )}

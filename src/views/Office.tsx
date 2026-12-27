@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { Glyph } from '../browser/Glyph'
 import { plan, type ViewProps } from './spatialPlan'
-import { walk, lookKeys, type Controls, type Keys } from './spatialWalk'
+import { type Controls, type Keys, lookKeys, walk } from './spatialWalk'
 import './spatial.css'
 
 const empty = { label: '', ready: false, back: false, walking: false }
@@ -107,12 +108,14 @@ function Room(props: ViewProps) {
       <div className="ao-mapbar">
         <button
           type="button"
+          aria-label={company.allHands ? 'See all hands' : 'Entrance'}
+          title={company.allHands ? 'See all hands' : 'Return to entrance'}
           onClick={() => {
             controls.current?.enter()
             if (company.allHands) props.open('meetings')
           }}
         >
-          {company.allHands ? 'See all hands' : 'Entrance'}
+          {company.allHands ? 'See all hands' : <Glyph name="entrance" />}
         </button>
         <select
           aria-label="Walk to"
@@ -154,13 +157,24 @@ function Room(props: ViewProps) {
           </button>
         )}
         {hud.back && (
-          <button type="button" onClick={() => controls.current?.back()}>
-            Return
+          <button
+            type="button"
+            title="Return to previous position"
+            aria-label="Return"
+            onClick={() => controls.current?.back()}
+          >
+            <Glyph name="back" />
           </button>
         )}
         <span className="ao-spacer" />
-        <button type="button" aria-pressed={settings} onClick={() => setSettings(!settings)}>
-          Controls
+        <button
+          type="button"
+          title="Controls and sound"
+          aria-label="Controls"
+          aria-pressed={settings}
+          onClick={() => setSettings(!settings)}
+        >
+          <Glyph name="manage" />
         </button>
       </div>
       {settings && (

@@ -7,7 +7,7 @@ Extract the whole folder. Keep its files together. Open the item for your comput
 • Windows x64 — Agent Office.exe
 • macOS on Apple silicon — Agent Office.app
 
-The first launch opens New company. Choose a template, enter your company and your name, and review the office size and employees. Pick a local Ollama model for AI work or start with Local rules. Try Northstar opens an offline example.
+The first launch opens New company. Choose a template, enter your company and your name, and review the office size and employees. Pick a local Ollama model for AI work or start with Local rules. Demo opens an offline example.
 
 Your only live company opens automatically. If you have several, choose one from Open company. Use File > New company to set up another. View > Open in new tab gives you another view of the same company. Use File > Back up company for a separate copy. Open backup lets you inspect a saved company.
 

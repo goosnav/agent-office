@@ -14,7 +14,13 @@ The tray menu shows the count of active companies and contains Open Agent Office
 | macOS arm64 | `~/Library/Application Support/Agent Office` | `run.command` or `run.sh` |
 | Windows x64 | `%LOCALAPPDATA%\Agent Office`, falling back to `%APPDATA%\Agent Office` if necessary | `run.cmd`, or `run.ps1` if permitted |
 
-Keep the state directory private. It contains the company databases under `companies/`, a per-user launcher key, two advisory lock files, the unpacked engine and the most recent runner log. Local databases use ordinary OS user-directory protection. Keep separate encrypted company backups. Never transfer the launcher key or live database to share work.
+Completed meeting transcripts are copied to each participant’s `messages/` directory. The owner can inspect all meetings. Keep the state directory private. It contains the company databases under `companies/`, a per-user launcher key, two advisory lock files, the unpacked engine and the most recent runner log. Local databases use ordinary OS user-directory protection. Keep separate encrypted company backups. Never transfer the launcher key or live database to share work.
+
+## Set up the company
+
+On first launch, enter your details and select a template to fill the team and purpose. Use the green plus to add someone, or edit a starter employee directly. Choose the local model before creating the company. An offline demo is available only through **Demo** on the first page of an empty installation.
+
+The app opens the only live company automatically. For several companies it shows a picker. Use **File → New company…** to run setup again or **View → Open in new tab** for a separate view of the current company.
 
 ## Find an employee’s files
 
@@ -29,7 +35,7 @@ When two companies share a name, the switcher shows the folder first, such as **
 | Instructions for one AI employee | `job.md` inside that desk. **Manage** still controls the employee’s live profile. |
 | Background for that employee | `context.md` inside the desk |
 | Shared instructions | `prompts/company.md` inside the company folder |
-| One activity | `inventory.md`, `writing.md`, `talk.md`, `manager.md`, `interview.md` or `analysis.md` in `prompts/` |
+| One activity | `inventory.md`, `writing.md`, `talk.md`, `manager.md`, `interview.md`, `analysis.md` or `meeting.md` in `prompts/` |
 | Local copies of authored work and correspondence | `files/` and `messages/` inside the desk. For personal performance reports use **Performance → Download report**. |
 
 Edit the instruction files in a text editor and save as UTF-8 Markdown. Write below the comment or replace it. For example, add “Double-check deliveries with repeated order IDs” to `prompts/inventory.md`. The next relevant model turn reads the company and activity instructions plus that employee’s job and context. Keep these four short. Their combined limit is 4,096 UTF-8 bytes including labels and formatting. Local rules ignore these files. Saving a file never starts a model call.

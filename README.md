@@ -4,7 +4,7 @@ Give work to named employees, inspect the evidence they use and reopen a result 
 
 **Development build** · [Launch and recovery](docs/launch.md) · [Build evidence](dev/progress.md) · [Roadmap](dev/roadmap.md) · [Requirements](dev/README.md) · [Acceptance](dev/acceptance.md)
 
-[Company setup](docs/screenshots/setup.png) · [Office view](docs/screenshots/office.png) · [Walk-up conversation](docs/screenshots/conversation.png) · [Floor plan](docs/screenshots/floor.png)
+[Company setup](docs/screenshots/setup.png) · [Employee setup](docs/screenshots/team.png) · [Office view](docs/screenshots/office.png) · [Walk-up conversation](docs/screenshots/conversation.png) · [Floor plan](docs/screenshots/floor.png)
 
 ## Start locally
 
@@ -22,15 +22,21 @@ The launcher opens the default browser and keeps a local SQLite runner on this c
 
 ## Try an assignment
 
-The first launch opens **New company**. Choose **Try Northstar** for an isolated example with a simulated order. Use **File → New company…** for another company. A fresh launch opens your only live company automatically or asks which to open when you have several. **View → Open in new tab** keeps you signed in to the same company. Each tab can show a different view. They share work and one owner.
+The first launch opens **New company**. Select a template and name the company. Edit the purpose, office size, team and local model before creating it. Each starter employee has a role, job description, personality and shirt color you can change. Creating a company starts no work.
 
-Choose **Blank company**, **Inventory team** or **Writing team**. Review the company purpose, office size, team and local model. You can edit or remove each starter employee. **Local rules** works offline for inventory. Select an installed Ollama model for AI work. Creating a company never starts a task. Change its purpose later in **File → Company details…**.
+| Template | Initial team |
+| --- | --- |
+| Blank company | Just your desk |
+| Inventory team | Analyst and independent reviewer |
+| Writing team | Writer and editor |
+| Small distributor | Inventory analyst, stock reviewer, operations manager and communications writer |
+| Service desk | Support writer, reviewer and service manager |
 
-For this stock exercise start with a blank company.
+Use **File → New company…** for another company. A fresh launch opens your only live company automatically or asks which to open when you have several. **View → Open in new tab** keeps you signed in to the same company. Each tab can show a different view. They share work and one owner. The small **Demo** link on first launch opens a separate offline example.
 
-1. Choose **New…**, enter your name and select a 16, 32 or 64 position plan.
-2. For AI, start an installed local Ollama model service on the same computer. Use **Server Rack → Find local models → Connect**. The app pins the selected model digest and records usage. No API key is needed. **Local rules** runs the stock calculation without inference.
-3. Choose **+ Hire… → Hire Miles and Julian**. Use **Manage** to edit each employee’s roles, personality, clothing and execution profile.
+1. Select **Inventory team**, enter your name and choose a 16, 32 or 64 position office.
+2. Choose an installed Ollama model for AI work or **Local rules** for an offline stock calculation. You can connect models later in **Server Rack**. Change the purpose in **File → Company details…**.
+3. Click **Create company**. Miles and Julian have their own desks. Use **Manage** to edit an employee or the green plus in the Directory to hire someone else.
 4. Select Miles, choose **Assign**, and upload a read-only CSV or paste the rows below. Leave the target blank. In **My work**, enter 12 and optionally save it for this item and location. After the handoff, download the checked report and review from **File Room**.
 
 ```csv
@@ -87,6 +93,6 @@ npm start
 
 Open the one-use URL printed by the development runner. It uses a separate development store. For a browser-only preview run `npm run dev`. To test the production UI install Playwright Chromium for this checkout and run `npm run test:browser`. The optional `node scripts/navigation.mjs 300` diagnostic exercises each view for five minutes with 64 occupied seats. It reports observed frame counts and tests recovery after WebGL context loss.
 
-Opt-in live checks use disposable companies and installed local models. `npm run test:live` exercises two inventory handoffs, a forced process kill, saved targets and a question on `llama3.2:1b`. `npm run test:manager` checks delegation and restraint. `npm run test:interview` checks a real manager and employee exchange. Both use `llama3:latest` unless `AO_MANAGER_MODEL` selects another installed model. After building, `npm run test:meetings` checks a one-on-one and a three-person discussion with seven local calls on `llama3.2:1b`. See [packaging](docs/launch.md) for a frozen build. Test that ZIP on Linux with `python3 scripts/package-smoke.py "$archive"` followed by `node scripts/package-writing.mjs "$archive"`.
+Opt-in live checks use disposable companies and installed local models. `npm run test:live` exercises two inventory handoffs, a forced process kill, saved targets and a question on `llama3.2:1b`. `npm run test:manager` checks delegation and restraint. `npm run test:interview` checks a real manager and employee exchange. Both use `llama3:latest` unless `AO_MANAGER_MODEL` selects another installed model. After building, `npm run test:meetings` checks a one-on-one and a three-person discussion with seven local calls on `llama3.2:1b`. `npm run test:review` gives a manager permission to call a one-on-one after a blocked count and checks four local calls on `llama3:latest`. See [packaging](docs/launch.md) for a frozen build. Test that ZIP on Linux with `python3 scripts/package-smoke.py "$archive"` followed by `node scripts/package-writing.mjs "$archive"`.
 
 The interface uses [Goosnav Fieldwork](https://github.com/goosnav/goosnav-labs-design). The [Goosnav 3D kit](https://github.com/goosnav/goosnav-3D-assets/tree/main/environments/agent-office) contains the layouts, rig sources and supporting models. The application loads local GLBs and renders on demand.

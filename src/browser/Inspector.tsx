@@ -1,15 +1,16 @@
+import { lazy, Suspense, useState } from 'react'
+import { dialogue } from '../core/conversation'
+import { seats } from '../core/seats'
+import Budget from './Budget'
+import { desktop, listModels } from './client'
+import { Glyph } from './Glyph'
 import Management from './Management'
 import Meetings from './Meetings'
-import { Performance } from './Performance'
-import Targets from './Targets'
-import Budget from './Budget'
-import { dialogue } from '../core/conversation'
-import { lazy, Suspense, useState } from 'react'
-import { seats } from '../core/seats'
-import { desktop, listModels } from './client'
-import { attempt, Heading, modelName, status, useDraft, useOffice, when, workFor } from './shared'
 import { People, Plan } from './People'
-import { Assignment, Files, Progress, JobDetail } from './Work'
+import { Performance } from './Performance'
+import { attempt, Heading, modelName, status, useDraft, useOffice, when, workFor } from './shared'
+import Targets from './Targets'
+import { Assignment, Files, JobDetail, Progress } from './Work'
 
 const Portrait = lazy(() => import('../views/spatialPreview'))
 function Connections() {
@@ -69,7 +70,7 @@ function Connections() {
             ))}
             <p>Choose the profile when hiring or in Manage. Disconnecting interrupts active work.</p>
             <button type="button" onClick={() => open('hire')}>
-              Hire…
+              <Glyph name="add" /> Hire…
             </button>
             <button type="button" onClick={() => open('manage')}>
               Manage profile…
@@ -360,8 +361,16 @@ export function Inspector({ inOffice = false }: { inOffice?: boolean }) {
               )}
               <div className="row commands">
                 {Object.entries(labels).map(([id, label]) => (
-                  <button type="button" key={id} aria-pressed={section === id} onClick={() => open(id)}>
-                    {label}
+                  <button
+                    type="button"
+                    key={id}
+                    aria-label={label}
+                    title={label}
+                    aria-pressed={section === id}
+                    onClick={() => open(id)}
+                  >
+                    <Glyph name={id as keyof typeof labels} />
+                    <span>{label}</span>
                   </button>
                 ))}
               </div>
@@ -370,7 +379,7 @@ export function Inspector({ inOffice = false }: { inOffice?: boolean }) {
         )}
         {!inOffice && !Object.hasOwn(labels, section) && (
           <button className="return" type="button" onClick={() => open('progress')}>
-            ← {e.name} · Progress
+            <Glyph name="back" /> {e.name} · Progress
           </button>
         )}
         <Content />

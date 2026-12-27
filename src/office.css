@@ -69,8 +69,26 @@ html[data-workspace="computer"][data-layout="desktop"] .shell {
   min-width: 0;
   padding: 4px 2px;
 }
+.places img {
+  filter: saturate(0.65);
+}
+.identity {
+  container-type: inline-size;
+}
 .commands button {
-  padding-inline: 5px;
+  flex: 1 0 auto;
+  flex-direction: column;
+  min-height: 44px;
+  gap: 3px;
+  padding: 3px 2px;
+}
+@container (width < 278px) {
+  .commands button span {
+    display: none;
+  }
+  .commands button {
+    min-height: 35px;
+  }
 }
 .status span + span:not(.space) {
   border-left: 1px solid var(--line);
@@ -123,8 +141,7 @@ button.danger {
 .tabs button + button {
   margin-left: -1px;
 }
-button[aria-pressed="true"],
-.entry[aria-current="true"] {
+button[aria-pressed="true"] {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
@@ -185,13 +202,9 @@ button[aria-pressed="true"],
 .entry {
   width: 100%;
   display: flex;
-  gap: 7px;
+  gap: 8px;
   overflow-wrap: anywhere;
   text-align: left;
-}
-.entry[aria-current="true"] {
-  background: var(--fw-selection);
-  border-color: #aaa;
 }
 .staff .entry {
   padding-block: 6px;
@@ -304,7 +317,8 @@ button[aria-pressed="true"],
   line-height: 20px;
 }
 .commands {
-  gap: 3px;
+  gap: 1px;
+  flex-wrap: nowrap;
 }
 .inspector label,
 .dialogBody label {
@@ -381,6 +395,39 @@ textarea {
 .menus button[aria-expanded="true"] {
   border-color: var(--line);
   background: var(--chrome);
+}
+.glyph {
+  display: block;
+  color: var(--accent);
+  flex: none;
+}
+button:disabled .glyph {
+  opacity: 0.45;
+}
+button.iconButton {
+  min-width: 28px;
+  padding-inline: 5px;
+}
+.shell :is(.iconButton, .tabs button, .commands button, .ao-mapbar > button, .hire button) {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+.shell
+  :is(.iconButton, .tabs button, .commands button, .ao-mapbar > button, .hire button):hover:not(:disabled) {
+  border-color: var(--line);
+  background: var(--paper);
+}
+.shell :is(.tabs, .commands, .ao-mapbar) button[aria-pressed="true"] {
+  background: var(--paper);
+  border-bottom: 2px solid var(--accent);
+  text-decoration: none;
+}
+.shell .entry[aria-current="true"] {
+  background: var(--fw-selection);
+  border-color: transparent;
+  box-shadow: inset 3px 0 var(--accent);
+  text-decoration: none;
 }
 .mobileOnly {
   display: none;
@@ -548,7 +595,7 @@ html[data-layout] [data-office] .rail .mobileOnly {
 }
 [data-office] .inspector .commands {
   justify-content: flex-start;
-  gap: 3px;
+  gap: 1px;
 }
 [data-office]:not([data-panel="canvas"]) :is(.ao-identify, .ao-crosshair, .ao-steps) {
   visibility: hidden;

@@ -1,5 +1,5 @@
 dialog.setup {
-  width: min(540px, 96vw);
+  width: min(506px, 96vw);
   max-height: 96dvh;
 }
 .setup[open],
@@ -11,29 +11,19 @@ dialog.setup {
 .setup .titlebar strong {
   flex: 1;
 }
-.setupHeading,
 .setupFooter {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 12px 14px;
+  padding: 8px 14px;
   flex-shrink: 0;
 }
-.setupHeading {
-  background: var(--paper);
-  border-bottom: 1px solid var(--line);
-}
-.setupHeading h2,
 .welcome h1 {
   font-size: 18px;
   line-height: 1.3;
   margin: 0;
   color: var(--accent);
 }
-.setupHeading h2 {
-  flex: 1;
-}
-.setupHeading span,
+
 .setupNote,
 .companyList small {
   color: var(--muted);
@@ -41,23 +31,28 @@ dialog.setup {
 .setup .dialogBody {
   overflow: auto;
   min-height: 0;
-  padding: 16px;
-  gap: 12px;
+  padding: 14px;
+  gap: 10px;
 }
 .setup .dialogBody .setupNote {
-  margin-top: -7px;
+  margin-top: -5px;
 }
 .setup :is(input, textarea, select) {
   width: 100%;
   min-width: 0;
 }
 .setup .plans button {
-  min-height: 120px;
+  min-height: 92px;
 }
 .setupPair {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
+}
+.setupFooter .demoLink {
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 .setupFooter {
   flex-wrap: wrap;
@@ -65,6 +60,13 @@ dialog.setup {
 }
 .setupFooter .primary {
   min-width: 84px;
+}
+.modelChoice {
+  align-items: flex-end;
+}
+.modelChoice label {
+  flex: 1;
+  min-width: 0;
 }
 .setupReview,
 .companyList {
@@ -109,6 +111,28 @@ dialog.setup {
 }
 .welcome h1 {
   padding: 3px 0 10px;
+}
+.setupActions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+}
+.setupActions .primary {
+  justify-content: space-between;
+  padding-inline: 12px 5px;
+}
+.setupFooter button:not(.primary, .danger) {
+  box-shadow: none;
+  border-color: transparent;
+  background: transparent;
+}
+.setupFooter button:where(:not(.primary, .danger)):hover:not(:disabled) {
+  border-color: var(--line);
+  background: var(--paper);
+}
+html[data-layout="mobile"] .setupFooter :where(button) {
+  padding-inline: 7px;
 }
 html[data-layout="mobile"] :is(.setup, .welcome) :is(input, button, select) {
   min-height: 44px;

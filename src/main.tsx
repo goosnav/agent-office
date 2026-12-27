@@ -1,9 +1,5 @@
-import { Component, useCallback, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Component, lazy, type ReactNode, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { directory, human, roster } from './core/team'
-import { file } from './core/inventory'
-import type { Summary } from './core/transaction'
-import type { Company, Command } from './core/types'
 import {
   companies,
   companyIssues,
@@ -17,20 +13,25 @@ import {
   tabPreference,
   uuid,
 } from './browser/client'
+import { Dialogs } from './browser/Dialogs'
+import { Glyph } from './browser/Glyph'
+import { Inspector } from './browser/Inspector'
+import { companyLabel, type OpenCompany, Setup, savedCompany } from './browser/Setup'
 import {
   attempt,
+  escalations,
   Heading,
   Icon,
   OfficeContext,
-  escalations,
   pending,
   status,
   useOffice,
   workFor,
 } from './browser/shared'
-import { Inspector } from './browser/Inspector'
-import { Setup, companyLabel, type OpenCompany } from './browser/Setup'
-import { Dialogs } from './browser/Dialogs'
+import { file } from './core/inventory'
+import { directory, human, roster } from './core/team'
+import type { Summary } from './core/transaction'
+import type { Command, Company } from './core/types'
 import Floor from './views/Floor'
 import type { ViewProps } from './views/spatialPlan'
 import './office.css'
@@ -105,8 +106,8 @@ function Rail() {
         {!shown.length && <p>No employee found.</p>}
       </div>
       <div className="hire">
-        <button type="button" onClick={() => open('hire')}>
-          + Hire…
+        <button type="button" title="Hire an employee" onClick={() => open('hire')}>
+          <Glyph name="add" /> Hire employee…
         </button>
       </div>
       <Heading>Company</Heading>
@@ -119,7 +120,13 @@ function Rail() {
             key={k}
             onClick={() => open(k)}
           >
-            <Icon name={icon} />
+            {k === 'meetings' ? (
+              <Glyph name="meeting" />
+            ) : k === 'plan' ? (
+              <Glyph name="map" />
+            ) : (
+              <Icon name={icon} />
+            )}
             {label}
           </button>
         ))}
@@ -393,7 +400,6 @@ function App({
       'Back up company…': () => modal('Back up company'),
       'Open backup…': () => modal('Open backup'),
       'File Room': () => open('files'),
-      'Open new example': () => write({ type: 'example' }, true),
     },
     Edit: {
       'Hire employee…': () => open('hire'),
@@ -463,6 +469,7 @@ function App({
                         fn()
                       }}
                     >
+                      {(label === 'New company…' || label === 'Hire employee…') && <Glyph name="add" />}
                       {label}
                     </button>
                   ))}
@@ -471,11 +478,17 @@ function App({
             </div>
           ))}
           <span className="space" />
-          <button type="button" className="appearance" onClick={() => modal('Appearance')}>
-            <Icon name="palette" /> Appearance…
+          <button
+            type="button"
+            className="appearance iconButton"
+            aria-label="Appearance"
+            title="Appearance"
+            onClick={() => modal('Appearance')}
+          >
+            <Icon name="palette" />
           </button>
           <button type="button" className="danger" onClick={stop}>
-            Stop all
+            <Glyph name="stop" /> Stop all
           </button>
         </header>
         <div className="toolbar mainbar">
@@ -488,15 +501,23 @@ function App({
               else void switchCompany(id)
             }}
           >
-            {all.map((a) => (
-              <option key={a.id} value={a.id}>
-                {companyLabel(a, all)}
-              </option>
-            ))}
+            {all
+              .filter((a) => savedCompany(a) || a.id === c.id)
+              .map((a) => (
+                <option key={a.id} value={a.id}>
+                  {companyLabel(a, all)}
+                </option>
+              ))}
             <option value="new">New company…</option>
           </select>
-          <button type="button" onClick={() => modal('New company')}>
-            New…
+          <button
+            className="iconButton"
+            type="button"
+            title="New company"
+            aria-label="New company"
+            onClick={() => modal('New company')}
+          >
+            <Glyph name="add" />
           </button>
           <span className="rule" />
           <div className="tabs">
@@ -516,8 +537,14 @@ function App({
             My work ({count})
           </button>
           {!c.reviewOnly && (
-            <button type="button" onClick={() => issue({ type: 'pause', value: !c.paused })}>
-              {c.paused ? 'Resume' : 'Pause'} company
+            <button
+              type="button"
+              className="iconButton"
+              title={c.paused ? 'Resume company' : 'Pause company'}
+              aria-label={c.paused ? 'Resume company' : 'Pause company'}
+              onClick={() => issue({ type: 'pause', value: !c.paused })}
+            >
+              <Glyph name={c.paused ? 'resume' : 'pause'} />
             </button>
           )}
         </div>
@@ -648,7 +675,7 @@ function App({
 type Issues = Awaited<ReturnType<typeof companyIssues>>
 function Welcome({ list, issues, open }: { list: Summary[]; issues: Issues; open: OpenCompany }) {
   const [dialog, show] = useState<'New company' | 'Open company' | ''>(
-    list.some((a) => !a.example || a.reviewOnly) ? 'Open company' : 'New company',
+    list.some(savedCompany) ? 'Open company' : 'New company',
   )
   const [message, notice] = useState('')
   const [closed, close] = useState(false)
@@ -668,16 +695,16 @@ function Welcome({ list, issues, open }: { list: Summary[]; issues: Issues; open
             <Icon name="home" /> Agent Office
           </h1>
           <button type="button" className="primary" onClick={() => show('New company')}>
-            New company…
+            <Glyph name="add" /> New company…
           </button>
-          {list.length > 0 && (
+          {list.some(savedCompany) && (
             <button type="button" onClick={() => show('Open company')}>
-              Open company…
+              <Icon name="folder-open" /> Open company…
             </button>
           )}
-          {list.length > 0 && (
+          {list.some(savedCompany) && (
             <button type="button" className="danger" onClick={stop}>
-              Stop all
+              <Glyph name="stop" /> Stop all
             </button>
           )}
           {desktop && (

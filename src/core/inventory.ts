@@ -1,7 +1,7 @@
-import Papa from 'papaparse'
 import { sha256 } from '@noble/hashes/sha2.js'
 import { bytesToHex } from '@noble/hashes/utils.js'
-import type { Company, Job, Artifact } from './types'
+import Papa from 'papaparse'
+import type { Artifact, Company, Job } from './types'
 
 export function check(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message)
@@ -9,8 +9,18 @@ export function check(condition: unknown, message: string): asserts condition {
 export const digest = (value: string) => bytesToHex(sha256(new TextEncoder().encode(value)))
 export const sample = 'sku,location,available,order_id,incoming\nCARTON-1,West,8,,0\n'
 export const reportHeader = 'sku,location,available,distinct_outstanding,target,shortfall'
-function units(raw: string | undefined, label: string) {
-  check(raw && /^\d{1,9}$/.test(raw), `Missing or invalid ${label}. Supply a whole number of units.`)
+// Only fixed validation messages can be shared with a meeting. No filenames,
+// order identifiers, free-form provider errors or user text can enter here.
+const unitErrors = {
+  'available count': 'Missing or invalid available count. Supply a whole number of units.',
+  'incoming quantity': 'Missing or invalid incoming quantity. Supply a whole number of units.',
+}
+export function sharedBlocker(j: Job) {
+  if (j.kind !== 'writing' && j.stage === 'blocked')
+    return Object.values(unitErrors).find((message) => message === j.reason)
+}
+function units(raw: string | undefined, label: keyof typeof unitErrors) {
+  check(raw && /^\d{1,9}$/.test(raw), unitErrors[label])
   return Number(raw)
 }
 export function inventory(csv: string, target: number, extra = 0) {

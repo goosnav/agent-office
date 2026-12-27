@@ -1,5 +1,5 @@
 import { admission, budgetState, writingTokens } from './budget'
-import { check, file } from './inventory'
+import { check, file, sharedBlocker } from './inventory'
 import { type Meeting, type MeetingRequest, meetingRequest } from './meetingTypes'
 import { offline, person } from './team'
 import type { Company, Employee } from './types'
@@ -200,6 +200,10 @@ function outcome(c: Company, m: Meeting) {
     work: j.id,
     title: j.title,
     status: m.stage,
+    blocker:
+      m.stage === 'blocked'
+        ? (sharedBlocker(j) ?? 'Cause unknown to this meeting. Do not infer a cause.')
+        : undefined,
     owner: j.owner,
     reviewer: j.reviewer,
     excerpt: review?.body
@@ -250,6 +254,7 @@ export function meetingPrompt(c: Company, id: string, room = 7300) {
       JSON.stringify(data),
       'Reply in plain text under 2,000 characters. Never invent another person’s words or opinions.',
       `You are ${JSON.stringify(e.name)} (${e.id}). ${action}`,
+      ...(shared?.blocker ? ['Use the recorded blocker exactly. Never guess another cause.'] : []),
     ].join('\n')
     if (encoder.encode(prompt).length <= room) return prompt
   }

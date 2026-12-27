@@ -158,7 +158,7 @@ async function create(page, { name, owner, purpose, team, size }) {
 
 try {
   browser = await chromium.launch()
-  const first = await launch()
+  let first = await launch()
   const form = wizard(first)
   await form.waitFor()
   assert.deepEqual(await read(first, 'list'), [])
@@ -176,11 +176,15 @@ try {
   await form.waitFor()
   assert.deepEqual(await read(first, 'list'), [])
   assert.equal(await label(form, 'Company name').inputValue(), '')
-  await click(form, 'Try Northstar')
+  await click(form, 'Demo')
   await picker(first).waitFor()
   const demo = await current(first)
   assert(demo.example && demo.name === 'Northstar')
   assert.equal((await read(first, 'list')).length, 1)
+  const again = await launch()
+  await click(wizard(again), 'Demo')
+  await sameCompany(again,demo)
+  first=again
   await click(first, 'Floor')
   const inventory = await create(first, {
     name: 'Mosaic Supply',
@@ -214,14 +218,15 @@ try {
   assert.notEqual(blank.id, inventory.id)
   await sameCompany(second, resumed, 'Logic')
   await sameCompany(third, resumed, 'Office')
-  // An explicit second look at the sample must reuse the original company.
+  // The demo stays out of a real company's controls and saved-company list.
+  assert.equal(await picker(first).getByRole('option',{name:/Northstar/}).count(),0)
   const trial = await launch()
   await click(dialog(trial, 'Open company'), 'New company…')
-  await click(wizard(trial), 'Try Northstar')
-  await sameCompany(trial, demo)
+  assert.equal(await button(wizard(trial),'Demo').count(),0)
   const reopened = await launch()
   const chooser = dialog(reopened, 'Open company')
   await chooser.waitFor()
+  assert.equal(await chooser.getByText(/Northstar/).count(),0)
   const companies = await read(reopened, 'list')
   assert.deepEqual(companies.map((c) => c.id).sort(), [demo.id, inventory.id, blank.id].sort())
   assert.equal(companies.filter((c) => c.example).length, 1)
@@ -230,6 +235,35 @@ try {
   await chooser.waitFor({ state: 'hidden' })
   await sameCompany(reopened, resumed)
   assert.equal((await current(reopened)).purpose, inventory.purpose)
+  for (const [template,names] of [
+    ['Small distributor', ['Owen','Paul','Thomas','Henry']],
+    ['Service desk', ['Isaac','Peter','Victor']],
+  ]) {
+    await menu(reopened,'File','New company…')
+    const form = wizard(reopened)
+    assert.equal(await button(form,'Demo').count(),0)
+    await combo(form,'Company template').selectOption({label:template})
+    await label(form,'Company name').fill(template+' HQ')
+    await label(form,'Your name').fill('Adam')
+    const purpose = await label(form,'Company purpose').inputValue()
+    assert(purpose.length>20)
+    await click(form,'Next')
+    await click(form,'Next')
+    assert.equal(await combo(form,'Employee').locator('option').count(),names.length)
+    await click(form,'Next')
+    await click(form,'Create company')
+    await form.waitFor({state:'hidden'})
+    const saved=await current(reopened)
+    assert.equal(saved.purpose,purpose)
+    const team=saved.employees.filter(e=>e.kind==='ai')
+    assert.deepEqual(team.map(e=>e.name),names)
+    for (const field of ['charter','personality','color']) {
+      assert(team.every(e=>e[field]?.trim()))
+      assert.equal(new Set(team.map(e=>e[field])).size,names.length)
+    }
+    assert.equal(saved.jobs.length+saved.turns.length,0)
+    assert(!saved.example)
+  }
   assert.deepEqual(errors, [])
   console.log(
     'PASS',

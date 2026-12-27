@@ -218,7 +218,7 @@ async function run() {
       }
       if (meeting.state === 'complete') {
         assert.equal(prompts.length - offset, guests.length + 2)
-        await panel.getByText('Meeting minutes', { exact: true }).first().waitFor()
+        await panel.getByText('Draft minutes · AI', { exact: true }).first().waitFor()
         for (const line of meeting.lines) await panel.getByText(line.body, { exact: true }).first().waitFor()
         return c
       }

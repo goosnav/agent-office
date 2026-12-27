@@ -46,7 +46,7 @@ async function open(){
     return route.abort()
   })
   await page.goto(url)
-  await page.getByRole('dialog',{name:'New company'}).or(btn('New…')).waitFor()
+  await page.getByRole('dialog',{name:'New company'}).or(btn('New company')).waitFor()
   assert.equal(page.url(),origin+'/')
 }
 

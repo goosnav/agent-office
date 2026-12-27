@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { offline } from '../core/team'
 import type { Summary } from '../core/transaction'
-import { CommandSchema, type Command, type Company, type Positions, type Profile } from '../core/types'
+import { type Command, CommandSchema, type Company, type Positions, type Profile } from '../core/types'
+import { unlock } from './backup'
 import { companies, desktop, listModels, send, snapshot, uuid } from './client'
-import { Icon, modelName } from './shared'
+import { Glyph } from './Glyph'
 import { Mini } from './OfficeSize'
 import { StarterTeam, templates } from './StarterTeam'
-import { unlock } from './backup'
+import { Icon, modelName } from './shared'
 import './setup.css'
+
+export const savedCompany = (item: Summary) => !item.example || item.reviewOnly
 
 export function companyLabel(item: Summary, list: Summary[]) {
   const label = (s: Summary) => s.name + (s.reviewOnly ? ' · Backup' : s.example ? ' · Example' : '')
@@ -22,7 +25,7 @@ export function companyLabel(item: Summary, list: Summary[]) {
 type Mode = 'New company' | 'Open company' | 'Open backup'
 export type OpenCompany = (company: Company, summaries: Summary[]) => void
 
-const steps = ['Company', 'Office', 'Employees', 'AI model']
+const steps = ['New company', 'Office size', 'Employees', 'Review company']
 const initial = templates.map((t) => ({ purpose: t.purpose, people: t.people }))
 
 export function Setup({
@@ -63,6 +66,8 @@ export function Setup({
   const choosing = mode === 'Open company'
   const creating = mode === 'New company'
   const last = step === steps.length - 1
+  const saved = list.filter(savedCompany)
+  const firstLaunch = startup && !saved.length
   const demo = list.find((s) => s.example && !s.reviewOnly)
   useEffect(() => {
     dialog.current?.showModal()
@@ -172,7 +177,12 @@ export function Setup({
     >
       <div className="titlebar">
         <Icon name={choosing ? 'folder-open' : 'home'} />
-        <strong>Agent Office · {mode}</strong>
+        <strong>{creating ? steps[step] : mode}</strong>
+        {creating && (
+          <span>
+            Step {step + 1} of {steps.length}
+          </span>
+        )}
         <button type="button" className="fw-close" disabled={busy} aria-label="Close" onClick={close}>
           ×
         </button>
@@ -183,31 +193,11 @@ export function Setup({
           advance(ev.currentTarget)
         }}
       >
-        <div className="setupHeading">
-          <Icon name={creating ? ['home', 'grid', 'book', 'settings'][step] : 'folder-open'} />
-          <h2>
-            {creating
-              ? [
-                  'Set up your company',
-                  'Choose an office',
-                  'Meet your first team',
-                  'Choose how employees work',
-                ][step]
-              : choosing
-                ? 'Open a company'
-                : 'Open a backup'}
-          </h2>
-          {creating && (
-            <span>
-              Step {step + 1} of {steps.length}
-            </span>
-          )}
-        </div>
         <div className="dialogBody" ref={panel}>
           {choosing && (
             <>
               <div className="companyList">
-                {list.map((item) => (
+                {saved.map((item) => (
                   <button
                     key={item.id}
                     type="button"
@@ -215,20 +205,12 @@ export function Setup({
                     onClick={() => act(() => snapshot(item.id))}
                   >
                     <Icon name={item.reviewOnly ? 'file' : 'folder'} />
-                    <span>{companyLabel(item, list)}</span>
-                    <small>
-                      {item.reviewOnly
-                        ? 'Read only'
-                        : item.paused
-                          ? 'Paused'
-                          : item.example
-                            ? 'Offline'
-                            : 'Open'}
-                    </small>
+                    <span>{companyLabel(item, saved)}</span>
+                    <small>{item.reviewOnly ? 'Read only' : item.paused ? 'Paused' : ''}</small>
                   </button>
                 ))}
               </div>
-              <p>Use another tab for another view of the same company. Changes are shared.</p>
+              {!saved.length && <p>No saved companies yet.</p>}
             </>
           )}
           {mode === 'Open backup' && (
@@ -277,16 +259,17 @@ export function Setup({
                 </label>
               </div>
               <label>
-                Company purpose
+                Company purpose (optional)
                 <textarea
+                  aria-label="Company purpose"
                   value={purpose}
                   rows={3}
                   maxLength={800}
-                  placeholder="What should the team accomplish?"
+                  placeholder="What should your AI employees work toward?"
                   onChange={(ev) => update({ purpose: ev.target.value })}
                 />
               </label>
-              <p className="setupNote">Optional. Employees receive this in their AI context.</p>
+
               <label>
                 Time zone
                 <input value={zone} required maxLength={180} onChange={(ev) => setZone(ev.target.value)} />
@@ -295,7 +278,7 @@ export function Setup({
           )}
           {creating && step === 1 && (
             <>
-              <p>Each office has four conference rooms, shared services and a desk for you as CEO.</p>
+              <p>Choose capacity, including your desk.</p>
               <div className="plans">
                 {([16, 32, 64] as const).map((n) => (
                   <button type="button" key={n} aria-pressed={size === n} onClick={() => setSize(n)}>
@@ -317,44 +300,50 @@ export function Setup({
           )}
           {creating && last && (
             <>
-              <label>
-                AI model
-                <select
-                  aria-label="AI model"
-                  value={model}
-                  disabled={finding || busy}
-                  onChange={(ev) => setModel(ev.target.value)}
-                >
-                  <option value={offline}>Local rules · No AI</option>
-                  {available.map((v) => (
-                    <option key={v} value={v}>
-                      {modelName(v)}
-                    </option>
-                  ))}
-                  {model !== offline && !available.includes(model) && (
-                    <option value={model} disabled>
-                      {modelName(model)} · Unavailable
-                    </option>
-                  )}
-                </select>
-              </label>
-              {desktop && (
-                <div className="row">
-                  <button type="button" disabled={finding || busy} onClick={findModels}>
-                    {finding ? 'Checking Ollama…' : 'Refresh models'}
+              <div className="row modelChoice">
+                <label>
+                  AI model
+                  <select
+                    aria-label="AI model"
+                    value={model}
+                    disabled={finding || busy}
+                    onChange={(ev) => setModel(ev.target.value)}
+                  >
+                    <option value={offline}>Local rules · No AI</option>
+                    {available.map((v) => (
+                      <option key={v} value={v}>
+                        {modelName(v)}
+                      </option>
+                    ))}
+                    {model !== offline && !available.includes(model) && (
+                      <option value={model} disabled>
+                        {modelName(model)} · Unavailable
+                      </option>
+                    )}
+                  </select>
+                </label>
+                {desktop && (
+                  <button
+                    type="button"
+                    className="iconButton"
+                    aria-label="Refresh models"
+                    title="Refresh models"
+                    aria-busy={finding}
+                    disabled={finding || busy}
+                    onClick={findModels}
+                  >
+                    <Glyph name="refresh" />
                   </button>
-                </div>
-              )}
+                )}
+              </div>
               {status && <p role="status">{status}</p>}
-              {!desktop && (
-                <p>The browser edition runs without AI. Open the desktop app to use local Ollama models.</p>
-              )}
               <p>
-                {model === offline
-                  ? 'Local rules can check inventory. Writing, AI replies and management need a model.'
-                  : 'This local Ollama model will be connected to the company and assigned to your first employees. No work starts during setup.'}
+                {!desktop
+                  ? 'Open the desktop app to use local Ollama models.'
+                  : model === offline
+                    ? 'Local rules check inventory. Choose AI for writing, replies, meetings and management.'
+                    : 'Your first employees will use this local model. Setup starts no work.'}
               </p>
-              <p>Change models later in Server Rack and employee profiles.</p>
               <div className="setupReview">
                 <strong>{name}</strong>
                 <div>
@@ -379,57 +368,74 @@ export function Setup({
           </p>
         )}
         <div className="setupFooter">
-          {list.length > 0 && (
+          {saved.some((item) => !item.reviewOnly && !item.paused) && (
             <button type="button" className="danger" onClick={stop}>
-              Stop all
+              <Glyph name="stop" /> Stop all
             </button>
           )}
-          {startup && creating && !step && (
+          {firstLaunch && creating && !step && (
             <button
               type="button"
               disabled={busy}
+              className="demoLink"
+              title="Open the offline Northstar demo"
               onClick={() => act(() => (demo ? snapshot(demo.id) : create({ type: 'example' })))}
             >
-              Try Northstar
+              Demo
             </button>
           )}
           {startup && (choosing || (creating && !step)) && (
-            <button type="button" disabled={busy} onClick={() => setMode('Open backup')}>
-              Open backup…
-            </button>
-          )}
-          <span className="space" />
-          {choosing && (
-            <button type="button" disabled={busy} onClick={() => setMode('New company')}>
-              New company…
-            </button>
-          )}
-          <button type="button" disabled={busy} onClick={close}>
-            Cancel
-          </button>
-          {((creating && step > 0) || mode === 'Open backup') && (
             <button
               type="button"
+              aria-label="Open backup…"
+              title="Open backup"
               disabled={busy}
-              onClick={() => {
-                if (creating) setStep(step - 1)
-                else setMode(start)
-              }}
+              onClick={() => setMode('Open backup')}
             >
-              Back
+              <Icon name="folder-open" /> Open backup
             </button>
           )}
-          {!choosing && (
-            <button type="submit" disabled={busy || (last && finding)} className="primary">
-              {busy
-                ? 'Opening…'
-                : mode === 'Open backup'
-                  ? 'Open read-only'
-                  : last
-                    ? 'Create company'
-                    : 'Next'}
-            </button>
-          )}
+          <div className="setupActions">
+            {choosing && (
+              <button
+                type="button"
+                className="primary"
+                disabled={busy}
+                onClick={() => setMode('New company')}
+              >
+                <Glyph name="add" /> New company…
+              </button>
+            )}
+            {creating && step > 0 && (
+              <button type="button" disabled={busy} onClick={close}>
+                Cancel
+              </button>
+            )}
+            {((creating && step > 0) || mode === 'Open backup') && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  if (creating) setStep(step - 1)
+                  else setMode(start)
+                }}
+              >
+                <Glyph name="back" /> Back
+              </button>
+            )}
+            {!choosing && (
+              <button type="submit" disabled={busy || (last && finding)} className="primary">
+                {busy
+                  ? 'Opening…'
+                  : mode === 'Open backup'
+                    ? 'Open read-only'
+                    : last
+                      ? 'Create company'
+                      : 'Next'}
+                {!busy && <Glyph name="next" />}
+              </button>
+            )}
+          </div>
         </div>
       </form>
     </dialog>
