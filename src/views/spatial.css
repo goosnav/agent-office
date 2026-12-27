@@ -57,7 +57,7 @@
 }
 .ao-spatial .ao-map > canvas {
   image-rendering: pixelated;
-  cursor: crosshair;
+  cursor: var(--workspace-cursor, default);
 }
 .ao-spatial .ao-floor-viewport {
   contain: strict;
@@ -80,10 +80,10 @@
 .ao-spatial .ao-map text[data-section],
 .ao-spatial .ao-map [data-section] > text {
   pointer-events: auto;
-  cursor: pointer;
+  cursor: var(--action-cursor, pointer);
 }
 .ao-spatial .ao-hit {
-  cursor: pointer;
+  cursor: var(--action-cursor, pointer);
 }
 .ao-spatial .ao-task {
   cursor: move;
@@ -156,28 +156,79 @@
   bottom: auto;
   background: var(--paper);
 }
-.ao-spatial .ao-steps {
+.ao-spatial .ao-joystick,
+.ao-spatial .ao-touch {
   display: none;
 }
-@media (pointer: coarse), (max-width: 600px) {
-  .ao-spatial .ao-steps {
-    display: flex;
-    position: absolute;
-    bottom: 5px;
-    left: 5px;
+@media (any-pointer: coarse), (max-width: 600px) {
+  .ao-spatial .ao-map {
+    --pad: clamp(96px, min(30vw, 27dvh), 128px);
+    --edge: clamp(12px, 4vw, 24px);
+    -webkit-touch-callout: none;
   }
-  .ao-spatial .ao-steps button {
-    min-height: 44px;
-    min-width: 44px;
+  .ao-spatial .ao-joystick:not([hidden]) {
+    padding: 0;
+    margin: 0;
+    min-width: 0;
+    display: grid;
+    place-items: center;
+    position: absolute;
+    left: max(var(--edge), env(safe-area-inset-left));
+    bottom: max(var(--edge), env(safe-area-inset-bottom));
+    width: var(--pad);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    border: 1px solid #ffffffe0;
+    background: #1123214d;
+    box-shadow:
+      0 1px 3px #0007,
+      inset 0 1px 5px #0005;
     touch-action: none;
     user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .ao-spatial .ao-thumb {
+    width: 40%;
+    aspect-ratio: 1;
+    pointer-events: none;
+    border-radius: 50%;
+    border: 1px solid #213735b3;
+    background: linear-gradient(#fff, #d9e0dede);
+    box-shadow:
+      inset 1px 1px #fff,
+      inset -1px -2px #79888788,
+      0 2px 4px #0006;
+    transform: translate3d(var(--thumb-x, 0), var(--thumb-y, 0), 0);
+  }
+  .ao-spatial .ao-joystick[data-held] {
+    background: #0d28276b;
   }
   .ao-spatial .ao-identify {
-    bottom: 58px;
+    left: auto;
+    right: max(var(--edge), env(safe-area-inset-right));
+    bottom: var(--edge);
+    transform: none;
+    max-width: calc(100% - var(--pad) - 3 * var(--edge));
     min-height: 44px;
   }
   .ao-spatial .ao-mapbar select {
     font-size: 16px;
     min-height: 44px;
+  }
+  .ao-spatial .ao-hint .ao-touch {
+    display: inline;
+  }
+  .ao-spatial .ao-key {
+    display: none;
+  }
+}
+@media (any-pointer: coarse) and (max-height: 480px) {
+  .ao-spatial:has(.ao-joystick) .ao-hint {
+    display: none;
+  }
+  .ao-spatial .ao-map {
+    --pad: clamp(80px, 23dvh, 108px);
+    --edge: 10px;
   }
 }

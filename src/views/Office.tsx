@@ -6,7 +6,9 @@ import './spatial.css'
 
 const empty = { label: '', ready: false, back: false, walking: false }
 
-export default function Office(props: ViewProps) {
+type OfficeProps = ViewProps & { covered: boolean }
+
+export default function Office(props: OfficeProps) {
   return <Room key={`${props.company.id}/${props.company.positions}`} {...props} />
 }
 
@@ -20,7 +22,7 @@ function readKeys(): Keys {
   return lookKeys
 }
 
-function Room(props: ViewProps) {
+function Room(props: OfficeProps) {
   const { company, selected } = props
   const map = useMemo(() => plan(company.positions), [company.positions])
   const staff = company.employees.filter((e) => !e.archived)
@@ -33,6 +35,7 @@ function Room(props: ViewProps) {
   const [keys, setKeys] = useState(readKeys)
   const controls = useRef<Controls | null>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
+  const stick = useRef<HTMLFieldSetElement>(null)
   const state = useRef(props)
   const preferences = useRef({ keys, sound })
   const focus = useRef('')
@@ -54,12 +57,13 @@ function Room(props: ViewProps) {
   const revision = `${staffRevision}:${files}:${retry}:${company.allHands}`
   useEffect(() => {
     const node = canvas.current
-    if (!node || !revision) return
+    if (!node || !stick.current || !revision) return
     setError('')
     setHud(empty)
     try {
       controls.current = walk(
         node,
+        stick.current,
         map,
         () => state.current,
         setHud,
@@ -88,6 +92,10 @@ function Room(props: ViewProps) {
     if (selected && selected !== last) controls.current?.visit(selected)
     focus.current = selected
   }, [selected, company.id, company.positions])
+
+  useEffect(() => {
+    if (props.covered) controls.current?.stop()
+  }, [props.covered])
 
   function remap(name: keyof Keys, value: string) {
     const k = value.length === 1 ? value.toLowerCase() : value
@@ -200,13 +208,21 @@ function Room(props: ViewProps) {
           <span>Focus a button and press a new key.</span>
         </div>
       )}
-      <div className="ao-map">
+      <div className="ao-map" aria-busy={!hud.ready && !error}>
         <canvas
           key={retry}
           ref={canvas}
           tabIndex={0}
-          aria-label="Office. Walk with WASD or arrow keys, drag to look, E to interact."
+          aria-label="Office. Walk with the joystick, WASD or arrow keys. Drag to look. Tap a person or press E to interact."
         />
+        <fieldset
+          ref={stick}
+          className="ao-joystick"
+          aria-label="Movement joystick"
+          hidden={!hud.ready || !!error}
+        >
+          <span className="ao-thumb" />
+        </fieldset>
         {error ? (
           <div className="ao-recover" role="alert">
             {error}
@@ -220,33 +236,19 @@ function Room(props: ViewProps) {
             {!hud.ready && <span className="ao-loading">Opening office…</span>}
             {hud.label && (
               <button type="button" className="ao-identify" onClick={() => controls.current?.interact()}>
-                {hud.label} · E
+                {hud.label}
+                <span className="ao-key"> · E</span>
               </button>
             )}
-            <div className="ao-steps">
-              {(['a', 'w', 's', 'd'] as const).map((k, i) => (
-                <button
-                  type="button"
-                  aria-label={['Left', 'Forward', 'Backwards', 'Right'][i]}
-                  key={k}
-                  onPointerDown={(e) => {
-                    e.currentTarget.setPointerCapture(e.pointerId)
-                    controls.current?.press(k)
-                  }}
-                  onPointerUp={() => controls.current?.release(k)}
-                  onPointerCancel={() => controls.current?.release(k)}
-                  onLostPointerCapture={() => controls.current?.release(k)}
-                >
-                  {['←', '↑', '↓', '→'][i]}
-                </button>
-              ))}
-            </div>
           </>
         )}
       </div>
       <div className="ao-hint">
-        WASD or arrows to walk · Drag or {keys.left.toUpperCase()} / {keys.right.toUpperCase()} to turn ·
-        Click or press E to interact
+        <span className="ao-touch">Joystick to walk · Drag to look · Tap to interact</span>
+        <span className="ao-key">
+          WASD or arrows to walk · Drag or {keys.left.toUpperCase()} / {keys.right.toUpperCase()} to turn ·
+          Click or press E to interact
+        </span>
       </div>
     </div>
   )

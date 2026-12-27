@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Command } from '../core/types'
 import { analysts } from '../core/team'
-import { attempt, Icon, useOffice } from './shared'
+import type { Command } from '../core/types'
 import { backup, download, unlock } from './backup'
 import { preference } from './client'
+import { attempt, Icon, useOffice } from './shared'
 
 type Setting = Record<string, (value: string | boolean) => void>
 export function Appearance() {
@@ -17,8 +17,7 @@ export function Appearance() {
     ['Texture', 'Texture', 'plain', 'dots', 'crosses'],
     ['Top accent', 'Tone', 'phthalo', 'spruce', 'pine', 'ink', 'oxblood'],
     ['Header', 'Popup', 'gray', 'accent'],
-    ['Cursor', 'Cursor', 'red-arrow', 'fieldwork', 'system'],
-    ['Pointer', 'PointerMark', 'x', 'half-x', 'ring'],
+    ['Cursor', 'Cursor', 'classic', 'system'],
     ['Device', 'Device', 'auto', 'desktop', 'mobile'],
   ]
   return (
@@ -61,7 +60,7 @@ export function Dialogs({
   const save = dialog === 'Back up company'
   const restore = dialog === 'Open backup'
   return (
-    <dialog ref={ref} aria-label={dialog} onClose={close}>
+    <dialog aria-busy={busy} ref={ref} aria-label={dialog} onClose={close}>
       <div className="titlebar">
         <Icon name="home" />
         {dialog}

@@ -3,10 +3,10 @@
   const root = document.documentElement;
   const tones = Object.freeze({ phthalo: 'Phthalo', spruce: 'Spruce', pine: 'Pine', ink: 'Ink blue', oxblood: 'Oxblood' });
   const mobile = matchMedia('(max-width: 600px), (max-width: 1024px) and (pointer: coarse)');
-  const defaults = { edition: 'standard', tone: 'phthalo', size: 'compact', texture: 'plain', device: 'auto', strip: 'auto', cursor: 'red-arrow', pointerMark: 'x', workspace: 'web', wallpaper: 'on', popup: 'gray', palette: 'gray' };
+  const defaults = { edition: 'standard', tone: 'phthalo', size: 'compact', texture: 'plain', device: 'auto', strip: 'auto', cursor: 'classic', workspace: 'web', wallpaper: 'on', popup: 'gray', palette: 'gray' };
   const choices = {
     edition: ['standard', 'heraldic'], tone: Object.keys(tones), size: ['compact', 'large'], texture: ['plain', 'dots', 'crosses'],
-    device: ['auto', 'desktop', 'mobile'], strip: ['auto', 'on', 'off'], cursor: ['red-arrow', 'fieldwork', 'system'], pointerMark: ['x', 'half-x', 'ring'],
+    device: ['auto', 'desktop', 'mobile'], strip: ['auto', 'on', 'off'], cursor: ['classic', 'system'],
     workspace: ['web', 'computer'], wallpaper: ['off', 'on'], popup: ['gray', 'accent'], palette: ['gray', 'white', 'vellum']
   };
   const prefs = { ...defaults };
@@ -19,7 +19,7 @@
     const strip = prefs.strip === 'auto' ? layout === 'desktop' && canClose : prefs.strip === 'on';
     Object.assign(root.dataset, {
       edition: prefs.edition, theme: prefs.tone, size: prefs.size, texture: prefs.texture,
-      device: prefs.device, layout, workspace: prefs.workspace, wallpaper: prefs.wallpaper, popup: prefs.popup, palette: prefs.palette, stripPreference: prefs.strip, strip: strip ? 'on' : 'off', cursor: prefs.cursor, pointerMark: prefs.pointerMark, nativeClose: String(nativeClose())
+      device: prefs.device, layout, workspace: prefs.workspace, wallpaper: prefs.wallpaper, popup: prefs.popup, palette: prefs.palette, stripPreference: prefs.strip, strip: strip ? 'on' : 'off', cursor: prefs.cursor, nativeClose: String(nativeClose())
     });
     syncEditionButtons();
     window.dispatchEvent(new Event('fieldworkappearance'));
@@ -38,6 +38,10 @@
         if (name === 'strip' && value === null && root.dataset.app === 'photo-explorer') value = localStorage.getItem('fieldwork.strip');
         prefs[name] = choices[name].includes(value) ? value : defaults[name];
       }
+      // Keep System explicit and migrate the retired custom styles to Classic.
+      const saved = localStorage.getItem('fieldwork.cursor');
+      if (saved !== null && saved !== prefs.cursor) localStorage.setItem('fieldwork.cursor', prefs.cursor);
+      localStorage.removeItem('fieldwork.pointerMark');
     } catch { /* Keep the current session usable when browser storage is unavailable. */ }
     const edition = linkedEdition();
     if (choices.edition.includes(edition)) prefs.edition = edition;
@@ -75,7 +79,6 @@
     get strip() { return root.dataset.strip === 'on'; }, get stripPreference() { return prefs.strip; },
     get device() { return prefs.device; }, get layout() { return root.dataset.layout; },
     get texture() { return prefs.texture; }, get cursor() { return prefs.cursor; },
-    get pointerMark() { return prefs.pointerMark; }, setPointerMark(value) { set('pointerMark', value); },
     get palette() { return prefs.palette; }, setPalette(value) { set('palette', value); },
     get popup() { return prefs.popup; }, setPopup(value) { set('popup', value); },
     get workspace() { return prefs.workspace; }, get wallpaper() { return prefs.wallpaper === 'on'; },

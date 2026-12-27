@@ -168,6 +168,7 @@ export function Setup({
   return (
     <dialog
       className="setup"
+      aria-busy={busy}
       ref={dialog}
       aria-label={mode}
       onCancel={(ev) => {
@@ -300,7 +301,7 @@ export function Setup({
           )}
           {creating && last && (
             <>
-              <div className="row modelChoice">
+              <div className="row modelChoice" aria-busy={finding}>
                 <label>
                   AI model
                   <select

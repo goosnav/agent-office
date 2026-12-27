@@ -181,6 +181,7 @@ function App({
     [closed, close] = useState(false)
   const [group, setGroup] = useState<string[]>([]),
     [copies, setCopies] = useState(false)
+  const [switching, setSwitching] = useState(0)
   const busy = useRef(false),
     active = useRef(c.id),
     selection = useRef(0)
@@ -245,11 +246,14 @@ function App({
   }
   async function switchCompany(id: string) {
     const token = ++selection.current
+    setSwitching(token)
     try {
       const next = await snapshot(id)
       if (next && token === selection.current) load(next)
     } catch (err) {
       if (token === selection.current) error((err as Error).message)
+    } finally {
+      setSwitching((current) => (current === token ? 0 : current))
     }
   }
   async function write(command: Command, fresh = false) {
@@ -443,7 +447,12 @@ function App({
   }
   return (
     <OfficeContext.Provider value={{ c, e, section, send: issue, open, select, error, stop, group, copies }}>
-      <div className="window shell" data-panel={panel} data-office={mode === 0 || undefined}>
+      <div
+        className="window shell"
+        aria-busy={!!switching}
+        data-panel={panel}
+        data-office={mode === 0 || undefined}
+      >
         <header className="menus">
           <div className="brand">
             <Icon name="home" />
@@ -606,9 +615,15 @@ function App({
             </Heading>
             <div className="viewport">
               <Boundary key={mode}>
-                <Suspense fallback="Loading view…">
+                <Suspense
+                  fallback={
+                    <div className="fw-progress" aria-busy="true">
+                      Loading view…
+                    </div>
+                  }
+                >
                   {mode === 0 ? (
-                    <Office {...props} />
+                    <Office {...props} covered={panel !== 'canvas' || !!dialog || !!menu} />
                   ) : mode === 1 ? (
                     <Floor {...props} />
                   ) : (
@@ -760,6 +775,8 @@ async function start() {
         </button>
       </section>,
     )
+  } finally {
+    node.removeAttribute('aria-busy')
   }
 }
 start()

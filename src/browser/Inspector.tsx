@@ -36,6 +36,8 @@ function Connections() {
             </p>
             <button
               type="button"
+              aria-busy={message === 'Checking…'}
+              disabled={message === 'Checking…'}
               onClick={() =>
                 attempt(
                   async () => {
@@ -347,7 +349,7 @@ export function Inspector({ inOffice = false }: { inOffice?: boolean }) {
           <>
             {section === 'progress' && !inOffice && (
               <div className="preview">
-                <Suspense fallback="Loading portrait…">
+                <Suspense fallback={<span aria-busy="true">Loading portrait…</span>}>
                   <Portrait employee={e} />
                 </Suspense>
               </div>

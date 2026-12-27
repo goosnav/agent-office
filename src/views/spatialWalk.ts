@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { seats } from '../core/seats'
+import { joystick } from './spatialJoystick'
 import { lighting } from './spatialModels'
 import {
   canStand,
@@ -28,8 +29,6 @@ export type Controls = {
   visit: (id: string) => void
   back: () => void
   interact: () => void
-  press: (key: string) => void
-  release: (key: string) => void
   dispose: () => void
 }
 
@@ -55,6 +54,7 @@ function colliders(plan: Plan, props: ViewProps) {
 
 export function walk(
   canvas: HTMLCanvasElement,
+  stick: HTMLElement,
   plan: Plan,
   getProps: () => ViewProps,
   hud: (data: Hud) => void,
@@ -86,6 +86,7 @@ export function walk(
   highlight.visible = false
   scene.add(highlight)
   let current: Target | undefined
+  let hovering = false
   let ready = false
   let active = true
   // Step up to the open doorway for announcements. Keep the normal walking position
@@ -107,6 +108,37 @@ export function walk(
   let audio: AudioContext | undefined
   const events = new AbortController()
   const { signal } = events
+  let lateral = 0,
+    advance = 0
+  let pointer:
+    | { id: number; x: number; y: number; dragged: boolean; threshold: number; sensitivity: number }
+    | undefined
+  const center = joystick(stick, signal, (x, y) => {
+    if (!active) return
+    if (x || y) {
+      if (path.length) {
+        path = []
+        status()
+      }
+      if (!held.size && !lateral && !advance) previous = performance.now()
+      aim.set(0, 0)
+    }
+    lateral = x
+    advance = y
+    refresh()
+  })
+  function releaseLook() {
+    if (!pointer) return
+    const id = pointer.id
+    pointer = undefined
+    if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id)
+    refresh()
+  }
+  function releaseInputs() {
+    held.clear()
+    center()
+    releaseLook()
+  }
 
   function status() {
     hud({ label: current?.name ?? '', ready, back: !!prior, walking: path.length > 0 })
@@ -125,6 +157,7 @@ export function walk(
       }
     }
     if (!candidate?.name) candidate = undefined
+    canvas.classList.toggle('fw-action', !!candidate && hovering && !pointer?.dragged)
     if (candidate === current) {
       if (current) {
         highlight.box.copy(current.bounds).expandByScalar(0.07)
@@ -156,8 +189,8 @@ export function walk(
       previous = time
       const { keys } = preferences()
       const down = (a: string, b?: string) => Number(held.has(a) || (!!b && held.has(b)))
-      const forward = down('w', 'ArrowUp') - down('s', 'ArrowDown')
-      const right = down('d', 'ArrowRight') - down('a', 'ArrowLeft')
+      const forward = advance + down('w', 'ArrowUp') - down('s', 'ArrowDown')
+      const right = lateral + down('d', 'ArrowRight') - down('a', 'ArrowLeft')
       pose.yaw += (down(keys.left) - down(keys.right)) * dt * 1.85
       pose.pitch = T.MathUtils.clamp(pose.pitch + (down(keys.up) - down(keys.down)) * dt * 1.45, -1.28, 1.25)
       const speed = (dt * 3) / Math.max(1, Math.hypot(forward, right))
@@ -194,7 +227,7 @@ export function walk(
         actor.bounds.max.set(pos.x + 0.32, 1.68, pos.z + 0.32)
         targets.push(actor)
       }
-      const moving = held.size > 0 || path.length > 0 || motion.active
+      const moving = held.size > 0 || !!lateral || !!advance || path.length > 0 || motion.active
       if (moving !== reduced) {
         reduced = moving
         sampledAt = time
@@ -248,7 +281,7 @@ export function walk(
     prior = { ...pose }
     pose = next
     aim.set(0, 0)
-    held.clear()
+    releaseInputs()
     status()
     refresh()
   }
@@ -270,7 +303,7 @@ export function walk(
     location(visitDesk(plan, desk))
   }
   function stop() {
-    held.clear()
+    releaseInputs()
     path = []
     status()
   }
@@ -285,7 +318,7 @@ export function walk(
       getProps().onError('Path blocked. Try moving into the aisle first.')
       return
     }
-    held.clear()
+    releaseInputs()
     aim.set(0, 0)
     previous = performance.now()
     prior = { ...pose }
@@ -297,6 +330,7 @@ export function walk(
     refresh()
   }
   function back() {
+    releaseInputs()
     path = []
     if (!prior) return
     pose = prior
@@ -371,8 +405,16 @@ export function walk(
   canvas.addEventListener('keyup', (e) => release(normalize(e.key)), { signal })
   canvas.addEventListener('blur', () => held.clear(), { signal })
   window.addEventListener('blur', stop, { signal })
-  let pointer: { x: number; y: number; yaw: number; pitch: number; dragged: boolean } | undefined
+  document.addEventListener(
+    'visibilitychange',
+    () => {
+      if (document.hidden) stop()
+    },
+    { signal },
+  )
+  window.addEventListener('resize', releaseLook, { signal })
   function target(e: PointerEvent) {
+    hovering = e.pointerType === 'mouse'
     const b = canvas.getBoundingClientRect()
     aim.set((2 * (e.clientX - b.left)) / b.width - 1, 1 - (2 * (e.clientY - b.top)) / b.height)
     const old = current
@@ -382,53 +424,72 @@ export function walk(
   canvas.addEventListener(
     'pointerdown',
     (e) => {
-      if (e.button !== 0) return
+      if (e.button !== 0 || pointer) return
       if (path.length) stop()
-      canvas.focus()
+      canvas.focus({ preventScroll: true })
       canvas.setPointerCapture(e.pointerId)
-      pointer = { x: e.clientX, y: e.clientY, yaw: pose.yaw, pitch: pose.pitch, dragged: false }
+      const touch = e.pointerType === 'touch'
+      pointer = {
+        id: e.pointerId,
+        x: e.clientX,
+        y: e.clientY,
+        dragged: false,
+        threshold: touch ? 6 : 3,
+        sensitivity: touch ? T.MathUtils.clamp(2.7 / canvas.clientWidth, 0.005, 0.009) : 0.005,
+      }
     },
     { signal },
   )
+  function drag(e: PointerEvent) {
+    if (!pointer || pointer.id !== e.pointerId) return
+    const dx = e.clientX - pointer.x,
+      dy = e.clientY - pointer.y
+    if (!pointer.dragged && Math.hypot(dx, dy) <= pointer.threshold) return
+    pointer.dragged = true
+    pointer.x = e.clientX
+    pointer.y = e.clientY
+    aim.set(0, 0)
+    pose.yaw -= dx * pointer.sensitivity
+    pose.pitch = T.MathUtils.clamp(pose.pitch - dy * pointer.sensitivity, -1.28, 1.25)
+    refresh()
+  }
   canvas.addEventListener(
     'pointermove',
     (e) => {
-      if (!pointer) {
-        target(e)
-        return
-      }
-      const dx = e.clientX - pointer.x
-      const dy = e.clientY - pointer.y
-      if (Math.hypot(dx, dy) > 3) pointer.dragged = true
-      if (!pointer.dragged) return
-      aim.set(0, 0)
-      pose.yaw = pointer.yaw - dx * 0.005
-      pose.pitch = T.MathUtils.clamp(pointer.pitch - dy * 0.005, -1.28, 1.25)
-      refresh()
+      if (!pointer && e.pointerType === 'mouse') target(e)
+      else drag(e)
     },
     { signal },
   )
   canvas.addEventListener(
     'pointerup',
     (e) => {
-      if (pointer && !pointer.dragged) {
+      if (pointer?.id !== e.pointerId) return
+      drag(e)
+      const tap = !pointer.dragged
+      releaseLook()
+      if (tap) {
         target(e)
         interact()
       }
-      pointer = undefined
     },
     { signal },
   )
-  canvas.addEventListener(
-    'pointercancel',
-    () => {
-      pointer = undefined
-    },
-    { signal },
-  )
+  for (const type of ['pointercancel', 'lostpointercapture'] as const) {
+    canvas.addEventListener(
+      type,
+      (e) => {
+        if (pointer?.id === e.pointerId) releaseLook()
+      },
+      { signal },
+    )
+  }
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault(), { signal })
   canvas.addEventListener(
     'pointerleave',
-    () => {
+    (e) => {
+      if (pointer && e.pointerId !== pointer.id) return
+      hovering = false
       aim.set(0, 0)
       refresh()
     },
@@ -460,6 +521,7 @@ export function walk(
 
   function dispose() {
     active = false
+    releaseInputs()
     saveCamera(key, pose)
     events.abort()
     observer.disconnect()
@@ -468,5 +530,5 @@ export function walk(
     audio?.close()
     renderer.dispose()
   }
-  return { go, stop, enter: () => location({ ...initial }), back, visit, press, release, interact, dispose }
+  return { go, stop, enter: () => location({ ...initial }), back, visit, interact, dispose }
 }

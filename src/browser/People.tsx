@@ -109,6 +109,7 @@ export function People({ hire }: { hire: boolean }) {
       )}
       <Heading>{hire ? 'Profile' : 'My job and profile'}</Heading>
       <form
+        aria-busy={busy}
         onSubmit={async (ev) => {
           ev.preventDefault()
           if (hire) await add([{ ...field, station: station || undefined }])
@@ -135,7 +136,7 @@ export function People({ hire }: { hire: boolean }) {
           Personality
           <textarea required rows={3} value={personality} onChange={(ev) => P(ev.target.value)} />
         </label>
-        <Suspense fallback="Loading preview…">
+        <Suspense fallback={<span aria-busy="true">Loading preview…</span>}>
           <Preview employee={{ ...e, ...field }} />
         </Suspense>
         <label>
