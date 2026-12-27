@@ -1,0 +1,10 @@
+/run.sh text eol=lf
+/run.command text eol=lf
+/run.cmd text eol=crlf
+/run.ps1 text eol=crlf
+"/Agent Office" binary
+"/Agent Office.exe" binary
+"/Agent Office.app/Contents/MacOS/AgentOffice" binary
+/launcher/runtimes/*.gz binary
+/build/runner.cjs -text
+/dist/** -text

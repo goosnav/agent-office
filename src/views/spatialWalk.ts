@@ -1,0 +1,409 @@
+import * as T from 'three'
+import { seats } from '../core/seats'
+import {
+  visitDesk,
+  canStand,
+  entrance,
+  readCamera,
+  route,
+  saveCamera,
+  visitFixture,
+  type Point,
+  type Plan,
+  type Rect,
+  type ViewProps,
+} from './spatialPlan'
+import { lighting } from './spatialModels'
+import { world } from './spatialWorld'
+
+type Pose = { x: number; z: number; yaw: number; pitch: number }
+type Target = { bounds: T.Box3; name: string; employee?: string; section?: string }
+type Hud = { label: string; ready: boolean; back: boolean; walking: boolean }
+export const lookKeys = { left: 'q', right: 'r', up: 'PageUp', down: 'PageDown' }
+export type Keys = typeof lookKeys
+export type Controls = {
+  go: (destination: string) => void
+  stop: () => void
+  enter: () => void
+  visit: (id: string) => void
+  back: () => void
+  interact: () => void
+  press: (key: string) => void
+  release: (key: string) => void
+  dispose: () => void
+}
+
+function colliders(plan: Plan, props: ViewProps) {
+  const bounds = (r: Rect, h: number) =>
+    new T.Box3(new T.Vector3(r.x - r.w / 2, 0, r.z - r.d / 2), new T.Vector3(r.x + r.w / 2, h, r.z + r.d / 2))
+  const items: Target[] = plan.walls.map((r) => ({ bounds: bounds(r, 3.4), name: '' }))
+  const lookup = new Map(seats(props.company.positions).map((s) => [s.id, s.label]))
+  for (const s of plan.stations) {
+    const person = props.company.employees.find((e) => !e.archived && e.station === s.id)
+    const label = lookup.get(s.id)
+    items.push({
+      bounds: bounds({ ...s, w: 1.5, d: 1.5 }, person?.avatar ? 1.88 : person ? 1.45 : 1.2),
+      name: person ? `${label} · ${person.name}` : s.id === 'R01' ? 'Reception' : `${label} · Hire`,
+      employee: person?.id,
+      section: s.id === 'R01' ? 'cases' : `hire:${s.id}`,
+    })
+  }
+  for (const f of plan.fixtures)
+    items.push({ bounds: bounds(f, f.kit === 'table' ? 1.1 : 1.96), name: f.name, section: f.section })
+  return items
+}
+
+export function walk(
+  canvas: HTMLCanvasElement,
+  plan: Plan,
+  getProps: () => ViewProps,
+  hud: (data: Hud) => void,
+  fail: (message: string) => void,
+  preferences: () => { keys: Keys; sound: boolean },
+): Controls {
+  const props = getProps()
+  const scene = new T.Scene()
+  const camera = new T.PerspectiveCamera(67, 1, 0.04, 64)
+  const renderer = new T.WebGLRenderer({
+    canvas,
+    antialias: false,
+    powerPreference: 'low-power',
+    alpha: false,
+  })
+  renderer.setPixelRatio(1)
+  scene.background = new T.Color('#dadac9')
+  scene.fog = new T.FogExp2(0xcccfc0, 0.037)
+  lighting(scene)
+  const targets = colliders(plan, props)
+  const aim = new T.Vector2()
+  const ray = new T.Raycaster()
+  const hit = new T.Vector3()
+  const highlight = new T.Box3Helper(new T.Box3(), 0xffd77d)
+  highlight.visible = false
+  scene.add(highlight)
+  let current: Target | undefined
+  let ready = false
+  let active = true
+  const initial = { ...entrance(plan), yaw: 0, pitch: -0.14 }
+  let path: Point[] = []
+  let arrivalYaw = 0
+  const key = `ao/walk/${props.company.id}/${props.company.positions}`
+  const saved = readCamera(key, initial)
+  let pose = canStand(plan, saved.x, saved.z) ? saved : initial
+  let prior: Pose | undefined
+  let frame = 0
+  let previous = performance.now()
+  const held = new Set<string>()
+  let audio: AudioContext | undefined
+  const events = new AbortController()
+  const { signal } = events
+
+  function status() {
+    hud({ label: current?.name ?? '', ready, back: !!prior, walking: path.length > 0 })
+  }
+  function updateTarget() {
+    ray.setFromCamera(aim, camera)
+    let distance = 3.4
+    let candidate: Target | undefined
+    for (const t of targets) {
+      if (ray.ray.intersectBox(t.bounds, hit)) {
+        const d = hit.distanceTo(camera.position)
+        if (d < distance) {
+          candidate = t
+          distance = d
+        }
+      }
+    }
+    if (!candidate?.name) candidate = undefined
+    if (candidate === current) return
+    current = candidate
+    highlight.visible = !!current
+    if (current) {
+      highlight.box.copy(current.bounds).expandByScalar(0.07)
+      highlight.box.min.y = 0.015
+      highlight.box.max.y = 0.045
+    }
+    status()
+  }
+
+  function refresh() {
+    if (active && !frame) frame = requestAnimationFrame(draw)
+  }
+  const building = world(scene, plan, props, refresh)
+  let observer: ResizeObserver
+  function draw(time: number) {
+    frame = 0
+    if (!active) return
+    try {
+      const dt = Math.max(0, Math.min(0.055, (time - previous) / 1000))
+      previous = time
+      const { keys } = preferences()
+      const down = (a: string, b?: string) => Number(held.has(a) || (!!b && held.has(b)))
+      const forward = down('w', 'ArrowUp') - down('s', 'ArrowDown')
+      const right = down('d', 'ArrowRight') - down('a', 'ArrowLeft')
+      pose.yaw += (down(keys.left) - down(keys.right)) * dt * 1.85
+      pose.pitch = T.MathUtils.clamp(pose.pitch + (down(keys.up) - down(keys.down)) * dt * 1.45, -1.28, 1.25)
+      const speed = (dt * 3) / Math.max(1, Math.hypot(forward, right))
+      const x = pose.x + speed * (Math.cos(pose.yaw) * right - Math.sin(pose.yaw) * forward)
+      const z = pose.z - speed * (Math.sin(pose.yaw) * right + Math.cos(pose.yaw) * forward)
+      if (canStand(plan, x, pose.z)) pose.x = x
+      if (canStand(plan, pose.x, z)) pose.z = z
+      if (path.length) {
+        const next = path[0]
+        const dx = next.x - pose.x,
+          dz = next.z - pose.z
+        const distance = Math.hypot(dx, dz)
+        const direction = Math.atan2(-dx, -dz)
+        pose.yaw +=
+          Math.atan2(Math.sin(direction - pose.yaw), Math.cos(direction - pose.yaw)) * Math.min(1, dt * 6)
+        const amount = distance > 0 ? Math.min(1, (dt * 3.25) / distance) : 1
+        pose.x += amount * dx
+        pose.z += amount * dz
+        if (amount === 1) path.shift()
+        if (!path.length) {
+          pose.yaw = arrivalYaw
+          pose.pitch = -0.31
+          status()
+        }
+      }
+      const moving = held.size > 0 || path.length > 0
+      if (moving !== reduced) {
+        reduced = moving
+        resize()
+      }
+      camera.position.set(pose.x, 1.61, pose.z)
+      camera.rotation.set(pose.pitch, pose.yaw, 0, 'YXZ')
+      building.cull(camera)
+      updateTarget()
+      renderer.render(scene, camera)
+      if (held.size || path.length || reduced) refresh()
+    } catch {
+      active = false
+      fail('The 3D view stopped. Floor and Logic remain available.')
+    }
+  }
+  let reduced = false
+  function resize() {
+    const { clientWidth: w, clientHeight: h } = canvas
+    if (!w || !h) return
+    const ratio = reduced ? Math.min(1, 560 / w, 380 / h) : Math.min(1, 960 / w, 640 / h)
+    renderer.setSize(Math.round(w * ratio), Math.round(h * ratio), false)
+    camera.aspect = w / h
+    camera.updateProjectionMatrix()
+    refresh()
+  }
+  function location(next: Pose) {
+    path = []
+    prior = { ...pose }
+    pose = next
+    aim.set(0, 0)
+    held.clear()
+    status()
+    refresh()
+  }
+  function visit(id: string) {
+    const seat = getProps().company.employees.find((e) => e.id === id && !e.archived)?.station
+    const desk = plan.stations.find((s) => s.id === seat)
+    if (!desk) return
+    location(visitDesk(plan, desk))
+  }
+  function stop() {
+    held.clear()
+    path = []
+    status()
+  }
+  function go(destination: string) {
+    const desk = plan.stations.find((s) => s.id === destination)
+    const fixture = plan.fixtures.find((f) => f.name === destination)
+    if (!desk && !fixture) return
+    const arrival = desk ? visitDesk(plan, desk) : undefined
+    const goal = arrival ?? (fixture ? visitFixture(fixture) : entrance(plan))
+    const steps = route(plan, pose, goal)
+    if (!steps.length) {
+      getProps().onError('Path blocked. Try moving into the aisle first.')
+      return
+    }
+    held.clear()
+    aim.set(0, 0)
+    previous = performance.now()
+    prior = { ...pose }
+    path = steps
+    pose.pitch = -0.13
+    arrivalYaw = arrival?.yaw ?? fixture?.yaw ?? 0
+    status()
+    refresh()
+  }
+  function back() {
+    path = []
+    if (!prior) return
+    pose = prior
+    prior = undefined
+    aim.set(0, 0)
+    status()
+    refresh()
+  }
+  function press(k: string) {
+    if (path.length) stop()
+    if (!held.size) previous = performance.now()
+    aim.set(0, 0)
+    held.add(k)
+    refresh()
+  }
+  function release(k: string) {
+    held.delete(k)
+  }
+
+  function feedback() {
+    if (!preferences().sound) return
+    audio ??= new AudioContext()
+    const clip = audio.createBuffer(1, Math.floor(audio.sampleRate * 0.055), audio.sampleRate)
+    const out = clip.getChannelData(0)
+    for (let i = 0; i < out.length; i++)
+      out[i] = (Math.random() - 0.5) * 0.11 * Math.exp((-9 * i) / out.length)
+    const source = audio.createBufferSource()
+    source.buffer = clip
+    const pan = audio.createStereoPanner()
+    pan.pan.value = T.MathUtils.clamp(aim.x, -1, 1)
+    source.connect(pan).connect(audio.destination)
+    source.start()
+  }
+  function interact() {
+    if (!current) return
+    stop()
+    if (current.employee) getProps().select(current.employee)
+    else if (current.section) getProps().open(current.section)
+    feedback()
+  }
+  const normalize = (k: string) => (k.length === 1 ? k.toLowerCase() : k)
+  canvas.addEventListener(
+    'keydown',
+    (e) => {
+      const k = normalize(e.key)
+      if (e.ctrlKey || e.metaKey || e.altKey) return
+      if (k === 'e' || k === 'Enter' || (e.shiftKey && k === 'F10')) {
+        if (!e.repeat) interact()
+      } else if (
+        [
+          'ArrowLeft',
+          'ArrowRight',
+          'ArrowUp',
+          'ArrowDown',
+          'a',
+          's',
+          'd',
+          'w',
+          ...Object.values(preferences().keys),
+        ].includes(k)
+      )
+        press(k)
+      else if (k === 'Escape') {
+        stop()
+        canvas.blur()
+      } else return
+      e.preventDefault()
+      e.stopPropagation()
+    },
+    { signal },
+  )
+  canvas.addEventListener('keyup', (e) => release(normalize(e.key)), { signal })
+  canvas.addEventListener('blur', () => held.clear(), { signal })
+  window.addEventListener('blur', stop, { signal })
+  let pointer: { x: number; y: number; yaw: number; pitch: number; dragged: boolean } | undefined
+  function target(e: PointerEvent) {
+    const b = canvas.getBoundingClientRect()
+    aim.set((2 * (e.clientX - b.left)) / b.width - 1, 1 - (2 * (e.clientY - b.top)) / b.height)
+    const old = current
+    updateTarget()
+    if (old !== current) refresh()
+  }
+  canvas.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (e.button !== 0) return
+      if (path.length) stop()
+      canvas.focus()
+      canvas.setPointerCapture(e.pointerId)
+      pointer = { x: e.clientX, y: e.clientY, yaw: pose.yaw, pitch: pose.pitch, dragged: false }
+    },
+    { signal },
+  )
+  canvas.addEventListener(
+    'pointermove',
+    (e) => {
+      if (!pointer) {
+        target(e)
+        return
+      }
+      const dx = e.clientX - pointer.x
+      const dy = e.clientY - pointer.y
+      if (Math.hypot(dx, dy) > 3) pointer.dragged = true
+      if (!pointer.dragged) return
+      aim.set(0, 0)
+      pose.yaw = pointer.yaw - dx * 0.005
+      pose.pitch = T.MathUtils.clamp(pointer.pitch - dy * 0.005, -1.28, 1.25)
+      refresh()
+    },
+    { signal },
+  )
+  canvas.addEventListener(
+    'pointerup',
+    (e) => {
+      if (pointer && !pointer.dragged) {
+        target(e)
+        interact()
+      }
+      pointer = undefined
+    },
+    { signal },
+  )
+  canvas.addEventListener(
+    'pointercancel',
+    () => {
+      pointer = undefined
+    },
+    { signal },
+  )
+  canvas.addEventListener(
+    'pointerleave',
+    () => {
+      aim.set(0, 0)
+      refresh()
+    },
+    { signal },
+  )
+  canvas.addEventListener(
+    'webglcontextlost',
+    () => {
+      active = false
+      fail('Graphics connection lost. Switch views or reload the room.')
+    },
+    { signal },
+  )
+  observer = new ResizeObserver(resize)
+  observer.observe(canvas)
+  resize()
+  building
+    .setup()
+    .then(() => {
+      if (active) {
+        ready = true
+        status()
+        refresh()
+      }
+    })
+    .catch(() => {
+      if (active) fail('A room model could not load. Reload the room or use Floor.')
+    })
+
+  function dispose() {
+    active = false
+    saveCamera(key, pose)
+    events.abort()
+    observer.disconnect()
+    cancelAnimationFrame(frame)
+    building.destroy()
+    audio?.close()
+    renderer.dispose()
+  }
+  return { go, stop, enter: () => location({ ...initial }), back, visit, press, release, interact, dispose }
+}

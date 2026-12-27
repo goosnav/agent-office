@@ -1,0 +1,58 @@
+# Agent Office desktop
+
+The primary entry is **Agent Office** on Ubuntu x64, **Agent Office.exe** on Windows x64 or **Agent Office.app** on macOS arm64. Extract the entire ZIP to a new folder before opening. Read [the start card](launch-start.txt) for the first task and recovery. This development build has no publisher signatures. Keep normal system protections enabled. Independent clean downloads on all targets remain release checks.
+
+## What runs
+
+The GUI starts a bundled Node.js 24.21.0 engine and opens the default browser at `http://127.0.0.1:43851/`. A launch link contains a short-lived, single-use ticket. Treat the link as private. Use the launcher again to open another tab or recover an expired session.
+
+The tray menu shows the count of active companies and contains Open Agent Office, Stop all and Quit runner. The macOS menu bar uses **AO**. On Linux, the indicator needs a desktop with D-Bus StatusNotifierItem support. The browser remains usable if the indicator is absent. Stop all pauses dispatch and keeps the app available. Quit runner shuts down local work. Reopening starts the runner and reads the saved companies. Closing only the browser leaves the runner active. Only enabled background work can proceed while the client is away. A sleeping or powered-off computer cannot run scheduled work.
+
+| Target | Application state directory | Alternative entry points |
+| --- | --- | --- |
+| Ubuntu x64 | `$XDG_CONFIG_HOME/Agent Office`, default `~/.config/Agent Office` | `run.sh` directly or via the system shell |
+| macOS arm64 | `~/Library/Application Support/Agent Office` | `run.command` or `run.sh` |
+| Windows x64 | `%LOCALAPPDATA%\Agent Office` | `run.cmd`, or `run.ps1` if permitted |
+
+Keep the state directory private. It contains the company databases under `companies/`, a per-user launcher key, two advisory lock files, the unpacked engine and the most recent runner log. Local databases use ordinary OS user-directory protection. Keep separate encrypted company backups. Never transfer the launcher key or live database to share work.
+
+## Recovery
+
+- **No browser window.** Set a working default browser, then retry. Use the temporary local link in the error dialog immediately or relaunch for a fresh one.
+- **Port busy.** The launcher declines an unrelated service. Leave unknown processes alone. Resolve the conflict on port 43851 before retrying. The port stays stable so browser preferences remain available.
+- **Already running a different version.** Use the tray or File menu in the old version to quit. Wait for it to exit, then open the new folder. An in-place replacement during a session can mix static files and runner versions.
+- **Damaged package or interrupted extraction.** Extract a fresh copy into a new folder. The launcher verifies and replaces its own damaged cached engine. Ensure at least 160 MiB of free space in the state directory for the new engine.
+- **Startup failed.** Review `runner.log` in the state directory. Check disk space, access rights and build compatibility. Preserve existing databases and backups. A stale lock file alone does not block a new launch. The operating system releases its lock automatically when the process exits.
+- **System trust block.** Keep the security settings intact. Request a build signed and tested for your system. No CLI, runtime installer, provider account or password is needed to start the example.
+
+## Builder instructions
+
+Launchers are built separately from the changing web and runner code. Rebuild them when their protocol, runtime, platform, icon or dependencies change. The tracked binaries and compressed runtime streams let a source checkout start with its tracked `dist/` and `build/runner.cjs`. A customer ZIP contains only the runtime, notices, launchers and frozen application.
+
+The build host uses Go 1.27.1, Node.js 24.21.0, Python 3.10+, Info-ZIP and the Goosnav Productization 2.0 skill. Its two checks run from `~/.agents/skills/goosnav-software-productization-2-0` or the directory set in `GOOSNAV_PRODUCTIZATION`. No development tools are required on a customer's computer.
+
+```sh
+npm ci
+npm run check
+(cd launcher && go vet ./... && go test ./...)
+python3 scripts/package.py
+```
+
+`package.py` writes a versioned archive, detached SHA-256 digest and both web tree audit reports under `release/`. The filename includes a hash of the frozen inventory. It validates both launcher roots using `local_release.py check`, verifies file contents and executable bits after extraction, compares both packaged web trees against the same `dist/` and performs a missing-launcher negative check. The macOS payload is self-contained inside Contents/Resources so moving the bundle cannot separate it from its web and engine resources.
+
+On Ubuntu, point these commands to the exact generated ZIP. Inspect any changes to the product before running an archive. Both commands are for locally built, trusted inputs.
+
+```sh
+python3 scripts/package.py --check "$archive"
+python3 scripts/package-smoke.py "$archive"
+```
+
+The second check runs inside a private D-Bus session. It extracts under a path containing spaces, Unicode and shell punctuation. It removes the Mac shell alternative and makes the payload read-only. The native executable, independent shell routes, tray menu and authenticated runner run with only system path utilities and instrumented browser and dialog handlers on PATH. The test creates a disposable company and exercises replay refusal, lock reuse, browser error recovery, pause, quit and a full restart. Test the real default browser and a clean download separately. Never treat this instrumented smoke as OS trust or GUI interaction proof.
+
+For launcher developers only, `python3 scripts/package-native.py` cross-builds all three executables. The Node.js binary hashes live in `launcher/runtimes.go`. Refresh the engine only with `python3 scripts/package-native.py --refresh-runtimes`. This verifies pinned [Node distribution checksums](https://nodejs.org/dist/v24.21.0/SHASUMS256.txt), keeps just the runtime and license, and updates the expected digests. The tray artwork comes from the Fieldwork monitor icon under `public/icons/`.
+
+## Launcher evidence
+
+On Ubuntu 24.04 x64, native protocol tests verified rejection of an unrelated listener, lock recovery, launch tickets, stale builds, tray actions and recovery of damaged runtime bytes. Extracted-package tests against the compiled runner from 9fbed02 and a minimal HTML entry reached an authenticated API in 2.83 seconds, then verified replay refusal and persisted a paused company across separate runner processes. This was a protocol test before the full UI build. A prior test found that an idle tray HTTP connection could keep a closing server alive. The launcher now closes connections between requests. The rerun observed exit of both processes.
+
+Windows PE GUI and macOS arm64 executable headers were inspected after cross-build. Windows Explorer, SmartScreen, command scripts, macOS Finder, Gatekeeper, notarization, both Mac scripts, Linux file-manager behavior and first-run speed on clean hardware remain unverified. The clean-machine acceptance matrix and end-to-end app results belong in the project progress record.

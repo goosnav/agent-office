@@ -1,0 +1,500 @@
+import * as T from 'three'
+import { seats } from '../core/seats'
+import type { Plan, Rect, ViewProps } from './spatialPlan'
+import { character, disposeScene, loadModel, personalModel, type Model } from './spatialModels'
+
+// A texture atlas per surface keeps the draw count independent of the number of desks.
+function paint(size: number, fill: (c: CanvasRenderingContext2D) => void) {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = size
+  const c = canvas.getContext('2d')
+  if (!c) throw Error('Cannot prepare room textures.')
+  fill(c)
+  const texture = new T.CanvasTexture(canvas)
+  texture.colorSpace = T.SRGBColorSpace
+  texture.magFilter = T.NearestFilter
+  return texture
+}
+
+function horizontal(scene: T.Scene, half: number, y: number, texture: T.Texture) {
+  const plane = new T.Mesh(new T.PlaneGeometry(half * 2, half * 2), new T.MeshBasicMaterial({ map: texture }))
+  plane.rotation.x = y === 0 ? -Math.PI / 2 : Math.PI / 2
+  plane.position.y = y
+  scene.add(plane)
+}
+
+const walls = (plan: Plan) => {
+  const h = plan.half
+  return [
+    ...plan.walls,
+    ...[-1, 1].flatMap((s) => [
+      { x: s * h, z: 0, w: 0.15, d: h * 2 },
+      { x: 0, z: s * h, w: h * 2, d: 0.15 },
+    ]),
+  ]
+}
+
+function surfaces(scene: T.Scene, plan: Plan) {
+  const h = plan.half
+  const side = h * 2
+  const floor = paint(1024, (c) => {
+    const unit = 1024 / side
+    c.scale(unit, unit)
+    c.translate(h, h)
+    const fill = (r: Rect, color: string) => {
+      c.fillStyle = color
+      c.fillRect(r.x - r.w / 2, r.z - r.d / 2, r.w, r.d)
+    }
+    fill({ x: 0, z: 0, w: side, d: side }, '#babaa7')
+    for (const room of plan.rooms)
+      fill(room, !room.section ? '#788e86' : room.section === 'meetings' ? '#8498a4' : '#bc9169')
+    for (const island of plan.islands) fill(island, '#607b7a')
+    for (let i = -h; i < h; i++) {
+      fill({ x: i, z: 0, w: 0.027, d: side }, '#38413932')
+      fill({ x: 0, z: i, w: side, d: 0.027 }, '#38413932')
+      for (let j = -h; j < h; j++) {
+        if ((i + j) % 2 === 0) fill({ x: i + 0.5, z: j + 0.5, w: 1, d: 1 }, '#fffae511')
+      }
+    }
+    // Painted contact shading and pools of light stay fixed as the camera moves.
+    for (let i = -h + 2; i < h; i += 4)
+      for (let j = -h + 2; j < h; j += 4) {
+        const gradient = c.createRadialGradient(i, j, 0, i, j, 3)
+        gradient.addColorStop(0, '#fff8cc38')
+        gradient.addColorStop(1, '#fff8cc00')
+        c.fillStyle = gradient
+        c.fillRect(i - 3, j - 3, 6, 6)
+      }
+    let state = 173
+    c.save()
+    c.resetTransform()
+    for (let i = 0; i < 88000; i++) {
+      state = (state * 16807) % 2147483647
+      c.fillStyle = state & 1 ? '#fcf5da13' : '#29251e13'
+      c.fillRect((state >>> 1) % 1024, (state >>> 12) % 1024, 2, 1)
+    }
+    c.restore()
+    c.shadowColor = '#0d1e2aa8'
+    c.shadowBlur = unit * 0.42
+    for (const r of walls(plan)) fill(r, '#12211e9c')
+    for (const r of plan.fixtures) fill(r, '#1c2b2966')
+    for (const s of plan.stations) {
+      c.save()
+      c.translate(s.x, s.z)
+      c.rotate(-s.yaw)
+      fill({ x: 0, z: 0.4, w: 1.36, d: 0.62 }, '#0a242743')
+      fill({ x: 0, z: -0.4, w: 0.42, d: 0.4 }, '#0a242733')
+      c.restore()
+    }
+  })
+  horizontal(scene, h, 0, floor)
+  const ceiling = paint(128, (c) => {
+    c.fillStyle = '#c9c8bb'
+    c.fillRect(0, 0, 128, 128)
+    c.strokeStyle = '#928d7f'
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) c.strokeRect(i * 32, j * 32, 32, 32)
+    c.fillStyle = '#665e53'
+    c.fillRect(32, 32, 64, 32)
+    c.fillStyle = '#fffdeb'
+    c.shadowColor = '#ffffd5'
+    c.shadowBlur = 18
+    c.fillRect(34, 34, 60, 28)
+    c.fillStyle = '#e7e4d5'
+    for (let i = 0; i < 10; i++) c.fillRect(36 + i * 6, 35, 1, 26)
+  })
+  ceiling.wrapS = ceiling.wrapT = T.RepeatWrapping
+  ceiling.repeat.set(side / 4, side / 4)
+  horizontal(scene, h, 3.4, ceiling)
+}
+
+type Label = {
+  text: string
+  ink: string
+  x: number
+  y: number
+  z: number
+  w: number
+  h: number
+  yaw: number
+  lines?: string[]
+}
+function signage(scene: T.Scene, labels: Label[]) {
+  const positions: number[] = []
+  const coords: number[] = []
+  const atlas = paint(2048, (c) => {
+    for (const [index, item] of labels.entries()) {
+      const { text, x, y, z, w, h, yaw, lines } = item
+      const left = (index % 8) * 256
+      const top = Math.floor(index / 8) * 72
+      c.fillStyle = item.ink
+      c.fillRect(left, top, 256, 72)
+      c.fillStyle = '#fff9e9'
+      c.textAlign = 'center'
+      c.textBaseline = 'middle'
+      c.font = lines ? 'bold 18px monospace' : 'bold 29px "Fieldwork Screen", sans-serif'
+      if (w / h < 2) c.font = 'bold 58px sans-serif'
+      c.fillText(text, left + 128, top + (lines ? 14 : 36), 232)
+      if (lines) {
+        c.font = '14px monospace'
+        lines.slice(0, 3).forEach((line, i) => {
+          c.fillText(line, left + 128, top + 30 + i * 15, 234)
+        })
+      } else {
+        c.strokeStyle = '#fcf8dd99'
+        c.lineWidth = 2
+        c.strokeRect(left + 5, top + 5, 246, 62)
+      }
+      for (const [u, v] of [
+        [0, 0],
+        [1, 0],
+        [1, 1],
+        [0, 0],
+        [1, 1],
+        [0, 1],
+      ]) {
+        positions.push(
+          x + (u - 0.5) * w * Math.cos(yaw),
+          y + (v - 0.5) * h,
+          z - (u - 0.5) * w * Math.sin(yaw),
+        )
+        coords.push((left + 2 + u * 252) / 2048, 1 - (top + 2 + (1 - v) * 68) / 2048)
+      }
+    }
+  })
+  const geometry = new T.BufferGeometry()
+  geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
+  geometry.setAttribute('uv', new T.Float32BufferAttribute(coords, 2))
+  scene.add(new T.Mesh(geometry, new T.MeshBasicMaterial({ map: atlas })))
+}
+
+type Placement = { x: number; z: number; yaw: number; color?: string }
+type Crate = { x: number; y: number; z: number; w: number; h: number; d: number; color: number }
+function architecture(scene: T.Scene, plan: Plan, labels: Label[]) {
+  const list: Crate[] = []
+  function wall(r: Rect, y: number, h: number, color: number, trim = 0) {
+    list.push({ x: r.x, y, z: r.z, w: r.w + trim, h, d: r.d + trim, color })
+  }
+  for (const r of walls(plan)) {
+    wall(r, 1.7, 3.4, 0xc8c9b6)
+    wall(r, 0.47, 0.94, 0x527775, 0.015)
+    wall(r, 0.96, 0.07, 0x24403d, 0.04)
+    wall(r, 0.08, 0.16, 0x294341, 0.04)
+    wall(r, 3.22, 0.32, 0x8a9b8e, 0.025)
+    wall(r, 3.04, 0.045, 0x374e50, 0.03)
+  }
+  for (const room of plan.rooms) {
+    const { yaw } = room
+    const dx = Math.sin(yaw),
+      dz = Math.cos(yaw)
+    const x = room.x + dx * 2,
+      z = room.z + dz * 2
+    if (!room.section || (room.section === 'meetings' && room.name !== 'Conference S')) {
+      const span = { x, z, w: Math.abs(dx) > 0.5 ? 0.16 : 1.63, d: Math.abs(dx) > 0.5 ? 1.63 : 0.16 }
+      wall(span, 2.935, 0.93, 0xb8bda9)
+      wall(span, 2.445, 0.08, 0x493f33, 0.05)
+      for (const sign of [-1, 1])
+        wall({ x: x + dz * sign * 0.8, z: z - dx * sign * 0.8, w: 0.12, d: 0.12 }, 1.22, 2.44, 0x4c483c, 0.07)
+      labels.push({
+        text: room.name,
+        ink: room.section ? '#3d6072' : '#254644',
+        x: x + 0.098 * dx,
+        z: z + 0.098 * dz,
+        y: 2.77,
+        w: 1.46,
+        h: 0.38,
+        yaw,
+      })
+    }
+    // Mullions and a pale skylight set into each outer wall.
+    const backX = room.x - dx * 1.89,
+      backZ = room.z - dz * 1.89
+    const pane = {
+      x: backX,
+      z: backZ,
+      w: Math.abs(dx) > 0.5 ? 0.05 : 2.75,
+      d: Math.abs(dx) > 0.5 ? 2.75 : 0.05,
+    }
+    wall(pane, 1.98, 1.6, 0x536268, 0.02)
+    wall(
+      {
+        ...pane,
+        x: backX + dx * 0.04,
+        z: backZ + dz * 0.04,
+        w: pane.w > 0.5 ? 2.62 : 0.023,
+        d: pane.d > 0.5 ? 2.62 : 0.023,
+      },
+      1.98,
+      1.44,
+      0xb0e4ee,
+    )
+    for (const sign of [-1, 1])
+      wall(
+        {
+          x: backX + dx * 0.06 + dz * 0.48 * sign,
+          z: backZ + dz * 0.06 - dx * 0.48 * sign,
+          w: 0.045,
+          d: 0.045,
+        },
+        1.98,
+        1.48,
+        0x586b6d,
+      )
+    wall({ ...pane, x: backX + dx * 0.06, z: backZ + dz * 0.06 }, 2.26, 0.065, 0x5f7171)
+    wall(pane, 1.13, 0.11, 0xddd2b4, 0.21)
+  }
+  for (const desk of plan.stations) {
+    if (!desk.island) continue
+    const { x, z } = desk
+    const panel = { x, z: z - 0.72, w: 1.52, d: 0.06 }
+    wall(panel, 0.59, 1.18, 0x79928e)
+    wall(panel, 1.19, 0.04, 0x3b5152, 0.025)
+    for (const side of [-1, 1]) {
+      const partition = { x: x + 0.735 * side, z: z - 0.32, w: 0.05, d: 0.77 }
+      wall(partition, 0.5, 1, 0x718886)
+      wall(partition, 1.01, 0.045, 0x394b4a, 0.018)
+    }
+  }
+  for (const island of plan.islands) {
+    const { x, z, name } = island
+    const side = Math.sign(x)
+    const point = { x: x - side * (island.w / 2 - 0.7), z: z + island.d / 2 - 0.8, w: 0.85, d: 0.055 }
+    wall(point, 2.65, 0.68, 0x243536)
+    for (const i of [-1, 1]) wall({ ...point, x: point.x + 0.31 * i, w: 0.02, d: 0.02 }, 3.18, 0.44, 0x394744)
+    labels.push({
+      text: name,
+      ink: '#24413d',
+      x: point.x,
+      y: 2.65,
+      z: point.z + 0.033,
+      w: 0.78,
+      h: 0.59,
+      yaw: 0,
+    })
+  }
+  const mesh = new T.InstancedMesh(new T.BoxGeometry(), new T.MeshLambertMaterial(), list.length)
+  const transform = new T.Matrix4()
+  list.forEach((r, i) => {
+    mesh.setMatrixAt(i, transform.makeScale(r.w, r.h, r.d).setPosition(r.x, r.y, r.z))
+    mesh.setColorAt(i, new T.Color(r.color))
+  })
+  scene.add(mesh)
+}
+
+/** Cluster the far mesh in local space once. Paired faces share the same snapped
+ * positions, while each surviving triangle keeps its original normals and colors. */
+function distant(source: T.BufferGeometry, spacing: number) {
+  const geometry = source.clone()
+  const indices = geometry.getIndex()
+  if (!indices) return geometry
+  const position = geometry.getAttribute('position')
+  const buckets = new Map<number, { sum: T.Vector3; count: number }>()
+  const members = []
+  const v = new T.Vector3()
+  for (let i = 0; i < position.count; i++) {
+    v.fromBufferAttribute(position, i)
+    const hash =
+      Math.round(v.x / spacing) + 128 * Math.round(v.y / spacing) + 16384 * Math.round(v.z / spacing)
+    let cell = buckets.get(hash)
+    if (!cell) {
+      cell = { sum: new T.Vector3(), count: 0 }
+      buckets.set(hash, cell)
+    }
+    cell.sum.add(v)
+    cell.count++
+    members.push(cell)
+  }
+  for (const cell of buckets.values()) cell.sum.divideScalar(cell.count)
+  for (const [i, cell] of members.entries()) position.setXYZ(i, cell.sum.x, cell.sum.y, cell.sum.z)
+  const retained = []
+  for (let i = 0; i < indices.count; i += 3) {
+    const a = indices.getX(i),
+      b = indices.getX(i + 1),
+      c = indices.getX(i + 2)
+    if (members[a] !== members[b] && members[b] !== members[c] && members[c] !== members[a])
+      retained.push(a, b, c)
+  }
+  geometry.setIndex(retained)
+  return geometry
+}
+
+type Batch = {
+  mesh: T.InstancedMesh
+  far: T.InstancedMesh
+  items: { matrix: T.Matrix4; sphere: T.Sphere; color: T.Color }[]
+}
+
+/** Batch repeated parts and cull per station. Geometry stays immutable. */
+function batchGeometry(scene: T.Scene, model: T.Group, places: Placement[], batches: Batch[]) {
+  model.updateMatrixWorld(true)
+  model.traverse((part) => {
+    if (!(part instanceof T.Mesh)) return
+    const shirt = part.material.name === 'Shirt'
+    const mesh = new T.InstancedMesh(
+      part.geometry,
+      new T.MeshLambertMaterial({
+        vertexColors: part.material.vertexColors,
+        color: shirt ? 0xffffff : part.material.color,
+      }),
+      places.length,
+    )
+    const far = new T.InstancedMesh(distant(part.geometry, 0.12), mesh.material, places.length)
+    far.frustumCulled = mesh.frustumCulled = false
+    const items = places.map((p) => {
+      const matrix = new T.Matrix4().makeRotationY(p.yaw).setPosition(p.x, 0, p.z).multiply(part.matrixWorld)
+      return {
+        matrix,
+        sphere: new T.Sphere(new T.Vector3(p.x, 0.84, p.z), 1.75),
+        color: new T.Color(shirt ? p.color : 0xffffff),
+      }
+    })
+    part.material.dispose()
+    scene.add(mesh, far)
+    batches.push({ mesh, far, items })
+  })
+}
+
+export function world(scene: T.Scene, plan: Plan, props: ViewProps, refresh: () => void) {
+  const labels: Label[] = []
+  const roster = props.company.employees.filter((e) => !e.archived)
+  const lookup = new Map(seats(props.company.positions).map((s) => [s.id, s.label]))
+  const batches: Batch[] = []
+  const places = new Map<Model, Placement[]>()
+  const personal: { uri: string; station: Placement }[] = []
+  function place(model: Model, p: Placement) {
+    const list = places.get(model) ?? []
+    list.push(p)
+    places.set(model, list)
+  }
+  surfaces(scene, plan)
+  architecture(scene, plan, labels)
+  for (const f of plan.fixtures) {
+    place(f.kit, f)
+    if (!f.name || (f.kit === 'table' && f.name !== 'Conference S')) continue
+    const dz = f.kit === 'board' ? 0.16 : f.kit === 'shelf' ? 0.23 : f.kit === 'rack' ? 0.32 : 0.91
+    labels.push({
+      text: f.name,
+      ink: '#624133',
+      x: f.x,
+      y: f.kit === 'table' ? 2.5 : 1.61,
+      z: f.z + Math.cos(f.yaw) * dz,
+      w: 1,
+      h: 0.22,
+      yaw: f.yaw,
+    })
+  }
+  for (const desk of plan.stations) {
+    const person = roster.find((e) => e.station === desk.id)
+    const current = person && props.task?.(person.id)
+    place(person?.avatar ? 'standing' : 'desk', desk)
+    if (person?.avatar) personal.push({ uri: person.avatar, station: desk })
+    else if (person) place(character(person), { ...desk, color: person.color })
+    const dx = Math.sin(desk.yaw),
+      dz = Math.cos(desk.yaw)
+    const rise = person?.avatar?.length ? 0.26 : 0
+    const label = desk.id === 'R01' ? 'Reception' : lookup.get(desk.id)
+    const name = person ? `${label} · ${person.name}` : String(label)
+    labels.push({
+      text: name,
+      ink: person ? '#203933' : '#466663',
+      x: desk.x + 0.732 * dx,
+      y: 0.55 + rise,
+      z: desk.z + 0.732 * dz,
+      w: 0.94,
+      h: 0.23,
+      yaw: desk.yaw,
+    })
+    if (person) {
+      const job = props.company.jobs?.findLast((j) => j.owner === person.id && j.report)
+      const file = job && props.company.files.find((f) => f.id === job.report)
+      const lines = [
+        person.paused ? 'Paused' : (current?.status ?? ''),
+        file ? new Date(file.at).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : '',
+        (file?.body ?? current?.report ?? '').trim().split('\n').at(-1)?.slice(0, 46) ?? '',
+      ]
+      for (const side of [-1, 1]) {
+        const offset = side === 1 ? 0.545 : 0.446
+        labels.push({
+          text: file?.name ?? 'No report yet',
+          lines: lines.some(Boolean) ? lines : undefined,
+          ink: '#173936',
+          x: desk.x + offset * dx - 0.28 * dz,
+          y: 1.04 + rise,
+          z: desk.z + offset * dz + 0.28 * dx,
+          w: 0.49,
+          h: 0.26,
+          yaw: desk.yaw + (side < 0 ? Math.PI : 0),
+        })
+      }
+    }
+  }
+  signage(scene, labels)
+  let active = true
+  let failed = false
+  async function setup() {
+    await Promise.all(
+      [...places.entries()].map(async ([name, entries]) => {
+        const root = await loadModel(name)
+        if (!active) {
+          disposeScene(root)
+          return
+        }
+        batchGeometry(scene, root, entries, batches)
+        refresh()
+      }),
+    )
+    // Decode private models one at a time to keep peak memory bounded.
+    for (const { uri, station } of personal) {
+      if (!active) break
+      try {
+        const actor = await personalModel(uri)
+        if (!active) {
+          disposeScene(actor)
+          break
+        }
+        const parent = new T.Group()
+        parent.position.set(station.x, 0, station.z)
+        parent.rotation.y = station.yaw
+        parent.add(actor)
+        scene.add(parent)
+        refresh()
+      } catch {
+        if (!active) break
+        failed = true
+      }
+    }
+    if (failed)
+      props.onError('An imported character could not be displayed. The desk and work remain available.')
+  }
+  const frustum = new T.Frustum()
+  const matrix = new T.Matrix4()
+  function cull(camera: T.PerspectiveCamera) {
+    camera.updateMatrixWorld()
+    frustum.setFromProjectionMatrix(
+      matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+    )
+    for (const { mesh, far, items } of batches) {
+      mesh.count = far.count = 0
+      for (const item of items) {
+        if (!frustum.intersectsSphere(item.sphere)) continue
+        const target = item.sphere.center.distanceToSquared(camera.position) > 20.25 ? far : mesh
+        target.setMatrixAt(target.count, item.matrix)
+        target.setColorAt(target.count, item.color)
+        target.count++
+      }
+      for (const target of [mesh, far]) {
+        target.visible = target.count > 0
+        if (!target.visible) continue
+        target.instanceMatrix.needsUpdate = true
+        if (target.instanceColor) target.instanceColor.needsUpdate = true
+      }
+    }
+  }
+  return {
+    setup,
+    cull,
+    destroy: () => {
+      active = false
+      disposeScene(scene)
+    },
+  }
+}

@@ -1,4 +1,5 @@
 import { check, readEvidence, report, file, addFile } from './inventory'
+import { admitWriting, finishWriting, writingLimits } from './writing'
 import { offline, person } from './team'
 import type { Company, Job, WorkerCommand } from './types'
 
@@ -11,7 +12,7 @@ export function pair(c: Company, owner: string, reviewer: string) {
 }
 export function createJob(
   c: Company,
-  slot: Pick<Job, 'owner' | 'reviewer' | 'source' | 'target'>,
+  slot: Pick<Job, 'owner' | 'reviewer' | 'source' | 'target' | 'kind'>,
   at: number,
   occurrence: string,
   title: string,
@@ -20,17 +21,19 @@ export function createJob(
 ) {
   pair(c, slot.owner, slot.reviewer)
   check(!c.jobs.some((j) => j.occurrence === occurrence), 'This occurrence already exists.')
+  const needsTarget = slot.kind !== 'writing' && slot.target === undefined
   const j: Job = {
+    kind: slot.kind,
     id: `W-${c.jobs.length + 1}`,
     owner: slot.owner,
     reviewer: slot.reviewer,
     source: slot.source,
     target: slot.target,
-    stage: slot.target === undefined ? 'target' : 'prepare',
+    stage: needsTarget ? 'target' : 'prepare',
     created: at,
     updated: at,
     title,
-    reason: slot.target === undefined ? 'Set the inventory target in My work.' : '',
+    reason: needsTarget ? 'Set the inventory target in My work.' : '',
     attempts: 0,
     occurrence,
     collaborators,
@@ -112,7 +115,8 @@ export function advance(c: Company, x: WorkerCommand, at: number) {
         e.model === offline || (!c.example && c.models.includes(e.model)),
         'Model disconnected. Reconnect or change the employee profile.',
       )
-      readEvidence(c, j, at)
+      if (j.kind === 'writing') admitWriting(c, j)
+      else readEvidence(c, j, at)
     } catch (err) {
       j.stage = 'blocked'
       j.reason = (err as Error).message
@@ -165,6 +169,18 @@ export function advance(c: Company, x: WorkerCommand, at: number) {
   j.updated = at
   try {
     check(!x.error, x.error || 'Execution failed.')
+    if (j.kind === 'writing') {
+      check(t.input && t.output, 'Missing model usage receipt. Inspect the provider.')
+      check(
+        t.input <= writingLimits.context &&
+          t.output <= writingLimits.output &&
+          at - t.started <= writingLimits.seconds * 1000,
+        'Writing turn exceeded its time or token limit.',
+      )
+      const outcome = finishWriting(c, j, x.output, at)
+      t.status = 'verified'
+      return outcome
+    }
     const f = readEvidence(c, j, at)
     if (t.model !== offline) {
       check(t.input !== undefined && t.output !== undefined, 'Missing usage receipt. Inspect the provider.')

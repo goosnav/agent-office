@@ -2,6 +2,8 @@ import { z } from 'zod'
 import { check, file, readEvidence } from '../core/inventory'
 import { person } from '../core/team'
 import type { Company, Job } from '../core/types'
+import { writingLimits } from '../core/writing'
+import { reviewFields, writingPrompt } from './writing'
 import { assignee } from '../core/work'
 
 const endpoint = 'http://127.0.0.1:11434/api/'
@@ -40,34 +42,50 @@ const fields = {
   shortfall: numberField,
   note: { type: 'string' },
 }
-export async function infer(model: string, prompt: string, signal: AbortSignal) {
+export async function infer(model: string, prompt: string, signal: AbortSignal, writing?: Job['stage']) {
   check(
     (await models(signal)).some((m) => m.model === model),
     'This exact model is no longer installed. Rebind in Server Rack.',
   )
+  const properties = writing === 'review' ? reviewFields : fields
   const body = {
     model: model.split('@')[0],
     stream: false,
-    format: {
-      type: 'object',
-      properties: fields,
-      required: Object.keys(fields),
-      additionalProperties: false,
+    format:
+      writing === 'prepare'
+        ? undefined
+        : {
+            type: 'object',
+            properties,
+            required: Object.keys(properties),
+            additionalProperties: false,
+          },
+    options: {
+      temperature: 0,
+      num_predict: writing ? writingLimits.output : 200,
+      num_ctx: writing ? writingLimits.context : 2048,
     },
-    options: { temperature: 0, num_predict: 200, num_ctx: 2048 },
     prompt,
   }
   const res = z
     .object({
       done: z.literal(true),
-      response: z.string().max(6000),
+      response: z.string(),
+      done_reason: z.string().optional(),
       prompt_eval_count: z.int().nonnegative(),
       eval_count: z.int().nonnegative(),
     })
     .parse(await api('generate', signal, body))
-  return { inputTokens: res.prompt_eval_count, outputTokens: res.eval_count, output: res.response }
+  const receipt = { inputTokens: res.prompt_eval_count, outputTokens: res.eval_count }
+  if (res.response.length > 6000 || res.done_reason === 'length')
+    return {
+      ...receipt,
+      error: 'Model output exceeded the turn limit. Shorten the brief or select another model.',
+    }
+  return { ...receipt, output: res.response }
 }
 export function prompt(c: Company, j: Job, at: number) {
+  if (j.kind === 'writing') return writingPrompt(c, j)
   const e = person(c, assignee(j))
   const f = readEvidence(c, j, at)
   return [

@@ -1,0 +1,18 @@
+Agent Office
+Local development build
+
+Extract the whole folder. Keep its files together. Open the item for your computer.
+
+• Ubuntu x64 — Agent Office
+• Windows x64 — Agent Office.exe
+• macOS on Apple silicon — Agent Office.app
+
+The browser opens to your office on this computer. Choose the example to explore offline, or create a company and choose your office size. Use File > Back up company to keep a separate copy. Open backup to inspect a saved company.
+
+Closing a tab leaves the local runner active. Use the Agent Office tray menu to reopen, pause every company or quit. Choose File > Quit runner before replacing the application folder. Scheduled work requires a running computer.
+
+Your data stays in your user account, outside this folder. Keep temporary sign-in links and launcher.key private. An archive of this application does not contain your company records.
+
+If the browser does not open, set your default browser and choose Retry. If another application uses port 43851, close the conflicting application and retry. If files are damaged, extract the whole download into a fresh folder. Keep your prior installation until the new one works.
+
+Windows and macOS launchers are unsigned and have not passed the clean-machine checks. If your system blocks a launch, leave its security settings enabled and request a verified build.

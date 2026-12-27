@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { ready, dueDate, assignee } from '../core/work'
+import { writingLimits } from '../core/writing'
 import { offline, person } from '../core/team'
 import type { Store } from './store'
 import { infer, prompt } from './ollama'
@@ -53,7 +54,11 @@ export class Scheduler {
             : await infer(
                 model,
                 prompt(claimed, job, now),
-                AbortSignal.any([controller.signal, AbortSignal.timeout(90000)]),
+                AbortSignal.any([
+                  controller.signal,
+                  AbortSignal.timeout(job.kind === 'writing' ? writingLimits.seconds * 1000 : 90000),
+                ]),
+                job.kind === 'writing' ? job.stage : undefined,
               )
         this.store.step(c.id, { type: 'finish', lease, ...result })
       } catch (e) {

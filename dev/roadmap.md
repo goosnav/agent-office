@@ -38,7 +38,7 @@ The table assigns each test to one gate. Run the applicable parts earlier and re
 
 ## M1 · An employee finishes a job
 
-**Active.** The first runner checkpoint is recorded in [progress](progress.md). Validate actual desktop operation, delivery and recovery before closing the gate.
+**Active.** The first runner and integrated browser checkpoints are recorded in [progress](progress.md). Validate actual desktop operation, delivery and recovery before closing the gate.
 
 **Start with one reference desktop and one permitted Codex connection.** Work against a user-selected read-only inventory export in a new company. Keep the [Northstar example](examples/stock-check.json) offline. Use its numbers as a control, never as the live adapter’s response. The human supplies one missing target in My work. Mina prepares the report. A second named employee evaluates the evidence and returns a sourced exception note. Code independently recomputes the numbers.
 

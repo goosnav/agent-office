@@ -1,0 +1,6 @@
+Agent Office
+
+No project-wide source or redistribution license has been specified.
+The original software, artwork and designs remain the property of their
+respective owners. Bundled third-party materials retain their own terms.
+See THIRD-PARTY-NOTICES.txt.

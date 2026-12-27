@@ -29,6 +29,9 @@ const employee = z.strictObject({
 })
 const source = z.string().max(200000)
 const job = z.strictObject({
+  kind: z.literal('writing').optional(),
+  firstDraft: id.optional(),
+  feedback: id.optional(),
   id,
   title: text,
   owner: id,
@@ -153,6 +156,8 @@ export const CommandSchema = z.discriminatedUnion('type', [
     time: workflow.shape.time,
     weekdays: z.boolean(),
   }),
+  z.strictObject({ type: z.literal('write'), owner: id, reviewer: id, title: text, brief: note }),
+  z.strictObject({ type: z.literal('retryWriting'), id }),
   z.strictObject({ type: z.literal('run'), revision: count }),
   z.strictObject({ type: z.literal('reply'), id, target: count }),
   z.strictObject({ type: z.literal('veto'), id, reason: note }),

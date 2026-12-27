@@ -1,0 +1,73 @@
+import { createContext, useContext, useState, type ReactNode } from 'react'
+import type { Company, Command, Employee, Job } from '../core/types'
+import { preference } from './client'
+
+type Context = {
+  c: Company
+  e: Employee
+  section: string
+  send: (action: Command) => Promise<boolean>
+  open: (section: string) => void
+  select: (id: string) => void
+  error: (msg: string) => void
+  stop: () => void
+  group: string[]
+  copies: boolean
+}
+export const OfficeContext = createContext<Context | null>(null)
+export function useOffice() {
+  const data = useContext(OfficeContext)
+  if (!data) throw Error('Missing company context.')
+  return data
+}
+export function Icon({ name }: { name: string }) {
+  return <img alt="" height="16" width="16" src={`/icons/${name}.svg`} />
+}
+export function Heading({ children }: { children: ReactNode }) {
+  return <h2 className="fw-heading">{children}</h2>
+}
+export const stages: Record<Job['stage'], string> = {
+  target: 'Needs a target',
+  prepare: 'Preparing report',
+  review: 'Awaiting review',
+  complete: 'Verified',
+  blocked: 'Blocked',
+  vetoed: 'Vetoed',
+  approval: 'Awaiting approval',
+  ordered: 'Ordered',
+  declined: 'Declined',
+}
+export function workFor(c: Company, id: string) {
+  return c.jobs.filter((j) => [j.owner, j.reviewer, ...j.collaborators].includes(id)).reverse()
+}
+export function pending(c: Company) {
+  return c.jobs.filter((j) => ['target', 'approval', 'blocked'].includes(j.stage))
+}
+export function status(c: Company, e: Employee) {
+  if (c.paused || e.paused) return 'Paused'
+  if (c.allHands) return 'All hands'
+  const j = workFor(c, e.id)[0]
+  if (!j) return e.kind === 'human' ? 'Owner' : 'Available'
+  return j.lease ? 'Working' : stages[j.stage]
+}
+export const modelName = (s: string) => s.split('@')[0]
+export const when = (n: number) => new Date(n).toLocaleString()
+export function useDraft(key: string, initial = '') {
+  const { c } = useOffice()
+  const name = `${c.id}/draft/${key}`
+  const [value, set] = useState(() => preference(name) ?? initial)
+  return [
+    value,
+    (s: string) => {
+      preference(name, s)
+      set(s)
+    },
+  ] as const
+}
+export async function attempt(fn: () => Promise<unknown>, error: (msg: string) => void) {
+  try {
+    await fn()
+  } catch (err) {
+    error(err instanceof Error ? err.message : 'Something went wrong.')
+  }
+}

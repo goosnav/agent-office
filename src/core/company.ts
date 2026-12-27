@@ -1,6 +1,7 @@
 import { addFile, check, file, inventory, sample, report } from './inventory'
 import { seats, available } from './seats'
 import { analysts, ceo, checkTeam, colors, hire, human, offline, person, roster } from './team'
+import { checkWriters, admitWriting } from './writing'
 import { advance, createJob, interrupt, isOpen, pair } from './work'
 import { CompanySchema, type Company, type Command, type WorkerCommand } from './types'
 
@@ -170,6 +171,20 @@ function op(c: Company, x: Command, at: number, request: string): string {
       e.station = x.station
       return `Moved ${e.name} to ${e.station}`
     }
+    case 'write': {
+      checkWriters(c, x)
+      check(x.brief.trim() && x.brief.length <= 4000, 'Write a brief of up to 4,000 characters.')
+      const source = addFile(c, 'brief.txt', x.brief, owner.id, at)
+      const j = createJob(
+        c,
+        { owner: x.owner, reviewer: x.reviewer, source: source.id, kind: 'writing' },
+        at,
+        request,
+        x.title,
+      )
+      source.work = j.id
+      return `Assigned writing and independent review · ${j.id}`
+    }
     case 'assign':
     case 'publish': {
       pair(c, x.owner, x.reviewer)
@@ -234,7 +249,14 @@ function op(c: Company, x: Command, at: number, request: string): string {
           j.stage = 'vetoed'
           j.reason = x.reason
           return `Vetoed ${j.id}`
+        case 'retryWriting':
+          check(j.kind === 'writing' && j.stage === 'blocked', 'Only a blocked writing job can be retried.')
+          j.stage = j.report ? 'review' : 'prepare'
+          admitWriting(c, j)
+          j.reason = ''
+          return `Reopened writing · ${j.id}`
         case 'repair':
+          check(j.kind !== 'writing', 'Use Retry for a writing job.')
           check(j.stage === 'blocked', 'Only blocked work can be repaired.')
           check(
             j.attempts < 3 || file(c, j.source).body !== x.csv,
@@ -249,7 +271,8 @@ function op(c: Company, x: Command, at: number, request: string): string {
           j.reason = ''
           return `Reopened ${j.id}`
         case 'reassign':
-          check(!j.report, 'A checked report retains its author.')
+          check(!j.report && !j.firstDraft, 'A checked report retains its author.')
+          if (j.kind === 'writing') checkWriters(c, { owner: x.owner, reviewer: j.reviewer })
           pair(c, x.owner, j.reviewer)
           interrupt(c, j, 'Reassigned', at)
           j.owner = x.owner
@@ -296,6 +319,8 @@ export function commit(
         file(c, j.source)
         if (j.report) file(c, j.report)
         if (j.result) file(c, j.result)
+        if (j.feedback) file(c, j.feedback)
+        if (j.firstDraft) file(c, j.firstDraft)
       }
       c.id = id
       c.reviewOnly = true

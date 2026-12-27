@@ -1,0 +1,172 @@
+.ao-spatial {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  background: var(--paper);
+  color: var(--ink);
+  overflow: hidden;
+}
+.ao-spatial .ao-mapbar,
+.ao-spatial .ao-hint {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 3px 6px;
+  background: var(--chrome);
+  box-shadow: inset 0 1px #fff;
+  border-bottom: 1px solid var(--line);
+}
+.ao-spatial .ao-mapbar button {
+  padding-inline: 7px;
+}
+.ao-spatial .ao-spacer {
+  flex: 1;
+}
+.ao-spatial .ao-hint {
+  display: block;
+  border-top: 1px solid var(--line);
+  border-bottom: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-height: 22px;
+}
+.ao-spatial .ao-map {
+  position: relative;
+  isolation: isolate;
+  min-height: 0;
+  flex: 1;
+  background:
+    radial-gradient(#b9bfbb 0.6px, transparent 0.8px) 0 0 / 6px 6px,
+    #e5e8e3;
+}
+.ao-spatial .ao-plan > svg,
+.ao-spatial .ao-map > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  user-select: none;
+  touch-action: none;
+  cursor: grab;
+}
+.ao-spatial .ao-map > canvas {
+  image-rendering: pixelated;
+  cursor: crosshair;
+}
+.ao-spatial .ao-plan > svg:active {
+  cursor: grabbing;
+}
+.ao-spatial .ao-plan:focus-visible > svg,
+.ao-spatial .ao-map > canvas:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.ao-spatial .ao-map text {
+  font-family: var(--face);
+  pointer-events: none;
+}
+.ao-spatial .ao-hit {
+  cursor: pointer;
+}
+.ao-spatial .ao-task {
+  cursor: move;
+}
+.ao-spatial .ao-hit:is(:focus-visible, :hover) .ao-marker {
+  stroke: var(--accent);
+  stroke-dasharray: 0.16 0.08;
+}
+.ao-spatial .ao-hit:hover > rect:first-child:not(.ao-marker) {
+  stroke: var(--accent);
+  stroke-width: 0.12;
+}
+.ao-spatial .ao-map-list {
+  position: absolute;
+  inset: 0;
+  background: var(--paper);
+  overflow: auto;
+  padding: 8px;
+}
+.ao-spatial .ao-map-list button {
+  margin: 0 4px 4px 0;
+}
+@media (max-width: 600px), (pointer: coarse) {
+  .ao-spatial .ao-mapbar button,
+  .ao-spatial .ao-map-list button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+.ao-spatial .ao-mapbar select {
+  width: 114px;
+}
+.ao-spatial .ao-recover {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  padding: 16px;
+  background: var(--paper);
+  text-align: center;
+  border: 1px solid var(--line);
+}
+.ao-spatial .ao-recover button {
+  display: block;
+  margin: 8px auto 0;
+}
+.ao-spatial .ao-crosshair {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 5px;
+  height: 5px;
+  border: 1px solid #0008;
+  background: #fffc;
+  pointer-events: none;
+}
+.ao-spatial .ao-loading,
+.ao-spatial .ao-identify {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  max-width: 90%;
+  overflow-wrap: anywhere;
+  padding: 4px 10px;
+}
+.ao-spatial .ao-loading {
+  top: 12px;
+  bottom: auto;
+  background: var(--paper);
+}
+.ao-spatial .ao-steps {
+  display: none;
+}
+@media (pointer: coarse), (max-width: 600px) {
+  .ao-spatial .ao-steps {
+    display: flex;
+    position: absolute;
+    bottom: 5px;
+    left: 5px;
+  }
+  .ao-spatial .ao-steps button {
+    min-height: 44px;
+    min-width: 44px;
+    touch-action: none;
+    user-select: none;
+  }
+  .ao-spatial .ao-identify {
+    bottom: 58px;
+    min-height: 44px;
+  }
+  .ao-spatial .ao-mapbar select {
+    font-size: 16px;
+    min-height: 44px;
+  }
+}

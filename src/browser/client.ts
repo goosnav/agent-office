@@ -1,0 +1,117 @@
+import { commit } from '../core/company'
+import { check } from '../core/inventory'
+import { offline, person } from '../core/team'
+import { summary, transact, type Receipt, type Summary } from '../core/transaction'
+import { EnvelopeSchema, type Company, type Envelope } from '../core/types'
+import { assignee, ready } from '../core/work'
+
+export const uuid = () => crypto.randomUUID()
+export function preference(key: string, value?: string) {
+  try {
+    if (value !== undefined) localStorage.setItem(`ao/${key}`, value)
+    return localStorage.getItem(`ao/${key}`)
+  } catch {
+    return null
+  }
+}
+let auth = ''
+export let desktop = false
+async function rpc<T>(path: string, data: unknown = {}): Promise<T> {
+  const response = await fetch(`/api/${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${auth}` },
+    body: JSON.stringify(data),
+    signal: AbortSignal.timeout(15000),
+  })
+  const result = await response.json()
+  check(response.ok, result?.error ?? 'Runner unavailable. Reopen Agent Office.')
+  return result
+}
+let db: IDBDatabase
+export async function connect() {
+  const ticket = new URLSearchParams(location.hash.slice(1)).get('ticket')
+  if (ticket) history.replaceState(null, '', location.pathname + location.search)
+  let prior = ''
+  try {
+    prior = sessionStorage.getItem('office-session') ?? ''
+  } catch {}
+  if (ticket || prior || location.host === '127.0.0.1:43851') {
+    desktop = true
+    auth = ticket ? (await rpc<{ session: string }>('session', { ticket })).session : prior
+    try {
+      sessionStorage.setItem('office-session', auth)
+    } catch {}
+    return
+  }
+  db = await new Promise<IDBDatabase>((resolve, reject) => {
+    const op = indexedDB.open('agent-office', 1)
+    op.onupgradeneeded = () => {
+      op.result.createObjectStore('companies')
+      op.result.createObjectStore('receipts')
+    }
+    op.onsuccess = () => resolve(op.result)
+    op.onerror = () => reject(Error('Browser storage unavailable. Allow site data or use the desktop app.'))
+  })
+}
+function get<T>(request: IDBRequest<T>) {
+  return new Promise<T>((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result)
+    request.onerror = () => reject(request.error)
+  })
+}
+function done(tx: IDBTransaction) {
+  return new Promise<void>((resolve, reject) => {
+    tx.oncomplete = () => resolve()
+    tx.onabort = () => reject(Error('Could not save. Check browser storage space.'))
+  })
+}
+export async function companies(): Promise<Summary[]> {
+  if (desktop) return rpc('list')
+  return (await get<Company[]>(db.transaction('companies').objectStore('companies').getAll())).map(summary)
+}
+export async function snapshot(id: string, revision = -1): Promise<Company | null> {
+  if (desktop) return rpc(`snapshot?company=${encodeURIComponent(id)}&revision=${revision}`)
+  const tx = db.transaction('companies', 'readwrite')
+  const table = tx.objectStore('companies')
+  let c: Company = await get(table.get(id))
+  check(c, 'This company no longer exists.')
+  const j = ready(c)
+  if (j && person(c, assignee(j)).model === offline) {
+    const lease = uuid()
+    c = commit(c, id, { type: 'claim', id: j.id, lease }, Date.now(), uuid())
+    if (c.jobs.some((job) => job.lease === lease))
+      c = commit(c, id, { type: 'finish', lease }, Date.now(), uuid())
+    table.put(c, id)
+    await done(tx)
+  }
+  return c.revision === revision ? null : c
+}
+export async function send(input: Envelope): Promise<Company> {
+  const parsed = EnvelopeSchema.safeParse(input)
+  check(parsed.success, 'Check required fields, file size and values.')
+  if (desktop) return (await rpc<{ snapshot: Company }>('command', parsed.data)).snapshot
+  const tx = db.transaction(['companies', 'receipts'], 'readwrite')
+  const table = tx.objectStore('companies'),
+    receipts = tx.objectStore('receipts')
+  const key = [input.company, input.request]
+  const old: Company | undefined = await get(table.get(input.company))
+  const prior: Receipt | undefined = await get(receipts.get(key))
+  const result = transact(old, prior, parsed.data, Date.now())
+  if (!result.replay) {
+    table.put(result.snapshot, input.company)
+    receipts.add(result.receipt, key)
+  }
+  await done(tx)
+  return result.snapshot
+}
+export async function stopAll() {
+  if (desktop) return rpc('stop')
+  const tx = db.transaction('companies', 'readwrite')
+  const table = tx.objectStore('companies')
+  for (const c of await get<Company[]>(table.getAll()))
+    if (!c.paused && !c.reviewOnly)
+      table.put(commit(c, c.id, { type: 'pause', value: true }, Date.now(), uuid()), c.id)
+  await done(tx)
+}
+export const listModels = () => rpc<{ model: string; bytes: number }[]>('models')
+export const quit = () => rpc('quit')

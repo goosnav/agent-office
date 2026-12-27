@@ -1,0 +1,552 @@
+import { Component, useCallback, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createRoot } from 'react-dom/client'
+import { directory, human, roster } from './core/team'
+import { file } from './core/inventory'
+import type { Summary } from './core/transaction'
+import type { Company, Command } from './core/types'
+import {
+  companies,
+  connect,
+  desktop,
+  preference,
+  quit,
+  send,
+  snapshot,
+  stopAll,
+  uuid,
+} from './browser/client'
+import { attempt, Heading, Icon, OfficeContext, pending, status, useOffice, workFor } from './browser/shared'
+import { Inspector } from './browser/Inspector'
+import { Dialogs } from './browser/Dialogs'
+import Floor from './views/Floor'
+import type { ViewProps } from './views/spatialPlan'
+import './office.css'
+
+const Office = lazy(() => import('./views/Office'))
+const Logic = lazy(() => import('./views/Logic'))
+const modes = ['Office', 'Floor', 'Logic']
+const places = [
+  ['work', 'My work', 'check'],
+  ['history', 'Assignments', 'copy'],
+  ['files', 'File Room', 'folder'],
+  ['library', 'Library', 'book'],
+  ['meetings', 'Meetings', 'monitor'],
+  ['board', 'Corkboard', 'star'],
+  ['connections', 'Server Rack', 'settings'],
+  ['tools', 'Supply Corner', 'grid'],
+  ['cases', 'Reception', 'home'],
+  ['outbox', 'Outbox', 'forward'],
+  ['activity', 'Activity', 'file'],
+  ['plan', 'Floor plan', 'tree'],
+]
+function Rail() {
+  const { c, e, section, select, open } = useOffice()
+  const [query, Q] = useState('')
+  const shown = directory(c, query)
+  const found = places.filter(([, label]) => label.toLowerCase().includes(query.toLowerCase()))
+  return (
+    <nav className="panel rail" aria-label="Directory">
+      <Heading>
+        Directory · {roster(c).length}/{c.positions}
+        <button type="button" className="mobileOnly" onClick={() => open('canvas')}>
+          Back
+        </button>
+      </Heading>
+      <div className="find">
+        <Icon name="search" />
+        <input
+          type="search"
+          id="find"
+          aria-label="Find"
+          placeholder="Name, role or desk"
+          value={query}
+          onChange={(ev) => Q(ev.target.value)}
+          onKeyDown={(ev) => {
+            if (ev.key === 'Enter') {
+              if (shown.length) select(shown[0].id)
+              else if (found.length) open(found[0][0])
+            }
+          }}
+        />
+      </div>
+      <div className="staff">
+        {shown.map((p) => (
+          <button
+            className="entry"
+            type="button"
+            key={p.id}
+            aria-current={p === e}
+            onClick={() => select(p.id)}
+          >
+            <span className="shirt" style={{ backgroundColor: p.color }} />
+            <span>
+              {p.name}
+              <small>{p.roles.join(', ')}</small>
+            </span>
+            <span>{p.station}</span>
+          </button>
+        ))}
+        {!shown.length && <p>No employee found.</p>}
+      </div>
+      <div className="hire">
+        <button type="button" onClick={() => open('hire')}>
+          + Hire…
+        </button>
+      </div>
+      <Heading>Company</Heading>
+      <div className="places">
+        {found.map(([k, label, icon]) => (
+          <button
+            type="button"
+            className="entry"
+            aria-current={section === k}
+            key={k}
+            onClick={() => open(k)}
+          >
+            <Icon name={icon} />
+            {label}
+          </button>
+        ))}
+      </div>
+    </nav>
+  )
+}
+class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  render() {
+    return this.state.failed ? (
+      <section>View unavailable. Choose another view or reopen this one.</section>
+    ) : (
+      this.props.children
+    )
+  }
+}
+function App({ initial, list }: { initial: Company; list: Summary[] }) {
+  const [c, setCompany] = useState(initial),
+    [all, setAll] = useState(list)
+  const [mode, switchMode] = useState(Number(preference('view') ?? 1))
+  const [selected, choose] = useState(preference(`${c.id}/selection`) ?? (c.example ? 'E-17' : human(c).id))
+  const [section, inspect] = useState('progress'),
+    [panel, show] = useState('canvas')
+  const [menu, setMenu] = useState(''),
+    [dialog, modal] = useState('')
+  const [message, error] = useState(''),
+    [connected, online] = useState(true),
+    [closed, close] = useState(false)
+  const [group, setGroup] = useState<string[]>([]),
+    [copies, setCopies] = useState(false)
+  const busy = useRef(false),
+    active = useRef(c.id)
+  const e = roster(c).find((p) => p.id === selected) ?? human(c)
+  const count = pending(c).length
+  const update = useCallback((next: Company) => {
+    if (next.id !== active.current) return
+    setCompany((prev) => (prev.id !== next.id || prev.revision < next.revision ? next : prev))
+  }, [])
+  function open(key: string) {
+    if (key === 'canvas' || key === 'directory') {
+      show(key)
+      return
+    }
+    if (key === 'assign') {
+      setGroup([])
+      setCopies(false)
+    }
+    inspect(key)
+    show('inspector')
+  }
+  function select(id: string) {
+    preference(`${c.id}/selection`, id)
+    choose(id)
+    open('progress')
+  }
+  function change(index: number) {
+    preference('view', String(index))
+    switchMode(index)
+    show('canvas')
+  }
+  function load(next: Company) {
+    active.current = next.id
+    preference('company', next.id)
+    choose(preference(`${next.id}/selection`) ?? (next.example ? 'E-17' : human(next).id))
+    setCompany(next)
+    inspect('progress')
+    show('canvas')
+    error('')
+    online(true)
+    setGroup([])
+  }
+  async function write(command: Command, fresh = false) {
+    if (busy.current) return false
+    busy.current = true
+    error('')
+    try {
+      const next = await send({
+        company: fresh ? uuid() : c.id,
+        request: uuid(),
+        expected: fresh ? 0 : c.revision,
+        command,
+      })
+      if (fresh) load(next)
+      else update(next)
+      if (fresh || command.type === 'rename') setAll(await companies())
+      return true
+    } catch (err) {
+      error((err as Error).message)
+      return false
+    } finally {
+      busy.current = false
+    }
+  }
+  const issue = (command: Command) => write(command)
+  function stop() {
+    attempt(async () => {
+      await stopAll()
+      const next = await snapshot(c.id)
+      if (next) update(next)
+      error('All companies paused. Resume each company separately.')
+    }, error)
+  }
+  useEffect(() => {
+    if (closed) return
+    let stale = false,
+      reading = false
+    const timer = setInterval(async () => {
+      if (reading || busy.current) return
+      reading = true
+      try {
+        const next = await snapshot(c.id, c.revision)
+        if (stale) return
+        if (next) update(next)
+        online(true)
+      } catch {
+        if (!stale) online(false)
+      } finally {
+        reading = false
+      }
+    }, 650)
+    return () => {
+      stale = true
+      clearInterval(timer)
+    }
+  }, [c.id, c.revision, closed, update])
+  useEffect(() => {
+    function key(ev: KeyboardEvent) {
+      if (dialog || closed) return
+      if (ev.key === 'Escape') {
+        setMenu('')
+        show('canvas')
+        return
+      }
+      if (ev.target instanceof Element && ev.target.closest('input,select,textarea,[contenteditable=true]'))
+        return
+      if (ev.ctrlKey && ev.key.toLowerCase() === 'f') {
+        ev.preventDefault()
+        show('directory')
+        requestAnimationFrame(() => document.getElementById('find')?.focus())
+        return
+      }
+      if (ev.shiftKey && ev.key === 'F10') {
+        ev.preventDefault()
+        open('progress')
+        requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('.commands button')?.focus())
+      }
+      if (!ev.ctrlKey && !ev.altKey && !ev.metaKey && /^[123]$/.test(ev.key) && preference('keys') !== 'off')
+        change(Number(ev.key) - 1)
+    }
+    function clear(ev: MouseEvent) {
+      if (!(ev.target as Element)?.closest('.menus')) setMenu('')
+    }
+    document.addEventListener('keydown', key)
+    document.addEventListener('click', clear)
+    return () => {
+      document.removeEventListener('keydown', key)
+      document.removeEventListener('click', clear)
+    }
+  })
+  if (closed) return <div className="window ended">Runner closed. Open Agent Office again to resume.</div>
+  const props: ViewProps = {
+    company: c,
+    selected: e.id,
+    select,
+    open,
+    onError: error,
+    move: (id, station) => issue({ type: 'move', id, station }),
+    assign: (ids, many) => {
+      choose(ids[0])
+      open('assign')
+      setGroup(ids)
+      setCopies(many)
+    },
+    reassign: (from, to) => {
+      const j = workFor(c, from).find((j) => j.owner === from && !j.report)
+      if (j) issue({ type: 'reassign', id: j.id, owner: to })
+      else error('No open assignment to transfer.')
+    },
+    task: (id) => {
+      const job = workFor(c, id)[0],
+        p = c.employees.find((v) => v.id === id) ?? e
+      return {
+        title: job?.title ?? p.roles[0],
+        status: status(c, p),
+        blocked: !!job && ['blocked', 'approval', 'target'].includes(job.stage),
+        report: job?.report
+          ? file(c, job.report).name === 'stock.csv'
+            ? file(c, job.report)
+                .body.split('\n')[1]
+                ?.split(',')
+                .slice(2)
+                .map((value, index) => `${value} ${['available', 'incoming', 'target', 'short'][index]}`)
+                .join(' · ')
+            : file(c, job.report).name
+          : undefined,
+      }
+    },
+  }
+  const menus: Record<string, Record<string, () => void>> = {
+    File: {
+      'New company…': () => modal('New company'),
+      'Rename company…': () => modal('Rename company'),
+      'Back up company…': () => modal('Back up company'),
+      'Open backup…': () => modal('Open backup'),
+      'File Room': () => open('files'),
+      'Open new example': () => write({ type: 'example' }, true),
+    },
+    Edit: {
+      'Hire employee…': () => open('hire'),
+      'Manage employee': () => open('manage'),
+      'Assign work': () => open('assign'),
+      'Floor plan': () => open('plan'),
+    },
+    View: {
+      Office: () => change(0),
+      Floor: () => change(1),
+      Logic: () => change(2),
+      Appearance: () => modal('Appearance'),
+    },
+    Tools: {
+      'Server Rack': () => open('connections'),
+      'Supply Corner': () => open('tools'),
+      Activity: () => open('activity'),
+    },
+    Help: { 'Using Agent Office': () => modal('Help') },
+  }
+  if (desktop) {
+    menus.File[c.background ? 'Turn off background work' : 'Keep working after close'] = () =>
+      issue({ type: 'background', value: !c.background })
+    menus.File['Quit runner'] = () => {
+      if (
+        confirm(
+          'Quit the local runner? This interrupts active turns and suspends all schedules until relaunch.',
+        )
+      )
+        attempt(async () => {
+          await quit()
+          close(true)
+        }, error)
+    }
+  }
+  return (
+    <OfficeContext.Provider value={{ c, e, section, send: issue, open, select, error, stop, group, copies }}>
+      <div className="window shell" data-panel={panel}>
+        <header className="menus">
+          <div className="brand">
+            <Icon name="home" />
+            Agent Office
+          </div>
+          {Object.entries(menus).map(([name, actions]) => (
+            <div key={name}>
+              <button
+                type="button"
+                aria-expanded={menu === name}
+                onClick={() => setMenu(menu === name ? '' : name)}
+              >
+                {name}
+              </button>
+              {menu === name && (
+                <div className="menu">
+                  {Object.entries(actions).map(([label, fn]) => (
+                    <button
+                      type="button"
+                      key={label}
+                      onClick={() => {
+                        setMenu('')
+                        fn()
+                      }}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+          <span className="space" />
+          <button type="button" className="appearance" onClick={() => modal('Appearance')}>
+            <Icon name="palette" /> Appearance…
+          </button>
+          <button type="button" className="danger" onClick={stop}>
+            Stop all
+          </button>
+        </header>
+        <div className="toolbar mainbar">
+          <select
+            aria-label="Company"
+            value={c.id}
+            onChange={(ev) => {
+              const id = ev.target.value
+              if (id === 'new') modal('New company')
+              else
+                attempt(async () => {
+                  const next = await snapshot(id)
+                  if (next) load(next)
+                }, error)
+            }}
+          >
+            {all.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+                {a.reviewOnly ? ' · Backup' : a.example ? ' · Example' : ''}
+              </option>
+            ))}
+            <option value="new">New company…</option>
+          </select>
+          <button type="button" onClick={() => modal('New company')}>
+            New…
+          </button>
+          <span className="rule" />
+          <div className="tabs">
+            {modes.map((label, i) => (
+              <button type="button" key={label} aria-pressed={i === mode} onClick={() => change(i)}>
+                <Icon name={['monitor', 'grid', 'tree'][i]} />
+                {label}
+              </button>
+            ))}
+          </div>
+          <button className="mobileOnly" type="button" onClick={() => show('directory')}>
+            Directory
+          </button>
+          <span className="space" />
+          <button type="button" onClick={() => open('work')}>
+            <Icon name="check" />
+            My work ({count})
+          </button>
+          {!c.reviewOnly && (
+            <button type="button" onClick={() => issue({ type: 'pause', value: !c.paused })}>
+              {c.paused ? 'Resume' : 'Pause'} company
+            </button>
+          )}
+        </div>
+        {!connected && (
+          <div className="notice" role="alert">
+            Disconnected. Showing saved revision {c.revision}. Reopen the launcher to reconnect.
+          </div>
+        )}
+        {message && (
+          <div role="alert" className="notice">
+            {message}
+            <button type="button" onClick={() => error('')}>
+              Dismiss
+            </button>
+          </div>
+        )}
+        {c.allHands && (
+          <div className="notice">
+            <strong>All hands</strong> {c.memos.filter((m) => m.kind === 'address').at(-1)?.body}
+            <button type="button" onClick={() => open('meetings')}>
+              Meetings
+            </button>
+          </div>
+        )}
+        <main className="fw-canvas workbench" key={c.id}>
+          <Rail />
+          <div className="panel canvas">
+            <Heading>
+              <Icon name={['monitor', 'grid', 'tree'][mode]} />
+              {c.name} / {modes[mode]}
+              <span className="space" />
+              {c.reviewOnly
+                ? 'Read-only backup'
+                : c.paused
+                  ? 'Paused'
+                  : c.example
+                    ? 'Offline example'
+                    : desktop
+                      ? 'Local runner'
+                      : 'Browser only'}
+            </Heading>
+            <div className="viewport">
+              <Boundary key={mode}>
+                <Suspense fallback="Loading view…">
+                  {mode === 0 ? (
+                    <Office {...props} />
+                  ) : mode === 1 ? (
+                    <Floor {...props} />
+                  ) : (
+                    <Logic {...props} send={issue} />
+                  )}
+                </Suspense>
+              </Boundary>
+            </div>
+          </div>
+          <Boundary key={section}>
+            <Inspector />
+          </Boundary>
+        </main>
+        <footer className="status">
+          <span>
+            {connected ? 'Saved' : 'Offline'} · Rev {c.revision}
+          </span>
+          <span>
+            {c.paused
+              ? 'Paused'
+              : c.allHands
+                ? 'All hands'
+                : desktop
+                  ? c.background
+                    ? 'Background on'
+                    : 'While open'
+                  : 'Browser only'}
+          </span>
+          <span>{c.jobs.filter((j) => j.lease).length} working</span>
+          <span className="space" />
+          <span>
+            {c.example ? 'Simulated spend' : 'Spent'} ${(c.spent / 100).toFixed(2)}
+          </span>
+          <span className="wide">External dispatch off</span>
+        </footer>
+        {dialog && <Dialogs dialog={dialog} close={() => modal('')} create={(x) => write(x, true)} />}
+      </div>
+    </OfficeContext.Provider>
+  )
+}
+async function start() {
+  const node = document.getElementById('root')
+  if (!node) return
+  const root = createRoot(node)
+  try {
+    await connect()
+    let list = await companies()
+    const existing = list.find((a) => a.id === preference('company')) ?? list[0]
+    const initial = existing
+      ? await snapshot(existing.id)
+      : await send({ company: uuid(), request: uuid(), expected: 0, command: { type: 'example' } })
+    if (!initial) throw Error('Company unavailable.')
+    if (!existing) list = await companies()
+    root.render(<App initial={initial} list={list} />)
+  } catch (err) {
+    root.render(
+      <section className="ended">
+        <h1>Agent Office</h1>
+        <p>{(err as Error).message}</p>
+        <button type="button" onClick={() => location.reload()}>
+          Retry
+        </button>
+      </section>,
+    )
+  }
+}
+start()
