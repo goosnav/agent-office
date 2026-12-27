@@ -5,7 +5,8 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { budgetState, writingTokens } from '../src/core/budget'
-import { interviews, leadership } from '../src/core/interview'
+import { observations } from '../src/core/guidance'
+import { interviews } from '../src/core/interview'
 import { sample } from '../src/core/inventory'
 import { validateSnapshot } from '../src/core/restore'
 import { analysts } from '../src/core/team'
@@ -81,7 +82,7 @@ try {
   assert.equal(r.work, c.jobs[0].id)
   console.log({
     answer: r.answer,
-    option: leadership(r.answer)?.name,
+    observations: observations(c, employee),
     usage: c.turns.map((t) => [t.input, t.output]),
   })
   assert.match(r.answer.body, /count|data|stock|missing|availab|inventory|CABLE-51/i)

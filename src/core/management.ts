@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { admission, budgetState, writingTokens } from './budget'
+import { defaultGuide, reviewedExamples } from './guidance'
 import { interviewBrief, interviewFields, interviewRequest, readInterview } from './interview'
 import { check, digest, file } from './inventory'
 import { type Dispatch, type ManagementCommand, managementActions, type Policy } from './managementTypes'
@@ -10,6 +11,7 @@ import { writingLimits } from './writing'
 type Turn = Company['turns'][number]
 export const judgment = z.strictObject({
   action: z.enum(managementActions),
+  observation: z.string().trim().max(600).optional().catch(undefined),
   recipient: z.string().trim().max(80),
   body: z.string().trim().min(1).max(1600),
 })
@@ -43,6 +45,7 @@ export function dispatchDigest(c: Company, d: Dispatch, proposedParent?: Dispatc
   return digest(
     JSON.stringify([
       [p.revision, p.manager, p.author, p.at, p.profile, p.objective, p.enabled],
+      ...(p.guidance === undefined ? [] : [p.guidance, d.subject]),
       d.id,
       d.work,
       d.stage,
@@ -94,6 +97,7 @@ function build(c: Company, p: Policy, j: Job, e: Employee, at: number, parent?: 
     state: 'waiting',
     created: at,
     updated: at,
+    ...(!parent && p.guidance !== undefined ? { subject: j.owner } : {}),
     ...(parent ? { parent: parent.id, recipient: p.manager } : {}),
     ...(parent?.action === 'interview' ? { participants: participants(j) } : {}),
   }
@@ -112,7 +116,7 @@ function manager(c: Company, p: Policy) {
 }
 
 /** Called on a fresh transition only. Saving a policy never scans the backlog. */
-export function observeOutcome(c: Company, j: Job, at: number): void {
+export function observeOutcome(c: Company, j: Job, at: number): string | undefined {
   const p = c.management?.at(-1)
   if (!p?.enabled || j.updated !== at || at < p.at || !['complete', 'blocked'].includes(j.stage)) return
   if (!c.jobs.includes(j)) return
@@ -128,8 +132,11 @@ export function observeOutcome(c: Company, j: Job, at: number): void {
       return
     c.dispatches ??= []
     c.dispatches.push(d)
-  } catch {
-    return
+  } catch (error) {
+    // Keep the business result and a visible explanation in the same receipt.
+    // Reconnecting a revoked delegate must not reopen earlier work.
+    const reason = error instanceof Error ? error.message.slice(0, 160) : 'Manager or source unavailable.'
+    return `Skipped review · ${j.id} · ${p.manager} · v${p.revision} · ${reason}`
   }
 }
 
@@ -149,7 +156,11 @@ export function authorized(c: Company, d: Dispatch) {
       dispatchDigest(c, d) === d.digest,
     'Work or source records changed.',
   )
-  if (d.kind === 'judgment') check(e.id === lead.id && !d.parent, 'Only the assigned manager can decide.')
+  if (d.kind === 'judgment')
+    check(
+      e.id === lead.id && !d.parent && (p.guidance === undefined || d.subject === j.owner),
+      'Only the assigned manager can decide.',
+    )
   else {
     const parent = lookup(c, d.parent ?? '')
     check(
@@ -217,6 +228,11 @@ export function configureManagement(c: Company, x: ManagementCommand, at: number
   if (x.type === 'management') {
     const old = c.management?.at(-1)
     const objective = x.objective.trim()
+    const guidance = x.enabled ? (x.guidance?.trim() ?? defaultGuide) : old?.guidance
+    check(
+      guidance === undefined || (guidance.length <= 1800 && !guidance.includes('\0')),
+      'Use up to 1,800 characters for guidance.',
+    )
     check(objective && objective.length <= 1200, 'Enter an internal objective of up to 1,200 characters.')
     const profile = x.enabled ? staff(c, x.manager).revision : old?.profile
     check(
@@ -228,6 +244,7 @@ export function configureManagement(c: Company, x: ManagementCommand, at: number
         !x.enabled ||
         old.manager !== x.manager ||
         old.objective !== objective ||
+        old.guidance !== guidance ||
         old.profile !== profile,
       'This objective is already active.',
     )
@@ -240,6 +257,7 @@ export function configureManagement(c: Company, x: ManagementCommand, at: number
       profile,
       enabled: x.enabled,
       objective,
+      guidance,
       author: human(c).id,
       at,
     })
@@ -364,6 +382,15 @@ function directory(c: Company, p: Policy) {
   return c.employees.filter((e) => e.id !== p.manager && isAvailable(c, e))
 }
 
+function canObserve(c: Company, d: Dispatch, p: Policy) {
+  return !!(
+    p.guidance &&
+    d.subject &&
+    d.subject !== d.employee &&
+    c.employees.some((e) => e.id === d.subject && e.kind === 'ai' && e.model !== offline)
+  )
+}
+
 export function dispatchFields(c: Company, id: string) {
   const d = lookup(c, id)
   const { p, j } = authorized(c, d)
@@ -377,6 +404,7 @@ export function dispatchFields(c: Company, id: string) {
     action: { type: 'string', enum: actions },
     recipient: { type: 'string', enum: ['', p.author, ...teammates] },
     body: { type: 'string' },
+    ...(canObserve(c, d, p) ? { observation: { type: 'string' } } : {}),
   }
 }
 
@@ -469,16 +497,23 @@ export function dispatchPrompt(c: Company, id: string): string {
       ? interviewRequest(task.body ?? '')
       : `Your manager asks: ${task.body}\nRespond directly in at most three sentences. Use only facts from the evidence, no invented transactions or further delegation.`
     : [
+        ...(p.guidance ? [`Optional guidance (objective takes priority):\n${p.guidance}`] : []),
+        ...(canObserve(c, d, p)
+          ? [
+              `Private observation on ${j.owner}: one short sentence on the evidence, or "" when unknown. Keep it separate from the message.`,
+            ]
+          : []),
         'Choose the least intrusive action that meets your objective. Respect its audience. No extra work unless needed.',
         'hold = keep a private record, no delivery (recipient "").',
         'message = inform a teammate. delegate = request analysis from a teammate. Use their exact availableAI ID.',
         'interview = ask one participating AI teammate about their experience on this task.',
         `escalate = ask owner ${p.author} for a decision.`,
-        'Return JSON. Write the body of your note or question, action and recipient. Use exact figures. Never invent transactions.',
+        'Return JSON. Write the body of your note or question, action and recipient. Use exact figures. Keep each field under 35 words. Never invent transactions.',
         `Your objective: ${p.objective}`,
       ].join('\n')
   const previous = task ? {} : history(c, p, d, j)
   const staff = task ? [] : directory(c, p)
+  const examples = canObserve(c, d, p) ? reviewedExamples(c, j, d.observed) : undefined
   // Name each checked figure. Keep hashes in the receipt instead of spending
   // model context on long identifiers. Free-form files remain quoted data.
   const extracts = records.flatMap((f) => {
@@ -513,6 +548,7 @@ export function dispatchPrompt(c: Company, id: string): string {
       outcome: d.outcome.slice(0, Math.min(size, 600)),
       checkIns: moods.size && !task ? Object.fromEntries(moods) : undefined,
       ...previous,
+      reviewedWorkWithSameTitle: size >= 130 ? examples : undefined,
       availableAI: task
         ? undefined
         : staff.map((m) =>

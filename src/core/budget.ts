@@ -15,6 +15,21 @@ const defaults: Limits = { daily: 240_000, reserve: 40_000, burst: 32_768, hours
 export const stockTokens = 2048 + 200
 export const writingTokens = writingLimits.context + writingLimits.output
 export const sizeOf = (j?: Job) => (!j || j.kind === 'writing' ? writingTokens : stockTokens)
+
+// Only the local runner can attest that generation was never attempted. This
+// marker is bound to the lease and cannot cross a JSON command or provider API.
+const unsent = Symbol('unsent')
+export function preflightFailure(lease: string, reason: string) {
+  return {
+    type: 'finish',
+    lease,
+    inputTokens: 0,
+    outputTokens: 0,
+    error: `No generation request sent. ${reason}`.slice(0, 400),
+    [unsent]: lease,
+  } as const
+}
+
 function bound(c: Company, turn: Turn) {
   return turn.hold?.tokens ?? sizeOf(c.jobs.find((j) => j.id === turn.work))
 }
@@ -145,6 +160,16 @@ export function applyBudget(c: Company, x: WorkerCommand, at: number) {
   if (x.type === 'finish') {
     for (const n of [x.inputTokens, x.outputTokens]) {
       check(n === undefined || (Number.isSafeInteger(n) && n >= 0), 'Invalid token receipt.')
+    }
+    check((x.inputTokens === undefined) === (x.outputTokens === undefined), 'Incomplete token receipt.')
+    if (x.inputTokens === 0 && x.outputTokens === 0) {
+      const t = c.turns.find((t) => t.lease === x.lease)
+      check(
+        unsent in x && x[unsent] === x.lease && t?.status === 'failed' && t.hold && x.error && !x.output,
+        'Unconfirmed zero usage. The reservation is still pending.',
+      )
+      // Waiting for a local model check is not employee execution time.
+      t.interrupted = true
     }
     return
   }

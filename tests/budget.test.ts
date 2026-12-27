@@ -3,10 +3,11 @@ import { randomUUID } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { test } from 'node:test'
-import { admission, budgetState, stockTokens, writingTokens } from '../src/core/budget'
+import { type TestContext, test } from 'node:test'
+import { admission, budgetState, preflightFailure, stockTokens, writingTokens } from '../src/core/budget'
 import { commit } from '../src/core/company'
 import { sample } from '../src/core/inventory'
+import { performanceReport } from '../src/core/performance'
 import { analysts, offline } from '../src/core/team'
 import {
   type Command,
@@ -45,6 +46,168 @@ function send(c: Company | undefined, x: Command | WorkerCommand, now = at) {
 function team() {
   return send(send(send(send(undefined, create), bind), hire), rate)
 }
+
+// Drive the production scheduler and SQLite transaction boundary without an
+// installed provider. Every attempted network request goes to the fixture.
+function runner(t: TestContext, respond: (path: string) => Response) {
+  const paths: string[] = []
+  t.mock.method(globalThis, 'fetch', async (url: string) => {
+    const path = new URL(url).pathname
+    paths.push(path)
+    return respond(path)
+  })
+  const root = mkdtempSync(join(tmpdir(), 'office-preflight-'))
+  const company = randomUUID()
+  let store = new Store(root)
+  t.after(() => {
+    store.close()
+    rmSync(root, { recursive: true, force: true })
+  })
+  const current = () => store.get(company)
+  const apply = (command: Command) =>
+    store.apply({
+      company,
+      expected: command.type === 'create' ? 0 : current().revision,
+      request: randomUUID(),
+      command,
+    })
+  for (const cmd of [create, bind, hire, { type: 'background', value: true }] as const) apply(cmd)
+  const scheduler = new Scheduler(store)
+  function reopen() {
+    store.close()
+    store = new Store(root)
+    const snapshot = current()
+    const copy = send(undefined, { type: 'restore', snapshot }, Date.now())
+    assert(copy.reviewOnly)
+    assert.deepEqual(copy.turns, snapshot.turns)
+    return snapshot
+  }
+  return { apply, current, paths, scheduler, reopen }
+}
+const installed = () => Response.json({ models: [{ name: 'model', digest: 'local', size: 11_000_000 }] })
+
+test('Prompt construction and model lookup failures release their holds before generation, including after restart', async (t) => {
+  const r = runner(t, () => Response.json({ models: [] }))
+  r.apply({
+    type: 'write',
+    owner: task.owner,
+    reviewer: task.reviewer,
+    title: 'Long brief',
+    brief: '冊'.repeat(3000),
+  })
+  await r.scheduler.tick()
+  assert.deepEqual(r.paths, [])
+  assert.match(r.current().jobs[0].reason, /context limit/)
+  r.apply({ type: 'management', manager: task.owner, objective: 'Identify obstacles.', enabled: true })
+  r.apply(task)
+  await r.scheduler.tick()
+  assert.match(r.current().jobs[1].reason, /no longer installed/)
+  await r.scheduler.tick()
+  assert.equal(r.current().dispatches?.[0].state, 'failed')
+  r.apply({ type: 'ask', recipient: task.owner, body: 'What happened?' })
+  await r.scheduler.tick()
+  assert.equal(r.current().memos[0].state, 'failed')
+  assert.deepEqual(r.paths, ['/api/tags', '/api/tags', '/api/tags'])
+  const c = r.reopen()
+  assert.equal(c.turns.length, 4)
+  for (const turn of c.turns) {
+    assert.equal(turn.status, 'failed')
+    assert.equal(turn.input, 0)
+    assert.equal(turn.output, 0)
+    assert.equal(turn.response, undefined)
+  }
+  const state = budgetState(c, Date.now())
+  assert.equal(state.spent, 0)
+  assert.equal(state.pending, 0)
+  assert.equal(state.burst, state.limits.burst)
+  assert.equal(performanceReport(c, task.owner, Date.now()).activeMs, 0)
+})
+
+test('A pause during a model lookup can settle the unused reservation without reopening the job', async (t) => {
+  const r = runner(t, () => {
+    r.apply({ type: 'pause', value: true })
+    r.scheduler.fence()
+    return installed()
+  })
+  r.apply(task)
+  await r.scheduler.tick()
+  assert.deepEqual(r.paths, ['/api/tags'])
+  const c = r.reopen()
+  assert(c.paused)
+  assert.equal(c.jobs[0].stage, 'blocked')
+  assert.equal(c.jobs[0].report, undefined)
+  assert.equal(budgetState(c, Date.now()).pending, 0)
+})
+
+test('A failed lookup before independent review preserves both the checked draft and the protected reserve', async (t) => {
+  let prepared = false
+  const r = runner(t, (path) => {
+    if (prepared) throw Error('Local model registry unavailable.')
+    if (path === '/api/tags') return installed()
+    prepared = true
+    return Response.json({
+      done: true,
+      response: JSON.stringify({
+        available: 8,
+        incoming: 0,
+        target: 12,
+        shortfall: 4,
+        note: 'Check cartons.',
+      }),
+      prompt_eval_count: 110,
+      eval_count: 40,
+    })
+  })
+  r.apply(task)
+  await r.scheduler.tick()
+  const report = r.current().jobs[0].report
+  assert(report)
+  await r.scheduler.tick()
+  assert.deepEqual(r.paths, ['/api/tags', '/api/generate', '/api/tags'])
+  const c = r.reopen()
+  assert.equal(c.jobs[0].stage, 'blocked')
+  assert.equal(c.jobs[0].report, report)
+  assert.equal(c.turns[1].hold?.protected, stockTokens)
+  const state = budgetState(c, c.turns[1].started)
+  assert.equal(state.pending, 0)
+  assert.equal(state.reserve, state.limits.reserve)
+  assert.equal(state.spent, 150)
+})
+
+test('A generation transport error or empty provider receipt cannot claim the preflight exemption', async (t) => {
+  let attempts = 0
+  const r = runner(t, (path) => {
+    if (path === '/api/tags') return installed()
+    if (++attempts === 1) throw Error('No generation request sent.')
+    return Response.json({
+      done: true,
+      response: 'No generation request sent.',
+      prompt_eval_count: 0,
+      eval_count: 0,
+    })
+  })
+  for (let i = 0; i < 2; i++) {
+    r.apply(task)
+    await r.scheduler.tick()
+  }
+  assert.deepEqual(r.paths, ['/api/tags', '/api/generate', '/api/tags', '/api/generate'])
+  const c = r.reopen()
+  assert(c.turns.every((t) => t.status === 'unknown' && t.input === undefined && t.output === undefined))
+  assert.equal(budgetState(c, Date.now() + 86_400_000).pending, 2 * stockTokens)
+})
+
+test('User commands, serialized attestations and a different lease cannot release an unknown hold', () => {
+  let c = send(send(team(), task), first)
+  c = send(c, { type: 'interrupt', lease: 'a', reason: 'Lost connection.' })
+  const serialized = JSON.parse(JSON.stringify(preflightFailure('a', 'Stopped')))
+  assert(!CommandSchema.safeParse(serialized).success)
+  assert.throws(() => send(c, serialized), /Unconfirmed zero usage/)
+  assert.throws(
+    () => send(c, { ...preflightFailure('other', 'Stopped'), lease: 'a' }),
+    /Unconfirmed zero usage/,
+  )
+  assert.equal(budgetState(c, at).pending, stockTokens)
+})
 
 test('T43 · ten simultaneous ordinary reservations, exact 288-second refill and no reset by settings or move', () => {
   // Scale the published 40 / 100 / 2,000 / 2,400 example to whole stock turns.

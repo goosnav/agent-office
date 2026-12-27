@@ -21742,6 +21742,17 @@ var defaults = { daily: 24e4, reserve: 4e4, burst: 32768, hours: 8 };
 var stockTokens = 2048 + 200;
 var writingTokens = writingLimits.context + writingLimits.output;
 var sizeOf = (j) => !j || j.kind === "writing" ? writingTokens : stockTokens;
+var unsent = /* @__PURE__ */ Symbol("unsent");
+function preflightFailure(lease, reason) {
+  return {
+    type: "finish",
+    lease,
+    inputTokens: 0,
+    outputTokens: 0,
+    error: `No generation request sent. ${reason}`.slice(0, 400),
+    [unsent]: lease
+  };
+}
 function bound(c, turn2) {
   return turn2.hold?.tokens ?? sizeOf(c.jobs.find((j) => j.id === turn2.work));
 }
@@ -21844,6 +21855,15 @@ function applyBudget(c, x, at) {
     for (const n of [x.inputTokens, x.outputTokens]) {
       check2(n === void 0 || Number.isSafeInteger(n) && n >= 0, "Invalid token receipt.");
     }
+    check2(x.inputTokens === void 0 === (x.outputTokens === void 0), "Incomplete token receipt.");
+    if (x.inputTokens === 0 && x.outputTokens === 0) {
+      const t2 = c.turns.find((t3) => t3.lease === x.lease);
+      check2(
+        unsent in x && x[unsent] === x.lease && t2?.status === "failed" && t2.hold && x.error && !x.output,
+        "Unconfirmed zero usage. The reservation is still pending."
+      );
+      t2.interrupted = true;
+    }
     return;
   }
   if (x.type !== "claim" && x.type !== "answer" && x.type !== "dispatch") return;
@@ -21858,33 +21878,52 @@ function applyBudget(c, x, at) {
   t.hold = { tokens, protected: result.protected, at: state.now };
 }
 
+// src/prompts/manager.json
+var manager_default = [
+  "Aim for independence quickly. Judge this task from checked work, corrections and constraints. Missing inputs or feelings alone prove neither skill nor willingness.",
+  "Skip stages freely. Able and willing? Delegate immediately, check at completion. Able but hesitant? Participate, listen and support. Still learning? Sell by explaining and coaching if willing, or tell by clarifying the next step if unsure. Ease off as soon as possible.",
+  "If relevant consider team dynamics (Tuckman: forming, storming, norming, performing, adjourning) or change needs (ADKAR: awareness, desire, knowledge, ability, reinforcement). Do not guess."
+];
+
+// src/core/guidance.ts
+var defaultGuide = manager_default.join("\n");
+function reviewedExamples(c, job2, at) {
+  const prior = c.jobs.filter(
+    (j) => j.id !== job2.id && j.owner === job2.owner && j.kind === job2.kind && j.title === job2.title && j.stage === "complete" && j.updated <= at && j.updated >= at - 30 * 864e5 && j.report && j.result && j.reviewer !== job2.owner
+  ).sort((a, b) => b.updated - a.updated);
+  const entries = [];
+  for (const j of prior) {
+    const draft = file2(c, j.report), review = file2(c, j.result);
+    if (draft.author !== job2.owner || review.author !== j.reviewer || draft.work !== j.id || review.work !== j.id)
+      continue;
+    const turn2 = c.turns.findLast(
+      (t) => t.work === j.id && t.employee === job2.owner && t.status === "verified" && !t.interrupted && t.ended !== void 0 && t.ended <= at
+    );
+    if (!turn2 || turn2.model === offline || turn2.model !== c.employees.find((e) => e.id === job2.owner)?.model)
+      continue;
+    entries.push({
+      work: j.id,
+      date: new Date(j.updated).toISOString().slice(0, 10),
+      reviewer: j.reviewer,
+      review: j.result,
+      revisionRequested: !!j.feedback
+    });
+    if (entries.length === 2) break;
+  }
+  return entries.length ? entries : void 0;
+}
+
+// src/prompts/interview.json
+var interview_default = [
+  "Speak for yourself only. In body, answer the question directly in under 30 words.",
+  "In report, write up to 45 words for your work record. Separate task feelings and working relationships, including positives and negatives. Mention ability, willingness, confidence or needed support if relevant.",
+  "Only for an actual disagreement, describe its subject (task, process or relationships), active or passive behavior, constructive or destructive aspects and positive or negative impact. Omit unknowns. Never invent interactions, motives or team dynamics."
+];
+
 // src/core/interview.ts
-var tone = ["positive", "mixed", "negative", "neutral", "unknown"];
-var axes = {
-  task: tone,
-  relationships: tone,
-  conflict: ["none", "task", "process", "relationship", "unknown"],
-  approach: ["constructive", "destructive", "mixed", "unknown"],
-  impact: tone,
-  expression: ["active", "passive", "mixed", "unknown"],
-  ability: ["able", "learning", "unknown"],
-  willingness: ["willing", "unsure", "unwilling", "unknown"],
-  team: ["forming", "storming", "norming", "performing", "adjourning", "unknown"],
-  change: ["awareness", "desire", "knowledge", "ability", "reinforcement", "none", "unknown"]
-};
-var interviewFields = {
-  body: { type: "string" },
-  ...Object.fromEntries(
-    Object.entries(axes).map(([name, values]) => [name, { type: "string", enum: values }])
-  )
-};
+var interviewFields = { body: { type: "string" }, report: { type: "string" } };
 function interviewRequest(question) {
-  return [
-    `Your manager asks: ${question}`,
-    "Speak only for yourself on this assignment. Answer in body in two plain sentences. State what helped or got in the way.",
-    "Use unknown wherever evidence is missing. Separate task and relationship feelings. For a specific disagreement, describe its subject, your behavior and impact. Never invent conflict or judge people.",
-    "Self-report your ability and willingness for this task. Team is your impression of this group. Change means which adoption need you see, if any. Return JSON."
-  ].join("\n");
+  return [`Your manager asks: ${question}`, ...interview_default, "Return JSON. A report may be empty."].join("\n");
 }
 function readInterview(raw) {
   let data;
@@ -21897,82 +21936,12 @@ function readInterview(raw) {
     typeof data?.body === "string" && data.body.trim() && data.body.length <= 2e3 && new RegExp("\\p{L}", "u").test(data.body) && !data.body.includes("\0"),
     "The employee did not supply a usable answer."
   );
-  const fields2 = Object.fromEntries(
-    Object.entries(axes).map(([name, options]) => {
-      const value = data[name];
-      return [
-        name,
-        typeof value === "string" && options.includes(value) ? value : "unknown"
-      ];
-    })
-  );
-  if (fields2.conflict === "none" || fields2.conflict === "unknown") {
-    fields2.approach = "unknown";
-    fields2.impact = "unknown";
-    fields2.expression = "unknown";
-  }
-  return { ...fields2, body: data.body.trim() };
+  const report2 = typeof data.report === "string" && data.report.length <= 2e3 && !data.report.includes("\0") ? data.report.trim() : "";
+  return { body: data.body.trim(), ...report2 ? { report: report2 } : {} };
 }
-var approaches = {
-  telling: {
-    name: "Telling",
-    structure: "High",
-    support: "Low",
-    suggestion: "Clarify the next step, limits and what a good result looks like. Check understanding."
-  },
-  selling: {
-    name: "Selling",
-    structure: "High",
-    support: "High",
-    suggestion: "Explain why the task matters, demonstrate the difficult part and invite questions."
-  },
-  participating: {
-    name: "Participating",
-    structure: "Low",
-    support: "High",
-    suggestion: "Listen for concerns, discuss options and let the employee shape the plan."
-  },
-  delegating: {
-    name: "Delegating",
-    structure: "Low",
-    support: "Low",
-    suggestion: "Agree on the outcome and check it at completion. Leave the method to the employee."
-  }
-};
-function leadership({ ability, willingness }) {
-  if (ability === "unknown" || willingness === "unknown") return;
-  if (ability === "able") return willingness === "willing" ? approaches.delegating : approaches.participating;
-  return willingness === "willing" ? approaches.selling : approaches.telling;
-}
-var teamGuide = {
-  forming: "Clarify roles and what the group is trying to achieve.",
-  storming: "Surface competing ideas and make room for disagreement.",
-  norming: "Agree on shared expectations for the next handoff.",
-  performing: "Protect the team\u2019s independence and review outcomes.",
-  adjourning: "Close outstanding work and preserve what the group learned.",
-  unknown: ""
-};
-var changeGuide = {
-  awareness: "Explain what is changing and why.",
-  desire: "Listen to concerns and what would make the change worthwhile.",
-  knowledge: "Offer examples or training for the new method.",
-  ability: "Make room to practice with real feedback.",
-  reinforcement: "Check whether the new way is helping and keep what works.",
-  none: "",
-  unknown: ""
-};
 function interviewBrief(raw) {
-  const a = readInterview(raw), option = leadership(a);
-  return [
-    a.body.slice(0, 320),
-    `Earlier task only. Ability ${a.ability}, willingness ${a.willingness}. Task ${a.task}, relationships ${a.relationships}.`,
-    ...option ? [
-      `Possible approach, use your judgment: ${option.name} (${option.structure} direction, ${option.support} support).`
-    ] : [],
-    ...a.conflict !== "none" && a.conflict !== "unknown" ? [`Reported ${a.conflict} conflict, ${a.approach}, ${a.impact} impact, ${a.expression}.`] : [],
-    ...teamGuide[a.team] ? [`Team impression: ${a.team}.`] : [],
-    ...changeGuide[a.change] ? [`Change need: ${a.change}.`] : []
-  ].join(" ");
+  const { body: body2, report: report2 } = readInterview(raw);
+  return [body2.slice(0, 260), report2?.slice(0, 260)].filter(Boolean).join(" ");
 }
 
 // src/core/managementTypes.ts
@@ -21980,6 +21949,7 @@ var id = external_exports.string().regex(/^[a-zA-Z0-9_-]{1,80}$/);
 var count = external_exports.int().nonnegative();
 var policyFields = {
   manager: id,
+  guidance: external_exports.string().trim().max(1800).optional(),
   objective: external_exports.string().trim().min(1).max(1200),
   enabled: external_exports.boolean()
 };
@@ -21996,6 +21966,7 @@ var dispatch = external_exports.strictObject({
   work: id,
   policy: count,
   employee: id,
+  subject: id.optional(),
   profile: count,
   model: external_exports.string().min(1).max(180),
   kind: external_exports.enum(["judgment", "analysis", "interview"]),
@@ -22028,6 +21999,7 @@ var managementCommands = [
 // src/core/management.ts
 var judgment = external_exports.strictObject({
   action: external_exports.enum(managementActions),
+  observation: external_exports.string().trim().max(600).optional().catch(void 0),
   recipient: external_exports.string().trim().max(80),
   body: external_exports.string().trim().min(1).max(1600)
 });
@@ -22057,6 +22029,7 @@ function dispatchDigest(c, d, proposedParent) {
   return digest(
     JSON.stringify([
       [p.revision, p.manager, p.author, p.at, p.profile, p.objective, p.enabled],
+      ...p.guidance === void 0 ? [] : [p.guidance, d.subject],
       d.id,
       d.work,
       d.stage,
@@ -22104,6 +22077,7 @@ function build(c, p, j, e, at, parent) {
     state: "waiting",
     created: at,
     updated: at,
+    ...!parent && p.guidance !== void 0 ? { subject: j.owner } : {},
     ...parent ? { parent: parent.id, recipient: p.manager } : {},
     ...parent?.action === "interview" ? { participants: participants(j) } : {}
   };
@@ -22132,8 +22106,9 @@ function observeOutcome(c, j, at) {
       return;
     c.dispatches ??= [];
     c.dispatches.push(d);
-  } catch {
-    return;
+  } catch (error62) {
+    const reason = error62 instanceof Error ? error62.message.slice(0, 160) : "Manager or source unavailable.";
+    return `Skipped review \xB7 ${j.id} \xB7 ${p.manager} \xB7 v${p.revision} \xB7 ${reason}`;
   }
 }
 function authorized(c, d) {
@@ -22147,7 +22122,11 @@ function authorized(c, d) {
     j && j.updated === d.observed && j.stage === d.stage && j.reason === d.outcome && JSON.stringify(evidence(j)) === JSON.stringify(d.evidence) && dispatchDigest(c, d) === d.digest,
     "Work or source records changed."
   );
-  if (d.kind === "judgment") check2(e.id === lead.id && !d.parent, "Only the assigned manager can decide.");
+  if (d.kind === "judgment")
+    check2(
+      e.id === lead.id && !d.parent && (p.guidance === void 0 || d.subject === j.owner),
+      "Only the assigned manager can decide."
+    );
   else {
     const parent = lookup(c, d.parent ?? "");
     check2(
@@ -22196,6 +22175,11 @@ function configureManagement(c, x, at) {
   if (x.type === "management") {
     const old = c.management?.at(-1);
     const objective = x.objective.trim();
+    const guidance = x.enabled ? x.guidance?.trim() ?? defaultGuide : old?.guidance;
+    check2(
+      guidance === void 0 || guidance.length <= 1800 && !guidance.includes("\0"),
+      "Use up to 1,800 characters for guidance."
+    );
     check2(objective && objective.length <= 1200, "Enter an internal objective of up to 1,200 characters.");
     const profile2 = x.enabled ? staff(c, x.manager).revision : old?.profile;
     check2(
@@ -22203,7 +22187,7 @@ function configureManagement(c, x, at) {
       "Review the current manager before disabling this policy."
     );
     check2(
-      !old?.enabled || !x.enabled || old.manager !== x.manager || old.objective !== objective || old.profile !== profile2,
+      !old?.enabled || !x.enabled || old.manager !== x.manager || old.objective !== objective || old.guidance !== guidance || old.profile !== profile2,
       "This objective is already active."
     );
     cancelDispatches(c, at);
@@ -22215,6 +22199,7 @@ function configureManagement(c, x, at) {
       profile: profile2,
       enabled: x.enabled,
       objective,
+      guidance,
       author: human(c).id,
       at
     });
@@ -22319,6 +22304,9 @@ function finishDispatch(c, t, at, output2, error62) {
 function directory(c, p) {
   return c.employees.filter((e) => e.id !== p.manager && isAvailable(c, e));
 }
+function canObserve(c, d, p) {
+  return !!(p.guidance && d.subject && d.subject !== d.employee && c.employees.some((e) => e.id === d.subject && e.kind === "ai" && e.model !== offline));
+}
 function dispatchFields(c, id3) {
   const d = lookup(c, id3);
   const { p, j } = authorized(c, d);
@@ -22329,7 +22317,8 @@ function dispatchFields(c, id3) {
   return {
     action: { type: "string", enum: actions },
     recipient: { type: "string", enum: ["", p.author, ...teammates] },
-    body: { type: "string" }
+    body: { type: "string" },
+    ...canObserve(c, d, p) ? { observation: { type: "string" } } : {}
   };
 }
 function history(c, p, d, j) {
@@ -22385,16 +22374,22 @@ function dispatchPrompt(c, id3) {
   ].join("\n");
   const request = task ? d.kind === "interview" ? interviewRequest(task.body ?? "") : `Your manager asks: ${task.body}
 Respond directly in at most three sentences. Use only facts from the evidence, no invented transactions or further delegation.` : [
+    ...p.guidance ? [`Optional guidance (objective takes priority):
+${p.guidance}`] : [],
+    ...canObserve(c, d, p) ? [
+      `Private observation on ${j.owner}: one short sentence on the evidence, or "" when unknown. Keep it separate from the message.`
+    ] : [],
     "Choose the least intrusive action that meets your objective. Respect its audience. No extra work unless needed.",
     'hold = keep a private record, no delivery (recipient "").',
     "message = inform a teammate. delegate = request analysis from a teammate. Use their exact availableAI ID.",
     "interview = ask one participating AI teammate about their experience on this task.",
     `escalate = ask owner ${p.author} for a decision.`,
-    "Return JSON. Write the body of your note or question, action and recipient. Use exact figures. Never invent transactions.",
+    "Return JSON. Write the body of your note or question, action and recipient. Use exact figures. Keep each field under 35 words. Never invent transactions.",
     `Your objective: ${p.objective}`
   ].join("\n");
   const previous = task ? {} : history(c, p, d, j);
   const staff2 = task ? [] : directory(c, p);
+  const examples = canObserve(c, d, p) ? reviewedExamples(c, j, d.observed) : void 0;
   const extracts = records.flatMap((f) => {
     if (f.name === "stock.csv") {
       const [sku, location, available2, incoming, target, shortfall] = f.body.split("\n")[1].split(",");
@@ -22424,6 +22419,7 @@ Respond directly in at most three sentences. Use only facts from the evidence, n
       outcome: d.outcome.slice(0, Math.min(size, 600)),
       checkIns: moods.size && !task ? Object.fromEntries(moods) : void 0,
       ...previous,
+      reviewedWorkWithSameTitle: size >= 130 ? examples : void 0,
       availableAI: task ? void 0 : staff2.map(
         (m) => size < 130 ? m.id : `${m.id} ${m.name.slice(0, 32)} \xB7 ${m.roles.join(", ").slice(0, 40)}`
       ),
@@ -23330,12 +23326,12 @@ function management(c, ix) {
   for (const [i, p] of (c.management ?? []).entries()) {
     const manager2 = employees.get(p.manager);
     valid(
-      !c.example && p.revision === i + 1 && p.author === owner.id && time3(p.at) && manager2?.kind === "ai" && p.profile > 0 && p.profile <= manager2.revision
+      !c.example && p.revision === i + 1 && p.author === owner.id && !p.guidance?.includes("\0") && time3(p.at) && manager2?.kind === "ai" && p.profile > 0 && p.profile <= manager2.revision
     );
     if (!p.enabled) {
       const previous = c.management?.[i - 1];
       valid(
-        previous?.enabled && p.manager === previous.manager && p.profile === previous.profile && p.objective === previous.objective
+        previous?.enabled && p.manager === previous.manager && p.profile === previous.profile && p.guidance === previous.guidance && p.objective === previous.objective
       );
     }
   }
@@ -23346,6 +23342,11 @@ function management(c, ix) {
     valid(
       d.id === `D-${i + 1}` && policy2?.enabled && job2 && actor?.kind === "ai" && d.profile > 0 && d.profile <= actor.revision && d.model !== offline && time3(d.created) && time3(d.updated) && time3(d.observed)
     );
+    if (d.kind === "judgment" && policy2.guidance !== void 0) {
+      valid(
+        d.subject && d.subject !== job2.reviewer && employees.get(d.subject)?.kind === "ai" && (d.stage === "blocked" || d.subject === job2.owner)
+      );
+    } else valid(d.subject === void 0);
     if (d.kind === "interview") {
       valid(d.participants);
       const [original] = d.participants;
@@ -23372,7 +23373,7 @@ function management(c, ix) {
     } else {
       const parent = d.parent && dispatches.get(d.parent);
       valid(
-        parent && delegated.delete(parent.id) && parent.action === (d.kind === "interview" ? "interview" : "delegate") && parent.updated === d.created && parent.recipient === d.employee && d.recipient === parent.employee && parent.work === d.work && parent.policy === d.policy && parent.stage === d.stage && parent.observed === d.observed && parent.outcome === d.outcome && parent.evidence.join("/") === d.evidence.join("/")
+        parent && delegated.delete(parent.id) && parent.action === (d.kind === "interview" ? "interview" : "delegate") && (!d.participants || policy2.guidance === void 0 || parent.subject === d.participants[0]) && parent.updated === d.created && parent.recipient === d.employee && d.recipient === parent.employee && parent.work === d.work && parent.policy === d.policy && parent.stage === d.stage && parent.observed === d.observed && parent.outcome === d.outcome && parent.evidence.join("/") === d.evidence.join("/")
       );
     }
     if (d.state === "waiting" || d.state === "running") authorized(c, d);
@@ -23380,7 +23381,7 @@ function management(c, ix) {
     const attempts2 = turns.get(d.id) ?? [], last = attempts2.at(-1);
     valid(
       attempts2.length <= 3 && attempts2.every(
-        (t) => t.employee === d.employee && t.model === d.model && t.hold && (t === last || t.status === "failed" || t.status === "unknown")
+        (t) => t.employee === d.employee && t.model === d.model && t.hold && (t.status === "verified" || t.response === void 0) && (t === last || t.status === "failed" || t.status === "unknown")
       )
     );
     valid(
@@ -23991,7 +23992,10 @@ function commit(previous, id3, x, at, request) {
         if (x.type === "finish" || x.type === "claim") {
           const updated = x.type === "claim" ? x.id : previous.jobs.find((j) => j.lease === x.lease)?.id;
           const job2 = updated && c.jobs.find((j) => j.id === updated);
-          if (job2 && (job2.stage === "complete" || job2.stage === "blocked")) observeOutcome(c, job2, at);
+          if (job2 && (job2.stage === "complete" || job2.stage === "blocked")) {
+            const skipped = observeOutcome(c, job2, at);
+            if (skipped) description += ` \xB7 ${skipped}`;
+          }
         }
         break;
       default:
@@ -24317,7 +24321,7 @@ var fields = {
   note: { type: "string" },
   mood: moodField
 };
-async function infer(model, prompt2, signal, writing, structure) {
+async function infer(model, prompt2, signal, beginGeneration, writing, structure) {
   check2(
     (await models(signal)).some((m) => m.model === model),
     "This exact model is no longer installed. Rebind in Server Rack."
@@ -24339,6 +24343,8 @@ async function infer(model, prompt2, signal, writing, structure) {
     },
     prompt: prompt2
   };
+  signal.throwIfAborted();
+  beginGeneration();
   const res = external_exports.object({
     done: external_exports.literal(true),
     response: external_exports.string(),
@@ -24422,6 +24428,7 @@ var Scheduler = class {
         throw Error("Missing token reservation.");
       const controller = new AbortController();
       this.active.set(c.id, { controller, lease });
+      let generating = false;
       try {
         const result = model === offline ? {} : await infer(
           model,
@@ -24430,18 +24437,19 @@ var Scheduler = class {
             controller.signal,
             AbortSignal.timeout(job2?.kind === "writing" ? writingLimits.seconds * 1e3 : 9e4)
           ]),
+          () => {
+            generating = true;
+          },
           !job2 ? "prepare" : job2.kind === "writing" ? job2.stage : void 0,
           dispatch2 ? dispatchFields(claimed, dispatch2.id) : void 0
         );
         this.store.step(c.id, { type: "finish", lease, ...result }, model === offline ? now : Date.now());
       } catch (e) {
-        if (this.store.get(c.id).turns.some((t) => t.lease === lease && t.status === "running")) {
-          this.store.step(c.id, {
-            type: "finish",
-            lease,
-            error: e instanceof Error ? e.message.slice(0, 400) : "Provider unavailable."
-          });
-        }
+        const turn2 = this.store.get(c.id).turns.find((t) => t.lease === lease);
+        const error62 = e instanceof Error ? e.message.slice(0, 400) : "Provider unavailable.";
+        if (!generating && turn2?.hold && (turn2.status === "running" || turn2.status === "unknown"))
+          this.store.step(c.id, preflightFailure(lease, error62));
+        else if (turn2?.status === "running") this.store.step(c.id, { type: "finish", lease, error: error62 });
       } finally {
         this.active.delete(c.id);
       }

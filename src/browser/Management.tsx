@@ -1,11 +1,9 @@
 import { writingTokens } from '../core/budget'
-import { interviews } from '../core/interview'
 import { canRetryDispatch } from '../core/management'
 import type { Dispatch } from '../core/managementTypes'
 import { offline, roster } from '../core/team'
 import type { Company } from '../core/types'
 import { desktop } from './client'
-import { InterviewDetails } from './Interviews'
 import { Heading, modelName, useOffice, when } from './shared'
 
 const name = (c: Company, id: string) => c.employees.find((p) => p.id === id)?.name ?? id
@@ -179,17 +177,15 @@ export default function Management() {
   const entries = c.dispatches ?? []
   const decisions = entries.filter((d) => d.kind === 'judgment').reverse()
   const responses = new Map(entries.filter((d) => d.parent).map((d) => [d.parent, d]))
-  const records = new Map(interviews(c).map((r) => [r.id, r]))
   return (
     <>
       <Mandate />
-      <Heading>Decision history · {decisions.length}</Heading>
+      <Heading>Decision history</Heading>
       {!decisions.length && <section>No management decisions yet.</section>}
       {decisions.map((d) => {
         const job = c.jobs.find((j) => j.id === d.work)
         const policy = c.management?.find((p) => p.revision === d.policy)
         const response = responses.get(d.id)
-        const interview = response && records.get(response.id)
         const answer = c.responses?.find((r) => r.dispatch === d.id)
         return (
           <section key={d.id}>
@@ -201,7 +197,6 @@ export default function Management() {
             </small>
             <Message entry={d} />
             {response && <Message entry={response} />}
-            {interview && <InterviewDetails record={interview} />}
             {answer ? (
               <>
                 <p>

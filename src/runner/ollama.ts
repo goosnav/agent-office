@@ -1,11 +1,11 @@
-import { checkIn, moodField } from '../core/mood'
 import { z } from 'zod'
 import { check, file, readEvidence } from '../core/inventory'
+import { checkIn, moodField } from '../core/mood'
 import { person } from '../core/team'
 import type { Company, Job } from '../core/types'
+import { assignee } from '../core/work'
 import { writingLimits } from '../core/writing'
 import { reviewFields, writingPrompt } from './writing'
-import { assignee } from '../core/work'
 
 const endpoint = 'http://127.0.0.1:11434/api/'
 async function api(path: string, signal: AbortSignal, body?: unknown) {
@@ -48,6 +48,7 @@ export async function infer(
   model: string,
   prompt: string,
   signal: AbortSignal,
+  beginGeneration: () => void,
   writing?: Job['stage'],
   structure?: Record<string, unknown>,
 ) {
@@ -75,6 +76,9 @@ export async function infer(
     },
     prompt,
   }
+  // From this boundary onward even a transport failure can hide real usage.
+  signal.throwIfAborted()
+  beginGeneration()
   const res = z
     .object({
       done: z.literal(true),

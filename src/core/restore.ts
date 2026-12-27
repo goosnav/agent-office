@@ -242,6 +242,7 @@ function management(c: Company, ix: Index) {
       !c.example &&
         p.revision === i + 1 &&
         p.author === owner.id &&
+        !p.guidance?.includes('\0') &&
         time(p.at) &&
         manager?.kind === 'ai' &&
         p.profile > 0 &&
@@ -253,6 +254,7 @@ function management(c: Company, ix: Index) {
         previous?.enabled &&
           p.manager === previous.manager &&
           p.profile === previous.profile &&
+          p.guidance === previous.guidance &&
           p.objective === previous.objective,
       )
     }
@@ -275,6 +277,14 @@ function management(c: Company, ix: Index) {
         time(d.updated) &&
         time(d.observed),
     )
+    if (d.kind === 'judgment' && policy.guidance !== undefined) {
+      valid(
+        d.subject &&
+          d.subject !== job.reviewer &&
+          employees.get(d.subject)?.kind === 'ai' &&
+          (d.stage === 'blocked' || d.subject === job.owner),
+      )
+    } else valid(d.subject === undefined)
     if (d.kind === 'interview') {
       // Reassignment can change the owner of a previously blocked job. Its
       // reviewer and collaborators stay fixed, as does a completed job's owner.
@@ -317,6 +327,7 @@ function management(c: Company, ix: Index) {
         parent &&
           delegated.delete(parent.id) &&
           parent.action === (d.kind === 'interview' ? 'interview' : 'delegate') &&
+          (!d.participants || policy.guidance === undefined || parent.subject === d.participants[0]) &&
           parent.updated === d.created &&
           parent.recipient === d.employee &&
           d.recipient === parent.employee &&

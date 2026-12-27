@@ -4,6 +4,7 @@ const id = z.string().regex(/^[a-zA-Z0-9_-]{1,80}$/)
 const count = z.int().nonnegative()
 const policyFields = {
   manager: id,
+  guidance: z.string().trim().max(1800).optional(),
   objective: z.string().trim().min(1).max(1200),
   enabled: z.boolean(),
 }
@@ -22,6 +23,7 @@ const dispatch = z.strictObject({
   work: id,
   policy: count,
   employee: id,
+  subject: id.optional(),
   profile: count,
   model: z.string().min(1).max(180),
   kind: z.enum(['judgment', 'analysis', 'interview']),

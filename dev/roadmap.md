@@ -68,7 +68,7 @@ Build on the M1 job. Add due-time and event triggers, unique occurrence IDs, mis
 
 ## M4 · A department operates without a host
 
-**In progress.** The first employee reports, evidence-backed internal decisions and free-form manager delegation are in the desktop prototype. The local trial produced different actions under changed objectives and completed an HR interview. Keep [leadership guidance](leadership.md) independent of dispatch authority. Recheck the role, evidence, budget and cancellation at every handoff. See [the latest observations](progress.md).
+**In progress.** The first employee reports, evidence-backed internal decisions and free-form manager delegation are in the desktop prototype. The local trial produced different actions under changed objectives and completed an HR interview. [Leadership guidance](leadership.md) belongs in replaceable prompt text. Keep observations in the written performance report, independent of execution and staffing. Recheck the role, evidence, budget and cancellation at every handoff. See [the latest observations](progress.md).
 
 Use the [Friday review](meetings.md) to introduce each capability exactly once. Add versioned files, Library guidance, internal requests, threads and mail. Qualify one tool that produces editable PowerPoint files and a separate reader that checks them. Let a decision meeting resolve incompatible data periods. Add live attendance, a companywide pause and paced release. Plan routine work from a charter and current evidence. Show business results, failed checks and attributed cost before enabling delegated replacement decisions.
 

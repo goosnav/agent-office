@@ -96,7 +96,7 @@ The [square floor plan](figures/office-plan.svg) gives each department a place t
 | AO-36 | Exchange internal messages, mail, memos and reports with explicit ownership and no reply storms. | T48 |
 | AO-37 | Send final deliverables to approved Drive folders or email recipients and verify each delivery independently. | T49, T63 |
 | AO-38 | Assign a receptionist and track a customer case from intake through verified response or escalation. | T50 |
-| AO-39 | Inspect each employee’s cost, active and waiting time, output quality, rework and contribution to business goals. See optional AI task mood in employee and manager reports, distinguish blockers from self-reports and record a follow-up without extra model calls. Keep interview answers and leadership guidance specific to the task and separate from grades. | T51 |
+| AO-39 | Inspect each employee’s cost, active and waiting time, output quality, rework and contribution to business goals. See optional AI task mood in employee and manager reports, distinguish blockers from self-reports and record a follow-up without extra model calls. Keep agents’ written observations in the employee’s performance report, separate from grades. | T51 |
 | AO-40 | Authorize managers to remove unnecessary AI roles or replace underperforming agents with tested improvements. | T52 |
 | AO-41 | Pace inference across the working day, reserve capacity for essential work and bound sudden bursts. | T39, T43, T61 |
 | AO-42 | Maintain an authoritative Library of operating documents and a wall poster tied to current principles. | T53 |

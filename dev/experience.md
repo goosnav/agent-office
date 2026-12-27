@@ -47,9 +47,9 @@ Omit choices unavailable to the acting role. An authorized manager can pause or 
 
 ### Checking how a task is going
 
-From **Progress → Performance**, show the AI employee’s [task mood](performance.md#task-mood-and-follow-up) as one quiet line beside the assignment and date. **Company → Performance** gives a manager the same observation and a route to its evidence. Distinguish **AI self-report**, **Observed blocker** and **Help requested** in text. Keep the next action visible even if mood is unknown. Label self-reports **Historical** once seven days have elapsed.
+From **Progress → Performance** or **Company → Performance**, select the AI employee and choose **Download report**. Keep [task mood](performance.md#task-mood-and-follow-up) in the written report. The app can identify a check-in by assignment and date for follow-up. Distinguish a check-in from an observed blocker and a request for help. Keep the next action visible even if mood is unknown.
 
-Where the manager chose an [interview](leadership.md), let the reader inspect the question and the employee’s own answer alongside the task. Keep the reported experience of the work separate from relationships. Offer the supporting observations and optional leadership guidance on demand.
+Keep [agents’ written accounts](leadership.md#writing-the-performance-report) in the employee’s performance report. Identify the manager’s observation and the employee’s own words by author, assignment and date. Do not add leadership controls, scores, stage diagrams or a separate assessment view.
 
 Let the authorized manager or owner save a short follow-up against the selected employee and task. Keep the note beside the evidence. Opening a report, changing views or saving a note never wakes an employee. No extra menu choice, pop-up, badge count or automatic message is needed.
 

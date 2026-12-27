@@ -1,7 +1,7 @@
-import { dispatchFields, dispatchPrompt, nextDispatch } from '../core/management'
 import { randomUUID } from 'node:crypto'
-import { admission, budgetState, writingTokens } from '../core/budget'
+import { admission, budgetState, preflightFailure, writingTokens } from '../core/budget'
 import { nextQuestion, questionPrompt } from '../core/conversation'
+import { dispatchFields, dispatchPrompt, nextDispatch } from '../core/management'
 import { offline, person } from '../core/team'
 import { assignee, dueDate, ready } from '../core/work'
 import { writingLimits } from '../core/writing'
@@ -62,6 +62,7 @@ export class Scheduler {
         throw Error('Missing token reservation.')
       const controller = new AbortController()
       this.active.set(c.id, { controller, lease })
+      let generating = false
       try {
         const result =
           model === offline
@@ -77,18 +78,21 @@ export class Scheduler {
                   controller.signal,
                   AbortSignal.timeout(job?.kind === 'writing' ? writingLimits.seconds * 1000 : 90000),
                 ]),
+                () => {
+                  generating = true
+                },
                 !job ? 'prepare' : job.kind === 'writing' ? job.stage : undefined,
                 dispatch ? dispatchFields(claimed, dispatch.id) : undefined,
               )
         this.store.step(c.id, { type: 'finish', lease, ...result }, model === offline ? now : Date.now())
       } catch (e) {
-        if (this.store.get(c.id).turns.some((t) => t.lease === lease && t.status === 'running')) {
-          this.store.step(c.id, {
-            type: 'finish',
-            lease,
-            error: e instanceof Error ? e.message.slice(0, 400) : 'Provider unavailable.',
-          })
-        }
+        const turn = this.store.get(c.id).turns.find((t) => t.lease === lease)
+        const error = e instanceof Error ? e.message.slice(0, 400) : 'Provider unavailable.'
+        // Cancellation during the model lookup may already have fenced this
+        // turn. In that case only the original reservation can be settled.
+        if (!generating && turn?.hold && (turn.status === 'running' || turn.status === 'unknown'))
+          this.store.step(c.id, preflightFailure(lease, error))
+        else if (turn?.status === 'running') this.store.step(c.id, { type: 'finish', lease, error })
       } finally {
         this.active.delete(c.id)
       }

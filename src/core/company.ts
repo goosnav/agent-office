@@ -410,7 +410,10 @@ export function commit(
         if (x.type === 'finish' || x.type === 'claim') {
           const updated = x.type === 'claim' ? x.id : previous.jobs.find((j) => j.lease === x.lease)?.id
           const job = updated && c.jobs.find((j) => j.id === updated)
-          if (job && (job.stage === 'complete' || job.stage === 'blocked')) observeOutcome(c, job, at)
+          if (job && (job.stage === 'complete' || job.stage === 'blocked')) {
+            const skipped = observeOutcome(c, job, at)
+            if (skipped) description += ` · ${skipped}`
+          }
         }
         break
       default:

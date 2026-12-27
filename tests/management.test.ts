@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { test } from 'node:test'
 import { budgetState, writingTokens } from '../src/core/budget'
 import { commit } from '../src/core/company'
+import { defaultGuide, observations, reviewedExamples } from '../src/core/guidance'
 import { interviewBrief, interviewFields, readInterview } from '../src/core/interview'
 import { sample } from '../src/core/inventory'
 import {
@@ -91,16 +92,7 @@ const enabled = () => send(team(), policy)
 const question = 'What helped or hindered the carton count?'
 const answer = JSON.stringify({
   body: '  The scanner needed practice. My reviewer helped.  ',
-  task: 'mixed',
-  relationships: 'positive',
-  conflict: 'process',
-  approach: 'constructive',
-  impact: 'positive',
-  expression: 'active',
-  ability: 'learning',
-  willingness: 'willing',
-  team: 'forming',
-  change: 'knowledge',
+  report: 'Task — new to the scanner. Relationships — my reviewer was supportive.',
 })
 
 test('A manager can ask one participating employee and retain a dated answer only for related judgments', () => {
@@ -436,4 +428,85 @@ test('An interrupted child has no action authority and no automatic re-dispatch 
   assert.equal(c.dispatches?.length, 2)
   assert.equal(c.dispatches?.[1].action, undefined)
   assert.equal(nextDispatch(c, now(c)), undefined)
+})
+
+test('A manager can step straight back or use a different method without changing the employee harness', () => {
+  const guide = 'Consider the cost of delay. Leave the choice to the author.'
+  let c = count(send(team(), { ...policy, guidance: guide }))
+  assert.equal(c.management?.[0].guidance, guide)
+  const text = dispatchPrompt(c, 'D-1')
+  assert(text.includes(guide))
+  assert(!text.includes(defaultGuide))
+  assert(!text.includes('reviewedWorkWithSameTitle'))
+  const note = 'Mina checked the count with Jules. She can run the next count independently.'
+  const result = JSON.stringify({
+    action: 'message',
+    recipient: owner,
+    body: 'Thanks for checking.',
+    observation: note,
+  })
+  c = finish(start(c), result)
+  const [n] = observations(c, owner)
+  assert.deepEqual([n.work, n.manager, n.employee, n.body], ['W-1', manager, owner, note])
+  assert.equal(observations(c, reviewer).length, 0)
+  assert.equal(c.dispatches?.[0].body, 'Thanks for checking.')
+  assert.equal(c.dispatches?.length, 1)
+  assert.equal(nextDispatch(c, now(c)), undefined)
+  assert.equal(c.jobs[0].stage, 'complete')
+  const tampered = structuredClone(c)
+  if (tampered.management) tampered.management[0].guidance = 'Something else'
+  assert.notEqual(dispatchDigest(tampered, tampered.dispatches![0]), c.dispatches?.[0].digest)
+  const revised = send(c, { ...policy, guidance: '' })
+  const disabled = count(revised, 16)
+  assert(!dispatchPrompt(disabled, 'D-2').includes(guide))
+  assert(!('observation' in (dispatchFields(disabled, 'D-2') ?? {})))
+  assert(!CommandSchema.safeParse({ ...policy, guidance: 'x'.repeat(1801) }).success)
+})
+test('A manager gets at most two matching recent reviewed examples, never a required stage', () => {
+  let c = enabled()
+  for (const target of [12, 13, 14, 15]) c = count(c, target)
+  const j = c.jobs[3]
+  const examples = reviewedExamples(c, j, now(c))
+  assert.deepEqual(
+    examples?.map((e) => e.work),
+    ['W-3', 'W-2'],
+  )
+  assert(!reviewedExamples(c, { ...j, title: 'Other work' }, now(c)))
+  assert(!reviewedExamples(c, { ...j, owner: reviewer }, now(c)))
+  assert(!reviewedExamples(c, j, now(c) + 31 * 86400000))
+  const prompt = dispatchPrompt(c, 'D-4')
+  assert(prompt.includes(defaultGuide))
+  assert(prompt.includes(JSON.stringify(examples)))
+  assert(!prompt.includes('W-1'))
+  assert(!prompt.includes('previousInterview'))
+})
+test('Paused manager leaves a skipped review receipt and cannot trigger a hidden backlog', () => {
+  let c = count(send(enabled(), { type: 'pause', id: manager, value: true }))
+  assert.equal(c.jobs[0].stage, 'complete')
+  assert.match(c.events.at(-1)!.description, /Skipped review.*W-1.*E-103/)
+  c = send(c, { type: 'pause', id: manager, value: false })
+  assert(!nextDispatch(c, now(c)))
+  assert.equal(count(c, 15).dispatches?.[0].work, 'W-2')
+})
+
+test('An omitted or unusable private report cannot block a valid action or leak into its message', () => {
+  for (const observation of [undefined, 42, { action: 'delegate' }, 'a'.repeat(601)]) {
+    const c = finish(
+      start(count(enabled())),
+      JSON.stringify({ action: 'message', recipient: owner, body: 'Thanks.', observation }),
+    )
+    assert.equal(c.jobs[0].stage, 'complete')
+    assert.deepEqual(
+      c.dispatches?.map((d) => [d.state, d.body]),
+      [['complete', 'Thanks.']],
+    )
+    assert.equal(observations(c, owner).length, 0)
+  }
+  const blank = count(send(team(), { ...policy, guidance: '' }))
+  const c = finish(
+    start(blank),
+    JSON.stringify({ action: 'hold', recipient: '', body: 'Recorded.', observation: 'Unrequested.' }),
+  )
+  assert.equal(c.dispatches?.[0].state, 'complete')
+  assert.equal(observations(c, owner).length, 0)
 })
