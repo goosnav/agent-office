@@ -148,6 +148,14 @@ Stop and cancel may interrupt any active state. A decision may wake a continuati
 
 **Employee and task state are separate.** After a handoff, subscribe to the response and release the slot. Select another ready assignment under that assignment’s own profile. When no business work is eligible, sleep unless a separately authorized [Creative time](office.md) opportunity is due. Show **Creating** as a metered activity with its own ID and purpose. It never completes a waiting business step. See [routing, capacity and budget pacing](routing.md). During [all hands](meetings.md), ready work stays in the queue until the meeting barrier clears. Keep earlier pauses effective.
 
+### Implemented calendar assignments
+
+The desktop [Repeat control](assignments.md#repeat-a-task) publishes a single employee’s task with the reviewed profile revision, company time zone, cadence and first due instant. The runner recomputes the preview at commit. Conflicting revisions and expired previews require review. [Calendar arithmetic](../src/core/calendar.ts) counts local days across clock changes. A nonexistent time moves to the end of the gap. A repeated time uses the first reading.
+
+[Schedule history](../src/core/schedule.ts) lives in the company journal. The same transaction creates the assignment, records the first and latest due instants and count, and advances the next due instant. One schedule ID and local date identify an occurrence. A retry reuses the open assignment. Editing the time cannot repeat a consumed local day. Stopping the company holds the schedule. Pausing a schedule and later resuming it skips the intervening dates.
+
+[Restart and transfer tests](../tests/schedule-store.test.ts) exercise the journal, SQLite queue, source changes, blocked work, encrypted copies and recovery. The [live trial](../scripts/live-schedule.ts) checks a real provider with all browser clients closed. Calendar work has no authority to backfill sends or purchases. Source-change watches and external event delivery are separate requirements.
+
 **Scheduling rules**
 
 - Support Run now, calendar recurrence with an IANA time zone, validated events and continuous operation. Continuous means a succession of bounded turns triggered by actual eligible work. The runner may check a data source at a configured interval. An unchanged source alone cannot wake a model. An idle or waiting state itself consumes no model tokens. A clock check does not require an LLM.

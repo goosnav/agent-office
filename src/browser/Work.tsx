@@ -1,4 +1,7 @@
 import { useEffect, useState } from 'react'
+import { privateContent } from '../core/portable'
+import { schedules } from '../core/schedule'
+import { CalendarFields, RunTime, ScheduledTasks, useCalendar } from './Schedules'
 import { file } from '../core/records'
 import { citation, item, savedTarget } from '../core/targets'
 import { offline, roster } from '../core/team'
@@ -151,6 +154,7 @@ function Report({ j }: { j: Job }) {
         <p>
           <strong>{jobStatus(j)}</strong> · {when(j.updated)}
         </p>
+        <RunTime job={j} />
         <p>{j.reason}</p>
         {!result && (
           <p>
@@ -342,6 +346,7 @@ export function Progress() {
     return (
       <Checklist>{(job) => (job.stage === 'approval' ? <Decision j={job} /> : <Report j={job} />)}</Checklist>
     )
+  const planned = schedules(c).filter((s) => section === 'history' || s.owner === e.id)
   const jobs = section === 'history' ? [...c.jobs].reverse() : workFor(c, e.id)
   if (section === 'decision') {
     const j = c.jobs.find((j) => j.stage === 'approval')
@@ -374,9 +379,10 @@ export function Progress() {
           )}
         </section>
       )}
+      <ScheduledTasks items={planned} />
       {jobs.length ? (
         jobs.map((j) => <Report key={j.id} j={j} />)
-      ) : (
+      ) : planned.length ? null : (
         <section>
           No assignments yet.
           <p>
@@ -409,7 +415,13 @@ function TaskAssignment() {
   const people = recipients.map((id) => staff.find((p) => p.id === id))
   const missing = people.some((p) => !p)
   const offlineEmployee = people.find((p) => p && (p.model === offline || !c.models.includes(p.model)))
-  const ready = !missing && !offlineEmployee && (!review || !!reviewer)
+  const [profile, repeat] = useState<number>()
+  const repeating = !many && !review && profile !== undefined
+  const timing = useCalendar(c.zone, repeating)
+  const changed = repeating && profile !== people[0]?.revision
+  const invalid =
+    repeating && (changed || timing.next === undefined || privateContent(brief) || people[0]?.paused)
+  const ready = !invalid && !missing && !offlineEmployee && (!review || !!reviewer)
   if (c.reviewOnly) return <section>This backup is read-only.</section>
   if (!staff.length)
     return (
@@ -435,21 +447,24 @@ function TaskAssignment() {
         onSubmit={async (ev) => {
           ev.preventDefault()
           if (!desktop || !ready || sending || !brief.trim()) return
-          const command: Command = review
-            ? {
-                type: 'write',
-                owner,
-                reviewer,
-                brief,
-                title: brief
-                  .trim()
-                  .replace(/^@save\/[^\n]+\n/, '')
-                  .trim()
-                  .split(/\r?\n/)[0]
-                  .slice(0, 96)
-                  .toWellFormed(),
-              }
-            : { type: 'task', owner, brief, ...(many && { others: group.slice(1) }) }
+          const command: Command =
+            repeating && timing.next !== undefined
+              ? { type: 'scheduleTask', owner, profile, brief, calendar: timing.calendar, next: timing.next }
+              : review
+                ? {
+                    type: 'write',
+                    owner,
+                    reviewer,
+                    brief,
+                    title: brief
+                      .trim()
+                      .replace(/^@save\/[^\n]+\n/, '')
+                      .trim()
+                      .split(/\r?\n/)[0]
+                      .slice(0, 96)
+                      .toWellFormed(),
+                  }
+                : { type: 'task', owner, brief, ...(many && { others: group.slice(1) }) }
           busy(true)
           try {
             if (await send(command)) {
@@ -475,6 +490,7 @@ function TaskAssignment() {
               required
               onChange={(ev) => {
                 choose(ev.target.value)
+                repeat(undefined)
                 check('')
               }}
             >
@@ -497,7 +513,28 @@ function TaskAssignment() {
             onChange={(ev) => edit(ev.target.value)}
           />
         </label>
-        {!many && (staff.length > 1 || review) && (
+        {desktop && !many && !review && (
+          <label>
+            <input
+              type="checkbox"
+              checked={repeating}
+              disabled={!people[0]}
+              onChange={(ev) => repeat(ev.target.checked ? people[0]?.revision : undefined)}
+            />{' '}
+            Repeat
+          </label>
+        )}
+        {repeating && (
+          <>
+            <CalendarFields value={timing} />
+            {changed && (
+              <p role="alert">The employee changed. Check their profile and select Repeat again.</p>
+            )}
+            {people[0]?.paused && <p>Resume this employee before scheduling.</p>}
+            {privateContent(brief) && <p role="alert">Remove credentials before scheduling.</p>}
+          </>
+        )}
+        {!many && !repeating && (staff.length > 1 || review) && (
           <>
             <label>
               <input
@@ -549,7 +586,7 @@ function TaskAssignment() {
           )
         )}
         <button type="submit" className="primary" disabled={!desktop || !ready || !brief.trim() || sending}>
-          <Glyph name="assign" /> Assign now
+          <Glyph name={repeating ? 'refresh' : 'assign'} /> {repeating ? 'Schedule task' : 'Assign now'}
         </button>
       </form>
     </>

@@ -11,6 +11,17 @@ A task starts with a request and a named person. A connected employee can work a
 
 For unattended work choose **Activate** on Home, keep the local runner on and save a UTF-8 request as `inbox/E-101 Opening copy.task.md`. The runner waits for two consistent reads and writes an intake receipt under `receipts/`. A repeated filename and body identify the same submission. Use a different filename for a new run. A plain `.md` addressed to one desk is a message. Treat write access to the inbox as owner access. The hosted browser edition has no desktop runner, local model or workspace access.
 
+## Repeat a task
+
+1. On desktop, select one employee with a connected model. Open **Assign** and describe what they should do each time. For example, put the current shift details in `library/reference/loadout.md` and ask “Read @library/reference/loadout.md and write a one-sentence handoff with the current van number and crate tag.”
+2. Select **Repeat**. Choose **Daily**, **Weekdays** or **Weekly** and a time. For weekly work choose the day. Check the [next three dates](../docs/screenshots/schedule.png) in the company’s time zone. **Schedule task** saves the instructions. The first assignment starts when due. Group assignments and **Request a review** remain one-time actions.
+3. To work with no browser open, choose **Activate** on the Companies screen or enable **File → Keep working after close**. Leave the local runner on and the computer awake. The runner uses no model tokens to check the time. Each actual run uses the employee’s current access, ordinary task limits and provider usage. A calendar task can use tokens even if its source has stayed the same.
+4. In **Progress** or **Assignments**, expand **Details** to inspect the request, next runs and latest work. Each run creates a separate assignment. The employee can consult others and request tools as usual. A blocked or unanswered run holds the next one until resolved. Retry the original task after correcting a problem, or veto that occurrence.
+
+**Pause** and **Cancel** affect future runs only. Existing work and results remain available. **Resume** starts with the next future date. **Skip next** skips the next run or the accumulated overdue dates. If the computer sleeps or the company stops without pausing the schedule itself, the runner combines missed dates into a single task using current evidence. Its details show the due date, missed count and up to the first 31 missed times.
+
+After an employee profile change, check the new responsibilities and model, then **Edit** and save the schedule again. A queued task held by that change needs its own review and retry. A ZIP copy also requires a [separate restart decision](company-file.md#opening-and-activating). Cancel the schedule before retiring the employee.
+
 ## Audit findings and design decisions
 
 | Area | What went wrong | Current boundary |
@@ -55,6 +66,8 @@ Confirmed failures before generation use zero tokens and preserve the retry allo
 
 - `npm run check` exercises task independence, missing inputs, tool grants, revocation, changed profiles, budget rules, late output, restore, management follow-up, deletion, existing specialist workflows and the specification examples.
 - `npm run test:consult` runs a separate signed-in Codex Terra trial with two employees, a random reference available only at the second desk, one connection check and at most six work turns. It reopens the store between turns and checks the final file and author.
+- `node --import tsx scripts/schedule.ts` checks scheduling and cancellation with provider generation disabled. `npm run test:schedule-live` uses one signed-in Terra connection check and one employee call in a temporary company. It exercises the built desktop runner with Chromium closed at dispatch, then checks the desk result, recorded usage and restart behavior.
+
 - `npm run test:coverage` checks a paused primary role and a backup with a random booking code. It uses one signed-in Terra connection probe and three employee calls.
 - `npm run test:human-role` checks a question to the human Designer, a Chromium reply in My work and the final file after two restarts. It uses one signed-in Terra connection probe and two employee calls. The browser supplies the human reply for the test.
 - `npm run test:directory` uses a signed-in Codex Terra employee. It checks a secondary role shared by two people with the same name, an availability change, a random code in a granted file and a restart between every turn.

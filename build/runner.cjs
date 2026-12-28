@@ -5976,8 +5976,8 @@ function check(condition, message) {
   if (!condition) throw new Error(message);
 }
 var digest = (value) => bytesToHex(sha256(new TextEncoder().encode(value)));
-function file(c, id5) {
-  const f = c.files.find((item2) => item2.id === id5);
+function file(c, id6) {
+  const f = c.files.find((item2) => item2.id === id6);
   check(f && digest(f.body) === f.digest, "Missing or altered evidence. Restore a verified copy.");
   return f;
 }
@@ -7977,10 +7977,10 @@ function nanoidOfLength(length2) {
 var duration = /^P(?:(\d+W)|(?!.*W)(?=\d|T\d)(\d+Y)?(\d+M)?(\d+D)?(T(?=\d)(\d+H)?(\d+M)?(\d+([.,]\d+)?S)?)?)$/;
 var extendedDuration = /^[-+]?P(?!$)(?:(?:[-+]?\d+Y)|(?:[-+]?\d+[.,]\d+Y$))?(?:(?:[-+]?\d+M)|(?:[-+]?\d+[.,]\d+M$))?(?:(?:[-+]?\d+W)|(?:[-+]?\d+[.,]\d+W$))?(?:(?:[-+]?\d+D)|(?:[-+]?\d+[.,]\d+D$))?(?:T(?=[\d+-])(?:(?:[-+]?\d+H)|(?:[-+]?\d+[.,]\d+H$))?(?:(?:[-+]?\d+M)|(?:[-+]?\d+[.,]\d+M$))?(?:[-+]?\d+(?:[.,]\d+)?S)?)??$/;
 var guid = /^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$/;
-var uuid = (version3) => {
-  if (!version3)
+var uuid = (version4) => {
+  if (!version4)
     return /^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/;
-  return new RegExp(`^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-${version3}[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$`);
+  return new RegExp(`^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-${version4}[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$`);
 };
 var uuid4 = /* @__PURE__ */ uuid(4);
 var uuid6 = /* @__PURE__ */ uuid(6);
@@ -9605,15 +9605,15 @@ var $ZodObjectJIT = /* @__PURE__ */ $constructor("$ZodObjectJIT", (inst, def) =>
     const syms = normalized2.symbolKeys;
     const doc = new Doc(["payload", "ctx"], { shape: shape2, inst, memo: memo3, syms });
     const parseStr = (k) => `shape[${k}]._zod.run({ value: input[${k}], issues: [] }, ctx)`;
-    const prefixStr = (id5, k) => `
-          let ${id5}_ab = false;
-          for (let i = 0; i < ${id5}.issues.length; i++) {
-            const iss = ${id5}.issues[i];
+    const prefixStr = (id6, k) => `
+          let ${id6}_ab = false;
+          for (let i = 0; i < ${id6}.issues.length; i++) {
+            const iss = ${id6}.issues[i];
             iss.path = iss.path ? [${k}, ...iss.path] : [${k}];
             payload.issues.push(iss);
-            if (iss.continue !== true) ${id5}_ab = true;
+            if (iss.continue !== true) ${id6}_ab = true;
           }
-          if (${id5}_ab && ctx && ctx.abortEarly) {
+          if (${id6}_ab && ctx && ctx.abortEarly) {
             payload.value = newResult;
             return payload;
           }`;
@@ -9627,34 +9627,34 @@ var $ZodObjectJIT = /* @__PURE__ */ $constructor("$ZodObjectJIT", (inst, def) =>
     for (const key4 of normalized2.allKeys) {
       if (key4 === "__proto__")
         continue;
-      const id5 = ids[key4];
+      const id6 = ids[key4];
       const k = typeof key4 === "symbol" ? `syms[${syms.indexOf(key4)}]` : esc(key4);
       const isPresent = `${k} in input`;
       const schema = shape2[key4];
       const optin = schema?._zod?.optin;
       const isOptionalIn = optin !== void 0;
       const isOptionalOut = schema?._zod?.optout === "optional";
-      doc.write(`const ${id5} = ${parseStr(k)};`);
+      doc.write(`const ${id6} = ${parseStr(k)};`);
       if (isOptionalIn && isOptionalOut) {
-        const assign2 = optin === "optional" ? `${id5}_present` : `${id5}.value !== undefined || ${id5}_present`;
+        const assign2 = optin === "optional" ? `${id6}_present` : `${id6}.value !== undefined || ${id6}_present`;
         doc.write(`
-        const ${id5}_present = ${isPresent};
-        if (!${id5}.issues.length || ${id5}_present) {
-          if (${id5}.issues.length) {${prefixStr(id5, k)}
+        const ${id6}_present = ${isPresent};
+        if (!${id6}.issues.length || ${id6}_present) {
+          if (${id6}.issues.length) {${prefixStr(id6, k)}
           }
 
           if (${assign2}) {
-            newResult[${k}] = ${id5}.value;
+            newResult[${k}] = ${id6}.value;
           }
         }
 
       `);
       } else if (!isOptionalIn) {
         doc.write(`
-        const ${id5}_present = ${isPresent};
-        if (${id5}.issues.length) {${prefixStr(id5, k)}
+        const ${id6}_present = ${isPresent};
+        if (${id6}.issues.length) {${prefixStr(id6, k)}
         }
-        if (!${id5}_present && !${id5}.issues.length) {
+        if (!${id6}_present && !${id6}.issues.length) {
           payload.issues.push({
             code: "invalid_type",
             expected: "nonoptional",
@@ -9667,22 +9667,22 @@ var $ZodObjectJIT = /* @__PURE__ */ $constructor("$ZodObjectJIT", (inst, def) =>
           }
         }
 
-        if (${id5}_present) {
-          newResult[${k}] = ${id5}.value;
+        if (${id6}_present) {
+          newResult[${k}] = ${id6}.value;
         }
 
       `);
       } else {
         doc.write(`
-        if (${id5}.issues.length) {${prefixStr(id5, k)}
+        if (${id6}.issues.length) {${prefixStr(id6, k)}
         }
       `);
         if (optin === "defaulted") {
-          doc.write(`newResult[${k}] = ${id5}.value;`);
+          doc.write(`newResult[${k}] = ${id6}.value;`);
         } else {
           doc.write(`
-        if (${id5}.value !== undefined || ${isPresent}) {
-          newResult[${k}] = ${id5}.value;
+        if (${id6}.value !== undefined || ${isPresent}) {
+          newResult[${k}] = ${id6}.value;
         }
       `);
         }
@@ -21710,26 +21710,26 @@ function extractDefs(ctx, schema) {
     return;
   const idToSchema = /* @__PURE__ */ new Map();
   for (const entry2 of ctx.seen.entries()) {
-    const id5 = ctx.metadataRegistry.get(entry2[0])?.id;
-    if (id5) {
-      const existing = idToSchema.get(id5);
+    const id6 = ctx.metadataRegistry.get(entry2[0])?.id;
+    if (id6) {
+      const existing = idToSchema.get(id6);
       if (existing && existing !== entry2[0]) {
-        throw new Error(`Duplicate schema id "${id5}" detected during JSON Schema conversion. Two different schemas cannot share the same id when converted together.`);
+        throw new Error(`Duplicate schema id "${id6}" detected during JSON Schema conversion. Two different schemas cannot share the same id when converted together.`);
       }
-      idToSchema.set(id5, entry2[0]);
+      idToSchema.set(id6, entry2[0]);
     }
   }
   const makeURI = (entry2) => {
     const defsSegment = ctx.target === "draft-2020-12" ? "$defs" : "definitions";
     if (ctx.external) {
       const externalId = ctx.external.registry.get(entry2[0])?.id;
-      const uriGenerator = ctx.external.uri ?? ((id6) => id6);
+      const uriGenerator = ctx.external.uri ?? ((id7) => id7);
       if (externalId) {
         return { ref: uriGenerator(externalId) };
       }
-      const id5 = entry2[1].defId ?? entry2[1].schema.id ?? `schema${ctx.counter++}`;
-      entry2[1].defId = id5;
-      return { defId: id5, ref: `${uriGenerator("__shared")}#/${defsSegment}/${encodeJSONPointerSegment(id5)}` };
+      const id6 = entry2[1].defId ?? entry2[1].schema.id ?? `schema${ctx.counter++}`;
+      entry2[1].defId = id6;
+      return { defId: id6, ref: `${uriGenerator("__shared")}#/${defsSegment}/${encodeJSONPointerSegment(id6)}` };
     }
     const uriPrefix = `#`;
     const defUriPrefix = `${uriPrefix}/${defsSegment}/`;
@@ -21777,8 +21777,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         continue;
       }
     }
-    const id5 = ctx.metadataRegistry.get(entry2[0])?.id;
-    if (id5) {
+    const id6 = ctx.metadataRegistry.get(entry2[0])?.id;
+    if (id6) {
       extractToDef(entry2);
       continue;
     }
@@ -22011,10 +22011,10 @@ function finalize(ctx, schema) {
   } else {
   }
   if (ctx.external?.uri) {
-    const id5 = ctx.external.registry.get(schema)?.id;
-    if (!id5)
+    const id6 = ctx.external.registry.get(schema)?.id;
+    if (!id6)
       throw new Error("Schema is missing an `id` property");
-    result2.$id = ctx.external.uri(id5);
+    result2.$id = ctx.external.uri(id6);
   }
   assignProps(result2, root2.defId ? root2.schema : root2.def ?? root2.schema);
   const rootMetaId = ctx.metadataRegistry.get(schema)?.id;
@@ -22620,7 +22620,7 @@ function stringifyKeyNames(bySchema, json3, visited) {
   const values = json3.enum ?? (json3.const !== void 0 ? [json3.const] : void 0);
   if (!numericType && !values?.some((v) => typeof v === "number"))
     return json3;
-  const { minimum, maximum, exclusiveMinimum, exclusiveMaximum, multipleOf, format: format2, id: id5, ...rest } = json3;
+  const { minimum, maximum, exclusiveMinimum, exclusiveMaximum, multipleOf, format: format2, id: id6, ...rest } = json3;
   if (rest.enum)
     rest.enum = rest.enum.map((v) => typeof v === "number" ? String(v) : v);
   else if (typeof rest.const === "number")
@@ -25469,10 +25469,10 @@ function fromJSONSchema(schema, params) {
   } catch {
     throw new Error("fromJSONSchema input is not valid JSON (possibly cyclic); use $defs/$ref for recursive schemas");
   }
-  const version3 = detectVersion(normalized2, params?.defaultTarget);
+  const version4 = detectVersion(normalized2, params?.defaultTarget);
   const defs = normalized2.$defs || normalized2.definitions || {};
   const ctx = {
-    version: version3,
+    version: version4,
     defs,
     refs: /* @__PURE__ */ new Map(),
     processing: /* @__PURE__ */ new Set(),
@@ -25704,6 +25704,246 @@ function date4(params) {
   return _coercedDate(ZodDate, params);
 }
 
+// src/core/calendar.ts
+var day = 864e5;
+var clocks = /* @__PURE__ */ new Map();
+function clock(zone) {
+  const existing = clocks.get(zone);
+  if (existing) return existing;
+  const formatter = new Intl.DateTimeFormat("en-GB", {
+    timeZone: zone,
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+    hour: "numeric",
+    minute: "numeric",
+    second: "numeric",
+    hourCycle: "h23"
+  });
+  if (clocks.size >= 64) clocks.clear();
+  clocks.set(zone, formatter);
+  return formatter;
+}
+function validCalendar(rule) {
+  if (!rule || typeof rule.time !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(rule.time)) return false;
+  if (typeof rule.zone !== "string" || !/^[A-Za-z]/.test(rule.zone)) return false;
+  try {
+    clock(rule.zone);
+  } catch {
+    return false;
+  }
+  const { cadence, weekday } = rule;
+  if (cadence === "weekly")
+    return weekday !== void 0 && Number.isInteger(weekday) && weekday >= 0 && weekday <= 6;
+  return (cadence === "daily" || cadence === "weekdays") && weekday === void 0;
+}
+function wall(zone, at) {
+  const parts = clock(zone).formatToParts(at);
+  const read = (key4) => Number(parts.find((part) => part.type === key4)?.value);
+  const date6 = /* @__PURE__ */ new Date(0);
+  date6.setUTCFullYear(read("year"), read("month") - 1, read("day"));
+  return date6.setUTCHours(read("hour"), read("minute"), read("second"));
+}
+function instant(rule, date6) {
+  const [hour, minute] = rule.time.split(":").map(Number);
+  const target2 = date6 + (hour * 60 + minute) * 6e4;
+  const before = target2 - day;
+  let high = before + (target2 - wall(rule.zone, before));
+  const shown = wall(rule.zone, high);
+  if (shown === target2) return high;
+  let low = high + (target2 - shown);
+  if (wall(rule.zone, low) === target2) return low;
+  while (high - low > 1e3) {
+    const middle = low + Math.floor((high - low) / 2e3) * 1e3;
+    if (wall(rule.zone, middle) < target2) low = middle;
+    else high = middle;
+  }
+  return high;
+}
+function eligible(rule, date6) {
+  const weekday = new Date(date6).getUTCDay();
+  if (rule.cadence === "weekly") return rule.weekday === weekday;
+  return rule.cadence === "daily" || weekday > 0 && weekday < 6;
+}
+function upcoming(rule, after) {
+  if (!validCalendar(rule) || !Number.isFinite(after)) throw new RangeError("Invalid calendar or time");
+  const today = Math.floor(wall(rule.zone, after) / day) * day;
+  for (let date6 = today; date6 <= today + 7 * day; date6 += day) {
+    if (!eligible(rule, date6)) continue;
+    const at = instant(rule, date6);
+    if (at > after) return { at, date: date6 };
+  }
+  throw new RangeError("No representable occurrence");
+}
+function nextOccurrence(rule, after) {
+  return upcoming(rule, after).at;
+}
+function dueOccurrences(rule, first, now) {
+  if (first > now) throw new RangeError("First occurrence is not due");
+  const start2 = upcoming(rule, first - 1).date;
+  const next = upcoming(rule, now);
+  const weeks = Math.floor((next.date - start2) / (7 * day));
+  const perWeek = { daily: 7, weekdays: 5, weekly: 1 };
+  let count6 = weeks * perWeek[rule.cadence];
+  for (let date6 = start2 + weeks * 7 * day; date6 < next.date; date6 += day) {
+    if (eligible(rule, date6)) count6++;
+  }
+  let latest = next.date - day;
+  while (!eligible(rule, latest)) latest -= day;
+  return { latest: instant(rule, latest), next: next.at, count: count6 };
+}
+
+// src/core/portable.ts
+var activities = [
+  "profile",
+  "task",
+  "inventory",
+  "writing",
+  "talk",
+  "manager",
+  "interview",
+  "analysis",
+  "meeting"
+];
+var portableLimits = {
+  count: 512,
+  bytes: 2 * 1024 * 1024,
+  note: 128 * 1024,
+  prompt: 6144,
+  role: 2048
+};
+var device = /^(?:con|prn|aux|nul|conin\$|conout\$|com[0-9¹²³]|lpt[0-9¹²³]) *(?:\.|$)/i;
+var sensitive = /(?:^|[^\p{L}\p{N}])(?:env|private|passwords?|passwd|passphrases?|credentials?|(?:api|client)?secrets?|(?:access|refresh|api|session|bearer|auth)?tokens?|auth|sessions?|cookies?|keystore|(?:private|secret|signing|access|api)?keys?|service[._ -]?accounts?(?:key)?|id_(?:dsa|rsa|ecdsa|ed25519)|ssh|node_modules|__pycache__|handles?)(?:$|[^\p{L}\p{N}])/iu;
+var temporary = /(?:~|^#.*#$|(?:^|\.)(?:tmp|temp|part|partial|crdownload|bak|old|orig|sw[op]|lock|sock|pid|log|pem|pfx|p12|p8|ppk|cer|crt|der|jks|kdbx|asc|gpg|key)(?:$|\.))/i;
+var keyBlock = /-----BEGIN [A-Z0-9 -]*(?:PRIVATE|SECRET) KEY(?: BLOCK)?-----|PuTTY-User-Key-File-\d+:|openssh-key-v1/i;
+var assignment = /(?:^|[^a-z0-9])(?:password|passwd|passphrase|credentials?|authorization|(?:api|private|signing|secret|access)[ _.-]?key|(?:client|api)?[ _.-]?secret|(?:access|refresh|auth|api|session|bearer)?[ _.-]?token)["']?\s*[:=]/i;
+var credential = /\b(?:bearer\s+[\w./+=-]{8,}|basic\s+[A-Za-z\d+/]{12,}={0,2}|(?:AKIA|ASIA)[A-Z0-9]{16}|github_pat_[\w-]{16,}|gh[pousr]_[\w-]{16,}|(?:sk-|glpat-|xox[baprs]-|AIza)[\w-]{16,}|eyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]{8,}|[a-z]{1,20}:\/\/[^/\s@:]{1,200}:[^/\s@]{1,200}@)/i;
+function privateName(name2) {
+  return sensitive.test(name2) || temporary.test(name2);
+}
+function privateContent(text2) {
+  return keyBlock.test(text2) || assignment.test(text2) || credential.test(text2);
+}
+function notePart(name2) {
+  return /^[a-z0-9][a-z0-9._ -]{0,79}$/i.test(name2) && !/[. ]$/.test(name2) && !device.test(name2) && !privateName(name2) && !privateContent(name2) && !/^(?:[FM]-\d+-|agent-office$|tools(?:\.txt)?$)/i.test(name2);
+}
+var noteExtension = /\.(?:txt|md|csv)$/i;
+var inventoryPath = external_exports.string().max(323).refine((path3) => {
+  const parts = path3.split("/");
+  return parts.length <= 4 && parts.every(notePart) && /\.csv$/i.test(path3);
+}, "Choose a CSV path relative to Library, up to four levels deep.");
+function requireFile(ok) {
+  if (!ok) throw Error("Invalid portable file. Check names, file types, sizes and private content.");
+}
+var prompts = new Set(["company", ...activities].map((name2) => `prompts/${name2}.md`));
+function limit(path3, c) {
+  if (prompts.has(path3)) return portableLimits.prompt;
+  const parts = path3.split("/");
+  const root2 = parts.shift();
+  if (root2 === "desks") {
+    const id6 = parts.shift();
+    requireFile(id6 && /^E-\d{1,16}$/.test(id6));
+    const employee2 = c?.employees.find((e) => e.id === id6);
+    requireFile(!c || employee2);
+    if (parts.length === 1) {
+      if (parts[0] === "role.md") {
+        requireFile(!c || employee2?.kind === "ai");
+        return portableLimits.role;
+      }
+      requireFile(parts[0] === "job.md" || parts[0] === "context.md");
+      return portableLimits.prompt;
+    }
+    requireFile(parts.shift() === "files");
+  } else requireFile(root2 === "library");
+  requireFile(parts.length > 0 && parts.length <= 4 && parts.every(notePart) && noteExtension.test(path3));
+  return portableLimits.note;
+}
+function validate2(files, c) {
+  requireFile(
+    files && typeof files === "object" && !Array.isArray(files) && [null, Object.prototype].includes(Object.getPrototypeOf(files))
+  );
+  const entries = Object.entries(files);
+  requireFile(entries.length <= portableLimits.count && (!entries.length || !(c?.example || c?.reviewOnly)));
+  const seen = /* @__PURE__ */ new Map();
+  const encoder = new TextEncoder();
+  let bytes3 = 0;
+  for (const [path3, text2] of entries) {
+    requireFile(path3.length <= 360 && typeof text2 === "string");
+    const max = limit(path3, c);
+    requireFile(
+      text2.length <= max && text2.isWellFormed() && !/[^\P{Cc}\t\r\n]/u.test(text2) && !privateContent(text2)
+    );
+    const n = encoder.encode(text2).length;
+    bytes3 += n + path3.length;
+    requireFile(n <= max && bytes3 <= portableLimits.bytes);
+    let prefix2 = "";
+    for (const part of path3.split("/")) {
+      prefix2 = prefix2 ? `${prefix2}/${part}` : part;
+      const spelling = prefix2 === path3 ? prefix2 : `${prefix2}/`;
+      const lower = prefix2.toLowerCase();
+      requireFile(!seen.has(lower) || seen.get(lower) === spelling);
+      seen.set(lower, spelling);
+    }
+  }
+}
+var portableFiles = external_exports.custom((files) => {
+  try {
+    validate2(files);
+    return true;
+  } catch {
+    return false;
+  }
+});
+function validatePortable(c, files) {
+  validate2(files, c);
+}
+
+// src/core/scheduleTypes.ts
+var id = external_exports.string().regex(/^S-[1-9]\d*$/);
+var version2 = external_exports.int().positive();
+var instant2 = external_exports.int().nonnegative().max(864e13);
+var inputs = {
+  owner: external_exports.string().regex(/^E-\d+$/),
+  profile: version2,
+  brief: external_exports.string().trim().min(1).max(4e3).refine((s) => s.isWellFormed() && !s.includes("\0") && !privateContent(s)),
+  calendar: external_exports.strictObject({
+    zone: external_exports.string().min(1).max(180),
+    time: external_exports.string().length(5),
+    cadence: external_exports.enum(["daily", "weekdays", "weekly"]),
+    weekday: external_exports.int().min(0).max(6).optional()
+  }).refine(validCalendar),
+  next: instant2
+};
+var scheduleCommands = [
+  external_exports.strictObject({
+    type: external_exports.literal("scheduleTask"),
+    ...inputs,
+    replace: external_exports.strictObject({ id, version: version2 }).optional()
+  }),
+  external_exports.strictObject({
+    type: external_exports.literal("scheduleControl"),
+    id,
+    version: version2,
+    action: external_exports.enum(["pause", "resume", "skip", "cancel"]),
+    next: instant2.optional()
+  })
+];
+var scheduleEvent = external_exports.discriminatedUnion("action", [
+  external_exports.strictObject({ action: external_exports.literal("save"), id, ...inputs }),
+  external_exports.strictObject({ action: external_exports.enum(["pause", "cancel"]), id }),
+  external_exports.strictObject({ action: external_exports.enum(["resume", "skip"]), id, next: instant2 }),
+  external_exports.strictObject({ action: external_exports.literal("suspend") }),
+  external_exports.strictObject({
+    action: external_exports.literal("run"),
+    id,
+    first: instant2,
+    latest: instant2,
+    count: external_exports.int().positive(),
+    next: instant2,
+    work: external_exports.string().regex(/^W-\d+$/)
+  })
+]);
+
 // src/core/art.ts
 var color = external_exports.string().regex(/^#[0-9a-f]{6}$/i);
 var coordinate = external_exports.number().finite().min(-120).max(240);
@@ -25821,8 +26061,8 @@ function assignedRank(c, e) {
   if (e.rank) return e.rank;
   return c.staffing?.includes(e.id) || Object.values(c.reporting ?? {}).includes(e.id) ? "manager" : "specialist";
 }
-function rankOf(c, id5) {
-  const e = c.employees.find((p) => p.id === id5);
+function rankOf(c, id6) {
+  const e = c.employees.find((p) => p.id === id6);
   check(e, "Unknown employee rank.");
   return e.roles.includes("CEO") ? "executive" : assignedRank(c, e);
 }
@@ -25838,32 +26078,32 @@ function canSupervise(c, bossId, rank) {
 function canAppoint(lead, target2) {
   return canStaff(lead) && target2 !== "executive" && (lead === "executive" || target2 !== "manager");
 }
-function teamSize(c, id5) {
+function teamSize(c, id6) {
   const ceo2 = c.employees.find((p) => !p.archived && p.roles.includes("CEO"))?.id;
   return c.employees.filter(
-    (e) => !e.archived && e.kind === "ai" && e.id !== ceo2 && (c.reporting?.[e.id] ?? ceo2) === id5
+    (e) => !e.archived && e.kind === "ai" && e.id !== ceo2 && (c.reporting?.[e.id] ?? ceo2) === id6
   ).length;
 }
-function teamAllowance(c, id5, reconsider) {
-  const rank = rankOf(c, id5);
+function teamAllowance(c, id6, reconsider) {
+  const rank = rankOf(c, id6);
   const limit3 = reportLimit[rank];
-  const used = teamSize(c, id5);
+  const used = teamSize(c, id6);
   const pending = (c.approvals ?? []).filter(
-    (a) => a.state === "pending" && a.target === "hire" && a.staffing && a.staffing !== reconsider && c.dispatches?.some((d) => d.id === a.staffing && d.employee === id5)
+    (a) => a.state === "pending" && a.target === "hire" && a.staffing && a.staffing !== reconsider && c.dispatches?.some((d) => d.id === a.staffing && d.employee === id6)
   ).length;
   return { rank, limit: limit3, used, pending, free: limit3 - used - pending };
 }
 
 // src/core/approvalTypes.ts
 var line = external_exports.string().trim().min(1).max(180).refine((s) => s.isWellFormed() && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(s));
-var id = external_exports.string().regex(/^[a-zA-Z0-9_-]{1,80}$/);
+var id2 = external_exports.string().regex(/^[a-zA-Z0-9_-]{1,80}$/);
 var ProposalSchema = external_exports.strictObject({
   action: external_exports.enum(["email", "payment", "task"]),
   target: external_exports.string().trim().min(1).max(254),
   cents: external_exports.int().positive().optional(),
   subject: line,
   body: external_exports.string().min(1).max(4e3).refine((s) => s.isWellFormed() && !!s.trim() && !new RegExp("\\p{Cc}", "u").test(s.replace(/\r\n|[\n\t]/g, ""))),
-  source: id.optional()
+  source: id2.optional()
 });
 var reviewFieldsPRL = {
   decision: { type: "string", enum: ["approve", "reject"] },
@@ -25874,19 +26114,19 @@ var DecisionSchema = external_exports.strictObject({
   reason: external_exports.string().trim().min(1).max(600)
 });
 var approver = external_exports.strictObject({
-  id,
+  id: id2,
   revision: external_exports.int().positive(),
-  question: id.optional(),
+  question: id2.optional(),
   ...DecisionSchema.partial().shape
 });
 var review = ProposalSchema.extend({
-  staffing: id.optional(),
+  staffing: id2.optional(),
   from: external_exports.email().max(254).optional(),
   binding: external_exports.string().regex(/^[a-f0-9]{64}$/),
   approvers: external_exports.array(approver).min(1).max(64)
 });
 var ApprovalSchema = review.extend({
-  id,
+  id: id2,
   at: external_exports.int().nonnegative(),
   updated: external_exports.int().nonnegative(),
   state: external_exports.enum(["pending", "approved", "rejected", "canceled", "unknown", "accepted"]),
@@ -25924,120 +26164,15 @@ function chatWindow(m) {
   return { context: length2 > 2300 ? 6144 : length2 > 600 || /@\w|@"/.test(m.body) ? 4096 : 2048, output: 320 };
 }
 
-// src/core/portable.ts
-var activities = [
-  "profile",
-  "task",
-  "inventory",
-  "writing",
-  "talk",
-  "manager",
-  "interview",
-  "analysis",
-  "meeting"
-];
-var portableLimits = {
-  count: 512,
-  bytes: 2 * 1024 * 1024,
-  note: 128 * 1024,
-  prompt: 6144,
-  role: 2048
-};
-var device = /^(?:con|prn|aux|nul|conin\$|conout\$|com[0-9¹²³]|lpt[0-9¹²³]) *(?:\.|$)/i;
-var sensitive = /(?:^|[^\p{L}\p{N}])(?:env|private|passwords?|passwd|passphrases?|credentials?|(?:api|client)?secrets?|(?:access|refresh|api|session|bearer|auth)?tokens?|auth|sessions?|cookies?|keystore|(?:private|secret|signing|access|api)?keys?|service[._ -]?accounts?(?:key)?|id_(?:dsa|rsa|ecdsa|ed25519)|ssh|node_modules|__pycache__|handles?)(?:$|[^\p{L}\p{N}])/iu;
-var temporary = /(?:~|^#.*#$|(?:^|\.)(?:tmp|temp|part|partial|crdownload|bak|old|orig|sw[op]|lock|sock|pid|log|pem|pfx|p12|p8|ppk|cer|crt|der|jks|kdbx|asc|gpg|key)(?:$|\.))/i;
-var keyBlock = /-----BEGIN [A-Z0-9 -]*(?:PRIVATE|SECRET) KEY(?: BLOCK)?-----|PuTTY-User-Key-File-\d+:|openssh-key-v1/i;
-var assignment = /(?:^|[^a-z0-9])(?:password|passwd|passphrase|credentials?|authorization|(?:api|private|signing|secret|access)[ _.-]?key|(?:client|api)?[ _.-]?secret|(?:access|refresh|auth|api|session|bearer)?[ _.-]?token)["']?\s*[:=]/i;
-var credential = /\b(?:bearer\s+[\w./+=-]{8,}|basic\s+[A-Za-z\d+/]{12,}={0,2}|(?:AKIA|ASIA)[A-Z0-9]{16}|github_pat_[\w-]{16,}|gh[pousr]_[\w-]{16,}|(?:sk-|glpat-|xox[baprs]-|AIza)[\w-]{16,}|eyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]{8,}|[a-z]{1,20}:\/\/[^/\s@:]{1,200}:[^/\s@]{1,200}@)/i;
-function privateName(name2) {
-  return sensitive.test(name2) || temporary.test(name2);
-}
-function privateContent(text2) {
-  return keyBlock.test(text2) || assignment.test(text2) || credential.test(text2);
-}
-function notePart(name2) {
-  return /^[a-z0-9][a-z0-9._ -]{0,79}$/i.test(name2) && !/[. ]$/.test(name2) && !device.test(name2) && !privateName(name2) && !privateContent(name2) && !/^(?:[FM]-\d+-|agent-office$|tools(?:\.txt)?$)/i.test(name2);
-}
-var noteExtension = /\.(?:txt|md|csv)$/i;
-var inventoryPath = external_exports.string().max(323).refine((path3) => {
-  const parts = path3.split("/");
-  return parts.length <= 4 && parts.every(notePart) && /\.csv$/i.test(path3);
-}, "Choose a CSV path relative to Library, up to four levels deep.");
-function requireFile(ok) {
-  if (!ok) throw Error("Invalid portable file. Check names, file types, sizes and private content.");
-}
-var prompts = new Set(["company", ...activities].map((name2) => `prompts/${name2}.md`));
-function limit(path3, c) {
-  if (prompts.has(path3)) return portableLimits.prompt;
-  const parts = path3.split("/");
-  const root2 = parts.shift();
-  if (root2 === "desks") {
-    const id5 = parts.shift();
-    requireFile(id5 && /^E-\d{1,16}$/.test(id5));
-    const employee2 = c?.employees.find((e) => e.id === id5);
-    requireFile(!c || employee2);
-    if (parts.length === 1) {
-      if (parts[0] === "role.md") {
-        requireFile(!c || employee2?.kind === "ai");
-        return portableLimits.role;
-      }
-      requireFile(parts[0] === "job.md" || parts[0] === "context.md");
-      return portableLimits.prompt;
-    }
-    requireFile(parts.shift() === "files");
-  } else requireFile(root2 === "library");
-  requireFile(parts.length > 0 && parts.length <= 4 && parts.every(notePart) && noteExtension.test(path3));
-  return portableLimits.note;
-}
-function validate2(files, c) {
-  requireFile(
-    files && typeof files === "object" && !Array.isArray(files) && [null, Object.prototype].includes(Object.getPrototypeOf(files))
-  );
-  const entries = Object.entries(files);
-  requireFile(entries.length <= portableLimits.count && (!entries.length || !(c?.example || c?.reviewOnly)));
-  const seen = /* @__PURE__ */ new Map();
-  const encoder = new TextEncoder();
-  let bytes3 = 0;
-  for (const [path3, text2] of entries) {
-    requireFile(path3.length <= 360 && typeof text2 === "string");
-    const max = limit(path3, c);
-    requireFile(
-      text2.length <= max && text2.isWellFormed() && !/[^\P{Cc}\t\r\n]/u.test(text2) && !privateContent(text2)
-    );
-    const n = encoder.encode(text2).length;
-    bytes3 += n + path3.length;
-    requireFile(n <= max && bytes3 <= portableLimits.bytes);
-    let prefix2 = "";
-    for (const part of path3.split("/")) {
-      prefix2 = prefix2 ? `${prefix2}/${part}` : part;
-      const spelling = prefix2 === path3 ? prefix2 : `${prefix2}/`;
-      const lower = prefix2.toLowerCase();
-      requireFile(!seen.has(lower) || seen.get(lower) === spelling);
-      seen.set(lower, spelling);
-    }
-  }
-}
-var portableFiles = external_exports.custom((files) => {
-  try {
-    validate2(files);
-    return true;
-  } catch {
-    return false;
-  }
-});
-function validatePortable(c, files) {
-  validate2(files, c);
-}
-
 // src/core/seats.ts
 function seats(size) {
   const perIsland = size * 3 / 16;
   return Array.from({ length: size }, (_, i) => {
     const kind = i === size - 1 ? "reception" : i < size / 4 - 1 ? "office" : "cubicle";
     const n = kind === "office" ? i + 1 : kind === "cubicle" ? i - size / 4 + 2 : 1;
-    const id5 = kind[0].toUpperCase() + String(n).padStart(2, "0");
-    const label2 = kind === "cubicle" ? "ABCD"[Math.floor((n - 1) / perIsland)] + ((n - 1) % perIsland + 1) : id5;
-    return { kind, id: id5, label: label2 };
+    const id6 = kind[0].toUpperCase() + String(n).padStart(2, "0");
+    const label2 = kind === "cubicle" ? "ABCD"[Math.floor((n - 1) / perIsland)] + ((n - 1) % perIsland + 1) : id6;
+    return { kind, id: id6, label: label2 };
   });
 }
 function available(c, roles2, except) {
@@ -26080,8 +26215,8 @@ function refreshExampleNames(c) {
     if (e.id === "E-02" && e.name === "Jules") e.name = analysts[1].name;
   }
 }
-function person(c, id5) {
-  const e = c.employees.find((e2) => !e2.archived && e2.id === id5);
+function person(c, id6) {
+  const e = c.employees.find((e2) => !e2.archived && e2.id === id6);
   check(e, "This employee is no longer active.");
   return e;
 }
@@ -26115,7 +26250,7 @@ function directory(c, query) {
     )
   );
 }
-function hire(c, p, id5) {
+function hire(c, p, id6) {
   check(!p.roles.some((r) => r.toUpperCase() === "CEO"), "Transfer leadership from Manage.");
   check(p.model === offline || c.models.includes(p.model), "Connect this model first.");
   const options2 = available(c, p.roles);
@@ -26127,7 +26262,7 @@ function hire(c, p, id5) {
   const e = {
     ...p,
     rank: p.rank ?? "specialist",
-    id: id5,
+    id: id6,
     kind: "ai",
     station: station2,
     paused: false,
@@ -26183,10 +26318,10 @@ function askLine(line2) {
   const match = /^@tools\/ask +(?:(E-\d+)|"([^"\r\n]{1,180})") +([^\r\n]+)$/.exec(line2.trim());
   if (!match || !line2.isWellFormed() || privateContent(line2) || /[\p{Cc}\p{Zl}\p{Zp}]/u.test(line2.trim()))
     return;
-  const [, id5, role, input2] = match;
+  const [, id6, role, input2] = match;
   const question = input2.trim();
-  if (!question || !id5 && !role?.trim() || new TextEncoder().encode(question).length > 1200) return;
-  return { id: id5, role: role?.trim(), question };
+  if (!question || !id6 && !role?.trim() || new TextEncoder().encode(question).length > 1200) return;
+  return { id: id6, role: role?.trim(), question };
 }
 function pin(e, role) {
   const route2 = role && roleAt(e, role);
@@ -26205,11 +26340,11 @@ function questionSlot(c, from, to) {
   if (edges.some((j) => j.consult?.recipient === to)) return "The colleague is answering another question.";
   const todo = [to];
   const seen = /* @__PURE__ */ new Set();
-  for (const id5 of todo) {
-    if (id5 === from) return "That question would create a circular handoff.";
-    if (seen.has(id5)) continue;
-    seen.add(id5);
-    for (const j of edges) if (j.owner === id5 && j.consult) todo.push(j.consult.recipient);
+  for (const id6 of todo) {
+    if (id6 === from) return "That question would create a circular handoff.";
+    if (seen.has(id6)) continue;
+    seen.add(id6);
+    for (const j of edges) if (j.owner === id6 && j.consult) todo.push(j.consult.recipient);
   }
 }
 function gap(reason) {
@@ -26239,18 +26374,18 @@ function resolveQuestion(c, owner, line2) {
     if (lead.paused) return gap("The human role holder is paused. No AI substitute was selected.");
     return pin(lead, role);
   }
-  const eligible3 = staff2.filter((e) => canConsult(c, from, e));
-  const free = eligible3.filter((e) => !questionSlot(c, owner, e.id));
+  const eligible4 = staff2.filter((e) => canConsult(c, from, e));
+  const free = eligible4.filter((e) => !questionSlot(c, owner, e.id));
   if (lead && free.includes(lead)) return pin(lead, role);
   if (!free.length)
     return gap(
-      eligible3.length ? "Every eligible colleague is already answering a question or in this handoff chain." : "No other active colleague covers this role on this connection."
+      eligible4.length ? "Every eligible colleague is already answering a question or in this handoff chain." : "No other active colleague covers this role on this connection."
     );
   const load2 = /* @__PURE__ */ new Map();
   for (const job2 of c.jobs) {
     if (!["prepare", "review"].includes(job2.stage)) continue;
-    const id5 = job2.stage === "review" ? job2.reviewer : job2.owner;
-    load2.set(id5, (load2.get(id5) ?? 0) + 1);
+    const id6 = job2.stage === "review" ? job2.reviewer : job2.owner;
+    load2.set(id6, (load2.get(id6) ?? 0) + 1);
   }
   free.sort(
     (a, b) => (load2.get(a.id) ?? 0) - (load2.get(b.id) ?? 0) || Number(a.id.slice(2)) - Number(b.id.slice(2))
@@ -26298,16 +26433,16 @@ function verifiedReply(turns, t) {
 function humanQuestion(c, t) {
   const n = c.turns.findIndex((item2) => item2.lease === t.lease);
   check(n >= 0 && t.contact?.route === "human", "Unknown question.");
-  const id5 = `Q-${n + 1}`;
-  const key4 = `${id5}:question:${t.ended}:${t.employee}`;
-  return { id: id5, key: key4 };
+  const id6 = `Q-${n + 1}`;
+  const key4 = `${id6}:question:${t.ended}:${t.employee}`;
+  return { id: id6, key: key4 };
 }
 function humanAnswer(c, t) {
   const { key: key4 } = humanQuestion(c, t);
   const event2 = c.events.find((e) => e.checklist?.key === key4);
-  const id5 = event2?.checklist?.memo;
-  if (!id5) return;
-  const memo3 = c.memos[Number(id5.slice(2)) - 1];
+  const id6 = event2?.checklist?.memo;
+  if (!id6) return;
+  const memo3 = c.memos[Number(id6.slice(2)) - 1];
   if (!memo3) return;
   if (event2.checklist?.action !== "respond")
     return "The human closed this question without an answer. No approval or instruction was given.";
@@ -26399,9 +26534,9 @@ function checklist(c) {
   for (const j of c.jobs) {
     if (j.consult?.recipient !== owner) continue;
     const { request: request4, question, owner: sender } = pendingConsult(c, j);
-    const { id: id5 } = humanQuestion(c, request4);
+    const { id: id6 } = humanQuestion(c, request4);
     add({
-      id: id5,
+      id: id6,
       kind: "question",
       stage: "question",
       at: request4.ended ?? j.updated,
@@ -26474,12 +26609,12 @@ function updateChecklist(c, input2, at) {
   }
   return description(x);
 }
-function reference(id5, file3) {
-  return `Attachment \xB7 ${id5}-${file3.name} \xB7 ${bytes(file3.text)} bytes`;
+function reference(id6, file3) {
+  return `Attachment \xB7 ${id6}-${file3.name} \xB7 ${bytes(file3.text)} bytes`;
 }
-function notice(id5, action2) {
-  if (id5.startsWith("Q-"))
-    return `My work \xB7 ${id5}
+function notice(id6, action2) {
+  if (id6.startsWith("Q-"))
+    return `My work \xB7 ${id6}
 
 The owner skipped this question. Continue without an answer. No action is authorized.`;
   const status = {
@@ -26487,7 +26622,7 @@ The owner skipped this question. Continue without an answer. No action is author
     reopen: "reopened this reminder",
     remove: "removed this reminder from My work"
   };
-  return `My work \xB7 ${id5}
+  return `My work \xB7 ${id6}
 
 The owner ${status[action2]}. The request is unchanged. No action is authorized.`;
 }
@@ -26552,14 +26687,14 @@ function validateChecklist(c) {
       );
       continue;
     }
-    const [id5, , observed, recipient] = x.key.split(":");
-    const j = jobs2.get(id5), d = managers.get(id5);
+    const [id6, , observed, recipient] = x.key.split(":");
+    const j = jobs2.get(id6), d = managers.get(id6);
     const at = Number(observed);
     check(
       event2.actor === owner && !event2.followUp && !event2.roleBrief && event2.description === description(x) && at <= event2.at && employees.has(recipient),
       error63
     );
-    const asked = id5.startsWith("Q-") ? c.turns[Number(id5.slice(2)) - 1] : void 0;
+    const asked = id6.startsWith("Q-") ? c.turns[Number(id6.slice(2)) - 1] : void 0;
     if (asked) {
       const parent = jobs2.get(asked.work);
       check(
@@ -26568,7 +26703,7 @@ function validateChecklist(c) {
       );
       states.set(x.key, "answered");
     } else if (j)
-      check(j.created <= at && (j.owner === recipient || (reassigned.get(id5) ?? 0) > event2.seq), error63);
+      check(j.created <= at && (j.owner === recipient || (reassigned.get(id6) ?? 0) > event2.seq), error63);
     else
       check(
         d?.action === "escalate" && d.state === "complete" && d.recipient === owner && d.employee === recipient && d.updated === at,
@@ -26584,9 +26719,9 @@ function validateChecklist(c) {
     check(x.hash === record2(x.key, x.action, event2.at, m).hash, error63);
     if (x.memo) {
       check(
-        m && index2 > last && m.kind === "message" && !m.mail && !m.state && !m.review && !m.replyTo && m.author === owner && m.at === event2.at && m.recipient === recipient && plain(m.body) && (!asked || !privateContent(m.body)) && (x.action === "respond" ? m.body.startsWith(`My work \xB7 ${id5}
+        m && index2 > last && m.kind === "message" && !m.mail && !m.state && !m.review && !m.replyTo && m.author === owner && m.at === event2.at && m.recipient === recipient && plain(m.body) && (!asked || !privateContent(m.body)) && (x.action === "respond" ? m.body.startsWith(`My work \xB7 ${id6}
 
-`) : m.body === notice(id5, x.action)),
+`) : m.body === notice(id6, x.action)),
         error63
       );
       if (m.attachment)
@@ -26598,8 +26733,8 @@ function validateChecklist(c) {
     } else check(x.action !== "respond" && employees.get(recipient)?.archived, error63);
     if (x.action !== "respond") states.set(x.key, x.action);
     if (d && (x.action === "respond" || x.action === "remove")) {
-      const reply = replies.get(id5);
-      check(reply && reply.body === (m?.body ?? notice(id5, "remove")) && reply.at === event2.at, error63);
+      const reply = replies.get(id6);
+      check(reply && reply.body === (m?.body ?? notice(id6, "remove")) && reply.at === event2.at, error63);
       states.set(x.key, "remove");
     }
   }
@@ -26607,12 +26742,12 @@ function validateChecklist(c) {
 }
 
 // src/core/managementTypes.ts
-var id2 = external_exports.string().regex(/^[a-zA-Z0-9_-]{1,80}$/);
+var id3 = external_exports.string().regex(/^[a-zA-Z0-9_-]{1,80}$/);
 var count = external_exports.int().nonnegative();
 var policyFields = {
   scope: external_exports.enum(["company", "team"]).optional(),
   allowMeetings: external_exports.boolean().optional(),
-  manager: id2,
+  manager: id3,
   guidance: external_exports.string().trim().max(1800).optional(),
   objective: external_exports.string().trim().min(1).max(1200),
   enabled: external_exports.boolean()
@@ -26622,7 +26757,7 @@ var policy = external_exports.strictObject({
   revision: count,
   profile: count,
   at: count,
-  author: id2
+  author: id3
 });
 var managementActions = [
   "hold",
@@ -26635,11 +26770,11 @@ var managementActions = [
   "dismiss"
 ];
 var dispatch = external_exports.strictObject({
-  id: id2,
-  work: id2,
+  id: id3,
+  work: id3,
   policy: count,
-  employee: id2,
-  subject: id2.optional(),
+  employee: id3,
+  subject: id3.optional(),
   profile: count,
   model: external_exports.string().min(1).max(180),
   kind: external_exports.enum(["judgment", "analysis", "interview"]),
@@ -26650,15 +26785,15 @@ var dispatch = external_exports.strictObject({
   created: count,
   updated: count,
   digest: external_exports.string().regex(/^[a-f0-9]{64}$/),
-  evidence: external_exports.array(id2).min(1).max(5),
-  participants: external_exports.array(id2).min(1).max(65).optional(),
-  parent: id2.optional(),
+  evidence: external_exports.array(id3).min(1).max(5),
+  participants: external_exports.array(id3).min(1).max(65).optional(),
+  parent: id3.optional(),
   action: external_exports.enum(managementActions).optional(),
-  recipient: id2.optional(),
+  recipient: id3.optional(),
   body: external_exports.string().min(1).max(2e3).optional(),
   staffingError: external_exports.string().max(400).optional(),
   failure: external_exports.string().max(400).optional(),
-  lease: id2.optional()
+  lease: id3.optional()
 });
 var managementFields = {
   management: external_exports.array(policy).optional(),
@@ -26666,38 +26801,38 @@ var managementFields = {
 };
 var managementCommands = [
   external_exports.strictObject({ type: external_exports.literal("management"), ...policyFields }),
-  external_exports.strictObject({ type: external_exports.literal("retryDispatch"), id: id2 }),
-  external_exports.strictObject({ type: external_exports.literal("cancelDispatch"), id: id2 })
+  external_exports.strictObject({ type: external_exports.literal("retryDispatch"), id: id3 }),
+  external_exports.strictObject({ type: external_exports.literal("cancelDispatch"), id: id3 })
 ];
 
 // src/core/meetingTypes.ts
-var id3 = external_exports.string().regex(/^[a-zA-Z0-9_-]{1,80}$/);
+var id4 = external_exports.string().regex(/^[a-zA-Z0-9_-]{1,80}$/);
 var count2 = external_exports.int().nonnegative();
 var prose = (max) => external_exports.string().trim().min(1).max(max).refine((value) => value.isWellFormed() && !value.includes("\0"));
 var contribution = external_exports.strictObject({ body: prose(2e3), next: external_exports.string().max(80) });
 var meetingNote = external_exports.strictObject({ after: count2.max(64), body: prose(1200), at: count2 });
 var topic = {
-  chair: id3,
-  guests: external_exports.array(id3).min(1).max(63),
+  chair: id4,
+  guests: external_exports.array(id4).min(1).max(63),
   agenda: prose(1200),
   limit: external_exports.int().min(3).max(64).optional(),
-  work: id3.optional()
+  work: id4.optional()
 };
 var meetingCommands = [
   external_exports.strictObject({ type: external_exports.literal("meet"), ...topic }),
-  external_exports.strictObject({ type: external_exports.literal("interject"), id: id3, body: meetingNote.shape.body }),
-  external_exports.strictObject({ type: external_exports.literal("endMeeting"), id: id3 })
+  external_exports.strictObject({ type: external_exports.literal("interject"), id: id4, body: meetingNote.shape.body }),
+  external_exports.strictObject({ type: external_exports.literal("endMeeting"), id: id4 })
 ];
-var meetingRequest = external_exports.strictObject({ ...topic, origin: id3.optional() });
+var meetingRequest = external_exports.strictObject({ ...topic, origin: id4.optional() });
 var meeting = meetingRequest.extend({
-  id: id3,
+  id: id4,
   observed: count2.optional(),
   stage: external_exports.enum(["complete", "blocked"]).optional(),
-  evidence: id3.optional(),
-  profiles: external_exports.array(external_exports.strictObject({ employee: id3, profile: count2, model: external_exports.string().min(1).max(180) })).min(2).max(64),
+  evidence: id4.optional(),
+  profiles: external_exports.array(external_exports.strictObject({ employee: id4, profile: count2, model: external_exports.string().min(1).max(180) })).min(2).max(64),
   lines: external_exports.array(
     external_exports.strictObject({
-      employee: id3,
+      employee: id4,
       body: external_exports.string().min(1).max(2e3),
       at: count2,
       next: external_exports.string().max(80).optional()
@@ -26707,7 +26842,7 @@ var meeting = meetingRequest.extend({
   state: external_exports.enum(["waiting", "running", "complete", "failed", "canceled"]),
   created: count2,
   updated: count2,
-  lease: id3.optional(),
+  lease: id4.optional(),
   failure: external_exports.string().min(1).max(400).optional()
 });
 var meetingFields = { meetings: external_exports.array(meeting).optional() };
@@ -26759,7 +26894,7 @@ function teamLinks(people) {
 var text = external_exports.string().trim().min(1).max(180);
 var PurposeSchema = external_exports.string().trim().max(800).refine((value) => value.isWellFormed() && !value.includes("\0"));
 var note = external_exports.string().trim().min(1).max(4e3);
-var id4 = external_exports.string().regex(/^[a-zA-Z0-9_-]{1,80}$/);
+var id5 = external_exports.string().regex(/^[a-zA-Z0-9_-]{1,80}$/);
 var count3 = external_exports.int().nonnegative();
 var positions = external_exports.union([external_exports.literal(16), external_exports.literal(32), external_exports.literal(64)]);
 var profile = {
@@ -26772,14 +26907,14 @@ var profile = {
   model: text,
   avatar: external_exports.string().max(12e6).regex(/^data:model\/gltf-binary;base64,[A-Za-z0-9+/]+=*$/).optional()
 };
-var hire2 = external_exports.strictObject({ ...profile, rank: rankSchema.optional(), station: id4.optional() });
+var hire2 = external_exports.strictObject({ ...profile, rank: rankSchema.optional(), station: id5.optional() });
 var hires = external_exports.array(hire2).max(64);
 var StarterSchema = hire2.extend(starterFields);
 var employee = external_exports.strictObject({
   ...profile,
   rank: rankSchema.optional(),
-  id: id4,
-  station: id4,
+  id: id5,
+  station: id5,
   kind: external_exports.enum(["human", "ai"]),
   paused: external_exports.boolean(),
   archived: external_exports.boolean(),
@@ -26787,21 +26922,21 @@ var employee = external_exports.strictObject({
 });
 var source = external_exports.string().max(2e5);
 var contact = external_exports.strictObject({
-  recipient: id4,
+  recipient: id5,
   profile: external_exports.int().positive(),
   model: text,
   role: text.optional(),
   route: external_exports.enum(["primary", "backup", "human"]).optional()
 });
 var job = external_exports.strictObject({
-  consult: external_exports.strictObject({ request: id4, recipient: id4 }).optional(),
+  consult: external_exports.strictObject({ request: id5, recipient: id5 }).optional(),
   kind: external_exports.enum(["task", "writing"]).optional(),
-  firstDraft: id4.optional(),
-  feedback: id4.optional(),
-  id: id4,
+  firstDraft: id5.optional(),
+  feedback: id5.optional(),
+  id: id5,
   title: text,
-  owner: id4,
-  reviewer: id4,
+  owner: id5,
+  reviewer: id5,
   stage: external_exports.enum([
     "target",
     "prepare",
@@ -26813,43 +26948,44 @@ var job = external_exports.strictObject({
     "ordered",
     "declined"
   ]),
-  source: id4,
+  source: id5,
   target: count3.optional(),
   targetVersion: count3.optional(),
-  report: id4.optional(),
-  result: id4.optional(),
+  report: id5.optional(),
+  result: id5.optional(),
   reason: external_exports.string(),
   created: count3,
   updated: count3,
-  lease: id4.optional(),
+  lease: id5.optional(),
   attempts: count3,
   occurrence: text,
   workflow: count3,
   awaitingSource: external_exports.literal(true).optional(),
-  collaborators: external_exports.array(id4)
+  collaborators: external_exports.array(id5)
 });
 var artifact = external_exports.strictObject({
-  id: id4,
+  id: id5,
   name: text,
   body: source,
   digest: text,
   at: count3,
-  author: id4,
-  work: id4.optional()
+  author: id5,
+  work: id5.optional()
 });
 var event = external_exports.strictObject({
   seq: count3,
   at: count3,
-  request: id4,
+  request: id5,
   actor: text,
   // Older large hires can end mid-list with a space. Preserve the exact journal entry on reload.
   description: external_exports.string().max(4e3).regex(/\S/),
   checklist: ChecklistRecord.optional(),
-  roleBrief: id4.optional(),
-  unchanged: external_exports.strictObject({ date: external_exports.iso.date(), source: id4, work: id4 }).optional(),
+  schedule: scheduleEvent.optional(),
+  roleBrief: id5.optional(),
+  unchanged: external_exports.strictObject({ date: external_exports.iso.date(), source: id5, work: id5 }).optional(),
   followUp: external_exports.strictObject({
-    employee: id4,
-    work: id4,
+    employee: id5,
+    work: id5,
     source: external_exports.enum(["reported", "blocked"]),
     observed: count3,
     digest: text
@@ -26868,22 +27004,22 @@ var tokenLimits = {
 };
 var MoodSchema = external_exports.enum(["happy", "steady", "frustrated", "stuck"]);
 var followUp = {
-  employee: id4,
-  work: id4,
+  employee: id5,
+  work: id5,
   body: note.max(400),
   observed: count3,
   source: external_exports.enum(["reported", "blocked"])
 };
 var turn = external_exports.strictObject({
   contact: contact.optional(),
-  replyTo: id4.optional(),
+  replyTo: id5.optional(),
   mood: MoodSchema.optional(),
   contextDigest: external_exports.string().regex(/^[a-f0-9]{64}$/).optional(),
   interrupted: external_exports.literal(true).optional(),
   hold: external_exports.strictObject({ tokens: count3, protected: count3, at: count3 }).optional(),
-  lease: id4,
-  work: id4,
-  employee: id4,
+  lease: id5,
+  work: id5,
+  employee: id5,
   model: text,
   started: count3,
   ended: count3.optional(),
@@ -26896,9 +27032,9 @@ var turn = external_exports.strictObject({
 });
 var workflow = external_exports.strictObject({
   revision: count3,
-  owner: id4,
-  reviewer: id4,
-  source: id4,
+  owner: id5,
+  reviewer: id5,
+  source: id5,
   target: count3.optional(),
   weekdays: external_exports.boolean(),
   library: inventoryPath.optional(),
@@ -26908,13 +27044,13 @@ var workflow = external_exports.strictObject({
   published: count3
 });
 var mailFields = {
-  cc: external_exports.array(id4).max(63),
+  cc: external_exports.array(id5).max(63),
   subject: text.refine((s) => s.isWellFormed() && !/[\p{Cc}\p{Zl}\p{Zp}]/u.test(s)),
-  parent: id4.optional()
+  parent: id5.optional()
 };
 var MailCommandSchema = external_exports.strictObject({
   type: external_exports.literal("mail"),
-  recipient: id4,
+  recipient: id5,
   ...mailFields,
   body: note.refine((s) => s.isWellFormed() && !s.includes("\0")),
   reply: external_exports.boolean()
@@ -26922,18 +27058,18 @@ var MailCommandSchema = external_exports.strictObject({
 var memo2 = external_exports.strictObject({
   pin: pinned.optional(),
   attachment: ChecklistAttachment.optional(),
-  review: id4.optional(),
+  review: id5.optional(),
   mail: external_exports.strictObject(mailFields).optional(),
   profile: external_exports.literal(true).optional(),
   state: external_exports.enum(["waiting", "running", "canceled", "failed", "answered"]).optional(),
   model: text.optional(),
-  replyTo: id4.optional(),
-  evidence: id4.optional(),
+  replyTo: id5.optional(),
+  evidence: id5.optional(),
   failure: note.optional(),
-  id: id4,
+  id: id5,
   kind: external_exports.enum(["board", "library", "message", "address"]),
-  author: id4,
-  recipient: id4.optional(),
+  author: id5,
+  recipient: id5.optional(),
   body: note,
   at: count3
 });
@@ -26941,8 +27077,8 @@ var CompanySchema = external_exports.strictObject({
   schema: external_exports.literal(1),
   ...managementFields,
   ...meetingFields,
-  responses: external_exports.array(external_exports.strictObject({ dispatch: id4, author: id4, body: note, at: count3 })).optional(),
-  id: id4,
+  responses: external_exports.array(external_exports.strictObject({ dispatch: id5, author: id5, body: note, at: count3 })).optional(),
+  id: id5,
   name: text,
   purpose: PurposeSchema.optional(),
   positions,
@@ -26953,28 +27089,28 @@ var CompanySchema = external_exports.strictObject({
   reviewOnly: external_exports.boolean(),
   revision: count3,
   employees: external_exports.array(employee),
-  reporting: external_exports.record(id4, id4).optional(),
+  reporting: external_exports.record(id5, id5).optional(),
   handbook: handbook.optional(),
-  teamBriefs: external_exports.record(id4, objective).optional(),
-  staffing: external_exports.array(id4).max(64).optional(),
-  released: external_exports.array(id4),
+  teamBriefs: external_exports.record(id5, objective).optional(),
+  staffing: external_exports.array(id5).max(64).optional(),
+  released: external_exports.array(id5),
   jobs: external_exports.array(job),
   targets: external_exports.array(
     external_exports.strictObject({
       version: count3,
-      author: id4,
+      author: id5,
       at: count3,
       sku: text,
       location: text,
-      work: id4,
-      source: id4,
+      work: id5,
+      source: id5,
       units: count3.optional()
     })
   ).optional(),
   files: external_exports.array(artifact),
   events: external_exports.array(event),
   turns: external_exports.array(turn),
-  followUps: external_exports.array(external_exports.strictObject({ ...followUp, author: id4, at: count3 })).optional(),
+  followUps: external_exports.array(external_exports.strictObject({ ...followUp, author: id5, at: count3 })).optional(),
   budget: external_exports.array(external_exports.strictObject({ ...tokenLimits, at: count3, from: count3 })).optional(),
   workflows: external_exports.array(workflow),
   memos: external_exports.array(memo2),
@@ -26984,7 +27120,7 @@ var CompanySchema = external_exports.strictObject({
   spent: count3,
   models: external_exports.array(text)
 });
-var assignFields = { owner: id4, reviewer: id4, title: text, target: count3.optional(), csv: source };
+var assignFields = { owner: id5, reviewer: id5, title: text, target: count3.optional(), csv: source };
 var CreateSchema = external_exports.strictObject({
   type: external_exports.literal("create"),
   name: text,
@@ -27000,16 +27136,17 @@ var CreateSchema = external_exports.strictObject({
 });
 var CommandSchema = external_exports.discriminatedUnion("type", [
   ...managementCommands,
+  ...scheduleCommands,
   external_exports.strictObject({
     type: external_exports.literal("supervision"),
     rank: rankSchema.optional(),
-    id: id4,
-    manager: external_exports.union([id4, external_exports.literal("")]),
+    id: id5,
+    manager: external_exports.union([id5, external_exports.literal("")]),
     staffing: external_exports.boolean()
   }),
   ...meetingCommands,
   ChecklistCommand,
-  external_exports.strictObject({ type: external_exports.literal("respond"), dispatch: id4, body: note }),
+  external_exports.strictObject({ type: external_exports.literal("respond"), dispatch: id5, body: note }),
   CreateSchema,
   external_exports.strictObject({ type: external_exports.literal("example") }),
   external_exports.strictObject({ type: external_exports.literal("rename"), name: text, purpose: PurposeSchema.optional() }),
@@ -27018,19 +27155,19 @@ var CommandSchema = external_exports.discriminatedUnion("type", [
     people: hires.min(1),
     develop: external_exports.boolean().optional()
   }),
-  external_exports.strictObject({ type: external_exports.literal("edit"), id: id4, ...profile }),
-  external_exports.strictObject({ type: external_exports.literal("transfer"), id: id4, swap: external_exports.boolean() }),
-  external_exports.strictObject({ type: external_exports.literal("move"), id: id4, station: id4 }),
-  external_exports.strictObject({ type: external_exports.literal("release"), station: id4 }),
-  external_exports.strictObject({ type: external_exports.literal("retire"), id: id4 }),
-  external_exports.strictObject({ type: external_exports.literal("resize"), positions, mapping: external_exports.record(id4, id4) }),
-  external_exports.strictObject({ type: external_exports.literal("pause"), id: id4.optional(), value: external_exports.boolean() }),
+  external_exports.strictObject({ type: external_exports.literal("edit"), id: id5, ...profile }),
+  external_exports.strictObject({ type: external_exports.literal("transfer"), id: id5, swap: external_exports.boolean() }),
+  external_exports.strictObject({ type: external_exports.literal("move"), id: id5, station: id5 }),
+  external_exports.strictObject({ type: external_exports.literal("release"), station: id5 }),
+  external_exports.strictObject({ type: external_exports.literal("retire"), id: id5 }),
+  external_exports.strictObject({ type: external_exports.literal("resize"), positions, mapping: external_exports.record(id5, id5) }),
+  external_exports.strictObject({ type: external_exports.literal("pause"), id: id5.optional(), value: external_exports.boolean() }),
   external_exports.strictObject({ type: external_exports.literal("play") }),
   external_exports.strictObject({ type: external_exports.literal("background"), value: external_exports.boolean() }),
   external_exports.strictObject({
     type: external_exports.literal("assign"),
     ...assignFields,
-    collaborators: external_exports.array(id4).max(63).optional(),
+    collaborators: external_exports.array(id5).max(63).optional(),
     copies: external_exports.boolean().optional()
   }),
   external_exports.strictObject({
@@ -27040,21 +27177,21 @@ var CommandSchema = external_exports.discriminatedUnion("type", [
     time: workflow.shape.time,
     weekdays: external_exports.boolean()
   }),
-  external_exports.strictObject({ type: external_exports.literal("task"), owner: id4, brief: note, others: external_exports.array(id4).max(63).optional() }),
-  external_exports.strictObject({ type: external_exports.literal("retryTask"), id: id4 }),
-  external_exports.strictObject({ type: external_exports.literal("write"), owner: id4, reviewer: id4, title: text, brief: note }),
-  external_exports.strictObject({ type: external_exports.literal("retryWriting"), id: id4 }),
+  external_exports.strictObject({ type: external_exports.literal("task"), owner: id5, brief: note, others: external_exports.array(id5).max(63).optional() }),
+  external_exports.strictObject({ type: external_exports.literal("retryTask"), id: id5 }),
+  external_exports.strictObject({ type: external_exports.literal("write"), owner: id5, reviewer: id5, title: text, brief: note }),
+  external_exports.strictObject({ type: external_exports.literal("retryWriting"), id: id5 }),
   external_exports.strictObject({ type: external_exports.literal("run"), revision: count3 }),
-  external_exports.strictObject({ type: external_exports.literal("reply"), id: id4, target: count3, remember: external_exports.boolean().optional() }),
+  external_exports.strictObject({ type: external_exports.literal("reply"), id: id5, target: count3, remember: external_exports.boolean().optional() }),
   external_exports.strictObject({ type: external_exports.literal("reviseTarget"), version: count3, units: count3.optional() }),
-  external_exports.strictObject({ type: external_exports.literal("veto"), id: id4, reason: note }),
-  external_exports.strictObject({ type: external_exports.literal("repair"), id: id4, csv: source, observed: external_exports.boolean().optional() }),
-  external_exports.strictObject({ type: external_exports.literal("reassign"), id: id4, owner: id4 }),
-  external_exports.strictObject({ type: external_exports.literal("decide"), id: id4, decision: external_exports.enum(["approve", "reject", "change"]) }),
-  external_exports.strictObject({ type: external_exports.literal("memo"), kind: memo2.shape.kind, body: note, recipient: id4.optional() }),
+  external_exports.strictObject({ type: external_exports.literal("veto"), id: id5, reason: note }),
+  external_exports.strictObject({ type: external_exports.literal("repair"), id: id5, csv: source, observed: external_exports.boolean().optional() }),
+  external_exports.strictObject({ type: external_exports.literal("reassign"), id: id5, owner: id5 }),
+  external_exports.strictObject({ type: external_exports.literal("decide"), id: id5, decision: external_exports.enum(["approve", "reject", "change"]) }),
+  external_exports.strictObject({ type: external_exports.literal("memo"), kind: memo2.shape.kind, body: note, recipient: id5.optional() }),
   MailCommandSchema,
-  external_exports.strictObject({ type: external_exports.literal("ask"), recipient: id4, body: note.max(1200) }),
-  external_exports.strictObject({ type: external_exports.literal("cancelQuestion"), id: id4 }),
+  external_exports.strictObject({ type: external_exports.literal("ask"), recipient: id5, body: note.max(1200) }),
+  external_exports.strictObject({ type: external_exports.literal("cancelQuestion"), id: id5 }),
   external_exports.strictObject({ type: external_exports.literal("followUp"), ...followUp }),
   external_exports.strictObject({ type: external_exports.literal("adjourn") }),
   external_exports.strictObject({ type: external_exports.literal("budget"), ...tokenLimits }),
@@ -27063,8 +27200,8 @@ var CommandSchema = external_exports.discriminatedUnion("type", [
   external_exports.strictObject({ type: external_exports.literal("importCompany"), snapshot: CompanySchema, files: portableFiles })
 ]);
 var EnvelopeSchema = external_exports.strictObject({
-  company: id4,
-  request: id4,
+  company: id5,
+  request: id5,
   expected: count3,
   command: CommandSchema
 });
@@ -27109,7 +27246,7 @@ function candidates(source2, home2, os3) {
     if (import_node_fs.realpathSync.native(nvm) === nvm) {
       const versions = (0, import_node_fs.readdirSync)(nvm).filter((v) => /^v\d+\.\d+\.\d+$/.test(v));
       versions.sort((a, b) => b.localeCompare(a, "en", { numeric: true }));
-      for (const version3 of versions.slice(0, 16)) prefixes.push(import_node_path.posix.join(nvm, version3));
+      for (const version4 of versions.slice(0, 16)) prefixes.push(import_node_path.posix.join(nvm, version4));
     }
   } catch {
   }
@@ -27243,17 +27380,17 @@ async function probeCLI(source2, identify) {
     detail: "CLI not found in a supported installation location."
   };
   let app;
-  let version3;
+  let version4;
   try {
     app = cliExecutable(source2);
     if (!app) return unknown2;
     const v = await run(source2, app, ["--version"]);
     const pattern = source2 === "codex" ? /^codex-cli (\d{1,5}\.\d{1,5}\.\d{1,5})$/ : /^(\d{1,5}\.\d{1,5}\.\d{1,5}) \(Claude Code\)$/;
-    version3 = pattern.exec(v.stdout)?.[1];
-    if (v.code || !version3) throw Error();
+    version4 = pattern.exec(v.stdout)?.[1];
+    if (v.code || !version4) throw Error();
     const report2 = (signedIn, plan2, detail) => ({
       installed: true,
-      version: version3,
+      version: version4,
       signedIn,
       plan: plan2,
       detail: `${app?.label} \xB7 ${detail}`
@@ -27313,7 +27450,7 @@ async function probeCLI(source2, identify) {
   const check3 = source2 === "codex" ? "codex login status" : "claude auth status";
   return app ? {
     installed: true,
-    version: version3,
+    version: version4,
     signedIn: null,
     detail: `${app.label} \xB7 Could not verify sign-in. Run ${check3} in your terminal.`
   } : unknown2;
@@ -27369,8 +27506,8 @@ var verdict = external_exports.strictObject({
 });
 function checkWriters(c, pair2) {
   check(!c.example && pair2.owner !== pair2.reviewer, "Choose a separate writer and editor in a local company.");
-  for (const id5 of [pair2.owner, pair2.reviewer]) {
-    const e = person(c, id5);
+  for (const id6 of [pair2.owner, pair2.reviewer]) {
+    const e = person(c, id6);
     check(
       e.kind === "ai" && e.model !== offline && c.models.includes(e.model),
       `Choose a connected model for ${e.name}. Local rules cannot write or review text.`
@@ -27482,8 +27619,8 @@ ${brief.body}`, draft.body);
 // src/runner/ollama.ts
 var endpoint = "http://127.0.0.1:11434/api/";
 async function readReply(res, signal, preview) {
-  const invalid6 = "Incomplete local model reply. Check the model and try again.";
-  check(res.body, invalid6);
+  const invalid7 = "Incomplete local model reply. Check the model and try again.";
+  check(res.body, invalid7);
   const reader = res.body.getReader();
   const cancel2 = () => {
     preview("");
@@ -27501,7 +27638,7 @@ async function readReply(res, signal, preview) {
     const part = JSON.parse(line2);
     check(
       !receipt3 && typeof part?.response === "string" && typeof part.done === "boolean" && !part.error,
-      invalid6
+      invalid7
     );
     text2 = (text2 + part.response).slice(0, 6001);
     if (part.done) receipt3 = { ...part, response: text2 };
@@ -27512,19 +27649,19 @@ async function readReply(res, signal, preview) {
       const { value, done } = await reader.read();
       if (done) break;
       bytes3 += value.length;
-      check(bytes3 <= 512 * 1024, invalid6);
+      check(bytes3 <= 512 * 1024, invalid7);
       const lines = (pending + decoder.decode(value, { stream: true })).split("\n");
       pending = lines.pop() ?? "";
       for (const line2 of lines) frame(line2);
     }
     signal.throwIfAborted();
     frame(pending + decoder.decode());
-    check(receipt3, invalid6);
+    check(receipt3, invalid7);
     return receipt3;
   } catch {
     cancel2();
     signal.throwIfAborted();
-    throw Error(invalid6);
+    throw Error(invalid7);
   } finally {
     signal.removeEventListener("abort", cancel2);
     reader.releaseLock();
@@ -27699,8 +27836,8 @@ var import_node_crypto13 = require("node:crypto");
 
 // src/core/task.ts
 var taskLimits = { context: 8192, output: 2048, seconds: 90, characters: 16e3 };
-function taskEmployee(c, id5) {
-  const e = person(c, id5);
+function taskEmployee(c, id6) {
+  const e = person(c, id6);
   check(
     !c.example && e.kind === "ai" && e.model !== offline && c.models.includes(e.model),
     `Connect a model for ${e.name} in Manage before assigning work.`
@@ -27790,7 +27927,7 @@ function finishTask(c, j, t, at, observation, contact2) {
 }
 
 // src/core/budget.ts
-var day = 864e5;
+var day2 = 864e5;
 var period = (limits) => limits.hours * 36e5;
 var ordinary = (limits) => limits.daily - limits.reserve;
 var defaults = { apiOnly: true, daily: 24e4, reserve: 4e4, burst: 32768, hours: 8 };
@@ -27819,13 +27956,13 @@ function bound(c, turn2) {
     turn2.model
   );
 }
-function clock(c, at) {
+function clock2(c, at) {
   const last = c.turns.at(-1);
   return Math.max(at, c.budget?.at(-1)?.at ?? 0, last?.hold?.at ?? last?.started ?? 0);
 }
 function budgetState(c, at, employee2) {
-  const now = clock(c, at);
-  const start2 = now - now % day;
+  const now = clock2(c, at);
+  const start2 = now - now % day2;
   const usage2 = {
     ...emptyReceipts(),
     ownInput: 0,
@@ -27891,7 +28028,7 @@ function budgetState(c, at, employee2) {
   return {
     now,
     usage: usage2,
-    reset: start2 + day,
+    reset: start2 + day2,
     limits,
     spent,
     pending,
@@ -27960,7 +28097,7 @@ function configureBudget(c, x, at) {
     ...x.apiOnly && { apiOnly: true },
     ...apiRates && { apiRates },
     from: c.turns.length,
-    at: clock(c, at)
+    at: clock2(c, at)
   };
   c.budget ??= [];
   c.budget.push(change);
@@ -28102,7 +28239,7 @@ function rowsAndOrders(csv) {
 function sameObservation(a, b) {
   const before = rowsAndOrders(a);
   const after = rowsAndOrders(b);
-  return before.sku === after.sku && before.location === after.location && before.stock === after.stock && before.orders.size === after.orders.size && [...before.orders].every(([id5, n]) => after.orders.get(id5) === n);
+  return before.sku === after.sku && before.location === after.location && before.stock === after.stock && before.orders.size === after.orders.size && [...before.orders].every(([id6, n]) => after.orders.get(id6) === n);
 }
 function inventory(csv, target2, extra = 0) {
   const { sku, location: location2, stock, orders } = rowsAndOrders(csv);
@@ -28263,7 +28400,7 @@ function sendMail(c, input2, at) {
   const { recipient, cc, subject, parent, body: body2, reply } = parsed.data;
   const audience = [recipient, ...cc];
   check(
-    !c.reviewOnly && new Set(audience).size === audience.length && audience.every((id5) => person(c, id5).kind === "ai"),
+    !c.reviewOnly && new Set(audience).size === audience.length && audience.every((id6) => person(c, id6).kind === "ai"),
     "Choose distinct employees in this company."
   );
   if (parent) {
@@ -28284,8 +28421,8 @@ function sendMail(c, input2, at) {
     });
   return `Sent email \xB7 M-${c.memos.length} \xB7 To ${recipient}`;
 }
-function includesEmployee(m, id5) {
-  return m.mail && (m.recipient === id5 || m.author === id5 || m.mail.cc.includes(id5));
+function includesEmployee(m, id6) {
+  return m.mail && (m.recipient === id6 || m.author === id6 || m.mail.cc.includes(id6));
 }
 function ask(c, recipient, body2, at, profile2 = false, mail, review2) {
   const e = person(c, recipient);
@@ -28314,9 +28451,9 @@ function ask(c, recipient, body2, at, profile2 = false, mail, review2) {
     model: e.model
   });
 }
-function startQuestion(c, id5, lease, at) {
+function startQuestion(c, id6, lease, at) {
   const m = nextQuestion(c, at) ?? nextQuestion(c);
-  check(m?.id === id5 && m.recipient && !c.turns.some((t) => t.lease === lease), "Question no longer waiting.");
+  check(m?.id === id6 && m.recipient && !c.turns.some((t) => t.lease === lease), "Question no longer waiting.");
   const e = person(c, m.recipient);
   if (m.model !== e.model || !c.models.includes(e.model)) {
     m.state = "canceled";
@@ -28326,12 +28463,12 @@ function startQuestion(c, id5, lease, at) {
   const assigned = c.jobs.findLast((j) => [j.owner, j.reviewer].includes(e.id));
   if (!m.profile && !m.mail && !m.review && !isDecorRequest(m) && !artRequest(m))
     m.evidence = assigned?.report;
-  c.turns.push({ lease, employee: e.id, model: e.model, started: at, status: "running", work: id5 });
-  return `Answering ${id5} \xB7 ${e.name}`;
+  c.turns.push({ lease, employee: e.id, model: e.model, started: at, status: "running", work: id6 });
+  return `Answering ${id6} \xB7 ${e.name}`;
 }
-function cancelQuestions(c, at, employee2, id5) {
+function cancelQuestions(c, at, employee2, id6) {
   for (const m of c.memos) {
-    if (id5 && m.id !== id5) continue;
+    if (id6 && m.id !== id6) continue;
     if (employee2 && m.recipient !== employee2 || !["waiting", "running"].includes(m.state ?? "")) continue;
     m.state = "canceled";
     const t = c.turns.find((t2) => t2.work === m.id && t2.status === "running");
@@ -28374,15 +28511,15 @@ Write a short plain text reply. Copy requested values exactly. Do not include he
   }
   return render();
 }
-function questionPrompt(c, id5, desk = "", tools = [], room = 5800, gallery = []) {
-  const question = c.memos.find((m) => m.id === id5);
+function questionPrompt(c, id6, desk = "", tools = [], room = 5800, gallery = []) {
+  const question = c.memos.find((m) => m.id === id6);
   check(question?.recipient && question.state === "running", "Question absent.");
-  const at = c.turns.findLast((t) => t.work === id5)?.started ?? question.at;
+  const at = c.turns.findLast((t) => t.work === id6)?.started ?? question.at;
   if (question.review) {
     const a = c.approvals?.find((r) => r.id === question.review);
     const e2 = person(c, question.recipient);
     check(
-      a?.state === "pending" && a.approvers.some((v) => v.id === e2.id && v.question === id5 && v.revision === e2.revision),
+      a?.state === "pending" && a.approvers.some((v) => v.id === e2.id && v.question === id6 && v.revision === e2.revision),
       "This approval is no longer assigned."
     );
     const proposal2 = a.staffing && c.dispatches?.find((d) => d.id === a.staffing);
@@ -28534,10 +28671,10 @@ function finishQuestion(c, t, at, output2, error63, pin2) {
 }
 
 // src/core/organization.ts
-function supervisor(c, id5) {
+function supervisor(c, id6) {
   const lead = ceo(c).id;
-  if (person(c, id5).id === lead) return "";
-  return c.reporting && Object.hasOwn(c.reporting, id5) ? c.reporting[id5] : lead;
+  if (person(c, id6).id === lead) return "";
+  return c.reporting && Object.hasOwn(c.reporting, id6) ? c.reporting[id6] : lead;
 }
 function checkOrganization(c) {
   const people = roster(c);
@@ -28547,25 +28684,25 @@ function checkOrganization(c) {
   const staffing = c.staffing ?? [];
   check(new Set(staffing).size === staffing.length, "Duplicate staffing permission.");
   check(
-    staffing.every((id5) => active.get(id5)?.kind === "ai"),
+    staffing.every((id6) => active.get(id6)?.kind === "ai"),
     "Only current AI employees can receive staffing permission."
   );
   check(
-    staffing.every((id5) => canStaff(rankOf(c, id5))),
+    staffing.every((id6) => canStaff(rankOf(c, id6))),
     "Only managers and executives can receive staffing permission."
   );
   const reporting = c.reporting ?? {};
-  for (const [id5, boss] of Object.entries(reporting)) {
-    check(id5 !== lead, "The CEO has no supervisor.");
-    check(active.has(id5) && active.has(boss), "Choose a current employee and supervisor.");
+  for (const [id6, boss] of Object.entries(reporting)) {
+    check(id6 !== lead, "The CEO has no supervisor.");
+    check(active.has(id6) && active.has(boss), "Choose a current employee and supervisor.");
     check(
-      canSupervise(c, boss, active.get(id5)?.kind === "human" ? "specialist" : rankOf(c, id5)),
+      canSupervise(c, boss, active.get(id6)?.kind === "human" ? "specialist" : rankOf(c, id6)),
       "Choose a manager or executive. Executives can report only to the owner or another executive."
     );
   }
-  for (const id5 of Object.keys(reporting)) {
+  for (const id6 of Object.keys(reporting)) {
     const seen = /* @__PURE__ */ new Set();
-    let cursor = id5;
+    let cursor = id6;
     while (Object.hasOwn(reporting, cursor)) {
       check(!seen.has(cursor), "An employee cannot report to themselves or one of their reports.");
       seen.add(cursor);
@@ -28574,21 +28711,21 @@ function checkOrganization(c) {
   }
 }
 function configureSupervision(c, x) {
-  const { id: id5, manager: manager2, staffing } = x;
-  const employee2 = person(c, id5);
+  const { id: id6, manager: manager2, staffing } = x;
+  const employee2 = person(c, id6);
   const lead = ceo(c).id;
-  check(id5 === lead ? !manager2 : !!manager2, "Choose a supervisor for everyone except the CEO.");
+  check(id6 === lead ? !manager2 : !!manager2, "Choose a supervisor for everyone except the CEO.");
   check(
-    !x.rank || employee2.kind === "ai" && (id5 !== lead || x.rank === "executive"),
+    !x.rank || employee2.kind === "ai" && (id6 !== lead || x.rank === "executive"),
     "The owner and CEO keep executive authority."
   );
   const reporting = { ...c.reporting };
-  if (manager2 && manager2 !== lead) reporting[id5] = manager2;
-  else delete reporting[id5];
+  if (manager2 && manager2 !== lead) reporting[id6] = manager2;
+  else delete reporting[id6];
   const allowed2 = new Set(c.staffing);
-  if (staffing) allowed2.add(id5);
-  else allowed2.delete(id5);
-  const rank = x.rank ?? rankOf(c, id5);
+  if (staffing) allowed2.add(id6);
+  else allowed2.delete(id6);
+  const rank = x.rank ?? rankOf(c, id6);
   const change = { reporting, staffing: [...allowed2] };
   const employees = c.employees.map((p) => p === employee2 && p.kind === "ai" ? { ...p, rank } : p);
   if (manager2)
@@ -28598,30 +28735,30 @@ function configureSupervision(c, x) {
     );
   checkOrganization({ ...c, ...change, employees });
   if (employee2.kind === "ai") {
-    if (id5 === lead) employee2.rank ??= assignedRank(c, employee2);
+    if (id6 === lead) employee2.rank ??= assignedRank(c, employee2);
     else if (x.rank) employee2.rank = rank;
   }
   Object.assign(c, change);
   const role = manager2 ? `reports to ${manager2}` : "CEO";
-  return `${employee2.name} \xB7 ${id5} \xB7 ${rankLabel[rank]} \xB7 ${role} \xB7 staffing proposals ${staffing ? "enabled" : "off"}`;
+  return `${employee2.name} \xB7 ${id6} \xB7 ${rankLabel[rank]} \xB7 ${role} \xB7 staffing proposals ${staffing ? "enabled" : "off"}`;
 }
 function transferReporting(c, previousCEO, nextCEO) {
   if (c.staffing && !canStaff(rankOf(c, previousCEO)))
-    c.staffing = c.staffing.filter((id5) => id5 !== previousCEO);
+    c.staffing = c.staffing.filter((id6) => id6 !== previousCEO);
   if (!c.reporting) return;
   delete c.reporting[nextCEO];
-  for (const [id5, boss] of Object.entries(c.reporting))
-    if (boss === previousCEO || boss === nextCEO) delete c.reporting[id5];
+  for (const [id6, boss] of Object.entries(c.reporting))
+    if (boss === previousCEO || boss === nextCEO) delete c.reporting[id6];
 }
-function retireReporting(c, id5) {
-  const boss = supervisor(c, id5);
-  check(boss && person(c, id5).kind === "ai", "The human owner and CEO cannot be retired.");
-  if (c.staffing) c.staffing = c.staffing.filter((entry2) => entry2 !== id5);
+function retireReporting(c, id6) {
+  const boss = supervisor(c, id6);
+  check(boss && person(c, id6).kind === "ai", "The human owner and CEO cannot be retired.");
+  if (c.staffing) c.staffing = c.staffing.filter((entry2) => entry2 !== id6);
   if (!c.reporting) return;
-  delete c.reporting[id5];
+  delete c.reporting[id6];
   const lead = ceo(c).id;
   for (const [report2, manager2] of Object.entries(c.reporting)) {
-    if (manager2 !== id5) continue;
+    if (manager2 !== id6) continue;
     if (boss === lead) delete c.reporting[report2];
     else c.reporting[report2] = boss;
   }
@@ -28734,9 +28871,9 @@ function routePRL(c, csv, input2) {
     const key4 = JSON.stringify([operation, name2, max]);
     check(!unique2.has(key4), `Duplicate rule in PRL.csv row ${i + 2}.`);
     unique2.add(key4);
-    const ids = approvers.toLowerCase() === "deny" ? [] : approvers.split(/ +/).map((id5) => id5.toLowerCase() === "owner" ? owner : id5);
+    const ids = approvers.toLowerCase() === "deny" ? [] : approvers.split(/ +/).map((id6) => id6.toLowerCase() === "owner" ? owner : id6);
     check(
-      ids.every((id5) => /^E-\d+$/.test(id5) && active.has(id5)) && new Set(ids).size === ids.length,
+      ids.every((id6) => /^E-\d+$/.test(id6) && active.has(id6)) && new Set(ids).size === ids.length,
       `Use owner, distinct current employee IDs, or deny in PRL.csv row ${i + 2}.`
     );
     if (operation !== action2 || !options2.includes(name2)) continue;
@@ -28946,6 +29083,189 @@ var options = [...new Map(jobs.map((p) => [p.roles[0], p])).values()].sort(
 );
 var names = "Ben Noah Arthur Oscar Daniel Felix Theo Hugo Simon Ethan Victor Lucas Aaron Ali Amir Andre Antonio Arjun Caleb Carlos Charles Chen Connor David Diego Elias Emir Eric Finn Gabriel George Hassan Ian Ivan Jack James Javier Jonah Joseph Kai Karim Leo Liam Luis Marcus Mateo Max Miguel Nathan Nico Omar Patrick Rafael Raj Ravi Richard Robert Ryan Samuel Sebastian Stefan Tariq Timothy Tom Vincent William Yusuf Zack".split(" ");
 
+// src/core/schedule.ts
+var stale = "This schedule changed. Check the next runs and try again.";
+var invalid2 = "Inconsistent task schedule. Open a verified copy.";
+var localDay = (rule, at) => new Intl.DateTimeFormat("sv-SE", {
+  timeZone: rule.zone,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit"
+}).format(at);
+var scheduleKey = (s, latest) => `schedule/${s.id}/${localDay(s.calendar, latest)}`;
+function firstRun(rule, now, through) {
+  const next = nextOccurrence(rule, Math.max(now, through ?? now));
+  return through !== void 0 && localDay(rule, next) === localDay(rule, through) ? nextOccurrence(rule, next) : next;
+}
+function scheduleDescription(e) {
+  switch (e.action) {
+    case "save":
+      return `Scheduled ${e.id} for ${e.owner} \xB7 ${e.calendar.cadence} ${e.calendar.time} ${e.calendar.zone}`;
+    case "run":
+      return `${e.id} \xB7 Assigned ${e.work}${e.count > 1 ? ` \xB7 Combined ${e.count} due times` : ""}`;
+    case "suspend":
+      return "Schedules paused on transfer";
+    case "pause":
+      return `Paused schedule ${e.id}`;
+    case "cancel":
+      return `Canceled schedule ${e.id}`;
+    case "skip":
+      return `Skipped next run \xB7 ${e.id}`;
+    case "resume":
+      return `Resumed schedule ${e.id}`;
+  }
+}
+function schedules(c, verify = false) {
+  const active = /* @__PURE__ */ new Map();
+  const work = verify ? new Map(c.jobs.map((j) => [j.id, j])) : void 0;
+  const seen = /* @__PURE__ */ new Set();
+  for (const event2 of c.events) {
+    const e = event2.schedule;
+    if (!e) continue;
+    const { at, seq: version4 } = event2;
+    if (verify)
+      check(
+        !c.example && event2.actor === (e.action === "run" ? "runner" : human(c).id) && (e.action === "suspend" ? /^Opened a (paused company|read-only backup)/.test(event2.description) : event2.description === scheduleDescription(e)),
+        invalid2
+      );
+    if (e.action === "suspend") {
+      for (const s2 of active.values()) {
+        s2.paused = true;
+        s2.version = version4;
+      }
+      continue;
+    }
+    const s = active.get(e.id);
+    if (e.action === "save") {
+      if (verify) {
+        const employee2 = c.employees.find((p) => p.id === e.owner);
+        check(
+          (s ? s.owner === e.owner : e.id === `S-${version4}`) && employee2?.kind === "ai" && e.profile <= employee2.revision && e.calendar.zone === c.zone && firstRun(e.calendar, at, s?.through) === e.next,
+          invalid2
+        );
+      }
+      active.set(e.id, { ...e, version: version4, paused: false, through: s?.through, last: s?.last });
+      continue;
+    }
+    check(s, invalid2);
+    s.version = version4;
+    switch (e.action) {
+      case "pause":
+        check(!s.paused, invalid2);
+        s.paused = true;
+        break;
+      case "cancel":
+        active.delete(s.id);
+        break;
+      case "resume":
+        check(s.paused && (!verify || e.next === firstRun(s.calendar, at, s.through)), invalid2);
+        s.paused = false;
+        s.next = e.next;
+        break;
+      case "skip":
+        check(!s.paused && (!verify || e.next === nextOccurrence(s.calendar, Math.max(s.next, at))), invalid2);
+        s.through = s.next <= at ? dueOccurrences(s.calendar, s.next, at).latest : s.next;
+        s.next = e.next;
+        break;
+      case "run":
+        if (work) {
+          check(!s.paused && s.next === e.first && s.next <= at, invalid2);
+          const due = dueOccurrences(s.calendar, s.next, at);
+          const j = work.get(e.work);
+          const source2 = j && c.files[Number(j.source.slice(2)) - 1];
+          check(
+            e.latest === due.latest && e.count === due.count && e.next === due.next && !seen.has(e.work) && j?.kind === "task" && j.created === at && j.occurrence === scheduleKey(s, e.latest) && source2?.body === s.brief && source2.work === j.id && source2.at === at && (j.owner === s.owner || c.events.some((r) => r.seq > version4 && r.description.startsWith(`Reassigned ${j.id} to `))),
+            invalid2
+          );
+          seen.add(e.work);
+        }
+        s.through = e.latest;
+        s.next = e.next;
+        s.last = e.work;
+    }
+  }
+  if (verify) {
+    for (const j of c.jobs) if (j.occurrence.startsWith("schedule/")) check(seen.has(j.id), invalid2);
+    for (const s of active.values())
+      check(
+        c.employees.some((p) => p.id === s.owner && !p.archived),
+        invalid2
+      );
+  }
+  return [...active.values()];
+}
+function scheduleWait(c, s) {
+  const e = person(c, s.owner);
+  const prefix2 = s.paused ? "Schedule paused. " : "";
+  if (!availableForInternalWork(c, e))
+    return prefix2 + (e.paused ? "Employee paused" : "Reconnect the employee\u2019s model.");
+  if (e.revision !== s.profile) return `${prefix2}Employee changed. Review and save the schedule again.`;
+  if (s.paused) return "Schedule paused";
+  const last = s.last && c.jobs.find((j) => j.id === s.last);
+  if (last && last.stage !== "complete" && last.stage !== "vetoed") return `Waiting for ${last.id}`;
+}
+function checkEmployee(c, owner, profile2) {
+  const e = person(c, owner);
+  check(e.revision === profile2, "The employee changed. Review the profile before scheduling.");
+  check(availableForInternalWork(c, e), "Activate this employee and connect a model before scheduling.");
+}
+function controlSchedule(c, x, at) {
+  check(!c.example && !c.reviewOnly, "Use a working company to schedule assignments.");
+  const list = schedules(c);
+  if (x.type === "scheduleTask") {
+    const parsed = scheduleCommands[0].safeParse(x);
+    check(parsed.success, "Check the schedule and provide a task without credentials.");
+    const { owner, profile: profile2, brief, calendar, next, replace } = parsed.data;
+    const s2 = list.find((item2) => item2.id === replace?.id);
+    check(!replace || s2 && s2.version === replace.version && s2.owner === owner, stale);
+    checkEmployee(c, owner, profile2);
+    check(calendar.zone === c.zone && firstRun(calendar, at, s2?.through) === next, stale);
+    check(
+      !list.some(
+        (other) => other !== s2 && other.owner === owner && other.brief === brief && other.calendar.time === calendar.time && other.calendar.cadence === calendar.cadence && other.calendar.weekday === calendar.weekday
+      ),
+      "That employee already has this schedule."
+    );
+    return { action: "save", id: s2?.id ?? `S-${c.revision + 1}`, owner, profile: profile2, brief, calendar, next };
+  }
+  check(scheduleCommands[1].safeParse(x).success, stale);
+  const { id: id6, action: action2 } = x;
+  const s = list.find((v) => v.id === id6);
+  check(s && s.version === x.version, stale);
+  if (action2 === "cancel") return { id: id6, action: action2 };
+  if (action2 === "resume") {
+    checkEmployee(c, s.owner, s.profile);
+    const next = firstRun(s.calendar, at, s.through);
+    check(s.paused && next === x.next, stale);
+    return { id: id6, action: action2, next };
+  }
+  check(!s.paused, stale);
+  if (action2 === "pause") return { id: id6, action: action2 };
+  return { id: id6, action: action2, next: nextOccurrence(s.calendar, Math.max(at, s.next)) };
+}
+function nextSchedule(c) {
+  if (c.example || c.paused || c.allHands || c.reviewOnly) return;
+  let first;
+  for (const s of schedules(c)) {
+    if (!s.paused && (!first || s.next < first.next) && !scheduleWait(c, s)) first = s;
+  }
+  return first;
+}
+function dueSchedule(c, at) {
+  const first = nextSchedule(c);
+  if (first && first.next <= at) return first;
+}
+function scheduleRun(c, id6, version4, at) {
+  const s = dueSchedule(c, at);
+  check(s && s.id === id6 && s.version === version4, stale);
+  const due = dueOccurrences(s.calendar, s.next, at);
+  return { s, due, occurrence: scheduleKey(s, due.latest) };
+}
+function scheduledTime(c, work) {
+  for (const event2 of c.events)
+    if (event2.schedule?.action === "run" && event2.schedule.work === work) return event2.schedule;
+}
+
 // src/core/staffing.ts
 var roles = new Map(options.map((p) => [p.roles[0].toLowerCase().replace(/[^a-z0-9]+/g, "-"), p]));
 function staffChoices(c, manager2, at = Date.now(), reconsider) {
@@ -28958,14 +29278,14 @@ function staffChoices(c, manager2, at = Date.now(), reconsider) {
     ).map((e) => e.id)
   };
 }
-function busy(c, id5) {
+function busy(c, id6) {
   return c.jobs.some(
-    (j) => !["complete", "vetoed", "ordered", "declined"].includes(j.stage) && [j.owner, j.reviewer, j.consult?.recipient, ...j.collaborators].includes(id5)
-  ) || c.workflows.slice(-1).some((w) => [w.owner, w.reviewer].includes(id5)) || c.turns.some((t) => t.employee === id5 && t.status === "running") || c.meetings?.some(
-    (m) => ["waiting", "running"].includes(m.state) && m.profiles.some((p) => p.employee === id5)
-  ) || c.memos.some((m) => m.recipient === id5 && (m.state === "waiting" || m.state === "running")) || c.dispatches?.some(
-    (d) => [d.employee, d.recipient].includes(id5) && ["waiting", "running"].includes(d.state)
-  ) || c.approvals?.some((a) => a.state === "pending" && a.approvers.some((v) => v.id === id5));
+    (j) => !["complete", "vetoed", "ordered", "declined"].includes(j.stage) && [j.owner, j.reviewer, j.consult?.recipient, ...j.collaborators].includes(id6)
+  ) || schedules(c).some((s) => s.owner === id6) || c.workflows.slice(-1).some((w) => [w.owner, w.reviewer].includes(id6)) || c.turns.some((t) => t.employee === id6 && t.status === "running") || c.meetings?.some(
+    (m) => ["waiting", "running"].includes(m.state) && m.profiles.some((p) => p.employee === id6)
+  ) || c.memos.some((m) => m.recipient === id6 && (m.state === "waiting" || m.state === "running")) || c.dispatches?.some(
+    (d) => [d.employee, d.recipient].includes(id6) && ["waiting", "running"].includes(d.state)
+  ) || c.approvals?.some((a) => a.state === "pending" && a.approvers.some((v) => v.id === id6));
 }
 function plan(c, d, at) {
   const lead = person(c, d.employee);
@@ -29027,13 +29347,13 @@ function staffingReview(c, d, csv, at = Date.now()) {
     !ids.includes(d.employee) && !ids.includes(result2.target),
     "Use independent reviewers for staffing in PRL.csv."
   );
-  const approvers = ids.map((id5) => {
-    const e = person(c, id5);
+  const approvers = ids.map((id6) => {
+    const e = person(c, id6);
     check(
       !e.paused && (e.kind === "human" || e.model !== offline && c.models.includes(e.model)),
       "Connect and resume the staffing reviewer."
     );
-    return { id: id5, revision: e.revision };
+    return { id: id6, revision: e.revision };
   });
   const limit3 = result2.action === "hire" ? c.budget?.at(-1) : void 0;
   const policyBudget = limit3 && {
@@ -29268,7 +29588,7 @@ function handoffs(m, index2) {
   const closing = index2 >= meetingLimit(m) - 2;
   if (!index2) return m.guests;
   if (speaker === m.chair) return closing ? [""] : ["", ...m.guests];
-  return closing ? [m.chair] : [m.chair, ...m.guests.filter((id5) => id5 !== speaker)];
+  return closing ? [m.chair] : [m.chair, ...m.guests.filter((id6) => id6 !== speaker)];
 }
 function meetingFieldsFor(m) {
   if (m.limit)
@@ -29293,8 +29613,8 @@ function noteReceipt(m, index2) {
   check(note2, "Missing owner remark.");
   return `Owner remark \xB7 ${m.id} \xB7 ${index2 + 1} \xB7 ${digest(JSON.stringify([note2.after, note2.body, note2.at]))}`;
 }
-function interject(c, id5, body2, at) {
-  const m = c.meetings?.find((m2) => m2.id === id5);
+function interject(c, id6, body2, at) {
+  const m = c.meetings?.find((m2) => m2.id === id6);
   check(
     m && canInterject(m) && authorizeMeeting(c, m) && at >= m.updated && at < meetingDeadline(m),
     "Choose an open meeting with room for another remark."
@@ -29381,7 +29701,7 @@ function startMeeting(c, request4, at) {
   return m;
 }
 function authorizeMeeting(c, m) {
-  if (m.profiles.length !== m.guests.length + 1 || m.profiles[0].employee !== m.chair || m.guests.some((id5, i) => id5 !== m.profiles[i + 1].employee))
+  if (m.profiles.length !== m.guests.length + 1 || m.profiles[0].employee !== m.chair || m.guests.some((id6, i) => id6 !== m.profiles[i + 1].employee))
     return false;
   if (m.work) {
     const j = c.jobs.find((j2) => j2.id === m.work);
@@ -29414,31 +29734,31 @@ function* meetingQueue(c, at, budget) {
   }
 }
 function nextMeeting(c, at) {
-  for (const { id: id5, model, index: index2, result: result2 } of meetingQueue(c, at)) {
+  for (const { id: id6, model, index: index2, result: result2 } of meetingQueue(c, at)) {
     if (!result2.ok) continue;
     if (c.turns.some((t) => t.status === "running")) return;
-    return { id: id5, model, index: index2 };
+    return { id: id6, model, index: index2 };
   }
 }
-function startSpeech(c, id5, index2, lease, at) {
+function startSpeech(c, id6, index2, lease, at) {
   const next = nextMeeting(c, at);
-  const m = c.meetings?.find((m2) => m2.id === id5);
+  const m = c.meetings?.find((m2) => m2.id === id6);
   check(
-    m && next?.id === id5 && next.index === index2 && !c.turns.some((t) => t.lease === lease),
+    m && next?.id === id6 && next.index === index2 && !c.turns.some((t) => t.lease === lease),
     "Meeting turn no longer available."
   );
   m.state = "running";
   m.lease = lease;
   m.updated = at;
   const employee2 = meetingSpeaker(m);
-  c.turns.push({ work: id5, employee: employee2, model: next.model, lease, started: at, status: "running" });
-  return `Speaking \xB7 ${employee2} \xB7 ${id5}`;
+  c.turns.push({ work: id6, employee: employee2, model: next.model, lease, started: at, status: "running" });
+  return `Speaking \xB7 ${employee2} \xB7 ${id6}`;
 }
-function endMeeting(c, id5, at, reason = "Meeting ended early.") {
-  const m = c.meetings?.find((m2) => m2.id === id5);
+function endMeeting(c, id6, at, reason = "Meeting ended early.") {
+  const m = c.meetings?.find((m2) => m2.id === id6);
   check(m && isMeetingOpen(m), "This meeting has already ended.");
   if (m.state === "running") {
-    const t = c.turns.find((t2) => t2.lease === m.lease && t2.work === id5);
+    const t = c.turns.find((t2) => t2.lease === m.lease && t2.work === id6);
     check(t?.status === "running", "Missing meeting turn.");
     t.ended = at;
     t.status = "unknown";
@@ -29448,7 +29768,7 @@ function endMeeting(c, id5, at, reason = "Meeting ended early.") {
   m.state = "canceled";
   m.failure = reason.slice(0, 400);
   m.updated = at;
-  return `Ended meeting \xB7 ${id5}`;
+  return `Ended meeting \xB7 ${id6}`;
 }
 function cancelMeetings(c, at, employee2, work) {
   for (const m of c.meetings ?? []) {
@@ -29457,10 +29777,10 @@ function cancelMeetings(c, at, employee2, work) {
     endMeeting(c, m.id, at, "Meeting stopped after a change in work or access.");
   }
 }
-function expireMeeting(c, id5, at) {
-  const m = c.meetings?.find((m2) => m2.id === id5);
+function expireMeeting(c, id6, at) {
+  const m = c.meetings?.find((m2) => m2.id === id6);
   check(m && at >= meetingDeadline(m), "Meeting time remains.");
-  return endMeeting(c, id5, at, "Meeting time limit reached.");
+  return endMeeting(c, id6, at, "Meeting time limit reached.");
 }
 function finishSpeech(c, t, at, output2, error63) {
   const m = c.meetings?.find((m2) => m2.id === t.work);
@@ -29522,8 +29842,8 @@ function directions(m, speaker) {
   if (speaker !== m.chair) return `${pass} ${answer2}`;
   return `Continue if useful. ${pass} Otherwise close the discussion. ${close} For minutes put the summary in body and set next to "".`;
 }
-function meetingPrompt(c, id5, room = 7300) {
-  const m = c.meetings?.find((m2) => m2.id === id5);
+function meetingPrompt(c, id6, room = 7300) {
+  const m = c.meetings?.find((m2) => m2.id === id6);
   check(m?.state === "running" && authorizeMeeting(c, m), "Meeting unavailable.");
   const e = person(c, meetingSpeaker(m));
   const action2 = directions(m, e.id);
@@ -29577,17 +29897,17 @@ var judgment = external_exports.strictObject({
   recipient: external_exports.string().trim().max(80),
   body: external_exports.string().trim().min(1).max(1600)
 });
-var evidence = (j) => [j.source, j.firstDraft, j.feedback, j.report, j.result].filter((id5) => !!id5);
+var evidence = (j) => [j.source, j.firstDraft, j.feedback, j.report, j.result].filter((id6) => !!id6);
 var participants = (j) => [.../* @__PURE__ */ new Set([j.owner, j.reviewer, ...j.collaborators])];
-var participant = (j, id5) => participants(j).includes(id5);
+var participant = (j, id6) => participants(j).includes(id6);
 var attempts = (c, d) => c.turns.filter((t) => t.work === d.id).length;
-function staff(c, id5) {
-  const e = person(c, id5);
+function staff(c, id6) {
+  const e = person(c, id6);
   check(availableForInternalWork(c, e), "Choose an active AI employee with a connected model.");
   return e;
 }
-function lookup(c, id5) {
-  const d = c.dispatches?.find((d2) => d2.id === id5);
+function lookup(c, id6) {
+  const d = c.dispatches?.find((d2) => d2.id === id6);
   check(d, "Internal assignment not found.");
   return d;
 }
@@ -29623,9 +29943,9 @@ function allowedDecision(c, d, action2) {
 function dispatchDigest(c, d, proposedParent) {
   const p = c.management?.[d.policy - 1];
   check(p?.revision === d.policy, "Missing management policy.");
-  const files = d.evidence.map((id5) => {
-    const f = file(c, id5);
-    return [id5, f.name, f.author, f.digest];
+  const files = d.evidence.map((id6) => {
+    const f = file(c, id6);
+    return [id6, f.name, f.author, f.digest];
   });
   const parent = proposedParent ?? (d.parent ? lookup(c, d.parent) : void 0);
   return digest(
@@ -29653,8 +29973,8 @@ function dispatchDigest(c, d, proposedParent) {
   );
 }
 function outcomeKey(c, d) {
-  const files = d.evidence.map((id5) => {
-    const f = file(c, id5);
+  const files = d.evidence.map((id6) => {
+    const f = file(c, id6);
     if (!["review.txt", "changes.txt"].includes(f.name)) return [f.name, f.digest];
     const lines = f.body.split("\n");
     for (let i = Math.max(0, lines.length - 2); i < lines.length; i++) {
@@ -29741,11 +30061,11 @@ function authorized(c, d) {
   }
   return { p, j, e };
 }
-function observeAnswer(c, id5, at) {
-  const reply = lookup(c, id5);
+function observeAnswer(c, id6, at) {
+  const reply = lookup(c, id6);
   if (reply.kind === "judgment" && (reply.parent || reply.action !== "escalate")) return;
   if (!c.jobs.some((j) => j.id === reply.work && j.kind === "task")) return;
-  if (c.dispatches?.some((d) => d.parent === id5)) return;
+  if (c.dispatches?.some((d) => d.parent === id6)) return;
   try {
     const { p, j } = authorized(c, reply);
     const first = reply.kind === "judgment" ? reply : lookup(c, reply.parent ?? "");
@@ -29758,7 +30078,7 @@ function observeAnswer(c, id5, at) {
     return `Manager follow-up unavailable \xB7 ${reply.id}`;
   }
 }
-function eligible(c, d) {
+function eligible2(c, d) {
   if (attempts(c, d) >= 3) return false;
   try {
     authorized(c, d);
@@ -29768,7 +30088,7 @@ function eligible(c, d) {
   }
 }
 function canRetryDispatch(c, d) {
-  return (d.state === "failed" || d.state === "canceled") && eligible(c, d);
+  return (d.state === "failed" || d.state === "canceled") && eligible2(c, d);
 }
 function cancel(c, d, at) {
   if (d.state === "running") {
@@ -29861,16 +30181,16 @@ function nextDispatch(c, at) {
   if (!c.management?.length || c.paused || c.allHands || c.example || c.reviewOnly) return;
   let budget;
   for (const d of c.dispatches ?? []) {
-    if (d.state !== "waiting" || d.updated > at || !eligible(c, d) || c.turns.some((t) => t.employee === d.employee && t.status === "running"))
+    if (d.state !== "waiting" || d.updated > at || !eligible2(c, d) || c.turns.some((t) => t.employee === d.employee && t.status === "running"))
       continue;
     budget ??= budgetState(c, at);
     if (admission(budget, writingTokens, false, d.model).ok) return { id: d.id, model: d.model };
   }
 }
-function startDispatch(c, id5, lease, at) {
-  const d = lookup(c, id5);
+function startDispatch(c, id6, lease, at) {
+  const d = lookup(c, id6);
   check(
-    nextDispatch(c, at)?.id === id5 && !c.turns.some((t) => t.lease === lease),
+    nextDispatch(c, at)?.id === id6 && !c.turns.some((t) => t.lease === lease),
     "Internal assignment no longer ready."
   );
   d.state = "running";
@@ -29984,13 +30304,13 @@ function meetingInvitees(c, p, j) {
 function canObserve(c, d, p) {
   return !!(p.guidance && d.subject && d.subject !== d.employee && c.employees.some((e) => e.id === d.subject && e.kind === "ai" && e.model !== offline));
 }
-function dispatchFields(c, id5) {
-  const d = lookup(c, id5);
+function dispatchFields(c, id6) {
+  const d = lookup(c, id6);
   const { p, j } = authorized(c, d);
   if (d.kind === "analysis") return void 0;
   if (d.kind === "interview") return interviewFields;
   const teammates = directory2(c, p).map((e) => e.id);
-  const eligible3 = teammates.filter((id6) => participant(j, id6));
+  const eligible4 = teammates.filter((id7) => participant(j, id7));
   const invited = p.allowMeetings ? meetingInvitees(c, p, j) : [];
   const staffing = staffChoices(c, p.manager, d.updated);
   const actions = managementActions.filter((a) => {
@@ -29998,7 +30318,7 @@ function dispatchFields(c, id5) {
     if (a === "message" || a === "delegate") return teammates.length > 0;
     if (a === "hire" || a === "dismiss") return staffing[a].length > 0;
     if (a === "meeting") return invited.length > 0;
-    return a !== "interview" || eligible3.length > 0;
+    return a !== "interview" || eligible4.length > 0;
   });
   return {
     action: { type: "string", enum: actions },
@@ -30048,8 +30368,8 @@ function history(c, p, d, j) {
     previousAnalysis: analysis ? { work: analysis.work, by: analysis.employee, text: analysis.body?.slice(0, 380) } : void 0
   };
 }
-function dispatchPrompt(c, id5, room = 7350) {
-  const d = lookup(c, id5);
+function dispatchPrompt(c, id6, room = 7350) {
+  const d = lookup(c, id6);
   check(d.state === "running" || d.state === "waiting", "Internal assignment is closed.");
   const { j, p, e } = authorized(c, d);
   const task = d.kind !== "judgment" && d.parent ? lookup(c, d.parent) : void 0;
@@ -30190,14 +30510,14 @@ function recordTarget(c, j, units2, at) {
   check(scope, "Correct the inventory before saving a reusable target.");
   check(!savedTarget(c, file(c, j.source).body), "A default already exists. Review it in Library.");
   c.targets ??= [];
-  const version3 = c.targets.length + 1;
-  c.targets.push({ version: version3, author: human(c).id, at, ...scope, work: j.id, source: j.source, units: units2 });
-  return version3;
+  const version4 = c.targets.length + 1;
+  c.targets.push({ version: version4, author: human(c).id, at, ...scope, work: j.id, source: j.source, units: units2 });
+  return version4;
 }
-function reviseTarget(c, version3, units2, at) {
-  const previous = c.targets?.[version3 - 1];
+function reviseTarget(c, version4, units2, at) {
+  const previous = c.targets?.[version4 - 1];
   check(
-    c.targets && previous && previous.version === version3 && previous.units !== void 0 && c.targets.findLast((t) => sameItem(t, previous)) === previous,
+    c.targets && previous && previous.version === version4 && previous.units !== void 0 && c.targets.findLast((t) => sameItem(t, previous)) === previous,
     "Review the latest target before changing it."
   );
   check(units2 !== previous.units, "Enter a different target.");
@@ -30217,7 +30537,7 @@ function citation(c, j) {
 var isOpen = (j) => !["complete", "vetoed", "ordered", "declined"].includes(j.stage);
 function pair(c, owner, reviewer) {
   check(
-    owner !== reviewer && [owner, reviewer].every((id5) => person(c, id5).kind === "ai"),
+    owner !== reviewer && [owner, reviewer].every((id6) => person(c, id6).kind === "ai"),
     "Choose two different AI employees to prepare and check the report."
   );
 }
@@ -30248,6 +30568,18 @@ function createJob(c, slot, at, occurrence, title2, collaborators = [], workflow
     workflow: workflow2
   };
   c.jobs.push(j);
+  return j;
+}
+function assignTask(c, owner, brief, at, occurrence) {
+  check(
+    brief.trim() && brief.length <= 4e3 && brief.isWellFormed() && !brief.includes("\0"),
+    "Enter a task of up to 4,000 characters."
+  );
+  const title2 = brief.trim().split(/\r?\n/)[0].slice(0, 96).toWellFormed().trim();
+  const author = human(c).id;
+  const source2 = addFile(c, "task.txt", brief, author, at);
+  const j = createJob(c, { owner, reviewer: author, source: source2.id, kind: "task" }, at, occurrence, title2);
+  source2.work = j.id;
   return j;
 }
 function dueDate(c, at) {
@@ -30870,7 +31202,7 @@ var import_node_stream = require("node:stream");
 
 // node_modules/nodemailer/dist/esm/package-info.js
 var name = "nodemailer";
-var version2 = "11.4.1";
+var version3 = "11.4.1";
 var homepage = "https://nodemailer.com/";
 
 // node_modules/nodemailer/dist/esm/errors.js
@@ -31088,7 +31420,7 @@ var FetchRequest = class {
   request(url2, body2) {
     const headers = {
       "accept-encoding": "gzip,deflate",
-      "user-agent": "nodemailer/" + version2,
+      "user-agent": "nodemailer/" + version3,
       ...this.settings?.headers
     };
     setUrlCredentials(headers, url2);
@@ -37767,14 +38099,14 @@ var MimeNode = class _MimeNode {
         const ids = [];
         for (const entry2 of [].concat(value || "")) {
           const elm = (entry2 || "").toString().replace(/\r?\n|\r/g, " ").replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, "").trim();
-          for (let id5 of stripWhitespaceInAngleBrackets(elm).split(/\s+/)) {
-            if (id5.charAt(0) !== "<") {
-              id5 = "<" + id5;
+          for (let id6 of stripWhitespaceInAngleBrackets(elm).split(/\s+/)) {
+            if (id6.charAt(0) !== "<") {
+              id6 = "<" + id6;
             }
-            if (id5.charAt(id5.length - 1) !== ">") {
-              id5 = id5 + ">";
+            if (id6.charAt(id6.length - 1) !== ">") {
+              id6 = id6 + ">";
             }
-            ids.push(id5);
+            ids.push(id6);
           }
         }
         return ids.join(" ").trim();
@@ -39295,11 +39627,11 @@ function formatIdEntry(entry2) {
   const written = entry2.url.match(/^((?:"(?:[^"\\]|\\.)*"|[^<"])*)<([^<>]*)>/s) || entry2.url.match(/^([^<]*)<([^<>]*)>/);
   const url2 = written ? written[2] : entry2.url;
   const comment = entry2.comment || (written ? written[1].trim().replace(/^"(.*)"$/s, (match, text2) => unescape(text2)) : "");
-  const id5 = percentEncode(cleanUrl(url2).replace(/\s+/g, "").replace(URL_SCHEME, "").replace(/\/$/, "").replace(/[^@]+/g, encodeDomain));
-  if (!id5) {
+  const id6 = percentEncode(cleanUrl(url2).replace(/\s+/g, "").replace(URL_SCHEME, "").replace(/\/$/, "").replace(/[^@]+/g, encodeDomain));
+  if (!id6) {
     return "";
   }
-  return (comment ? formatText(comment, quoteString) + " " : "") + "<" + id5 + ">";
+  return (comment ? formatText(comment, quoteString) + " " : "") + "<" + id6 + ">";
 }
 function formatPostEntry(entry2) {
   const closed = entry2.url.match(/^\s*no\s*(?:\(((?:[^()\\]|\\.)*)\)\s*)?$/is);
@@ -39904,7 +40236,7 @@ var Mail = class extends import_node_events.EventEmitter {
     return promise2;
   }
   getVersionString() {
-    return import_node_util2.default.format("%s (%s; +%s; %s/%s)", name, version2, homepage, this.transporter.name, this.transporter.version);
+    return import_node_util2.default.format("%s (%s; +%s; %s/%s)", name, version3, homepage, this.transporter.name, this.transporter.version);
   }
   /** @internal */
   _processPlugins(step, mail, callback) {
@@ -40290,7 +40622,7 @@ var SMTPConnection = class extends import_node_events2.EventEmitter {
         this.customAuth.set(mapKey, this.options.customAuth[key4]);
       }
     }
-    this.version = version2;
+    this.version = version3;
     this.authenticated = false;
     this.destroyed = false;
     this.secure = !!this.secureConnection;
@@ -42635,7 +42967,7 @@ var SMTPPool = class extends import_node_events4.EventEmitter {
       component: this.options.component || "smtp-pool"
     });
     this.name = "SMTP (pool)";
-    this.version = version2 + "[client:" + version2 + "]";
+    this.version = version3 + "[client:" + version3 + "]";
     this._rateLimit = {
       counter: 0,
       timeout: null,
@@ -43170,7 +43502,7 @@ var SMTPTransport = class extends import_node_events5.EventEmitter {
       component: this.options.component || "smtp-transport"
     });
     this.name = "SMTP";
-    this.version = version2 + "[client:" + version2 + "]";
+    this.version = version3 + "[client:" + version3 + "]";
     if (this.options.auth) {
       this.auth = this.getAuth({});
     }
@@ -43477,7 +43809,7 @@ var SendmailTransport = class {
     this._spawn = import_node_child_process3.spawn;
     this.options = options2;
     this.name = "Sendmail";
-    this.version = version2;
+    this.version = version3;
     this.path = "sendmail";
     this.args = false;
     this.logger = getLogger(this.options, {
@@ -43639,7 +43971,7 @@ var StreamTransport = class {
     options2 = options2 || {};
     this.options = options2;
     this.name = "StreamTransport";
-    this.version = version2;
+    this.version = version3;
     this.logger = getLogger(this.options, {
       component: this.options.component || "stream-transport"
     });
@@ -43727,7 +44059,7 @@ var JSONTransport = class {
     options2 = options2 || {};
     this.options = options2;
     this.name = "JSONTransport";
-    this.version = version2;
+    this.version = version3;
     this.logger = getLogger(this.options, {
       component: this.options.component || "json-transport"
     });
@@ -43793,7 +44125,7 @@ var SESTransport = class extends import_node_events6.default {
     this.options = options2;
     this.ses = this.options.SES;
     this.name = "SESTransport";
-    this.version = version2;
+    this.version = version3;
     this.logger = getLogger(this.options, {
       component: this.options.component || "ses-transport"
     });
@@ -44026,7 +44358,7 @@ function account(company) {
   const binding2 = (0, import_node_crypto9.createHmac)("sha256", pass).update(JSON.stringify([company, service, from])).digest("hex");
   return { host: host2, port: Number(port2), user, pass, from, service, binding: binding2 };
 }
-var invalid2 = "This email approval is unavailable or expired. Review the message again.";
+var invalid3 = "This email approval is unavailable or expired. Review the message again.";
 var SMTP = class {
   #pending = /* @__PURE__ */ new Map();
   status(companyId) {
@@ -44039,7 +44371,7 @@ var SMTP = class {
     const parsed = SMTPInput.safeParse(input2);
     check(parsed.success, "Enter one email address, a single-line subject and a plain text message.");
     const now = Date.now();
-    for (const [id5, item2] of this.#pending) if (item2.expires <= now) this.#pending.delete(id5);
+    for (const [id6, item2] of this.#pending) if (item2.expires <= now) this.#pending.delete(id6);
     check(this.#pending.size < 64, "Too many pending messages. Wait for earlier approvals to expire.");
     const token2 = (0, import_node_crypto9.randomBytes)(32).toString("hex");
     const mail = { from: config3.from, ...parsed.data };
@@ -44058,7 +44390,7 @@ var SMTP = class {
     const config3 = account(companyId);
     check(
       item2 && config3 && item2.company === companyId && item2.session === session && item2.expires > Date.now() && item2.binding === config3.binding,
-      invalid2
+      invalid3
     );
     const { from, to, subject, body: body2 } = item2.mail;
     if (beforeAttempt) await beforeAttempt({ from, to, subject, body: body2 });
@@ -44104,7 +44436,7 @@ var vote = external_exports.strictObject({
 });
 var request2 = external_exports.strictObject({ proposal: ProposalSchema, binding: external_exports.string().regex(/^[a-f0-9]{64}$/) });
 var denied = "Open a working desktop company.";
-var invalid3 = "Review the action, target, subject and text.";
+var invalid4 = "Review the action, target, subject and text.";
 function proposal(a) {
   const { action: action2, target: target2, cents, body: body2, subject, source: source2 } = a;
   return { action: action2, target: target2, cents, body: body2, subject, source: source2 };
@@ -44118,23 +44450,23 @@ var Approvals = class {
   store;
   smtp;
   sending = /* @__PURE__ */ new Map();
-  isBusy(id5) {
-    return this.sending.has(id5);
+  isBusy(id6) {
+    return this.sending.has(id6);
   }
-  info(id5) {
-    const c = this.store.get(id5);
+  info(id6) {
+    const c = this.store.get(id6);
     check(!c.example && !c.reviewOnly, denied);
-    const path3 = this.store.workspace(id5).path;
-    return { path: path3 ? (0, import_node_path5.join)(path3, "PRL.csv") : void 0, from: this.smtp.status(id5)?.from };
+    const path3 = this.store.workspace(id6).path;
+    return { path: path3 ? (0, import_node_path5.join)(path3, "PRL.csv") : void 0, from: this.smtp.status(id6)?.from };
   }
-  preview(id5, input2) {
+  preview(id6, input2) {
     const result2 = ProposalSchema.safeParse(input2);
-    check(result2.success, invalid3);
+    check(result2.success, invalid4);
     const p = result2.data;
-    const c = this.store.get(id5);
+    const c = this.store.get(id6);
     check(!c.example && !c.reviewOnly, denied);
     check(!c.paused && !c.allHands && !human(c).paused, "Resume work before requesting a decision.");
-    const csv = this.store.policy(id5);
+    const csv = this.store.policy(id6);
     const ids = routePRL(c, csv, p);
     let from, service;
     if (p.source) {
@@ -44149,9 +44481,9 @@ var Approvals = class {
       );
     }
     if (p.action === "email") {
-      const config3 = this.smtp.status(id5);
+      const config3 = this.smtp.status(id6);
       check(config3, "Configure the sending account for this company first.");
-      check(SMTPInput.safeParse({ to: p.target, subject: p.subject, body: p.body }).success, invalid3);
+      check(SMTPInput.safeParse({ to: p.target, subject: p.subject, body: p.body }).success, invalid4);
       from = config3.from;
       service = config3.service;
       check(
@@ -44168,21 +44500,21 @@ var Approvals = class {
       return { id: key4, revision: e.revision };
     });
     const binding2 = digest(
-      JSON.stringify([id5, digest(csv), p, from, service, approvers, ids.map((key4) => person(c, key4).model)])
+      JSON.stringify([id6, digest(csv), p, from, service, approvers, ids.map((key4) => person(c, key4).model)])
     );
     return { ...p, from, approvers, binding: binding2 };
   }
-  submit(id5, input2) {
+  submit(id6, input2) {
     const parsed = request2.safeParse(input2);
-    check(parsed.success, invalid3);
-    const review2 = this.preview(id5, parsed.data.proposal);
+    check(parsed.success, invalid4);
+    const review2 = this.preview(id6, parsed.data.proposal);
     check(review2.binding === parsed.data.binding, changed);
-    const c = this.store.get(id5);
+    const c = this.store.get(id6);
     check(
       !c.approvals?.some((a) => a.state === "pending" && a.action === "email" && sameMessage(a, review2)),
       "This message is awaiting review."
     );
-    return this.store.step(id5, { type: "requestApproval", review: review2 }).approvals?.at(-1)?.id;
+    return this.store.step(id6, { type: "requestApproval", review: review2 }).approvals?.at(-1)?.id;
   }
   current(c, a) {
     const now = Date.now();
@@ -44192,17 +44524,17 @@ var Approvals = class {
       check(d && staffingReview(c, d, this.store.policy(c.id)).binding === a.binding, changed);
     } else check(this.preview(c.id, proposal(a)).binding === a.binding, changed);
   }
-  decide(id5, input2) {
+  decide(id6, input2) {
     const parsed = vote.safeParse(input2);
-    check(parsed.success, invalid3);
-    const c = this.store.get(id5);
+    check(parsed.success, invalid4);
+    const c = this.store.get(id6);
     const a = c.approvals?.find((item2) => item2.id === parsed.data.id);
     check(a?.state === "pending", "This request is closed.");
     if (parsed.data.decision === "approve") this.current(c, a);
-    this.store.step(id5, { type: "vote", ...parsed.data });
+    this.store.step(id6, { type: "vote", ...parsed.data });
   }
-  cancel(id5, a, reason) {
-    this.store.step(id5, { type: "advanceApproval", id: a.id, invalid: reason });
+  cancel(id6, a, reason) {
+    this.store.step(id6, { type: "advanceApproval", id: a.id, invalid: reason });
   }
   // Called synchronously before starting other turns. No network work begins
   // until the single attempt is durably fenced, even across tabs or restarts.
@@ -44497,7 +44829,7 @@ var import_node_os4 = require("node:os");
 var import_node_path6 = require("node:path");
 
 // src/runner/claudePlan.ts
-var invalid4 = "Claude Code did not return a valid single-turn usage receipt.";
+var invalid5 = "Claude Code did not return a valid single-turn usage receipt.";
 function claudeArgs(model, fields2) {
   check(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,89}$/.test(model), "Choose a Claude Code model.");
   const answer2 = fields2 ? "Return exactly one JSON object matching the supplied schema. No Markdown or commentary." : "Return only the requested text.";
@@ -44581,15 +44913,15 @@ function claudeResult(stdout, maxCharacters = 6e3) {
     if (Buffer.byteLength(stdout) > 128 * 1024) throw Error();
     raw = JSON.parse(stdout);
   } catch {
-    throw Error(invalid4);
+    throw Error(invalid5);
   }
   const parsed = receipt2.safeParse(raw);
-  check(parsed.success, invalid4);
+  check(parsed.success, invalid5);
   const u = parsed.data.usage;
   const inputTokens = u.input_tokens + u.cache_creation_input_tokens + u.cache_read_input_tokens;
   const outputTokens = u.output_tokens;
-  check(inputTokens > 0 && Number.isSafeInteger(inputTokens + outputTokens), invalid4);
-  const failed2 = { inputTokens, outputTokens, error: invalid4 };
+  check(inputTokens > 0 && Number.isSafeInteger(inputTokens + outputTokens), invalid5);
+  const failed2 = { inputTokens, outputTokens, error: invalid5 };
   const reply = success2.safeParse(raw);
   if (!reply.success || !outputTokens || reply.data.result.length > maxCharacters || !reply.data.result.trim())
     return failed2;
@@ -44605,7 +44937,7 @@ var import_node_crypto10 = require("node:crypto");
 var import_node_readline = require("node:readline");
 function readAccount(child, abort) {
   let next = 1;
-  const send = (method, params, id5) => child.stdin.write(`${JSON.stringify({ method, id: id5, params })}
+  const send = (method, params, id6) => child.stdin.write(`${JSON.stringify({ method, id: id6, params })}
 `);
   const lines = (0, import_node_readline.createInterface)({ input: child.stdout });
   lines.on("line", (line2) => {
@@ -44627,25 +44959,25 @@ function readAccount(child, abort) {
   send("initialize", { clientInfo: { name: "agent_office", version: "0.1.0" } }, next);
 }
 function planIdentity(transcript) {
-  const invalid6 = "Could not verify the ChatGPT account and allowance. Check Codex and try again.";
+  const invalid7 = "Could not verify the ChatGPT account and allowance. Check Codex and try again.";
   const results = parse4();
   function parse4() {
     try {
       return transcript.trim().split("\n").map((l) => JSON.parse(l)).filter((r) => r.id !== void 0);
     } catch {
-      throw Error(invalid6);
+      throw Error(invalid7);
     }
   }
   const account2 = results[1]?.result?.account;
   const limits = results[2]?.result?.rateLimits;
   check(
     results.length === 3 && results.every((r, i) => r?.id === i + 1 && !r.error && r.result) && account2?.type === "chatgpt" && typeof account2.email === "string" && account2.email.trim() && limits,
-    invalid6
+    invalid7
   );
   const windows = [limits.primary, limits.secondary, limits.individualLimit].filter(
     (w) => w != null && typeof w === "object" && "usedPercent" in w
   );
-  check(windows.length && windows.every((w) => Number.isFinite(w.usedPercent) && w.usedPercent >= 0), invalid6);
+  check(windows.length && windows.every((w) => Number.isFinite(w.usedPercent) && w.usedPercent >= 0), invalid7);
   check(
     !limits.spendControlReached && !limits.rateLimitReachedType && windows.every((w) => w.usedPercent < 100),
     "Codex reports a plan limit. Wait for the allowance to reset."
@@ -44654,7 +44986,7 @@ function planIdentity(transcript) {
 }
 
 // src/runner/plan.ts
-var invalid5 = "The CLI did not finish a single text turn with a valid usage receipt.";
+var invalid6 = "The CLI did not finish a single text turn with a valid usage receipt.";
 var unavailable = "Check the CLI sign-in, model and remaining plan usage. No API fallback.";
 async function installation(source2, model, dir, signal) {
   check(
@@ -44703,25 +45035,25 @@ async function installation(source2, model, dir, signal) {
 function codexResult(stdout) {
   try {
     const events = stdout.trim().split("\n").map((line2) => JSON.parse(line2));
-    check(events.shift()?.type === "thread.started" && events.shift()?.type === "turn.started", invalid5);
+    check(events.shift()?.type === "thread.started" && events.shift()?.type === "turn.started", invalid6);
     const last = events.pop();
-    check(last?.type === "turn.completed", invalid5);
+    check(last?.type === "turn.completed", invalid6);
     const { input_tokens: inputTokens, output_tokens: outputTokens } = last.usage;
     check(
       Number.isSafeInteger(inputTokens) && inputTokens > 0 && Number.isSafeInteger(outputTokens) && outputTokens >= 0 && Number.isSafeInteger(inputTokens + outputTokens),
-      invalid5
+      invalid6
     );
-    if (!outputTokens) return { inputTokens, outputTokens, error: invalid5 };
+    if (!outputTokens) return { inputTokens, outputTokens, error: invalid6 };
     let output2;
     for (const e of events) {
       if (e.type === "item.completed" && e.item?.type === "reasoning") continue;
       if (e.type !== "item.completed" || e.item?.type !== "agent_message" || output2 !== void 0 || typeof e.item.text !== "string")
-        return { inputTokens, outputTokens, error: invalid5 };
+        return { inputTokens, outputTokens, error: invalid6 };
       output2 = e.item.text;
     }
     return { inputTokens, outputTokens, output: output2 };
   } catch {
-    throw Error(invalid5);
+    throw Error(invalid6);
   }
 }
 function codexArgs(dir, model, limit3, schema) {
@@ -44985,14 +45317,14 @@ var Sources = class {
       const signal = AbortSignal.timeout(6e4);
       const prompt = 'Return only a JSON object with the single string field status set to "ready".';
       const schema = { status: { type: "string", enum: ["ready"] } };
-      let id5 = model;
+      let id6 = model;
       let choice;
       let result2;
       if (source2 === "codex" || source2 === "claude") {
         check(!ticket2, "Choose a native CLI login.");
         const tested = await planInfer(source2, model, prompt, signal, () => {
         }, 256, schema);
-        id5 = tested.id;
+        id6 = tested.id;
         result2 = tested.result;
       } else if (source2 === "ollama") {
         check(!isHosted(model) && !isPlan(model) && !ticket2, "Select an installed local model.");
@@ -45005,7 +45337,7 @@ var Sources = class {
           "List models again for the selected provider and credential."
         );
         check(current(choice), "API key changed. List models again.");
-        id5 = identifier(source2, model, choice.key, choice.temporary);
+        id6 = identifier(source2, model, choice.key, choice.temporary);
         result2 = await cloudInfer(source2, choice.key, model, prompt, signal, () => {
         }, 256, schema);
         check(
@@ -45024,14 +45356,14 @@ var Sources = class {
       } catch {
       }
       check(ok, "The model did not return the required result. Choose another model.");
-      if (isPlan(id5)) {
-        const grant = `${session}/${id5}`;
+      if (isPlan(id6)) {
+        const grant = `${session}/${id6}`;
         const expiry = Date.now() + 6e5;
         if (this.plans.size >= 32) this.plans.delete(this.plans.keys().next().value ?? "");
         this.plans.set(grant, expiry);
       }
-      choice?.tested.add(id5);
-      return { model: id5, inputTokens, outputTokens };
+      choice?.tested.add(id6);
+      return { model: id6, inputTokens, outputTokens };
     } finally {
       this.testing = false;
     }
@@ -45125,12 +45457,14 @@ ${notes2}`);
     peers
   );
   const boss = supervisor(c, e.id);
-  const describe3 = (id5) => {
-    const p = person(c, id5);
+  const describe3 = (id6) => {
+    const p = person(c, id6);
     return `${excerpt(p.name, 45)} (${p.id}, ${excerpt(p.roles[0], 55)})`;
   };
+  const run3 = j.occurrence.startsWith("schedule/") && scheduledTime(c, j.id);
   const essential = [
     `You are ${describe3(e.id)}, rank ${rankLabel[rankOf(c, e.id)]}, at ${excerpt(c.name, 100)}. Requested by ${describe3(j.reviewer)}.`,
+    run3 && `Scheduled for ${new Intl.DateTimeFormat("en-CA", { timeZone: c.zone, dateStyle: "full", timeStyle: "short" }).format(run3.latest)} (${c.zone}). Use current evidence for one run.${run3.count > 1 ? ` ${run3.count - 1} earlier dates skipped.` : ""}`,
     boss && boss !== j.reviewer && `Your supervisor is ${describe3(boss)}.`,
     "Work independently. Use supplied facts. Never claim actions you did not take.",
     tools.names.length && `When needed, reply with one command and its input on one line. You will receive the result and continue. Tools: ${tools.names.join(", ")}`,
@@ -45262,25 +45596,28 @@ var Scheduler = class {
   // not keep moving the next ordinary turn back to the same company.
   cursor = { ordinary: 0, chat: 0, local: 0 };
   queues = /* @__PURE__ */ new Map();
+  // Store replaces the snapshot on every commit. Reuse even an empty
+  // calendar while idle, then recheck the selected occurrence in commit.
+  alarms = /* @__PURE__ */ new WeakMap();
   approvals;
-  visit(id5, developing = false) {
+  visit(id6, developing = false) {
     const now = Date.now();
-    this.seen.set(id5, now);
+    this.seen.set(id6, now);
     if (developing) this.profilesAfter = now + 8e3;
   }
-  isBusy(id5) {
-    return this.active.has(id5) || this.approvals.isBusy(id5);
+  isBusy(id6) {
+    return this.active.has(id6) || this.approvals.isBusy(id6);
   }
-  draft(id5, message) {
-    const active = this.active.get(id5);
-    if (!active?.text || active.controller.signal.aborted || this.store.stopPending(id5)) return "";
-    const c = this.store.get(id5);
+  draft(id6, message) {
+    const active = this.active.get(id6);
+    if (!active?.text || active.controller.signal.aborted || this.store.stopPending(id6)) return "";
+    const c = this.store.get(id6);
     const turn2 = c.turns.findLast((t) => t.lease === active.lease);
     return turn2?.status === "running" && turn2.work === message ? active.text : "";
   }
   fence() {
-    for (const [id5, { lease, controller }] of this.active)
-      if (this.store.stopPending(id5) || !this.store.get(id5).turns.some((t) => t.lease === lease && t.status === "running"))
+    for (const [id6, { lease, controller }] of this.active)
+      if (this.store.stopPending(id6) || !this.store.get(id6).turns.some((t) => t.lease === lease && t.status === "running"))
         controller.abort();
   }
   stopAll() {
@@ -45333,6 +45670,10 @@ var Scheduler = class {
         if (waiting) c = this.store.step(c.id, { type: "refreshStock", id: waiting.id }, now);
         else if (date6) c = this.store.step(c.id, { type: "due", date: date6 }, now);
       }
+      if (!this.alarms.has(c)) this.alarms.set(c, nextSchedule(c));
+      const duty = this.alarms.get(c);
+      if (duty && duty.next <= now)
+        c = this.store.step(c.id, { type: "dueTask", id: duty.id, version: duty.version }, now);
       const queued = nextQuestion(c, now);
       const direct = priority && queued && isChat(queued);
       const meeting2 = direct ? void 0 : nextMeeting(c, now);
@@ -45517,12 +45858,12 @@ var Scheduler = class {
   shutdown() {
     this.closing = true;
     let failed2 = false;
-    for (const [id5, { lease, controller }] of this.active) {
+    for (const [id6, { lease, controller }] of this.active) {
       controller.abort();
-      if (this.store.stopPending(id5)) continue;
+      if (this.store.stopPending(id6)) continue;
       try {
-        if (this.store.get(id5).turns.some((t) => t.lease === lease && t.status === "running"))
-          this.store.step(id5, {
+        if (this.store.get(id6).turns.some((t) => t.lease === lease && t.status === "running"))
+          this.store.step(id6, {
             type: "interrupt",
             lease,
             reason: "Runner quit during turn. Review before resuming."
@@ -45713,7 +46054,7 @@ function checkMeetings(c) {
         policy2?.allowMeetings && policy2.enabled && (!isMeetingOpen(m) || policy2 === currentMandate(c, parent))
       );
       const participants2 = /* @__PURE__ */ new Set([parent.subject, job2.reviewer, ...job2.collaborators]);
-      valid(m.guests.every((id5) => participants2.has(id5)));
+      valid(m.guests.every((id6) => participants2.has(id6)));
       valid(
         parent.recipient ? m.guests.length === 1 && m.guests[0] === parent.recipient : m.guests.length > 1
       );
@@ -45746,9 +46087,9 @@ function checkMeetings(c) {
     if (m.state === "failed") valid(turns.length === count6 + 1);
     if (isMeetingOpen(m)) {
       valid(authorizeMeeting(c, m));
-      for (const id5 of members2) {
-        valid(!attending.has(id5));
-        attending.add(id5);
+      for (const id6 of members2) {
+        valid(!attending.has(id6));
+        attending.add(id6);
       }
     }
     let after = m.created;
@@ -45787,8 +46128,8 @@ var time3 = (value) => Number.isFinite(new Date(value).getTime());
 function index(c) {
   checkTeam(c);
   checkOrganization(c);
-  for (const id5 of Object.keys(c.teamBriefs ?? {}))
-    valid2(c.employees.some((e) => e.id === id5 && e.kind === "ai"));
+  for (const id6 of Object.keys(c.teamBriefs ?? {}))
+    valid2(c.employees.some((e) => e.id === id6 && e.kind === "ai"));
   new Intl.DateTimeFormat("en", { timeZone: c.zone });
   const owner = human(c);
   valid2(
@@ -45798,7 +46139,7 @@ function index(c) {
   const desks = new Set(
     seats(c.positions).filter((s) => s.kind !== "cubicle").map((s) => s.id)
   );
-  valid2(c.released.every((id5) => desks.delete(id5)));
+  valid2(c.released.every((id6) => desks.delete(id6)));
   valid2(c.employees.every((e) => /^E-\d+$/.test(e.id) && e.revision && (!c.example || e.model === offline)));
   unique(c.models);
   valid2(!c.reviewOnly || c.paused && !c.background && !c.models.length);
@@ -45975,8 +46316,8 @@ function management(c, ix) {
       );
     } else valid2(!d.participants);
     unique(d.evidence);
-    for (const [k, id5] of d.evidence.entries()) {
-      const f = files.get(id5);
+    for (const [k, id6] of d.evidence.entries()) {
+      const f = files.get(id6);
       valid2(
         f && (k === 0 ? (!f.work || f.work === d.work) && f.name === (job2.kind === "task" ? "task.txt" : job2.kind ? "brief.txt" : "inventory.csv") : f.work === d.work && f.author !== owner.id)
       );
@@ -46135,7 +46476,7 @@ function messages2(c, { employees, owner, turns, memos, files, jobs: jobs2 }) {
         m.kind === "message" && m.recipient && !m.profile && !m.evidence && m.body.isWellFormed() && !m.body.includes("\0")
       );
       unique([m.author, m.recipient, ...m.mail.cc]);
-      valid2(m.mail.cc.every((id5) => employees.get(id5)?.kind === "ai"));
+      valid2(m.mail.cc.every((id6) => employees.get(id6)?.kind === "ai"));
       if (!m.replyTo) valid2(employees.get(m.recipient)?.kind === "ai" && (!m.state || m.body.length <= 1200));
       if (m.mail.parent) {
         const prior = memos.get(m.mail.parent);
@@ -46194,7 +46535,7 @@ function messages2(c, { employees, owner, turns, memos, files, jobs: jobs2 }) {
 function verifyOutputs(c, j, src, people, attempts2, outputs) {
   const verified = attempts2.filter((t) => t.status === "verified");
   valid2(verified.length === outputs.length);
-  const links = [j.firstDraft, j.feedback, j.report, j.result].filter((id5) => id5 !== void 0);
+  const links = [j.firstDraft, j.feedback, j.report, j.result].filter((id6) => id6 !== void 0);
   const offset = outputs.length - links.length;
   valid2(offset >= 0 && (!j.kind || !offset));
   for (const [i, f] of outputs.entries()) {
@@ -46322,8 +46663,8 @@ function verifyTask(c, j, src, attempts2, outputs, ix) {
 }
 function assignments(c, ix) {
   const { employees, files, workflows, jobs: jobs2, owner } = ix;
-  const ai = (id5, active) => {
-    const e = employees.get(id5);
+  const ai = (id6, active) => {
+    const e = employees.get(id6);
     valid2(e?.kind === "ai" && (!active || !e.archived));
     return e;
   };
@@ -46346,11 +46687,11 @@ function assignments(c, ix) {
     const w = prior && workflows.get(prior.workflow);
     const source2 = files.get(read.source);
     const original = prior && files.get(prior.source);
-    const day2 = `weekday-${read.date}`;
+    const day3 = `weekday-${read.date}`;
     valid2(
-      event2.actor === "runner" && !dates.has(day2) && !observations.has(read.source) && w?.library && w.weekdays && prior?.stage === "complete" && prior.updated <= event2.at && prior.owner === w.owner && source2?.name === "inventory.csv" && !source2.work && source2.id !== w.source && source2.at <= event2.at && event2.at - source2.at <= 864e5 && original && sameObservation(original.body, source2.body)
+      event2.actor === "runner" && !dates.has(day3) && !observations.has(read.source) && w?.library && w.weekdays && prior?.stage === "complete" && prior.updated <= event2.at && prior.owner === w.owner && source2?.name === "inventory.csv" && !source2.work && source2.id !== w.source && source2.at <= event2.at && event2.at - source2.at <= 864e5 && original && sameObservation(original.body, source2.body)
     );
-    dates.add(day2);
+    dates.add(day3);
     observations.add(source2.id);
   }
   const seed = c.example ? jobs2.get("W-42") : void 0;
@@ -46361,7 +46702,7 @@ function assignments(c, ix) {
     const active = isOpen(j);
     const writer = ai(j.owner, active);
     unique(j.collaborators);
-    for (const id5 of j.collaborators) ai(id5, active);
+    for (const id6 of j.collaborators) ai(id6, active);
     const src = files.get(j.source), attempts2 = ix.turns.get(j.id) ?? [], outputs = ix.outputs.get(j.id) ?? [];
     valid2(src && src.author === owner.id && (!src.work || src.work === j.id));
     valid2(!j.lease || attempts2.some((t) => t.lease === j.lease && t.status === "running"));
@@ -46430,6 +46771,7 @@ function validateSnapshot(input2, request4) {
   followUps(c, ix);
   messages2(c, ix);
   validateChecklist(c);
+  schedules(c, true);
   checkApprovals(c, ix);
   assignments(c, ix);
   return c;
@@ -46507,11 +46849,11 @@ function acceptSource(c, job2, read, at) {
 }
 
 // src/core/company.ts
-function start(id5, name2, owner, positions2, zone) {
+function start(id6, name2, owner, positions2, zone) {
   new Intl.DateTimeFormat("en", { timeZone: zone });
   return {
     schema: 1,
-    id: id5,
+    id: id6,
     name: name2,
     positions: positions2,
     zone,
@@ -46549,8 +46891,8 @@ function start(id5, name2, owner, positions2, zone) {
     incoming: 0
   };
 }
-function northstar(id5, at) {
-  const c = start(id5, "Northstar", exampleOwner, 64, "America/Los_Angeles");
+function northstar(id6, at) {
+  const c = start(id6, "Northstar", exampleOwner, 64, "America/Los_Angeles");
   c.example = true;
   hire(c, { ...analysts[0], station: "C16" }, "E-17");
   hire(c, { ...analysts[1], station: "O02", roles: ["Operations manager"] }, "E-02");
@@ -46697,6 +47039,10 @@ function op(c, x, at, request4, read) {
         ) && !c.workflows.slice(-1).some((w) => [w.owner, w.reviewer].includes(e.id)),
         "Reassign pending work and publish a replacement workflow first."
       );
+      check(
+        !schedules(c).some((s) => s.owner === e.id),
+        "Cancel the employee\u2019s scheduled tasks before retiring them."
+      );
       cancelDispatches(c, at, e.id);
       cancelQuestions(c, at, e.id);
       cancelMeetings(c, at, e.id);
@@ -46713,7 +47059,7 @@ function op(c, x, at, request4, read) {
       return `Changed station reservation \xB7 ${x.station}`;
     case "resize":
       c.positions = x.positions;
-      c.released = c.released.filter((id5) => seats(c.positions).some((s) => s.id === id5));
+      c.released = c.released.filter((id6) => seats(c.positions).some((s) => s.id === id6));
       for (const e of roster(c)) {
         if (e.kind === "human") continue;
         const station2 = x.mapping[e.id];
@@ -46737,24 +47083,7 @@ function op(c, x, at, request4, read) {
     case "task": {
       const team = [x.owner, ...x.others ?? []];
       check(new Set(team).size === team.length, "Choose each person once.");
-      check(
-        x.brief.trim() && x.brief.length <= 4e3 && x.brief.isWellFormed() && !x.brief.includes("\0"),
-        "Enter a task of up to 4,000 characters."
-      );
-      const title2 = x.brief.trim().split(/\r?\n/)[0].slice(0, 96).toWellFormed().trim();
-      const assigned = team.map((id5, i) => {
-        taskEmployee(c, id5);
-        const source2 = addFile(c, "task.txt", x.brief, owner.id, at);
-        const j = createJob(
-          c,
-          { owner: id5, reviewer: owner.id, source: source2.id, kind: "task" },
-          at,
-          i ? `${request4}-${i}` : request4,
-          title2
-        );
-        source2.work = j.id;
-        return j.id;
-      });
+      const assigned = team.map((id6, i) => assignTask(c, id6, x.brief, at, i ? `${request4}-${i}` : request4).id);
       return `Assigned task \xB7 ${assigned.join(", ")}`;
     }
     case "write": {
@@ -46797,8 +47126,8 @@ function op(c, x, at, request4, read) {
         });
         return `Published stock check v${revision}`;
       }
-      const team = [...new Set(x.collaborators ?? [])].filter((id5) => id5 !== x.owner && id5 !== x.reviewer);
-      for (const id5 of team) pair(c, id5, x.reviewer);
+      const team = [...new Set(x.collaborators ?? [])].filter((id6) => id6 !== x.owner && id6 !== x.reviewer);
+      for (const id6 of team) pair(c, id6, x.reviewer);
       const leads = x.copies ? [x.owner, ...team] : [x.owner];
       return "Assigned " + leads.map(
         (lead, i) => createJob(c, { ...slot, owner: lead }, at, `${request4}-${i}`, x.title, x.copies ? [] : team).id
@@ -46854,7 +47183,7 @@ function op(c, x, at, request4, read) {
     case "memo":
       if (x.kind === "message") person(c, x.recipient ?? "");
       if (x.kind === "address") {
-        stop(c, at);
+        stop(c, at, void 0, true);
         c.allHands = true;
       }
       c.memos.push({
@@ -46961,13 +47290,14 @@ function op(c, x, at, request4, read) {
     }
   }
 }
-function commit(previous, id5, x, at, request4, read) {
+function commit(previous, id6, x, at, request4, read) {
   let c, description2, actor;
+  let schedule;
   let unchanged;
   if (!previous) {
     if (x.type === "create") {
       const setup = CreateSchema.parse(x);
-      c = start(id5, setup.name, setup.owner, setup.positions, setup.zone);
+      c = start(id6, setup.name, setup.owner, setup.positions, setup.zone);
       if (setup.purpose) c.purpose = setup.purpose;
       if (setup.model) c.models.push(setup.model);
       if (setup.handbook) c.handbook = setup.handbook;
@@ -46996,14 +47326,15 @@ function commit(previous, id5, x, at, request4, read) {
           configureManagement(c, { type: "management", scope: "team", manager: manager2, objective: objective2, enabled: true }, at);
       }
       if (setup.develop) for (const e of staff2) developProfile(c, e.id, at);
-    } else if (x.type === "example") c = northstar(id5, at);
+    } else if (x.type === "example") c = northstar(id6, at);
     else if (x.type === "restore" || x.type === "importCompany") {
       c = validateSnapshot(x.snapshot, request4);
       if (x.type === "importCompany") {
-        check(!c.example && !c.reviewOnly && id5 !== c.id, "Open a working company ZIP as a new company.");
+        check(!c.example && !c.reviewOnly && id6 !== c.id, "Open a working company ZIP as a new company.");
         validatePortable(c, x.files);
       }
-      c.id = id5;
+      if (schedules(c).length) schedule = { action: "suspend" };
+      c.id = id6;
       c.reviewOnly = x.type === "restore";
       c.paused = true;
       c.background = false;
@@ -47013,11 +47344,19 @@ function commit(previous, id5, x, at, request4, read) {
         for (const w of c.workflows) if (w.library) w.detached = true;
       }
       stop(c, at, void 0, true);
+      if (!c.reviewOnly) {
+        for (const job2 of c.jobs) {
+          if (job2.stage !== "prepare" || !job2.occurrence.startsWith("schedule/") || job2.consult) continue;
+          job2.stage = "blocked";
+          job2.updated = at;
+          job2.reason = "Review this imported scheduled task and retry to run it here.";
+        }
+      }
     } else throw Error("Company not found.");
     actor = human(c).id;
     description2 = c.reviewOnly ? "Opened a read-only backup" : x.type === "importCompany" ? "Opened a paused company from ZIP. Reconnect models before resuming." : `Created ${c.name}`;
   } else {
-    check(previous.id === id5 && !previous.reviewOnly, "Backups open in review mode.");
+    check(previous.id === id6 && !previous.reviewOnly, "Backups open in review mode.");
     c = structuredClone(previous);
     switch (x.type) {
       case "requestApproval":
@@ -47028,6 +47367,20 @@ function commit(previous, id5, x, at, request4, read) {
         actor = "runner";
         description2 = approvalStep(c, x, at);
         break;
+      case "scheduleTask":
+      case "scheduleControl":
+        actor = human(c).id;
+        schedule = controlSchedule(c, x, at);
+        description2 = scheduleDescription(schedule);
+        break;
+      case "dueTask": {
+        actor = "runner";
+        const { s, due, occurrence } = scheduleRun(c, x.id, x.version, at);
+        const job2 = assignTask(c, s.owner, s.brief, at, occurrence);
+        schedule = { action: "run", id: s.id, first: s.next, ...due, work: job2.id };
+        description2 = scheduleDescription(schedule);
+        break;
+      }
       case "due": {
         actor = "runner";
         const event2 = runStock(c, at, x, read);
@@ -47077,6 +47430,16 @@ function commit(previous, id5, x, at, request4, read) {
         }
     }
   }
+  if (previous && (x.type === "edit" || x.type === "supervision" || x.type === "transfer")) {
+    for (const j of c.jobs) {
+      if (j.stage !== "prepare" || !j.occurrence.startsWith("schedule/")) continue;
+      if (person(c, j.owner).revision === person(previous, j.owner).revision) continue;
+      delete j.consult;
+      j.stage = "blocked";
+      j.reason = "The employee profile changed. Review the assignment before retrying.";
+      j.updated = at;
+    }
+  }
   checkTeam(c);
   checkOrganization(c);
   if (["supervision", "transfer", "retire", "vote", "advanceApproval"].includes(x.type))
@@ -47096,6 +47459,7 @@ function commit(previous, id5, x, at, request4, read) {
     request: request4,
     actor,
     description: description2,
+    ...schedule ? { schedule } : {},
     ...unchanged ? { unchanged } : {},
     ...roleBrief ? { roleBrief } : {},
     ...followUp2 ? { followUp: followUp2 } : {},
@@ -47602,8 +47966,8 @@ function recall(disk, folder, e, question) {
 var ticket = /^(E-\d+)(?:\+(E-\d+))? +(.{1,140}?)\.(task\.md|md|txt)$/iu;
 var Inbox = class {
   polls = /* @__PURE__ */ new Map();
-  due(id5, now) {
-    const last = this.polls.get(id5)?.at;
+  due(id6, now) {
+    const last = this.polls.get(id6)?.at;
     return last === void 0 || now < last || now - last >= 3e3;
   }
   poll(disk, folder, c, now, submit) {
@@ -47860,7 +48224,7 @@ var notes = ["job.md", "context.md", "role.md"];
 var pageBytes = 1420;
 var maxScan = 1024 * 1024;
 var missing = "No matching readable passage in the desk search. Try other keywords or list.";
-var eligible2 = (name2) => visibleName(name2) && !privateContent(name2) && bytes(name2) <= 96;
+var eligible3 = (name2) => visibleName(name2) && !privateContent(name2) && bytes(name2) <= 96;
 var generated = (name2) => /^[FM]-\d+-/.test(name2);
 function searchDesk(disk, folder, employee2, query) {
   const root2 = [folder, "desks", employee2];
@@ -47879,7 +48243,7 @@ function searchDesk(disk, folder, employee2, query) {
   if (selector) {
     const path3 = selector[1];
     const parts = path3.split("/");
-    if (!notes.includes(path3) && (parts[0] !== "files" || parts.length > 5 || !parts.every(eligible2) || !noteExtension.test(path3)))
+    if (!notes.includes(path3) && (parts[0] !== "files" || parts.length > 5 || !parts.every(eligible3) || !noteExtension.test(path3)))
       return missing;
     const body2 = read(path3);
     let page = 1;
@@ -47901,7 +48265,7 @@ function searchDesk(disk, folder, employee2, query) {
     try {
       const { entries, more } = disk.list(
         [...root2, ...dir],
-        (name2) => eligible2(name2) && !generated(name2),
+        (name2) => eligible3(name2) && !generated(name2),
         96,
         true
       );
@@ -47924,7 +48288,7 @@ function searchDesk(disk, folder, employee2, query) {
     try {
       const { entries, more } = disk.list(
         [...root2, "files"],
-        (name2) => generated(name2) && eligible2(name2) && noteExtension.test(name2),
+        (name2) => generated(name2) && eligible3(name2) && noteExtension.test(name2),
         256,
         true
       );
@@ -49162,9 +49526,9 @@ var Workspace = class {
       }
     }
     const people = new Set(c.employees.map((e) => e.id));
-    function desk(id5) {
-      check(/^E-\d+$/.test(id5) && people.has(id5), "Invalid workspace employee.");
-      return [name2, "desks", id5];
+    function desk(id6) {
+      check(/^E-\d+$/.test(id6) && people.has(id6), "Invalid workspace employee.");
+      return [name2, "desks", id6];
     }
     for (const [i, e] of c.employees.entries()) {
       if (e.revision === previous?.employees[i]?.revision) continue;
@@ -49187,8 +49551,8 @@ var Workspace = class {
       check(/^F-\d+$/.test(f.id), "Invalid workspace file ID.");
       disk.seed([...desk(f.author), "files", `${f.id}-${documentName(f.name)}`], f.body);
     }
-    function deliver(id5, from, to, at, body2, topic2, mail) {
-      check(/^(M-\d+|D-\d+(-reply)?|W-\d+-Q-\d+(-reply)?)$/.test(id5), "Invalid workspace message ID.");
+    function deliver(id6, from, to, at, body2, topic2, mail) {
+      check(/^(M-\d+|D-\d+(-reply)?|W-\d+-Q-\d+(-reply)?)$/.test(id6), "Invalid workspace message ID.");
       const text2 = [
         new Date(at).toISOString(),
         mail ? "Internal email" : topic2,
@@ -49199,7 +49563,7 @@ var Workspace = class {
         mail && `Subject: ${mail.subject}`
       ].filter(Boolean).join(" \xB7 ");
       for (const participant2 of new Set(to ? [from, to, ...mail?.cc ?? []] : [from])) {
-        disk.seed([...desk(participant2), "messages", `${id5}.txt`], `${text2}
+        disk.seed([...desk(participant2), "messages", `${id6}.txt`], `${text2}
 
 ${body2}
 `);
@@ -49251,15 +49615,15 @@ ${body2}
       if (at === void 0) continue;
       const asked = c.turns[at];
       if (asked.work !== turn2.work || asked.contact?.recipient !== turn2.employee) continue;
-      const id5 = `${turn2.work}-Q-${at + 1}`;
+      const id6 = `${turn2.work}-Q-${at + 1}`;
       if (!prior && asked.response) {
         const question = questionText(asked.response, asked.contact);
         if (question)
-          deliver(id5, asked.employee, turn2.employee, turn2.started, question, `Question \xB7 ${turn2.work}`);
+          deliver(id6, asked.employee, turn2.employee, turn2.started, question, `Question \xB7 ${turn2.work}`);
       }
       if (turn2.status === "verified" && turn2.ended !== void 0 && turn2.response)
         deliver(
-          `${id5}-reply`,
+          `${id6}-reply`,
           turn2.employee,
           asked.employee,
           turn2.ended,
@@ -49373,7 +49737,7 @@ ${body2}
     const e = c.employees.find((p) => p.id === employee2);
     check(/^E-\d+$/.test(employee2) && e?.kind === "ai" && !e.archived, "Invalid workspace employee.");
     check(activities.includes(purpose), "Invalid workspace activity.");
-    const inputs = [
+    const inputs2 = [
       ["prompts", "company.md"],
       ["prompts", `${purpose}.md`],
       ["desks", employee2, "job.md"],
@@ -49381,7 +49745,7 @@ ${body2}
     ];
     const notes2 = {};
     const activity = `prompts/${purpose}.md`;
-    for (const parts of inputs) {
+    for (const parts of inputs2) {
       const key4 = parts.join("/");
       let text2;
       try {
@@ -49431,7 +49795,7 @@ function firstLocal(db, c) {
   );
   return seq;
 }
-function load(db, id5) {
+function load(db, id6) {
   const integrity = db.prepare("PRAGMA quick_check").get();
   check(integrity?.quick_check === "ok", damaged);
   const row = db.prepare("SELECT snapshot FROM state WHERE k=1").get();
@@ -49440,7 +49804,7 @@ function load(db, id5) {
   walkingOwner(c);
   checkTeam(c);
   checkOrganization(c);
-  check(c.id === id5 && c.revision === c.events.length && c.revision > 0, damaged);
+  check(c.id === id6 && c.revision === c.events.length && c.revision > 0, damaged);
   let seq = 0;
   const local = firstLocal(db, c);
   const expected = /* @__PURE__ */ new Map();
@@ -49470,15 +49834,16 @@ function load(db, id5) {
   for (const f of c.files)
     check(digest(f.body) === f.digest && evidence2.get(f.digest)?.body === f.body, damaged);
   validateChecklist(c);
+  schedules(c, true);
   for (const job2 of c.jobs) if (job2.consult) pendingConsult(c, job2);
   refreshExampleNames(c);
   return c;
 }
 var Database = class {
-  constructor(root2, id5, create2 = false) {
-    this.id = id5;
-    check(/^[a-f0-9-]{36}$/.test(id5), "Invalid company identifier.");
-    const path3 = (0, import_node_path10.join)(root2, `${id5}.sqlite`);
+  constructor(root2, id6, create2 = false) {
+    this.id = id6;
+    check(/^[a-f0-9-]{36}$/.test(id6), "Invalid company identifier.");
+    const path3 = (0, import_node_path10.join)(root2, `${id6}.sqlite`);
     if (create2) (0, import_node_fs8.closeSync)((0, import_node_fs8.openSync)(path3, "wx", 384));
     check((0, import_node_fs8.lstatSync)(path3).isFile(), damaged);
     this.db = new import_node_sqlite.DatabaseSync(path3);
@@ -49497,7 +49862,7 @@ var Database = class {
         const schema = Number(this.db.prepare("PRAGMA user_version").get()?.user_version);
         check(schema <= 1, newer);
         check(schema === 1, damaged);
-        this.current = load(this.db, id5);
+        this.current = load(this.db, id6);
       }
       this.db.exec("COMMIT");
     } catch (error63) {
@@ -49567,44 +49932,44 @@ var Store = class {
           this.deleted.add(tomb[1]);
       }
       if (!/^[a-f0-9-]{36}\.sqlite$/.test(path3)) continue;
-      const id5 = path3.slice(0, -7);
+      const id6 = path3.slice(0, -7);
       let db;
       try {
-        db = new Database(root2, id5);
-        this.companies.set(id5, db);
+        db = new Database(root2, id6);
+        this.companies.set(id6, db);
         if (db.current && !db.current.example && !db.current.reviewOnly) {
           const name2 = db.folderName();
           if (name2) {
             this.disk.reserve(name2);
-            this.folders.set(id5, name2);
+            this.folders.set(id6, name2);
           }
         }
       } catch (error63) {
-        this.companies.delete(id5);
+        this.companies.delete(id6);
         db?.db.close();
-        this.failures.set(id5, unavailable6(error63));
+        this.failures.set(id6, unavailable6(error63));
       }
     }
-    for (const [id5, db] of this.companies) {
+    for (const [id6, db] of this.companies) {
       try {
-        if (db.current && entries.has(`.pause-${id5}`)) {
-          this.stopHolds.add(id5);
+        if (db.current && entries.has(`.pause-${id6}`)) {
+          this.stopHolds.add(id6);
           this.pauseCompany(db.current);
-          if (this.stopHolds.has(id5)) continue;
+          if (this.stopHolds.has(id6)) continue;
         }
         if (db.current) this.project(db.current);
         for (const j of db.current?.turns ?? []) {
           if (j.status === "running")
-            this.step(id5, {
+            this.step(id6, {
               type: "interrupt",
               lease: j.lease,
               reason: "Runner restarted during a turn. Check usage and retry from the saved checkpoint."
             });
         }
       } catch (error63) {
-        this.companies.delete(id5);
+        this.companies.delete(id6);
         db?.db.close();
-        this.failures.set(id5, unavailable6(error63));
+        this.failures.set(id6, unavailable6(error63));
       }
     }
   }
@@ -49618,10 +49983,10 @@ var Store = class {
   disk;
   folders = /* @__PURE__ */ new Map();
   pendingProjection = /* @__PURE__ */ new Set();
-  location(id5) {
-    const name2 = this.folders.get(id5);
+  location(id6) {
+    const name2 = this.folders.get(id6);
     check(name2, "Company workspace unavailable.");
-    check(this.disk.read([name2, ".company-id"], 64).trim() === id5, "Company workspace identity mismatch.");
+    check(this.disk.read([name2, ".company-id"], 64).trim() === id6, "Company workspace identity mismatch.");
     return name2;
   }
   stock(c, path3) {
@@ -49651,13 +50016,13 @@ var Store = class {
       this.pendingProjection.add(c.id);
     }
   }
-  libraryFolder(id5, relative) {
-    const c = this.get(id5);
+  libraryFolder(id6, relative) {
+    const c = this.get(id6);
     check(!c.example && !c.reviewOnly, "Open a working desktop company to browse its Library.");
     try {
-      const name2 = this.location(id5);
+      const name2 = this.location(id6);
       const folder = this.disk.libraryFolder(name2, relative);
-      check(name2 === this.location(id5), "Company folder changed.");
+      check(name2 === this.location(id6), "Company folder changed.");
       return folder;
     } catch {
       throw Error(
@@ -49665,12 +50030,12 @@ var Store = class {
       );
     }
   }
-  workspace(id5) {
-    const c = this.get(id5);
+  workspace(id6) {
+    const c = this.get(id6);
     if (c.example || c.reviewOnly) return {};
     try {
-      const path3 = this.disk.folder(this.location(id5));
-      return this.pendingProjection.has(id5) ? {
+      const path3 = this.disk.folder(this.location(id6));
+      return this.pendingProjection.has(id6) ? {
         path: path3,
         error: "Some desk files could not be saved. Check disk space, permissions and links. Restart to retry."
       } : { path: path3 };
@@ -49688,31 +50053,31 @@ var Store = class {
       return this.get(c.id);
     }
   }
-  policy(id5) {
-    const name2 = this.location(id5);
+  policy(id6) {
+    const name2 = this.location(id6);
     const csv = this.disk.read([name2, "PRL.csv"], 131072);
-    check(name2 === this.location(id5), "Company folder changed. Review PRL.csv again.");
+    check(name2 === this.location(id6), "Company folder changed. Review PRL.csv again.");
     return csv;
   }
-  portable(id5, revision) {
-    const c = this.get(id5);
+  portable(id6, revision) {
+    const c = this.get(id6);
     check(c.revision === revision, "Company changed during export. Save the ZIP again.");
     if (c.example || c.reviewOnly) return {};
-    const name2 = this.location(id5);
+    const name2 = this.location(id6);
     const files = new Workspace(this.disk, name2).portable(c);
-    check(name2 === this.location(id5), "Company folder changed during export.");
+    check(name2 === this.location(id6), "Company folder changed during export.");
     return files;
   }
-  metrics(id5) {
-    const c = this.get(id5);
+  metrics(id6) {
+    const c = this.get(id6);
     check(!c.reviewOnly && !c.example, "Open a working company for business data.");
-    const folder = this.location(id5);
+    const folder = this.location(id6);
     const view = readMetrics(this.disk, folder, c);
-    check(this.location(id5) === folder, "Company workspace changed.");
+    check(this.location(id6) === folder, "Company workspace changed.");
     return view;
   }
-  catalog(id5, root2, parts) {
-    const c = this.get(id5);
+  catalog(id6, root2, parts) {
+    const c = this.get(id6);
     check(!c.reviewOnly && !c.example, "Open a working company for local files.");
     check(root2 === "library" || root2 === "tools" || root2 === "desk", "Choose a workspace folder.");
     check(
@@ -49724,43 +50089,43 @@ var Store = class {
         c.employees.some((e) => e.id === parts[0]),
         "Unknown employee."
       );
-    return catalog(this.disk, this.location(id5), root2, parts);
+    return catalog(this.disk, this.location(id6), root2, parts);
   }
-  resources(id5, employee2) {
-    const c = this.get(id5);
+  resources(id6, employee2) {
+    const c = this.get(id6);
     check(
       !c.example && !c.reviewOnly && c.employees.some((e) => e.id === employee2 && e.kind === "ai" && !e.archived),
       "Choose an active employee."
     );
-    return new Resources(this.disk, this.location(id5), employee2, id5, () => {
-      const current2 = this.get(id5);
+    return new Resources(this.disk, this.location(id6), employee2, id6, () => {
+      const current2 = this.get(id6);
       const active = current2.employees.find((e) => e.id === employee2 && !e.archived && e.kind === "ai");
       check(active, "Employee no longer active.");
       return current2;
     });
   }
-  recall(id5, employee2, query) {
-    const c = this.get(id5);
+  recall(id6, employee2, query) {
+    const c = this.get(id6);
     const e = c.employees.find((p) => p.id === employee2 && !p.archived && p.kind === "ai");
     check(e && !c.reviewOnly && !c.example && /^E-\d+$/.test(e.id), "Unknown desk.");
-    return recall(this.disk, this.location(id5), e, query);
+    return recall(this.disk, this.location(id6), e, query);
   }
-  role(id5, employee2) {
-    const c = this.get(id5);
+  role(id6, employee2) {
+    const c = this.get(id6);
     if (c.example || c.reviewOnly || !/^E-\d+$/.test(employee2)) return "";
     try {
-      const brief = this.disk.read([this.location(id5), "desks", employee2, "role.md"], 2048).trim();
+      const brief = this.disk.read([this.location(id6), "desks", employee2, "role.md"], 2048).trim();
       return brief && !brief.includes("\0") ? `Role brief (background only, current instructions take priority): ${JSON.stringify(brief)}
 ` : "";
     } catch {
       return "";
     }
   }
-  context(id5, employee2, purpose) {
-    const location2 = this.workspace(id5);
+  context(id6, employee2, purpose) {
+    const location2 = this.workspace(id6);
     check(location2.path, location2.error ?? "Company workspace unavailable.");
-    return new Workspace(this.disk, this.location(id5)).context(
-      this.get(id5),
+    return new Workspace(this.disk, this.location(id6)).context(
+      this.get(id6),
       employee2,
       purpose,
       purpose === "inventory" ? 320 : purpose === "meeting" ? 800 : 1450
@@ -49768,19 +50133,19 @@ var Store = class {
   }
   issues() {
     return [
-      ...Array.from(this.failures, ([id5, message]) => ({ id: id5, message })),
-      ...Array.from(this.stopHolds, (id5) => ({ id: id5, message: pendingStop, pendingStop: true }))
+      ...Array.from(this.failures, ([id6, message]) => ({ id: id6, message })),
+      ...Array.from(this.stopHolds, (id6) => ({ id: id6, message: pendingStop, pendingStop: true }))
     ];
   }
-  stopPending(id5) {
-    return this.stopHolds.has(id5);
+  stopPending(id6) {
+    return this.stopHolds.has(id6);
   }
-  available(id5) {
-    check(!this.stopPending(id5), pendingStop);
-    check(!this.deleted.has(id5), "This company no longer exists.");
-    const message = this.failures.get(id5);
+  available(id6) {
+    check(!this.stopPending(id6), pendingStop);
+    check(!this.deleted.has(id6), "This company no longer exists.");
+    const message = this.failures.get(id6);
     if (message) throw Error(message);
-    return this.companies.get(id5);
+    return this.companies.get(id6);
   }
   all() {
     return Array.from(this.companies.values()).flatMap(
@@ -49790,8 +50155,8 @@ var Store = class {
   list() {
     return this.all().map((c) => ({ ...summary(c), folder: this.folders.get(c.id) }));
   }
-  get(id5) {
-    const c = this.available(id5)?.current;
+  get(id6) {
+    const c = this.available(id6)?.current;
     check(c, "Company not found.");
     return c;
   }
@@ -49803,19 +50168,19 @@ var Store = class {
     if (receipt3) return transact(db?.current, receipt3, input2, Date.now());
   }
   apply(input2, at = Date.now()) {
-    const id5 = input2.company;
-    let db = this.available(id5);
+    const id6 = input2.company;
+    let db = this.available(id6);
     const receipt3 = db?.db.prepare("SELECT binding, revision FROM receipts WHERE id=?").get(input2.request);
     const cmd = input2.command;
     let destinationStamp;
     if (!receipt3 && cmd.type === "write" && cmd.brief.startsWith("@save/")) {
-      destinationStamp = destination(this.disk, this.location(id5), cmd.brief)?.stamp;
+      destinationStamp = destination(this.disk, this.location(id6), cmd.brief)?.stamp;
       check(
         cmd.brief.split(/\r?\n/).slice(1).join("").trim(),
         "Write the instructions below the @save/ line."
       );
     }
-    const attachments = !receipt3 && cmd.type === "write" && cmd.brief.includes("@") ? this.resources(id5, cmd.owner).references(cmd.brief) : "";
+    const attachments = !receipt3 && cmd.type === "write" && cmd.brief.includes("@") ? this.resources(id6, cmd.owner).references(cmd.brief) : "";
     const c = db?.current;
     const workflow2 = c?.workflows.at(-1);
     const path3 = cmd.type === "publish" ? cmd.library : cmd.type === "run" && !workflow2?.detached && workflow2?.revision === cmd.revision ? workflow2.library : void 0;
@@ -49823,57 +50188,57 @@ var Store = class {
     const out = transact(c, receipt3, input2, at, attachments, read);
     check(out.replay || validNewEvidence(out.snapshot, c), invalidEvidence);
     if (!out.replay && cmd.type === "importCompany") {
-      check(!db && /^[a-f0-9-]{36}$/.test(id5), "Open the ZIP as a new company.");
+      check(!db && /^[a-f0-9-]{36}$/.test(id6), "Open the ZIP as a new company.");
       const name2 = this.disk.allocate();
       new Workspace(this.disk, name2).importText(out.snapshot, cmd.files);
-      db = new Database(this.root, id5, true);
+      db = new Database(this.root, id6, true);
       try {
         db.save(out.snapshot, out.receipt, name2);
       } catch (error63) {
         db.db.close();
         throw error63;
       }
-      this.companies.set(id5, db);
-      this.folders.set(id5, name2);
+      this.companies.set(id6, db);
+      this.folders.set(id6, name2);
       return out;
     }
     if (!db) {
-      db = new Database(this.root, id5, true);
-      this.companies.set(id5, db);
+      db = new Database(this.root, id6, true);
+      this.companies.set(id6, db);
     }
     if (!out.replay) {
       const previous = db.current;
       if (destinationStamp) {
-        const path4 = deliveryPath(this.location(id5), input2.request);
+        const path4 = deliveryPath(this.location(id6), input2.request);
         this.disk.seed(path4, destinationStamp);
         check(this.disk.read(path4, 256) === destinationStamp, "Destination changed. Submit a new request.");
       }
       db.save(out.snapshot, out.receipt);
-      this.publishing.get(id5)?.abort();
+      this.publishing.get(id6)?.abort();
       this.project(out.snapshot, previous);
     }
     return out;
   }
-  step(id5, cmd, at = Date.now()) {
-    const db = this.available(id5);
+  step(id6, cmd, at = Date.now()) {
+    const db = this.available(id6);
     check(db, "Missing company.");
-    const previous = this.get(id5);
+    const previous = this.get(id6);
     const w = previous.workflows.at(-1);
     const read = (cmd.type === "due" || cmd.type === "refreshStock") && w?.library && !w.detached && !previous.paused && !previous.reviewOnly && !previous.allHands ? this.stock(previous, w.library) : void 0;
     if (cmd.type === "refreshStock" && w && sourceProblem(file(previous, w.source).body, read, at))
       return previous;
     const request4 = (0, import_node_crypto16.randomUUID)();
-    let next = commit(previous, id5, cmd, at, request4, read);
+    let next = commit(previous, id6, cmd, at, request4, read);
     if (!validNewEvidence(next, previous)) {
       check(cmd.type === "finish", invalidEvidence);
-      next = commit(previous, id5, { ...cmd, output: void 0, error: invalidEvidence }, at, request4);
+      next = commit(previous, id6, { ...cmd, output: void 0, error: invalidEvidence }, at, request4);
     }
     if (cmd.type === "finish") {
       const t = next.turns.find((t2) => t2.lease === cmd.lease && t2.status === "verified");
       const d = t && next.dispatches?.find((d2) => d2.id === t.work);
       if (d && (d.action === "hire" || d.action === "dismiss") && previous.turns.some((t2) => t2.lease === cmd.lease && t2.status === "running")) {
         try {
-          const review2 = staffingReview(next, d, this.policy(id5), at);
+          const review2 = staffingReview(next, d, this.policy(id6), at);
           const staged = structuredClone(next);
           const event2 = staged.events.at(-1);
           check(event2, "Missing review event.");
@@ -49918,20 +50283,20 @@ var Store = class {
   }
   // Retire the database first. A crash can leave the old workspace in place,
   // but a stale request can never recreate the company or start its workers.
-  remove(id5, expected) {
-    const db = this.available(id5);
+  remove(id6, expected) {
+    const db = this.available(id6);
     const c = db?.current;
     check(db && c && c.revision === expected, "Company changed. Review it before deleting.");
     check(c.paused || c.reviewOnly, "Pause the company before deleting.");
     check(
-      !this.publishing.has(id5) && !c.turns.some((t) => t.status === "running"),
+      !this.publishing.has(id6) && !c.turns.some((t) => t.status === "running"),
       "Wait for active work to stop before deleting."
     );
-    const name2 = this.folders.get(id5);
-    const workspace = name2 && this.disk.folder(this.location(id5));
-    const file3 = `${id5}.sqlite`;
+    const name2 = this.folders.get(id6);
+    const workspace = name2 && this.disk.folder(this.location(id6));
+    const file3 = `${id6}.sqlite`;
     check((0, import_node_fs8.lstatSync)((0, import_node_path10.join)(this.root, file3)).isFile(), damaged);
-    const trash = (0, import_node_path10.join)(this.root, `.deleted-${id5}${name2 ? `-${name2}` : ""}`);
+    const trash = (0, import_node_path10.join)(this.root, `.deleted-${id6}${name2 ? `-${name2}` : ""}`);
     const previous = (0, import_node_fs8.lstatSync)(trash, { throwIfNoEntry: false });
     if (previous)
       check(
@@ -49944,20 +50309,20 @@ var Store = class {
       (0, import_node_fs8.renameSync)((0, import_node_path10.join)(this.root, file3), (0, import_node_path10.join)(trash, file3));
     } catch (err) {
       if (!db.db.isOpen) {
-        this.companies.delete(id5);
+        this.companies.delete(id6);
         try {
-          this.companies.set(id5, new Database(this.root, id5));
+          this.companies.set(id6, new Database(this.root, id6));
         } catch (error63) {
-          this.failures.set(id5, unavailable6(error63));
+          this.failures.set(id6, unavailable6(error63));
         }
       }
       (0, import_node_fs8.rmdirSync)(trash);
       throw err;
     }
-    this.deleted.add(id5);
-    this.companies.delete(id5);
-    this.folders.delete(id5);
-    this.pendingProjection.delete(id5);
+    this.deleted.add(id6);
+    this.companies.delete(id6);
+    this.folders.delete(id6);
+    this.pendingProjection.delete(id6);
     if (name2 && workspace) {
       try {
         (0, import_node_fs8.renameSync)(workspace, (0, import_node_path10.join)(trash, name2));
@@ -50029,13 +50394,13 @@ var store;
 var scheduler;
 var timer;
 function issue2(map3, lifetime) {
-  const id5 = token();
-  map3.set(id5, Date.now() + lifetime);
-  return id5;
+  const id6 = token();
+  map3.set(id6, Date.now() + lifetime);
+  return id6;
 }
-function valid5(map3, id5, once = true) {
-  const ok = (map3.get(id5) ?? 0) > Date.now();
-  if (once) map3.delete(id5);
+function valid5(map3, id6, once = true) {
+  const ok = (map3.get(id6) ?? 0) > Date.now();
+  if (once) map3.delete(id6);
   return ok;
 }
 function json2(res, data, status = 200) {
@@ -50103,7 +50468,7 @@ async function route(req, res) {
     return;
   }
   for (const map3 of [challenges, tickets, sessions])
-    for (const [id5, expiry] of map3) if (expiry <= Date.now()) map3.delete(id5);
+    for (const [id6, expiry] of map3) if (expiry <= Date.now()) map3.delete(id6);
   if (path3 === "/api/ready" && req.method === "GET") {
     const info = { product: "agent-office", protocol: 2, runner: runner2 };
     if (!nonce) return json2(res, info);

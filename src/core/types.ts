@@ -1,3 +1,4 @@
+import { scheduleCommands, scheduleEvent } from './scheduleTypes'
 import { pinned, type Pin } from './art'
 import { z } from 'zod'
 import { rankSchema } from './ranks'
@@ -109,6 +110,7 @@ const event = z.strictObject({
   // Older large hires can end mid-list with a space. Preserve the exact journal entry on reload.
   description: z.string().max(4000).regex(/\S/),
   checklist: ChecklistRecord.optional(),
+  schedule: scheduleEvent.optional(),
   roleBrief: id.optional(),
   unchanged: z.strictObject({ date: z.iso.date(), source: id, work: id }).optional(),
   followUp: z
@@ -273,6 +275,7 @@ export const CreateSchema = z.strictObject({
 })
 export const CommandSchema = z.discriminatedUnion('type', [
   ...managementCommands,
+  ...scheduleCommands,
   z.strictObject({
     type: z.literal('supervision'),
     rank: rankSchema.optional(),
@@ -367,6 +370,7 @@ export type WorkerCommand =
       pin?: Pin
       error?: string
     }
+  | { type: 'dueTask'; id: string; version: number }
   | { type: 'due'; date: string }
   | { type: 'refreshStock'; id: string }
   | { type: 'interrupt'; lease: string; reason: string }

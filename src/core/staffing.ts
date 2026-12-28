@@ -5,6 +5,7 @@ import { currentMandate, retireReporting, supervisor } from './organization'
 import { routePRL } from './prl'
 import { canStaff, canAppoint, teamAllowance, teamSize, rankOf, rankLabel } from './ranks'
 import { names, options } from './rosterTemplates'
+import { schedules } from './schedule'
 import { available } from './seats'
 import { hireAllowance } from './staffingBudget'
 import { ceo, colors, hire, offline, person, roster } from './team'
@@ -40,6 +41,7 @@ function busy(c: Company, id: string) {
         !['complete', 'vetoed', 'ordered', 'declined'].includes(j.stage) &&
         [j.owner, j.reviewer, j.consult?.recipient, ...j.collaborators].includes(id),
     ) ||
+    schedules(c).some((s) => s.owner === id) ||
     c.workflows.slice(-1).some((w) => [w.owner, w.reviewer].includes(id)) ||
     c.turns.some((t) => t.employee === id && t.status === 'running') ||
     c.meetings?.some(

@@ -1,0 +1,32 @@
+.calendarFields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(116px, 100%), 1fr));
+  gap: 6px;
+}
+.calendarFields :is(label, input, select) {
+  min-width: 0;
+  width: 100%;
+}
+.nextRuns {
+  background: var(--fw-rail);
+  border: 1px solid #bbb;
+  padding: 6px 8px;
+  font-variant-numeric: tabular-nums;
+}
+.nextRuns ol {
+  list-style: none;
+  padding: 0;
+  margin: 4px 0 0;
+}
+.inspector .scheduleRow .row {
+  gap: 4px;
+}
+.inspector section.scheduleList {
+  padding: 0;
+  gap: 0;
+  border-bottom: none;
+}
+.inspector .scheduleList section.scheduleRow,
+.inspector .scheduleList form {
+  padding: 9px;
+}

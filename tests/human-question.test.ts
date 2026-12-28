@@ -191,3 +191,16 @@ test('T58 · retry after a lost reply wakes only the intended assignment and res
   assert.equal(state().memos.length, 1)
   validateSnapshot(state())
 })
+
+test('A company address preserves a pending decision across restart and adjournment', (t) => {
+  const { state, send, reload, row, input } = desk(t)
+  send({ type: 'memo', kind: 'address', body: 'Shift handoff.' })
+  reload()
+  assert(validateSnapshot(state()).allHands)
+  assert.equal(checklist(state()).find((item) => item.key === row.key)?.body, 'Which cover?')
+  send({ type: 'adjourn' })
+  assert(!ready(state()))
+  send({ type: 'checklist', key: row.key, action: 'respond', body: 'Use the teal cover.' })
+  assert.match(input(), /teal cover/)
+  assert.equal(ready(validateSnapshot(state()))?.owner, owner)
+})

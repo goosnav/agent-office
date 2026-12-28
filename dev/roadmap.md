@@ -58,6 +58,8 @@ Local checks now cover three companies with the same name across the 16, 32 and 
 
 Build on the M1 job. Add due-time and event triggers, unique occurrence IDs, missed-run policy, a fair ready queue, correction limits and dependency wakes. Keep editable, sourced memories separate from native session history. Wire the Server Rack to a second qualified route and the same capability checks. Store billing pools, per-step ceilings, active and waiting intervals, estimated and confirmed charges, known reset times and protected capacity. Give every stalled step one reason and one recovery path.
 
+**Current evidence for T10.** [Calendar assignments](assignments.md#repeat-a-task) support a single employee’s direct task, preview, missed dates, skip, pause, edit, cancellation and recovery. One signed-in Codex trial completed after the browser closed with fresh evidence and one durable result. Additional event triggers, full T36 delivery checks and the provider recovery demonstration below remain open.
+
 **Exit demonstration.** Exhaust the first pool mid-report. Finish from a saved checkpoint on the approved alternative. Repeat with both unavailable. The report waits without polling, another employee can continue and one refill wakes only eligible work. A late response cannot overwrite the result. Re-run after removing the old context and changing the target. Compare the actual inputs, evidence and total cost to the previous run.
 
 ## M3 · One inspector, three ways to reach it

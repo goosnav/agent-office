@@ -131,6 +131,8 @@ Validate actual file type, dimensions and safety in an isolated preview. Reject 
 
 ## Staffing without losing continuity
 
+In the desktop app, active and paused [scheduled tasks](assignments.md#repeat-a-task) keep an employee on the roster. Cancel future runs before retirement, then resolve or reassign any open work. Reassigning one occurrence leaves the schedule with its original employee. Changes to the employee profile hold future runs for review.
+
 **Manage** opens one compact menu with **Promote**, **Demote**, **Change model** and **Fire** for AI employees. Show only permitted operations. For the human, show **My job** instead. A promotion or demotion presets changes to title, responsibilities, reporting line, model, supported reasoning effort, task difficulty and limits. Preview old and new values, expected operating cost, active work and access changes. The user can change just the model or leave it alone. A title never grants automatic access. The user alone sets higher model or effort defaults. Managers can apply an approved role template within the current ceiling. Employees can voluntarily downgrade only as defined by the [routing rules](routing.md).
 
 Use a versioned staffing command. Validate staffing authority, supported settings and budget before committing. Apply new model settings at the next safe checkpoint. Restrict revoked access immediately. Preserve employee ID, desk, open work, accepted memory and audit trail. If a model cannot resume the old thread, rebuild from verified context and show the change. Reject unsupported settings with a specific remedy. Never silently buy a higher tier.

@@ -13,6 +13,7 @@ import {
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { isDeepStrictEqual } from 'node:util'
+import { schedules } from '../core/schedule'
 import { validateChecklist } from '../core/checklist'
 import { pendingConsult } from '../core/consult'
 import { approvalStep } from '../core/approvals'
@@ -126,6 +127,7 @@ function load(db: DatabaseSync, id: string): Company {
   for (const f of c.files)
     check(digest(f.body) === f.digest && evidence.get(f.digest)?.body === f.body, damaged)
   validateChecklist(c)
+  schedules(c, true)
   for (const job of c.jobs) if (job.consult) pendingConsult(c, job)
   refreshExampleNames(c)
   return c

@@ -16,9 +16,11 @@ import {
   nextMeeting,
 } from '../core/meetings'
 import { profileFields } from '../core/profile'
+import { nextSchedule } from '../core/schedule'
 import { planModel } from '../core/source'
 import { taskLimits } from '../core/task'
 import { offline, person } from '../core/team'
+import type { Company } from '../core/types'
 import { assignee, dueDate, ready } from '../core/work'
 import { writingLimits } from '../core/writing'
 import { Approvals } from './approvals'
@@ -53,6 +55,9 @@ export class Scheduler {
   // not keep moving the next ordinary turn back to the same company.
   private cursor = { ordinary: 0, chat: 0, local: 0 }
   private queues = new Map<string, { checked?: number; managerNext?: boolean }>()
+  // Store replaces the snapshot on every commit. Reuse even an empty
+  // calendar while idle, then recheck the selected occurrence in commit.
+  private alarms = new WeakMap<Company, ReturnType<typeof nextSchedule>>()
   readonly approvals: Approvals
   constructor(private store: Store) {
     this.approvals = new Approvals(store)
@@ -141,6 +146,10 @@ export class Scheduler {
         if (waiting) c = this.store.step(c.id, { type: 'refreshStock', id: waiting.id }, now)
         else if (date) c = this.store.step(c.id, { type: 'due', date }, now)
       }
+      if (!this.alarms.has(c)) this.alarms.set(c, nextSchedule(c))
+      const duty = this.alarms.get(c)
+      if (duty && duty.next <= now)
+        c = this.store.step(c.id, { type: 'dueTask', id: duty.id, version: duty.version }, now)
       const queued = nextQuestion(c, now)
       // Live discussion gets the next free generation slot. Never cancel a
       // paid call to make room, or let the assignment backlog expire a meeting.

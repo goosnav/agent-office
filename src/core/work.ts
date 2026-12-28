@@ -59,6 +59,18 @@ export function createJob(
   c.jobs.push(j)
   return j
 }
+export function assignTask(c: Company, owner: string, brief: string, at: number, occurrence: string) {
+  check(
+    brief.trim() && brief.length <= 4000 && brief.isWellFormed() && !brief.includes('\0'),
+    'Enter a task of up to 4,000 characters.',
+  )
+  const title = brief.trim().split(/\r?\n/)[0].slice(0, 96).toWellFormed().trim()
+  const author = human(c).id
+  const source = addFile(c, 'task.txt', brief, author, at)
+  const j = createJob(c, { owner, reviewer: author, source: source.id, kind: 'task' }, at, occurrence, title)
+  source.work = j.id
+  return j
+}
 export function dueDate(c: Company, at: number) {
   const wf = c.workflows.at(-1)
   if (!wf?.weekdays || wf.detached || c.example || c.paused || c.allHands || c.reviewOnly) return
@@ -156,7 +168,11 @@ function verifyResponse(f: ReturnType<typeof readEvidence>, result?: string) {
     'The model figures disagree with the inventory. Check the source and model.',
   )
 }
-export function advance(c: Company, x: Exclude<WorkerCommand, { type: 'due' | 'refreshStock' }>, at: number) {
+export function advance(
+  c: Company,
+  x: Exclude<WorkerCommand, { type: 'due' | 'refreshStock' | 'dueTask' }>,
+  at: number,
+) {
   if (x.type === 'claim' || x.type === 'answer' || x.type === 'dispatch')
     check(!c.meetings?.some((m) => m.state === 'running'), 'A meeting turn is already active.')
   if (x.type === 'speak') return startSpeech(c, x.id, x.index, x.lease, at)

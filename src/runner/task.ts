@@ -3,6 +3,7 @@ import { pendingConsult, replyEvidence } from '../core/consult'
 import { bytes, excerpt } from '../core/context'
 import { rankLabel, rankOf } from '../core/ranks'
 import { supervisor } from '../core/organization'
+import { scheduledTime } from '../core/schedule'
 import { check } from '../core/records'
 import { admitTask, toolLimit } from '../core/task'
 import { person, roster } from '../core/team'
@@ -57,8 +58,11 @@ export function taskContext(store: Store, c: Company, j: Job, room: number) {
     const p = person(c, id)
     return `${excerpt(p.name, 45)} (${p.id}, ${excerpt(p.roles[0], 55)})`
   }
+  const run = j.occurrence.startsWith('schedule/') && scheduledTime(c, j.id)
   const essential = [
     `You are ${describe(e.id)}, rank ${rankLabel[rankOf(c, e.id)]}, at ${excerpt(c.name, 100)}. Requested by ${describe(j.reviewer)}.`,
+    run &&
+      `Scheduled for ${new Intl.DateTimeFormat('en-CA', { timeZone: c.zone, dateStyle: 'full', timeStyle: 'short' }).format(run.latest)} (${c.zone}). Use current evidence for one run.${run.count > 1 ? ` ${run.count - 1} earlier dates skipped.` : ''}`,
     boss && boss !== j.reviewer && `Your supervisor is ${describe(boss)}.`,
     'Work independently. Use supplied facts. Never claim actions you did not take.',
     tools.names.length &&

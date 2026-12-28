@@ -17,6 +17,8 @@ import { assignedRank, rankOf } from './ranks'
 import { recordFollowUp } from './performance'
 import { validatePortable } from './portable'
 import { validateSnapshot } from './restore'
+import { controlSchedule, scheduleDescription, scheduleRun, schedules } from './schedule'
+import type { ScheduleCommand, ScheduleEvent } from './scheduleTypes'
 import { available, seats } from './seats'
 import { teamLinks } from './starter'
 import { acceptSource, runStock, sourceProblem, type StockRead } from './stockFlow'
@@ -24,7 +26,7 @@ import { taskEmployee } from './task'
 import { item, recordTarget, reviseTarget, sameItem } from './targets'
 import { analysts, ceo, checkTeam, colors, exampleOwner, hire, human, offline, person, roster } from './team'
 import { type Command, type Company, CreateSchema, PurposeSchema, type WorkerCommand } from './types'
-import { advance, createJob, interrupt, isOpen, pair, stockAttempts } from './work'
+import { advance, assignTask, createJob, interrupt, isOpen, pair, stockAttempts } from './work'
 import { admitWriting, checkWriters } from './writing'
 
 function start(
@@ -108,7 +110,13 @@ function stop(c: Company, at: number, employee?: string, keepHuman = false) {
     }
   }
 }
-function op(c: Company, x: Command, at: number, request: string, read?: StockRead): string {
+function op(
+  c: Company,
+  x: Exclude<Command, ScheduleCommand>,
+  at: number,
+  request: string,
+  read?: StockRead,
+): string {
   const owner = human(c)
   switch (x.type) {
     case 'create':
@@ -228,6 +236,10 @@ function op(c: Company, x: Command, at: number, request: string, read?: StockRea
         ) && !c.workflows.slice(-1).some((w) => [w.owner, w.reviewer].includes(e.id)),
         'Reassign pending work and publish a replacement workflow first.',
       )
+      check(
+        !schedules(c).some((s) => s.owner === e.id),
+        'Cancel the employee’s scheduled tasks before retiring them.',
+      )
       cancelDispatches(c, at, e.id)
       cancelQuestions(c, at, e.id)
       cancelMeetings(c, at, e.id)
@@ -270,24 +282,7 @@ function op(c: Company, x: Command, at: number, request: string, read?: StockRea
     case 'task': {
       const team = [x.owner, ...(x.others ?? [])]
       check(new Set(team).size === team.length, 'Choose each person once.')
-      check(
-        x.brief.trim() && x.brief.length <= 4000 && x.brief.isWellFormed() && !x.brief.includes('\0'),
-        'Enter a task of up to 4,000 characters.',
-      )
-      const title = x.brief.trim().split(/\r?\n/)[0].slice(0, 96).toWellFormed().trim()
-      const assigned = team.map((id, i) => {
-        taskEmployee(c, id)
-        const source = addFile(c, 'task.txt', x.brief, owner.id, at)
-        const j = createJob(
-          c,
-          { owner: id, reviewer: owner.id, source: source.id, kind: 'task' },
-          at,
-          i ? `${request}-${i}` : request,
-          title,
-        )
-        source.work = j.id
-        return j.id
-      })
+      const assigned = team.map((id, i) => assignTask(c, id, x.brief, at, i ? `${request}-${i}` : request).id)
       return `Assigned task · ${assigned.join(', ')}`
     }
     case 'write': {
@@ -396,7 +391,7 @@ function op(c: Company, x: Command, at: number, request: string, read?: StockRea
     case 'memo':
       if (x.kind === 'message') person(c, x.recipient ?? '')
       if (x.kind === 'address') {
-        stop(c, at)
+        stop(c, at, undefined, true)
         c.allHands = true
       }
       c.memos.push({
@@ -513,6 +508,7 @@ export function commit(
   read?: StockRead,
 ): Company {
   let c: Company, description: string, actor: string
+  let schedule: ScheduleEvent | undefined
   let unchanged: Company['events'][number]['unchanged']
   if (!previous) {
     if (x.type === 'create') {
@@ -557,6 +553,7 @@ export function commit(
         check(!c.example && !c.reviewOnly && id !== c.id, 'Open a working company ZIP as a new company.')
         validatePortable(c, x.files)
       }
+      if (schedules(c).length) schedule = { action: 'suspend' }
       c.id = id
       c.reviewOnly = x.type === 'restore'
       c.paused = true
@@ -567,6 +564,16 @@ export function commit(
         for (const w of c.workflows) if (w.library) w.detached = true
       }
       stop(c, at, undefined, true)
+      // A dispatch may already exist even if its first turn never started.
+      // Reconnecting a model on another machine must not run that copy.
+      if (!c.reviewOnly) {
+        for (const job of c.jobs) {
+          if (job.stage !== 'prepare' || !job.occurrence.startsWith('schedule/') || job.consult) continue
+          job.stage = 'blocked'
+          job.updated = at
+          job.reason = 'Review this imported scheduled task and retry to run it here.'
+        }
+      }
     } else throw Error('Company not found.')
     actor = human(c).id
     description = c.reviewOnly
@@ -586,6 +593,20 @@ export function commit(
         actor = 'runner'
         description = approvalStep(c, x, at)
         break
+      case 'scheduleTask':
+      case 'scheduleControl':
+        actor = human(c).id
+        schedule = controlSchedule(c, x, at)
+        description = scheduleDescription(schedule)
+        break
+      case 'dueTask': {
+        actor = 'runner'
+        const { s, due, occurrence } = scheduleRun(c, x.id, x.version, at)
+        const job = assignTask(c, s.owner, s.brief, at, occurrence)
+        schedule = { action: 'run', id: s.id, first: s.next, ...due, work: job.id }
+        description = scheduleDescription(schedule)
+        break
+      }
       case 'due': {
         actor = 'runner'
         const event = runStock(c, at, x, read)
@@ -642,6 +663,16 @@ export function commit(
         }
     }
   }
+  if (previous && (x.type === 'edit' || x.type === 'supervision' || x.type === 'transfer')) {
+    for (const j of c.jobs) {
+      if (j.stage !== 'prepare' || !j.occurrence.startsWith('schedule/')) continue
+      if (person(c, j.owner).revision === person(previous, j.owner).revision) continue
+      delete j.consult
+      j.stage = 'blocked'
+      j.reason = 'The employee profile changed. Review the assignment before retrying.'
+      j.updated = at
+    }
+  }
   checkTeam(c)
   checkOrganization(c)
   if (['supervision', 'transfer', 'retire', 'vote', 'advanceApproval'].includes(x.type))
@@ -669,6 +700,7 @@ export function commit(
     request,
     actor,
     description,
+    ...(schedule ? { schedule } : {}),
     ...(unchanged ? { unchanged } : {}),
     ...(roleBrief ? { roleBrief } : {}),
     ...(followUp ? { followUp } : {}),
