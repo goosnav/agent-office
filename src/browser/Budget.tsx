@@ -54,7 +54,7 @@ export default function Budget() {
   const scope = limits.apiOnly ? 'API ' : ''
   const amounts = [
     ['Confirmed today', state.spent],
-    ['Pending receipts', state.pending],
+    ['Tokens held against limits', state.held],
     [`${scope}Daily remainder`, state.remaining],
     [`${scope}Reserved for reviews`, state.reserve],
     [`${scope}Burst remaining`, state.burst],
@@ -94,10 +94,11 @@ export default function Budget() {
             <summary>Pending receipts · {state.unresolved.length}</summary>
             {state.unresolved.map((t) => (
               <p key={t.lease}>
-                {t.work} · {t.tokens.toLocaleString()} held · {t.running ? 'running' : 'usage unknown'}
+                {t.work} · {t.running ? 'running' : 'usage unknown'} ·{' '}
+                {t.limited ? `${t.tokens.toLocaleString()} held` : 'tracking only'}
               </p>
             ))}
-            <p>Unknown usage remains reserved until the original receipt arrives.</p>
+            {state.held > 0 && <p>Held tokens count against limits until the original receipt arrives.</p>}
           </details>
         )}
         {waiting.length > 0 && (

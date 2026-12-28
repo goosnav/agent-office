@@ -80,7 +80,7 @@ export function budgetState(c: Company, at: number, employee?: string) {
     spent = 0,
     pending = 0,
     essential = 0
-  const unresolved: { work: string; lease: string; tokens: number; running: boolean }[] = []
+  const unresolved: { work: string; lease: string; tokens: number; running: boolean; limited: boolean }[] = []
   function refill(time: number) {
     // Units are token-milliseconds per refill period. Keep sub-token credit.
     debt = Math.max(0, debt - Math.max(0, time - last) * ordinary(limits))
@@ -128,7 +128,7 @@ export function budgetState(c: Company, at: number, employee?: string) {
     } else {
       if (isHosted(t.model)) usage.apiHeld += tokens
       pending += tokens
-      unresolved.push({ work: t.work, lease: t.lease, tokens, running: t.status === 'running' })
+      unresolved.push({ work: t.work, lease: t.lease, tokens, limited, running: t.status === 'running' })
     }
   }
   refill(now)

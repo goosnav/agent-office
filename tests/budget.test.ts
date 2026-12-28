@@ -457,6 +457,8 @@ test('An unknown billed request across midnight does not stop a local queue or e
   c = send(c, task)
   const tomorrow = at + 86_400_000
   const report = budgetState(c, tomorrow)
+  assert.equal(report.held, stockTokens)
+  assert.equal(report.unresolved[0].limited, true)
   const quote = admission(report, stockTokens, false, model)
   assert(!quote.ok && quote.eligibleAt === undefined)
   assert.match(quote.reason, /Pending receipts/)

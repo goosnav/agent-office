@@ -27606,7 +27606,7 @@ function budgetState(c, at, employee2) {
     } else {
       if (isHosted(t.model)) usage2.apiHeld += tokens;
       pending += tokens;
-      unresolved.push({ work: t.work, lease: t.lease, tokens, running: t.status === "running" });
+      unresolved.push({ work: t.work, lease: t.lease, tokens, limited, running: t.status === "running" });
     }
   }
   refill(now);
@@ -27924,7 +27924,7 @@ function budgetBrief(c, employee2, at) {
   return [
     s.limits.apiOnly ? `Billed API daily token limit: ${s.limits.daily} (UTC). Local and CLI plan usage tracked without office limits.` : `Company daily token limit: ${s.limits.daily} tokens (UTC).`,
     `Tokens in/out today: you ${ownInput}/${ownOutput}, company ${input2}/${output2}.`,
-    `${s.limits.apiOnly ? "API ordinary" : "Ordinary"} tokens left: ${s.remaining - s.reserve} (${s.available} now). Review reserve left: ${s.reserve}. Held: ${s.pending} (all models).`,
+    `${s.limits.apiOnly ? "API ordinary" : "Ordinary"} tokens left: ${s.remaining - s.reserve} (${s.available} now). Review reserve left: ${s.reserve}. Held: ${s.held}. Pending receipts: ${s.unresolved.length} (all models).`,
     `API estimate: ${s.usage.estimatedUSD || s.usage.apiHeld || s.usage.unpriced || s.usage.plan ? estimate(s) : "no metered API cost"}.`
   ].join("\n");
 }
