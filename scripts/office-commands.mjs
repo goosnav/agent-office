@@ -19,6 +19,7 @@ async function exercise(browser, denied) {
     new URL(route.request().url()).origin === origin ? route.continue() : route.abort(),
   )
   if (denied) {
+    await page.clock.install()
     await page.addInitScript(() => {
       HTMLCanvasElement.prototype.requestPointerLock = () =>
         Promise.reject(new DOMException('Browser cooldown', 'NotAllowedError'))
@@ -144,6 +145,36 @@ async function exercise(browser, denied) {
     assert(await menu.evaluate(el=>el.scrollWidth===el.clientWidth))
     await page.keyboard.press('Escape')
     await menu.waitFor({state:'hidden'})
+  } else {
+    // Restart at the clear entrance and measure the saved camera over equal frame intervals.
+    await pose()
+    await page.evaluate((id) => localStorage.removeItem('ao/walk/' + id + '/64'), company)
+    await office()
+    const start = await pose()
+    await office()
+    await canvas.focus()
+    await page.clock.pauseAt(new Date(Date.now() + 1000))
+    const { keyboard, clock } = page
+    await keyboard.down('w')
+    await clock.runFor(160)
+    await keyboard.down('ShiftLeft')
+    await clock.runFor(160)
+    await keyboard.up('ShiftLeft')
+    await clock.runFor(160)
+    await keyboard.up('w')
+    await keyboard.down('ShiftRight')
+    await clock.runFor(160)
+    await keyboard.down('ArrowRight')
+    await clock.runFor(160)
+    await keyboard.up('ArrowRight')
+    await keyboard.up('ShiftRight')
+    await clock.resume()
+    const end = await pose()
+    const forward = start.z - end.z
+    const right = end.x - start.x
+    console.log('Walk/run/walk and right Shift + arrow distances', forward, right)
+    assert(Math.abs(forward - 1.92) < 0.06, 'Shift must engage and release while walking')
+    assert(Math.abs(right - 0.96) < 0.1, 'Holding Shift before an arrow must also run')
   }
   assert.deepEqual(errors, [])
   await page.close()

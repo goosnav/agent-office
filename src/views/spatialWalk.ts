@@ -189,6 +189,8 @@ export function walk(
   let frame = 0
   let previous = performance.now()
   const held = new Set<string>()
+  // Shift alone must neither cancel a route nor keep the renderer awake.
+  let shift = false
   let audio: AudioContext | undefined
   const events = new AbortController()
   const { signal } = events
@@ -220,6 +222,7 @@ export function walk(
   }
   function releaseInputs() {
     held.clear()
+    shift = false
     center()
     releaseLook()
   }
@@ -301,11 +304,14 @@ export function walk(
       previous = time
       const { keys } = preferences()
       const down = (a: string, b?: string) => Number(held.has(a) || (!!b && held.has(b)))
-      const forward = advance + down('w', 'ArrowUp') - down('s', 'ArrowDown')
-      const right = lateral + down('d', 'ArrowRight') - down('a', 'ArrowLeft')
+      const keyForward = down('w', 'ArrowUp') - down('s', 'ArrowDown')
+      const keyRight = down('d', 'ArrowRight') - down('a', 'ArrowLeft')
+      const forward = advance + keyForward
+      const right = lateral + keyRight
       pose.yaw += (down(keys.left) - down(keys.right)) * dt * 1.85
       pose.pitch = T.MathUtils.clamp(pose.pitch + (down(keys.up) - down(keys.down)) * dt * 1.45, -1.28, 1.25)
-      const speed = (dt * 3) / Math.max(1, Math.hypot(forward, right))
+      const pace = shift && (keyForward || keyRight) ? 6 : 3
+      const speed = (dt * pace) / Math.max(1, Math.hypot(forward, right))
       const x = pose.x + speed * (Math.cos(pose.yaw) * right - Math.sin(pose.yaw) * forward)
       const z = pose.z - speed * (Math.sin(pose.yaw) * right + Math.cos(pose.yaw) * forward)
       if (canStand(plan, x, pose.z)) pose.x = x
@@ -494,6 +500,10 @@ export function walk(
     'keydown',
     (e) => {
       const k = normalize(e.key)
+      if (k === 'Shift') {
+        shift = true
+        return
+      }
       if (e.ctrlKey || e.metaKey || e.altKey) return
       if (k === 'e' || k === 'Enter' || (e.shiftKey && k === 'F10')) {
         if (!e.repeat) interact()
@@ -509,15 +519,23 @@ export function walk(
           'w',
           ...Object.values(preferences().keys),
         ].includes(k)
-      )
+      ) {
         press(k)
-      else if (k !== 'Escape' || !mouse.escape()) return
+        shift = e.shiftKey
+      } else if (k !== 'Escape' || !mouse.escape()) return
       e.preventDefault()
       e.stopPropagation()
     },
     { signal },
   )
-  canvas.addEventListener('keyup', (e) => held.delete(normalize(e.key)), { signal })
+  canvas.addEventListener(
+    'keyup',
+    (e) => {
+      if (e.key === 'Shift') shift = e.shiftKey
+      held.delete(normalize(e.key))
+    },
+    { signal },
+  )
   canvas.addEventListener('blur', release, { signal })
   function suspend() {
     mouse.release()

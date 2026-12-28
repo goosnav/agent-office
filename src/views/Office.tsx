@@ -190,8 +190,8 @@ function Room(props: OfficeProps) {
             <div className="roomControls">
               <h2 className="fw-heading">Controls and sound</h2>
               <p>
-                Walk with WASD or the arrow keys. Click the room for mouse look. Press E to interact and Esc
-                for commands.
+                Walk with WASD or the arrow keys. Hold Shift to run. Click the room for mouse look.
+                Press E to interact and Esc for commands.
               </p>
               <div className="roomKeys">
                 <button type="button" aria-pressed={sound} onClick={() => setSound(!sound)}>
@@ -222,7 +222,7 @@ function Room(props: OfficeProps) {
           key={retry}
           ref={canvas}
           tabIndex={0}
-          aria-label="3D office. Walk with the joystick, WASD or arrow keys. Click the room and move the mouse to look. Tap or press E to interact. Escape opens commands."
+          aria-label="3D office. Walk with the joystick, WASD or arrow keys. Hold Shift to run with the keyboard. Click the room and move the mouse to look. Tap or press E to interact. Escape opens commands."
         />
         <fieldset
           ref={stick}
@@ -255,7 +255,7 @@ function Room(props: OfficeProps) {
       <div className="ao-hint">
         <span className="ao-touch">Joystick to walk · Drag to look · Tap to interact</span>
         <span className="ao-key">
-          WASD or arrows to walk · Click the room for mouse look · E to interact · Esc for commands
+          WASD or arrows to walk · Hold Shift to run · Click to look · E to interact · Esc for commands
         </span>
       </div>
     </div>

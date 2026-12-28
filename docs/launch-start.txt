@@ -15,7 +15,7 @@ File > Save as template saves a plain-text setup file with the original handbook
 
 Your only live company opens automatically. If you have several, choose one from Open company. Use File > New company to set up another. View > Open in new tab gives you another view of the same company. Use File > Save company to download an encrypted ZIP. File > Open ZIP or backup opens it as a separate paused company. Reconnect accounts and check PRL.csv before resuming. Back up repositories, tools and other local edits separately.
 
-Choose 3D office to walk, 2D office for the floor plan or Logic for workflows. Click inside the 3D room to look with the mouse. Press E to interact. Escape opens commands and releases your cursor. Choose Messages, Mail, My work or Library on the left. The selected workspace opens on the right. Press Escape or the red X to leave. The company keeps working and the last workspace is remembered.
+Choose 3D office to walk, 2D office for the floor plan or Logic for workflows. Click inside the 3D room to look with the mouse. Walk with WASD or the arrow keys. Hold Shift to run. Press E to interact. Escape opens commands and releases your cursor. Choose Messages, Mail, My work or Library on the left. The selected workspace opens on the right. Press Escape or the red X to leave. The company keeps working and the last workspace is remembered.
 
 My work opens a checklist. Select a row to respond or attach a text file. The green back arrow returns to the list. Completing or deleting a reminder notifies the employee and keeps the original request and decision history intact.
 
