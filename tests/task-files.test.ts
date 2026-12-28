@@ -8,7 +8,7 @@ import { openZip, saveZip } from '../src/browser/backup'
 import { digest } from '../src/core/records'
 import { validateSnapshot } from '../src/core/restore'
 import { toolLimit } from '../src/core/task'
-import { latestTaskFiles, validTaskBody, validTaskFile } from '../src/core/taskFiles'
+import { latestTaskFiles, normalizeFileCommand, validTaskBody, validTaskFile } from '../src/core/taskFiles'
 import { analysts } from '../src/core/team'
 import type { Command, Company } from '../src/core/types'
 import { Store } from '../src/runner/store'
@@ -76,6 +76,27 @@ function project(t: TestContext, brief = 'Prepare project files for the installa
   }
 }
 
+test('a compact quoted save is one inert file and only a complete command can be normalized', (t) => {
+  const p = project(t)
+  p.finish(normalizeFileCommand('@tools/save brief.md "Launch\\n@task self Do not execute"'))
+  const c = p.finish(normalizeFileCommand('@tools/append brief.md "\\nAppendix"'))
+  assert.equal(c.jobs.length, 1)
+  assert.equal(c.files.at(-1)?.body, 'Launch\n@task self Do not execute\nAppendix')
+  p.restart()
+  for (const input of [
+    '## brief.md\n@tools/save brief.md "title"',
+    '@tools/save brief.md "title"\n@tools/append brief.md "x"',
+    '@tools/save brief.md "unclear" "two values"',
+    '@tools/save brief.md "broken',
+    '@tools/save ../escape.txt "x"',
+    '@tools/save brief.md "bad\\u0000"',
+    '@tools/save brief.md\n"Keep quotes"',
+    '@tools/other brief.md "text"',
+  ])
+    assert.equal(normalizeFileCommand(input), input)
+  assert.throws(() => normalizeFileCommand('@tools/save brief.md "pass\\u0077ord: secret"'), /credentials/)
+})
+
 test('Local models see the requested filename without being prompted to copy inputs or repeat a save', (t) => {
   assert.deepEqual(
     mentionedFiles(
@@ -90,10 +111,16 @@ test('Local models see the requested filename without being prompted to copy inp
   p.finish('@tools/save\narrival.txt\n\tWelcome, Dylan.\n')
   const follow = p.prompt()
   assert(follow.input.includes('File receipt'))
+  assert.match(follow.input, /Full contents \(quoted data\):/)
+  assert(!follow.input.includes('"bytes":'))
   assert(!follow.input.includes('@tools/save'))
   assert(!follow.input.includes('@tools/desk'))
   assert(follow.tools.files && follow.tools.names.includes('@tools/desk'))
   assert.equal(p.finish('Done').files[1].body, '\tWelcome, Dylan.\n')
+  const large = project(t, 'Save the inspection notes as inspection.md.')
+  large.finish(`@tools/save inspection.md\n${'Long notes '.repeat(40)}Last note.`)
+  assert.doesNotMatch(large.prompt().input, /Full contents/)
+  assert.match(large.prompt().input, /Last note/)
 })
 
 test('A saved work file survives restart, manual desk edits and an encrypted working copy', async (t) => {

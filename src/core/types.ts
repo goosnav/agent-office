@@ -1,4 +1,5 @@
 import { EventReceipt } from './events'
+import { maximumSteps } from './adaptivePlan'
 import { scheduleCommands, scheduleEvent } from './scheduleTypes'
 import { pinned, type Pin } from './art'
 import { z } from 'zod'
@@ -66,6 +67,14 @@ const contact = z.strictObject({
   route: z.enum(['primary', 'backup', 'human']).optional(),
 })
 const job = z.strictObject({
+  localResume: z
+    .strictObject({
+      profile: count.positive(),
+      seq: count.positive(),
+      leases: z.array(id).min(1).max(maximumSteps),
+      binding: z.string().regex(/^[a-f0-9]{64}$/),
+    })
+    .optional(),
   consult: z.strictObject({ request: id, recipient: id }).optional(),
   kind: z.enum(['task', 'writing']).optional(),
   firstDraft: id.optional(),

@@ -31,6 +31,24 @@ export function isTaskFileCommand(text: string) {
   return /^@tools\/(?:save|append)(?:\s|$)/.test(text.trimStart())
 }
 
+// Compact models also return a single JSON string on the command line.
+// Normalize only an entire, unambiguous command at the provider boundary.
+// The journal and replay still use the original multiline file protocol.
+export function normalizeFileCommand(text: string) {
+  const m = /^(@tools\/(?:save|append)) +([^\s"]+) +("[^\r\n]*")$/u.exec(text.trim())
+  if (!m || !validTaskFile(m[2])) return text
+  let body: unknown
+  try {
+    body = JSON.parse(m[3])
+  } catch {
+    // Keep malformed requests on the existing file correction path.
+    return text
+  }
+  if (typeof body !== 'string') return text
+  check(!privateContent(body), 'Keep credentials out of employee files.')
+  return validTaskBody(body) ? `${m[1]} ${m[2]}\n${body}` : text
+}
+
 // These problems are safe to describe to the employee on its next bounded
 // turn. Credential, integrity and authorization failures remain hard stops.
 export class TaskFileProblem extends Error {}

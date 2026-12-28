@@ -19,6 +19,7 @@ import {
 import { cancelMeetings, endMeeting, interject, meetingReceipt, startMeeting } from './meetings'
 import { checkOrganization, configureSupervision, retireReporting, transferReporting } from './organization'
 import { assignedRank, rankOf } from './ranks'
+import { carryLocalWork } from './localResume'
 import { recordFollowUp } from './performance'
 import { clearPlanWaits, recordPlanWait } from './planWait'
 import { validatePortable } from './portable'
@@ -526,6 +527,7 @@ function op(
           interrupt(c, j, 'Reassigned', at)
           if (j.consult) j.reason = 'Question canceled after reassignment.'
           delete j.consult
+          delete j.localResume
           j.owner = x.owner
           return `Reassigned ${j.id} to ${person(c, j.owner).name}`
         case 'decide':
@@ -747,6 +749,10 @@ export function commit(
           }
         }
     }
+  }
+  if (previous && (x.type === 'edit' || x.type === 'supervision')) {
+    const carried = carryLocalWork(previous, c, x.id, request)
+    if (carried) description += ` · Kept local progress on ${carried} ${carried === 1 ? 'task' : 'tasks'}`
   }
   if (previous && (x.type === 'edit' || x.type === 'supervision' || x.type === 'transfer')) {
     for (const j of c.jobs) {

@@ -1,4 +1,5 @@
 import { workCommand } from './workReader'
+import { validateLocalResume } from './localResume'
 import { readReceipt, validateRead, canReadInChat } from './chatReads'
 import { planModel } from './source'
 import { taskWindow, recordedPlan } from './adaptivePlan'
@@ -1117,6 +1118,7 @@ function assignments(c: Company, ix: Index) {
     valid(src && src.author === (j.origin?.by ?? owner.id) && (!src.work || src.work === j.id))
     valid(!j.lease || attempts.some((t) => t.lease === j.lease && t.status === 'running'))
     valid(!j.consult || j.kind === 'task')
+    if (j.localResume) validateLocalResume(c, j, writer, attempts, outputs)
     if (j.kind === 'task') {
       valid(!c.example && j.reviewer === owner.id && !j.awaitingSource)
       verifyTask(c, j, src, attempts, outputs, ix)

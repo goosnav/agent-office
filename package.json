@@ -32,6 +32,7 @@
     "test:personnel": "tsx scripts/live-personnel.ts",
     "test:briefing": "tsx scripts/live-briefing.ts",
     "test:continuation": "tsx scripts/live-continuation.ts",
+    "test:model-handoff": "tsx scripts/live-model-handoff.ts",
     "test:company-read": "tsx scripts/live-company-read.ts",
     "test:stock-source": "tsx scripts/live-stock.ts",
     "test:business": "tsx scripts/live-business.ts",

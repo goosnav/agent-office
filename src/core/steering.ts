@@ -2,6 +2,7 @@ import { recordedPlan } from './adaptivePlan'
 import { artRequest } from './art'
 import { bytes, excerpt } from './context'
 import { isDecorRequest } from './decor'
+import { taskProfileMatches } from './localResume'
 import { privateContent } from './portable'
 import { digest } from './records'
 import { human, person } from './team'
@@ -151,10 +152,7 @@ export function ongoingWork(c: Company, m: Memo, room: number) {
   for (const j of jobs.slice(0, 3)) {
     const recent = c.turns.findLast(
       (t) =>
-        t.work === j.id &&
-        t.employee === e.id &&
-        t.model === e.model &&
-        t.taskProfile === e.revision &&
+        taskProfileMatches(j, e, t) &&
         t.status === 'verified' &&
         t.observation &&
         !t.replyTo &&

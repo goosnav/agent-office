@@ -2,6 +2,7 @@ import { readReceipt } from './chatReads'
 import { bytes, excerpt } from './context'
 import { delegatedWork, taskBlocker } from './delegatedResults'
 import { privateContent } from './portable'
+import { taskProfileMatches } from './localResume'
 import { check, digest, file } from './records'
 import { evidencePage } from './reviewEvidence'
 import { latestTaskFiles, taskFileReceipt } from './taskFiles'
@@ -26,6 +27,7 @@ function visible(c: Company, employee: string) {
       return false
     const t = latest.get(j.id)
     if (!t) return j.stage !== 'complete'
+    if (j.stage !== 'complete' && j.localResume?.profile === e.revision) return true
     if (t.employee !== employee || t.model !== e.model || t.taskProfile !== e.revision) return false
     if (j.stage !== 'complete') return true
     const result = j.report && records.get(j.report)
@@ -59,8 +61,11 @@ function info(c: Company, j: Job, limit: number) {
   }
 }
 
-function delivery(c: Company, j: Job) {
-  if (j.stage !== 'complete') return []
+function delivery(c: Company, j: Job, reader: string, requested?: string) {
+  // A writer can recover their own immutable draft during the task.
+  // A sender can see only the final delivery, never private drafts.
+  const own = reader === j.owner
+  if (j.stage !== 'complete' && !own) return []
   const e = c.employees.find((p) => p.id === j.owner)
   const receipts = new Map(
     c.turns
@@ -69,18 +74,21 @@ function delivery(c: Company, j: Job) {
           t.work === j.id &&
           t.status === 'verified' &&
           !t.replyTo &&
-          t.employee === e?.id &&
-          t.model === e.model &&
-          t.taskProfile === e.revision &&
+          e &&
+          taskProfileMatches(j, e, t) &&
           t.observation,
       )
       .map((t) => [t.observation, t.ended]),
   )
+  // Keep an exact lookup valid after the writer appends a new revision.
+  // Browsing the task still lists only the latest revision per filename.
+  const copies =
+    own && requested
+      ? c.files.filter((f) => f.taskFile && f.work === j.id && f.author === reader && f.id === requested)
+      : latestTaskFiles(c, j)
   return [
-    file(c, j.report),
-    ...latestTaskFiles(c, j).filter(
-      (f) => receipts.get(taskFileReceipt(f)) === f.at && f.digest === digest(f.body),
-    ),
+    ...(j.stage === 'complete' ? [file(c, j.report)] : []),
+    ...copies.filter((f) => receipts.get(taskFileReceipt(f)) === f.at && f.digest === digest(f.body)),
   ]
 }
 
@@ -105,7 +113,7 @@ export function workRead(c: Company, employee: string, line: string) {
   }
   const j = jobs.find((job) => job.id === id)
   if (!j) return unavailable
-  const records = delivery(c, j)
+  const records = delivery(c, j, employee, fid)
   if (fid) {
     const record = records.find((f) => f.id === fid)
     if (!record || bytes(query) > 160) return unavailable
@@ -116,7 +124,7 @@ export function workRead(c: Company, employee: string, line: string) {
     }
   }
   if (start && start >= records.length) return unavailable
-  const result = records[0]?.body
+  const result = j.stage === 'complete' ? records[0]?.body : undefined
   const summary = {
     ...info(c, j, 240),
     blocker: j.stage === 'blocked' ? taskBlocker(j) : undefined,

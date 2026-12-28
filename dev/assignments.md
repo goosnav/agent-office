@@ -22,6 +22,7 @@ For a small local model, specify the output filename if you want a file. Use a r
 ### Employee protocol
 
 - A file turn starts with `@tools/save name.ext`. The following lines are the exact UTF-8 contents. Use one file per turn without wrapper text. Saving again creates a replacement revision. `@tools/append name.ext` adds exactly the supplied text to the most recent recorded revision, without inserting a separator. The employee can read a desk page if the short receipt is insufficient.
+- A model may also send one JSON string after a simple filename, for example `@tools/save note.txt "First line\nSecond line"`. The runner converts that single command to the same multiline form before checking and recording it. A heading, a filename in prose or a description of a save cannot create a file.
 - [The filename rules](../src/core/taskFiles.ts) accept one simple basename of up to 64 characters and common text, data and source extensions. No folder paths, hidden names, devices or executables. Task outputs share the six tool calls with lookups and questions. Each continuation is metered. The normal per-turn limit applies and the assembled file can reach at most 96 KiB. A name or command format mistake returns a correction within that allowance. Suspected credentials stop the task. Keep secrets out of the workspace.
 - Content stays inert. For example, a file named `index.html` appears at `desks/E-101/files/F-2-output-index.html.txt` if it is the second record. The runner does not execute code, expand commands inside a file, grant a tool, send a message or upload an attachment. The downloaded archive restores the original extensions. Treat files as untrusted until reviewed.
 - A company backup retains the versions and receipts. Append uses recorded bytes even after a manual edit to a desk copy. To incorporate edits, put the revised material in a separate working file and cite it in a new task. A restart recovers missing copies and preserves local edits. Local edits to generated copies stay outside the backup.
@@ -61,6 +62,8 @@ A work ID is the durable conversation for a task. The runner rebuilds context fr
 
 If the runner stops during a paid generation, check the last turn in **Progress**. A missing receipt stays unknown. For a blocked assignment, **Retry task** continues the existing work ID with eligible recorded observations. Neither a new employee nor a new company is required.
 
+When you change only the employee’s model between two connected Ollama models in **Manage** or **Logic**, the same writer keeps the latest recorded file revisions and working plan on unfinished tasks. The [handoff](../src/core/localResume.ts) links existing receipts to your edit. It preserves the remaining task allowance. A change during generation interrupts that attempt. Review it and use **Retry task** to proceed. The later model gets no extra authority, raw tool responses or private messages from the earlier turn. Changing responsibilities, rank, reporting line, staffing access or provider in the same edit prevents the transfer. The runner does not pick or pay for another provider on its own.
+
 ## Following delegated work
 
 Ask the person who delegated work what came back. In ordinary chat, assignments and idle reflection, a sender can see brief status updates on eligible handoffs. Mention a work ID to prioritize it. The sender can check completed files, ask another question or decide the result suffices. Recording the handoff itself uses no extra model call. A configured management review still runs under its own policy.
@@ -68,6 +71,7 @@ Ask the person who delegated work what came back. In ordinary chat, assignments 
 - `@tools/work list` returns up to four of the employee’s own or delegated tasks. Use `@tools/work list#2` for the next group.
 - `@tools/work W-2` shows the employee, a brief excerpt, status and available delivery IDs. Use `@tools/work W-2#2` for additional files.
 - `@tools/work W-2 F-5 last` reads the last page of a completed result or its latest delivered attachment. Replace `last` with a page number or `find` and a phrase to search the recorded text. The same lookup works after a local edit to a desk copy.
+- A writer can also read their own unfinished files and inspect an eligible earlier revision by its exact ID. A sender using this command sees only the final delivery. This distinction applies to recorded work. The company folders remain shared.
 
 The runner verifies the sender, assignee, company, models, profiles and reporting relationship. The shared view covers new direct-report and peer handoffs. Older tasks, imported copies, reassigned work and unrelated jobs carry no new sender access. A changed grant stops a dependent turn. Retrying a blocked task can drop stale observations and plans while keeping usage and history. Company folders remain shared under the separate file rules below.
 
@@ -137,6 +141,8 @@ An assignment accepts up to 4,000 characters. The runner checks bytes against th
 Confirmed failures before generation use zero tokens and preserve the retry allowance for writing and inventory. They remain visible in history. Unknown calls count as attempts. A CLI process that exits unsuccessfully with a valid terminal usage receipt records usage and discards the answer. A failed call with a provider receipt counts actual usage. A missing receipt holds its reservation. Pausing interrupts the current lease and prevents late results from being applied. An in-progress model call can delay a message or meeting. Profiles wait during the initial startup grace period and after chat. There is no guaranteed first-reply latency. Check **Usage and reports** for the ledger and [company metrics](metrics.md) for separately maintained figures.
 
 ## Reproduce the checks
+
+- `npm run test:model-handoff` uses two installed Ollama models, by default `llama3.2:1b` and `qwen2.5:0.5b`. To select another pair, pass their installed names after `--`. A temporary employee saves a random dispatch code. The test changes the notes and working copy, switches models and reopens SQLite before asking the second model to finish the same task. Both calls require real usage and the correct code.
 
 - `AO_TRIAL_HANDOFF=1 npm run test:company-read` uses a signed-in Codex Terra probe and up to seven employee turns in a temporary company. A manager delegates in chat, a worker verifies a random reference and the manager retrieves the original evidence after changes to both the Library and the desk copy. The store reopens between turns.
 

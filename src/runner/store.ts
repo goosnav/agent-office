@@ -1,4 +1,5 @@
 import { personnelSource } from '../core/personnel'
+import { validateLocalResume } from '../core/localResume'
 import { checkAttention } from '../core/attention'
 import { nextReflection } from './reflection'
 import { nextContext } from './contextInbox'
@@ -137,7 +138,20 @@ function load(db: DatabaseSync, id: string): Company {
   checkAttention(c)
   schedules(c, true)
   verifyEvents(c)
-  for (const job of c.jobs) if (job.consult) pendingConsult(c, job)
+  for (const job of c.jobs) {
+    if (job.consult) pendingConsult(c, job)
+    if (job.localResume) {
+      const writer = c.employees.find((e) => e.id === job.owner)
+      check(writer?.kind === 'ai', damaged)
+      validateLocalResume(
+        c,
+        job,
+        writer,
+        c.turns.filter((t) => t.work === job.id),
+        c.files.filter((f) => f.work === job.id),
+      )
+    }
+  }
   refreshExampleNames(c)
   return c
 }

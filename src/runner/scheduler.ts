@@ -21,6 +21,7 @@ import { nextSchedule } from '../core/schedule'
 import { type PlanWait, planWaitFor } from '../core/planWait'
 import { planModel } from '../core/source'
 import { taskLimits } from '../core/task'
+import { normalizeFileCommand } from '../core/taskFiles'
 import { offline, person } from '../core/team'
 import type { Company } from '../core/types'
 import { assignee, dueDate, ready } from '../core/work'
@@ -523,6 +524,7 @@ export class Scheduler {
               checkReadCommand(result.output.trim())
               observation = await resources.observe(ordinaryTalk.id, lease, result.output, reading, bounded)
             } else if (assignment?.tools && job) {
+              if (assignment.tools.files && !job.consult) result.output = normalizeFileCommand(result.output)
               if (
                 assignment.tools.names.includes('@tools/ask') &&
                 /^@tools\/ask(?: |$)/.test(result.output.trim())

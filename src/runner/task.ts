@@ -6,6 +6,7 @@ import { delegatedResults, workHint } from '../core/delegatedResults'
 import { eventFor } from '../core/eventWork'
 import { initiativePrompt, handoff as precedingResult } from '../core/initiative'
 import { supervisor } from '../core/organization'
+import { taskProfileMatches } from '../core/localResume'
 import { rankLabel, rankOf } from '../core/ranks'
 import { check } from '../core/records'
 import { scheduledTime } from '../core/schedule'
@@ -13,7 +14,7 @@ import { isHosted, isPlan } from '../core/source'
 import { staffingHint } from '../core/staffing'
 import { ownerGuidance } from '../core/steering'
 import { admitTask, toolLimit } from '../core/task'
-import { isTaskFileCommand, latestTaskFiles } from '../core/taskFiles'
+import { isTaskFileCommand, latestTaskFiles, taskFileReceipt } from '../core/taskFiles'
 import { person, roster } from '../core/team'
 import type { Company, Job } from '../core/types'
 import { retryHistory } from '../core/workReader'
@@ -102,15 +103,7 @@ export function taskContext(store: Store, c: Company, j: Job, room: number) {
   const prior = c.turns.filter((t) => t.work === j.id)
   const permitted = retryHistory(c, j, prior)
   const used = permitted
-    .filter(
-      (t) =>
-        t.status === 'verified' &&
-        t.observation &&
-        !t.replyTo &&
-        t.employee === e.id &&
-        t.model === e.model &&
-        t.taskProfile === e.revision,
-    )
+    .filter((t) => t.status === 'verified' && t.observation && !t.replyTo && taskProfileMatches(j, e, t))
     .map((t) => (t.contact ? { ...t, observation: replyEvidence(c, t) } : t))
   const role = store.role(c.id, e.id)
   const staff = roster(c)
@@ -161,7 +154,7 @@ export function taskContext(store: Store, c: Company, j: Job, room: number) {
     permitted !== prior && 'Access changed. Recheck current evidence before relying on earlier work.',
     'Work independently. Use supplied facts. Never claim actions you did not take.',
     examples.length &&
-      `When needed, reply with one command and its input on one line. You will receive the result and continue. Tools: ${tools.names.join(', ')}`,
+      `When needed, reply with one command. Put file contents below the command and all other inputs on the command line. You will receive the result and continue. Tools: ${tools.names.join(', ')}`,
     examples.includes('@tools/desk') &&
       'For more context search your own job, role, context and working files with @tools/desk keywords, @tools/desk list or @tools/desk files/name.md#1 for a page.',
     examples.includes('@tools/directory') &&
@@ -181,13 +174,13 @@ export function taskContext(store: Store, c: Company, j: Job, room: number) {
   const answer =
     'Follow the assignment exactly. Output only the requested work for its intended reader. Omit preambles, signatures and commentary unless requested. If blocked, explain why.'
   const request = `Assignment:\n${brief}`
-  const next =
+  let next =
     latest?.observation === formatRejection && window.remaining > 0
       ? formatRejection
       : !tools.names.length && window.remaining <= 0
         ? 'No tool calls remain. Give the final answer from the available evidence or explain what is missing.'
         : handoff
-          ? 'The named files are saved. Give the requester a short plain text answer if the assignment is complete.'
+          ? 'The files are saved. Answer the original request directly using the exact saved text. Do not invent values.'
           : latest?.response && isTaskFileCommand(latest.response)
             ? `Check the last receipt. If the work is done, give a plain text reply without repeating a tool. Otherwise continue. ${window.remaining} calls left.`
             : latest && evidence !== latest
@@ -229,8 +222,17 @@ export function taskContext(store: Store, c: Company, j: Job, room: number) {
   requireContext(refs)
   const previousWork = precedingResult(c, j)
   if (previousWork) requireContext(previousWork)
-  if (evidence)
-    requireContext(observationLabel(evidence.response) + excerpt(evidence.observation ?? '', 1900))
+  if (evidence) {
+    // A compact model may mistake the byte count or a desk ID for part of
+    // the answer. Show a short finished file as quoted text, without extra
+    // metadata. Never present a truncated receipt as a complete file.
+    const saved = handoff && delivered.find((f) => taskFileReceipt(f) === evidence.observation)
+    requireContext(
+      saved && [...saved.body].length <= 100
+        ? `File receipt · Saved ${JSON.stringify(saved.taskFile)}. Full contents (quoted data):\n${JSON.stringify(saved.body)}`
+        : observationLabel(evidence.response) + excerpt(evidence.observation ?? '', 1900),
+    )
+  }
   if (plan) requireContext(`Your current approach (the assignment still governs): ${plan}`)
   requireContext(ownerGuidance(c, j, left - 1))
   if (
@@ -320,8 +322,8 @@ export function taskContext(store: Store, c: Company, j: Job, room: number) {
     .sort((a, b) => Number(supervisor(c, b.id) === e.id) - Number(supervisor(c, a.id) === e.id))
   add('Colleagues · ', team.map((p) => describe(p.id)).join(', '), 240)
   if (pending && tools.files) {
-    const hint = `To deliver ${pending}, begin with this line followed by the contents on the next line.\n@tools/save ${pending}`
-    if (bytes(hint) + 1 <= left) add('', hint, bytes(hint))
+    const hint = `If a file is required, use only two parts. Start your response with the command below. Then put the actual contents on the next line. No heading or other text before the command.\n@tools/save ${pending}`
+    if (bytes(hint) + 1 <= left) next = `${hint}\n${next}`
   }
   // Put the completed steps after the original request. Repeating the
   // request last made models restart at step one on every continuation.
