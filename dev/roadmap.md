@@ -122,4 +122,6 @@ Package and test clean install, update, rollback, offline inspection, one-file t
 
 - [x] Restore visible greenery, build open and walled cubicles and improve the late-20th-century engineering office. Verify the 16, 32 and 64 seat routes and matching floor plans.
 - [x] Allow one delegated decoration decision through Talk and a direct owner override. Verify isolation, malformed replies, restart and a real model turn.
-- [ ] Verify and publish the updated shared asset kit and runnable app. Check the packaged Linux entry point, browser controls, preview and rendering cost.
+- [x] Replace repeated notes with opt-in employee drawings and curated pictures. Test a real local model, a selected online source, restart, moves and invalid payloads.
+- [x] Use the Goosnav chimera, distinguish the three view buttons, and compare matte ivory walls at desk and aisle distances.
+- [x] Verify and publish the updated shared asset kit and runnable app. Check the packaged Linux entry point, browser controls, preview and rendering cost.
