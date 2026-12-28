@@ -17,13 +17,13 @@ import {
   companyIssues,
   connect,
   desktop,
+  pollSnapshot,
   preference,
   quit,
-  send,
+  save,
   snapshot,
   stopAll,
   tabPreference,
-  uuid,
 } from './browser/client'
 import { Dialogs } from './browser/Dialogs'
 import { Glyph } from './browser/Glyph'
@@ -41,7 +41,7 @@ import { human, roster } from './core/team'
 import type { Summary } from './core/transaction'
 import type { Command, Company } from './core/types'
 import Floor from './views/Floor'
-import { meetingRoom } from './views/meetingTravel'
+import { canJoinMeeting, meetingRoom } from './views/meetingTravel'
 import type { ViewProps } from './views/spatialPlan'
 import './office.css'
 
@@ -105,6 +105,7 @@ function App({
     [dialog, setDialog] = useState('')
   const [message, error] = useState(''),
     [connectionError, setConnectionError] = useState(''),
+    [pendingSave, setPendingSave] = useState(''),
     [closed, close] = useState(false)
   const connected = !connectionError
   const [group, setGroup] = useState<string[]>([]),
@@ -204,7 +205,7 @@ function App({
       setSwitching((current) => (current === token ? 0 : current))
     }
   }
-  async function write(command: Command) {
+  async function write(command: Command, saved?: (event: Company['events'][number]) => void) {
     if (active.current !== c.id) return false
     if (c.reviewOnly || !connected) {
       error(
@@ -222,24 +223,26 @@ function App({
     busy.current = true
     error('')
     try {
-      const next = await send({
+      const { snapshot: next, event } = await save({
         company: c.id,
-        request: uuid(),
         expected: c.revision,
         command,
       })
       if (active.current !== next.id) return false
       update(next)
       if (command.type === 'meet' && mode === 0 && writingFrom === locationKey.current) {
-        const m = next.meetings?.at(-1)
-        if (m) {
+        const booked = /^Called meeting · (R-\d+) · /.exec(event.description)?.[1]
+        const m = next.meetings?.find((item) => item.id === booked)
+        if (m && canJoinMeeting(next, m)) {
           visitMeeting({ room: meetingRoom(next, m), id: m.id, key: Date.now() })
           show('canvas')
           setDialog('')
         }
       }
       if (command.type === 'rename') setAll(await companies())
-      return writingFrom === locationKey.current
+      if (writingFrom !== locationKey.current) return false
+      saved?.(event)
+      return true
     } catch (err) {
       if (active.current === c.id) error((err as Error).message)
       return false
@@ -247,7 +250,7 @@ function App({
       busy.current = false
     }
   }
-  const issue = (command: Command) => write(command)
+  const issue = write
   function emergencyStop() {
     attempt(async () => {
       await stopAll()
@@ -266,9 +269,10 @@ function App({
         if (reading || busy.current) return
         reading = true
         try {
-          const next = await snapshot(c.id, c.revision)
+          const { saved, pendingSave } = await pollSnapshot(c.id, c.revision)
           if (stale) return
-          if (next) update(next)
+          setPendingSave(pendingSave)
+          if (saved) update(saved)
           setConnectionError('')
         } catch (err) {
           if (
@@ -614,6 +618,11 @@ function App({
             Disconnected. Showing saved revision {c.revision}. {connectionError}
           </div>
         )}
+        {connected && pendingSave && (
+          <div className="notice" role="alert">
+            {pendingSave}
+          </div>
+        )}
         {issues.length > 0 && (
           <div role="alert" className="notice">
             <details open>
@@ -714,7 +723,7 @@ function App({
         </main>
         <footer className="status">
           <span>
-            {connected ? 'Synced' : 'Offline'} · Rev {c.revision}
+            {!connected ? 'Offline' : pendingSave ? 'Save pending' : 'Synced'} · Rev {c.revision}
           </span>
           <span>
             {c.paused

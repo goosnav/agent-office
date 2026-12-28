@@ -74,7 +74,12 @@ export class Scheduler {
     if (developing) this.profilesAfter = now + 8000
   }
   isBusy(id: string) {
-    return this.checking?.company.id === id || this.active.has(id) || this.approvals.isBusy(id)
+    return (
+      this.store.pendingResult(id) ||
+      this.checking?.company.id === id ||
+      this.active.has(id) ||
+      this.approvals.isBusy(id)
+    )
   }
   draft(id: string, message: string) {
     const active = this.active.get(id)
@@ -117,7 +122,8 @@ export class Scheduler {
           ? issue.until
           : undefined
     for (const company of [c, ...this.store.all().filter((other) => other.id !== c.id)]) {
-      if (company.example || company.reviewOnly || company.paused) continue
+      if (company.example || company.reviewOnly || company.paused || this.store.pendingResult(company.id))
+        continue
       const models = company.models.filter((id) => {
         if (!issue.matches(id)) return false
         const previous = planWaitFor(company, id)
@@ -129,7 +135,8 @@ export class Scheduler {
   async tick(now = Date.now()) {
     if (this.closing) return
     this.fence()
-    const companies = this.store.all()
+    this.store.retryResults(now)
+    const companies = this.store.all().filter((c) => !this.store.pendingResult(c.id))
     const localOnly = this.active.size > 0 || !!this.checking
     const lane = localOnly ? 'local' : 'ordinary'
     const rotate = (start: number) => companies.map((_, i) => (start + i) % companies.length)
@@ -261,7 +268,7 @@ export class Scheduler {
       let usage: { inputTokens: number; outputTokens: number } | undefined
       try {
         if (model === offline) {
-          this.store.step(c.id, { type: 'finish', lease }, now)
+          this.store.settle(c.id, { type: 'finish', lease }, now)
           return
         }
         const turn = claimed.turns.at(-1)
@@ -322,7 +329,7 @@ export class Scheduler {
         controller.signal.throwIfAborted()
         const window = directTask ? taskLimits : chatWindow(question)
         const recall = ordinaryTalk ? this.store.recall(c.id, turn.employee, ordinaryTalk.body) : ''
-        const desk = chat ? [local?.notes, refs, recall, notes].filter(Boolean).join('\n') : notes + refs
+        const desk = chat ? [recall, notes].filter(Boolean).join('\n') : notes + refs
         const fullTurn = !job || !!job.kind
         // Assume up to one token per byte and reserve response and template space.
         const room = window
@@ -353,6 +360,7 @@ export class Scheduler {
                       ? room
                       : Math.min(room - 80, 5200),
                     pictures.map((p) => p.title),
+                    [local?.notes, refs].filter(Boolean).join('\n'),
                   ))
         const background =
           directTask || question?.mail || question?.triage || question?.context || question?.review
@@ -514,7 +522,7 @@ export class Scheduler {
             } else if (local) result.output = await local.reply(result.output)
           } catch (error) {
             // Keep the original token counts even when a chosen tool fails.
-            this.store.step(c.id, {
+            this.store.settle(c.id, {
               type: 'finish',
               lease,
               ...result,
@@ -524,7 +532,7 @@ export class Scheduler {
             return
           }
         }
-        this.store.step(c.id, {
+        this.store.settle(c.id, {
           type: 'finish',
           lease,
           ...result,
@@ -540,9 +548,9 @@ export class Scheduler {
         // Cancellation during the model lookup may already have fenced this
         // turn. In that case only the original reservation can be settled.
         if (!generating && turn?.hold && (turn.status === 'running' || turn.status === 'unknown'))
-          this.store.step(c.id, preflightFailure(lease, error))
+          this.store.settle(c.id, preflightFailure(lease, error))
         else if (turn?.status === 'running')
-          this.store.step(c.id, {
+          this.store.settle(c.id, {
             type: 'finish',
             lease,
             error,
@@ -560,7 +568,7 @@ export class Scheduler {
   shutdown() {
     this.closing = true
     this.checking?.controller.abort()
-    let failed = false
+    let failed = !this.store.retryResults(Date.now(), true)
     for (const [id, { lease, controller }] of this.active) {
       controller.abort()
       if (this.store.stopPending(id)) continue

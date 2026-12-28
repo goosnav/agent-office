@@ -2,10 +2,10 @@ import type { Recommendations } from '../core/modelRecommendations'
 import type { CLIStatus } from '../core/source'
 import type { CatalogRoot, CatalogView } from '../core/catalog'
 import { commit } from '../core/company'
-import { check } from '../core/records'
+import { check, digest } from '../core/records'
 import { offline, person, refreshExampleNames, walkingOwner } from '../core/team'
 import { type Receipt, revisionConflict, type Summary, summary, transact } from '../core/transaction'
-import { type Company, type Envelope, EnvelopeSchema } from '../core/types'
+import { type Command, type Company, type Envelope, EnvelopeSchema } from '../core/types'
 import { assignee, ready } from '../core/work'
 
 export const uuid = () => crypto.randomUUID()
@@ -28,6 +28,7 @@ export function tabPreference(key: string, value?: string) {
 }
 let auth = ''
 export let desktop = false
+class CommandRejected extends Error {}
 async function rpc<T>(path: string, data: unknown = {}): Promise<T> {
   const response = await fetch(`/api/${path}`, {
     method: 'POST',
@@ -36,6 +37,8 @@ async function rpc<T>(path: string, data: unknown = {}): Promise<T> {
     signal: AbortSignal.timeout(path === 'source-test' ? 65000 : 15000),
   })
   const result = await response.json()
+  if (path === 'command' && response.status === 400 && typeof result?.error === 'string')
+    throw new CommandRejected(result.error)
   check(response.ok, result?.error ?? 'Runner unavailable. Reopen Agent Office.')
   return result
 }
@@ -100,6 +103,17 @@ export async function companies(): Promise<Summary[]> {
   if (desktop) return rpc('list')
   return (await get<Company[]>(db.transaction('companies').objectStore('companies').getAll())).map(summary)
 }
+// An unavailable disk can delay a worker commit without changing the saved
+// revision. Report it through the existing poll without a second request.
+export async function pollSnapshot(id: string, revision: number) {
+  const result = desktop
+    ? await rpc<Company | null | { saved: Company | null; pendingSave: string }>(
+        `snapshot?company=${encodeURIComponent(id)}&revision=${revision}&status=1`,
+      )
+    : await snapshot(id, revision)
+  return result && 'pendingSave' in result ? result : { saved: result, pendingSave: '' }
+}
+
 export async function snapshot(id: string, revision = -1, backgroundOnly = false): Promise<Company | null> {
   if (desktop) return rpc(`snapshot?company=${encodeURIComponent(id)}&revision=${revision}`)
   const tx = db.transaction('companies', 'readwrite')
@@ -120,20 +134,94 @@ export async function snapshot(id: string, revision = -1, backgroundOnly = false
   }
   return c.revision === revision ? null : c
 }
+// Only submissions need this recovery path. Stop, permissions and other
+// state changes always apply to the revision the user is looking at now.
+const submissions = new Set<Command['type']>([
+  'assign',
+  'publish',
+  'scheduleTask',
+  'meet',
+  'run',
+  'retryTask',
+  'retryWriting',
+  'retryDispatch',
+  'task',
+  'write',
+  'hire',
+  'ask',
+  'mail',
+  'memo',
+  'interject',
+  'followUp',
+  'respond',
+  'reply',
+  'veto',
+  'decide',
+  'repair',
+])
+function submissionKey({ company, command }: Envelope) {
+  if (!submissions.has(command.type) && !(command.type === 'checklist' && command.action === 'respond'))
+    return ''
+  return `${company}/unconfirmed/${digest(JSON.stringify([company, command]))}`
+}
+// Keep only a fingerprint and the original request coordinates in this tab.
+// Recording before dispatch also covers a reload while the reply is in flight.
+const pending = new Map<string, string>()
+function remember(key: string, token: string) {
+  if (token) pending.set(key, token)
+  else pending.delete(key)
+  try {
+    if (token) sessionStorage.setItem(`ao/${key}`, token)
+    else sessionStorage.removeItem(`ao/${key}`)
+  } catch {
+    // Without session storage a retry still works until the tab reloads.
+  }
+}
 export async function send(input: Envelope): Promise<Company> {
+  return (await save(input)).snapshot
+}
+export async function save(change: Envelope | Omit<Envelope, 'request'>) {
+  const input = 'request' in change ? change : { ...change, request: uuid() }
   const parsed = EnvelopeSchema.safeParse(input)
   check(parsed.success, 'Check required fields, file size and values.')
   if (desktop) {
-    const submit = async (expected: number) =>
-      (await rpc<{ snapshot: Company }>('command', { ...parsed.data, expected })).snapshot
+    const { company, command } = parsed.data
+    // Explicit envelopes (e.g. new company) already have a caller-owned ID.
+    const key = 'request' in change ? '' : submissionKey(parsed.data)
+    const retry = key && /^(\d+):([a-f0-9-]{36})$/.exec(pending.get(key) ?? tabPreference(key) ?? '')
+    const request = retry ? retry[2] : input.request
+    const submit = async (expected: number) => {
+      const token = `${expected}:${request}`
+      if (key) remember(key, token)
+      try {
+        const { snapshot: next } = await rpc<{ snapshot: Company }>('command', {
+          company,
+          command,
+          request,
+          expected,
+        })
+        if (key) {
+          check(next?.id === company && next.events?.[expected]?.request === request, 'Missing save receipt.')
+          if (pending.get(key) === token) remember(key, '')
+        }
+        return { snapshot: next, event: next.events[expected] }
+      } catch (error) {
+        if (!key) throw error
+        if (!(error instanceof CommandRejected))
+          throw Error('Save unconfirmed. Retry the same action in this tab to check the original request.')
+        if (pending.get(key) === token) remember(key, '')
+        throw error
+      }
+    }
     try {
-      return await submit(parsed.data.expected)
+      return await submit(retry ? Number(retry[1]) : parsed.data.expected)
     } catch (error) {
       // Brief progress changes the ledger but cannot change job inputs or
       // permissions. Refresh once only for independent, previously rejected
       // requests. Preserve the request ID and strict server revision check.
       if (
-        !(error instanceof Error) ||
+        retry ||
+        !(error instanceof CommandRejected) ||
         error.message !== revisionConflict ||
         !['background', 'hire', 'assign', 'task', 'write', 'ask', 'mail'].includes(parsed.data.command.type)
       )
@@ -169,7 +257,7 @@ export async function send(input: Envelope): Promise<Company> {
       receipts.add(parsed.data.command.files, [input.company, 'workspace', 'files'])
   }
   await done(tx)
-  return result.snapshot
+  return { snapshot: result.snapshot, event: result.snapshot.events[result.receipt.revision - 1] }
 }
 export const replyDraft = (company: string, message: string) =>
   rpc<string>('reply-draft', { company, message })

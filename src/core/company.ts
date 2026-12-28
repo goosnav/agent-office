@@ -788,7 +788,7 @@ export function commit(
       'advanceApproval',
     ].includes(x.type)
   )
-    startBriefings(c, at)
+    startBriefings(c, at, previous, x.type === 'play')
   const followUp =
     x.type === 'followUp'
       ? {

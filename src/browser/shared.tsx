@@ -8,7 +8,7 @@ type Context = {
   c: Company
   e: Employee
   section: string
-  send: (action: Command) => Promise<boolean>
+  send: (action: Command, saved?: (event: Company['events'][number]) => void) => Promise<boolean>
   open: (section: string) => void
   joinMeeting: (room: string, id: string) => void
   select: (id: string, destination?: string) => void

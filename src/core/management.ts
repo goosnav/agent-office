@@ -321,6 +321,14 @@ function cancel(c: Company, d: Dispatch, at: number) {
   d.failure = 'Stopped before delivery. Check the policy, original work and usage before retrying.'
 }
 
+// A process interruption owns one lease. Staff or policy changes can
+// separately revoke a whole set of pending decisions via cancelDispatches.
+export function interruptDispatch(c: Company, id: string, lease: string, at: number) {
+  const d = lookup(c, id)
+  check(d.state === 'running' && d.lease === lease, 'Management turn already closed.')
+  cancel(c, d, at)
+}
+
 export function cancelDispatches(c: Company, at: number, employee?: string, work?: string): void {
   for (const d of c.dispatches ?? []) {
     if (d.state !== 'waiting' && d.state !== 'running') continue

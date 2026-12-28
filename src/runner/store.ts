@@ -36,6 +36,7 @@ import { type Company, CompanySchema, type Envelope, type WorkerCommand } from '
 import { catalog, checkReference, readTool } from './catalog'
 import { recall } from './deskRecall'
 import { DeskDisk } from './disk'
+import { PendingTurn, pendingMessage } from './pendingTurn'
 import { Inbox } from './inbox'
 import { deliveryPath, destination } from './library'
 import { readMetrics } from './metrics'
@@ -236,6 +237,7 @@ export class Store {
   private publishing = new Map<string, AbortController>()
   private disk: DeskDisk
   private folders = new Map<string, string>()
+  private results = new Map<string, PendingTurn>()
   private pendingProjection = new Set<string>()
   constructor(private root: string) {
     mkdirSync(root, { recursive: true, mode: 0o700 })
@@ -343,6 +345,7 @@ export class Store {
     if (c.example || c.reviewOnly) return {}
     try {
       const path = this.disk.folder(this.location(id))
+      if (this.pendingResult(id)) return { path, error: pendingMessage }
       return this.pendingProjection.has(id)
         ? {
             path,
@@ -543,6 +546,9 @@ export class Store {
   issues() {
     return [
       ...Array.from(this.failures, ([id, message]) => ({ id, message })),
+      ...Array.from(this.results.keys())
+        .filter((id) => !this.stopPending(id))
+        .map((id) => ({ id, message: pendingMessage })),
       ...Array.from(this.stopHolds, (id) => ({ id, message: pendingStop, pendingStop: true })),
     ]
   }
@@ -646,7 +652,36 @@ export class Store {
     }
     return out
   }
+  pendingResult(id: string) {
+    return this.results.has(id)
+  }
+  retryResults(now: number, force = false) {
+    for (const [id, pending] of this.results) {
+      if (this.stopPending(id) || (!force && !pending.due(now))) continue
+      const db = this.companies.get(id)
+      const previous = db?.current
+      if (!db || !previous) continue
+      try {
+        const next = pending.reconcile(previous, now)
+        if (next !== previous) db.save(next)
+        this.results.delete(id)
+        if (next !== previous) this.project(next, previous)
+      } catch {
+        pending.backoff(now)
+      }
+    }
+    return !this.results.size
+  }
+  // Only the scheduler can defer a completed turn. Other writes must return
+  // the committed snapshot or fail synchronously without acknowledgement.
+  settle(id: string, cmd: Extract<WorkerCommand, { type: 'finish' }>, at = Date.now()) {
+    check(!this.pendingResult(id), pendingMessage)
+    this.recordStep(id, cmd, at, true)
+  }
   step(id: string, cmd: WorkerCommand | ApprovalStep, at = Date.now()) {
+    return this.recordStep(id, cmd, at, false)
+  }
+  private recordStep(id: string, cmd: WorkerCommand | ApprovalStep, at: number, defer: boolean) {
     const db = this.available(id)
     check(db, 'Missing company.')
     const previous = this.get(id)
@@ -695,7 +730,13 @@ export class Store {
         }
       }
     }
-    db.save(next)
+    try {
+      db.save(next)
+    } catch (error) {
+      if (!defer || cmd.type !== 'finish') throw error
+      this.results.set(id, new PendingTurn(previous, next, cmd.lease, at))
+      return previous
+    }
     this.project(next, previous)
     return next
   }
@@ -733,6 +774,7 @@ export class Store {
     const db = this.available(id)
     const c = db?.current
     check(db && c && c.revision === expected, 'Company changed. Review it before deleting.')
+    check(!this.pendingResult(id), pendingMessage)
     check(c.paused || c.reviewOnly, 'Pause the company before deleting.')
     check(
       !this.publishing.has(id) && !c.turns.some((t) => t.status === 'running'),
@@ -811,6 +853,7 @@ export class Store {
     check(!this.stopHolds.size, pendingStop)
   }
   close() {
+    this.retryResults(Date.now(), true)
     this.cancelReviews()
     for (const db of this.companies.values()) if (db.db.isOpen) db.db.close()
   }

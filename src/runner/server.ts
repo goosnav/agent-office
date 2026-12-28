@@ -9,6 +9,7 @@ import { receiveEvent } from './eventReceiver'
 import { availableCLI } from './cliSources'
 import { models } from './ollama'
 import { openLibraryFolder } from './openLibrary'
+import { pendingMessage } from './pendingTurn'
 import { Scheduler } from './scheduler'
 import { sources } from './sources'
 import { Store } from './store'
@@ -243,7 +244,10 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     case '/api/snapshot': {
       const c = store.get(q.get('company') ?? '')
       scheduler.visit(c.id)
-      return json(res, Number(q.get('revision') ?? -1) === c.revision ? null : c)
+      const saved = Number(q.get('revision') ?? -1) === c.revision ? null : c
+      if (q.get('status') === '1' && store.pendingResult(c.id))
+        return json(res, { saved, pendingSave: pendingMessage })
+      return json(res, saved)
     }
     case '/api/command': {
       const parsed = EnvelopeSchema.safeParse(await body(req))

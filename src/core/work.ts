@@ -7,7 +7,7 @@ import { cancelQuestions, finishQuestion, startQuestion } from './conversation'
 import { isDecorRequest } from './decor'
 import { assignmentAccess, assignments, directOwnerChat, originDigest, proposal } from './initiative'
 import { addFile, check, file, readEvidence, report, stockLifetime } from './inventory'
-import { cancelDispatches, finishDispatch, startDispatch } from './management'
+import { finishDispatch, interruptDispatch, startDispatch } from './management'
 import { endMeeting, expireMeeting, finishSpeech, startSpeech } from './meetings'
 import { reportedMood } from './mood'
 import { directRequest, recordStaffing } from './personnel'
@@ -301,7 +301,7 @@ export function advance(
   if (t.work.startsWith('D-')) {
     if (x.type === 'interrupt') {
       check(t.status === 'running', 'Management turn already closed.')
-      cancelDispatches(c, at, t.employee)
+      interruptDispatch(c, t.work, t.lease, at)
       return `Interrupted ${t.work}`
     }
     return finishDispatch(c, t, at, x.output, x.error)
@@ -309,7 +309,7 @@ export function advance(
   if (t.work.startsWith('M-')) {
     if (x.type === 'interrupt') {
       check(t.status === 'running', 'Question already closed.')
-      cancelQuestions(c, at, t.employee)
+      cancelQuestions(c, at, t.employee, t.work)
       return `Interrupted ${t.work}`
     }
     if (x.observation && !x.error && !x.pin) return finishRead(c, t, at, x.output, x.observation)

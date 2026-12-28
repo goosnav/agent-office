@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { test } from 'node:test'
 import { commit } from '../src/core/company'
 import { dialogue, nextQuestion, questionPrompt } from '../src/core/conversation'
+import { sourceHeader } from '../src/core/reference'
 import { analysts } from '../src/core/team'
 import type { Command, Company, WorkerCommand } from '../src/core/types'
 
@@ -23,6 +24,18 @@ const finish = {
   outputTokens: 12,
   output: 'No jobs yet.',
 } as const
+test('explicit files stay next to the question even when the desk exceeds the chat window', () => {
+  const body = 'Summarize @library/changes.md'
+  const c = run(run(setup(), { ...question, body }), answer)
+  const text = `${'測試'.repeat(140)}END`
+  const attached = `${sourceHeader}\n${JSON.stringify({ path: 'library/changes.md', text })}\n`
+  const prompt = questionPrompt(c, 'M-1', 'old notes '.repeat(700), [], 1536, [], attached)
+  assert(Buffer.byteLength(prompt) <= 1536)
+  assert(prompt.includes(attached))
+  assert.equal(prompt.split(sourceHeader).length, 2)
+  assert(prompt.endsWith(`Current question: ${body}\nAnswer:`))
+  assert(!prompt.slice(prompt.indexOf(sourceHeader)).includes('old notes'))
+})
 test('one scoped reply per question, no follow-up or side effects', () => {
   let c = setup()
   c = run(c, question)

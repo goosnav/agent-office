@@ -232,6 +232,7 @@ export function questionPrompt(
   tools: string[] = [],
   room = 5800,
   gallery: string[] = [],
+  attached = '',
 ) {
   const question = c.memos.find((m) => m.id === id)
   check(question?.recipient && question.state === 'running', 'Question absent.')
@@ -339,6 +340,10 @@ export function questionPrompt(
   // Spend the remaining space on evidence before office history. The current
   // question is always whole, even for multi-byte text and very long profiles.
   let remaining = room - bytes(opening) - bytes(closing) - 3
+  // The runner has already read the files. Keep them beside the question
+  // and reserve space before optional role hints and conversation history.
+  const evidence = excerpt(attached.trimEnd(), remaining - 300)
+  if (evidence) remaining -= bytes(evidence) + 1
   const lines: string[] = []
   function add(text: string, cap: number, whole = false) {
     if (!text || remaining < 24 || (whole && bytes(text) > remaining)) return
@@ -363,7 +368,7 @@ export function questionPrompt(
   if ((question.reads ?? 0) < chatReadLimit) {
     if (assigned || c.jobs.some((j) => j.owner === e.id || j.origin?.by === e.id)) add(workHint, 100, true)
     add(
-      'For actual company data, return one read command alone: @tools/files list library, @tools/files find keywords, @tools/files "path"#2, or @tools/help topic. You can read ordinary files across this company.',
+      'Only if facts are missing, request one read: @tools/files list library, @tools/files find keywords, @tools/files "path"#2, or @tools/help topic. You can read ordinary files across this company.',
       220,
       true,
     )
@@ -420,6 +425,7 @@ export function questionPrompt(
       remaining,
       true,
     )
+  if (evidence) lines.push(evidence)
   return [opening, ...lines, ...budget, closing].join('\n')
 }
 export function finishQuestion(

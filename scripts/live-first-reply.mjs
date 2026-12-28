@@ -5,12 +5,51 @@ import { spawn } from 'node:child_process'
 import { randomInt } from 'node:crypto'
 import { once } from 'node:events'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { DatabaseSync, StatementSync } from 'node:sqlite'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
+const storageTrial = process.env.AO_TRIAL_DISK_FULL === '1'
 const model = 'llama3.2:1b'
 const greeting = 'Hi Victor. What do you do here? Give me one short sentence.'
 const question = 'Read @library/bulletin.md and reply with the bulletin code only.'
+
+// Limit just the disposable SQLite database. Use a transaction-local insert
+// to exhaust its page quota, without filling the host disk. The injected row
+// and the runner's real inserts must all roll back together.
+function limitStorage() {
+  const exec = DatabaseSync.prototype.exec
+  const run = StatementSync.prototype.run
+  StatementSync.prototype.run = function (...args) {
+    try {
+      return run.apply(this, args)
+    } catch (error) {
+      if (error.errcode === 13) process.send('SQLITE_FULL')
+      throw error
+    }
+  }
+  DatabaseSync.prototype.exec = function (sql) {
+    if (sql === 'BEGIN IMMEDIATE') {
+      DatabaseSync.prototype.exec = exec
+      const { page_count } = this.prepare('PRAGMA page_count').get()
+      exec.call(
+        this,
+        `
+        PRAGMA max_page_count=${page_count + 12};
+        CREATE TEMP TRIGGER fill_before_save BEFORE INSERT ON main.state
+        WHEN json_extract(NEW.snapshot,'$.turns[0].status')='verified'
+        BEGIN INSERT INTO evidence VALUES('storage-trial', zeroblob(2097152)); END;
+      `,
+      )
+      process.once('message', (action) => {
+        assert.equal(action, 'restore')
+        exec.call(this, 'DROP TRIGGER temp.fill_before_save; PRAGMA max_page_count=1073741823')
+        StatementSync.prototype.run = run
+      })
+    }
+    return exec.call(this, sql)
+  }
+}
 
 // The runner preload restricts destinations, models, prompts and call count.
 // It does not create, alter, delay or replay a provider response.
@@ -29,6 +68,7 @@ function guard() {
     assert.equal(request.stream, current === greeting)
     assert.equal(request.options.num_predict, 320)
     assert.equal(request.options.num_ctx, current === greeting ? 2048 : 4096)
+    if (storageTrial && current === greeting) limitStorage()
     process.send(current)
     return forward(url, options)
   }
@@ -40,13 +80,22 @@ async function run() {
   const port = '43986'
   const origin = 'http://127.0.0.1:' + port
   const runner = spawn(process.execPath, ['--import', import.meta.url, 'build/runner.cjs'], {
-    env: { AO_PORT: port, AO_HOME: home, AO_FIRST_REPLY_GUARD: '1' },
+    env: {
+      AO_PORT: port,
+      AO_HOME: home,
+      AO_FIRST_REPLY_GUARD: '1',
+      AO_TRIAL_DISK_FULL: storageTrial ? '1' : '0',
+    },
     stdio: ['ignore', 'pipe', 'inherit', 'ipc'],
   })
   const exited = once(runner, 'exit')
   const calls = [],
     errors = []
-  runner.on('message', (command) => calls.push(command))
+  let failures = 0
+  runner.on('message', (command) => {
+    if (command === 'SQLITE_FULL') failures++
+    else calls.push(command)
+  })
   const label = (scope, name) => scope.getByLabel(name, { exact: true })
   const click = (scope, name) => scope.getByRole('button', { name, exact: true }).click()
   let browser, page
@@ -98,6 +147,19 @@ async function run() {
     await input.fill(greeting)
     const start = performance.now()
     await click(panel, 'Send')
+    if (storageTrial) {
+      const warning = page.getByRole('alert').filter({ hasText: 'An employee result is waiting to save.' })
+      await warning.waitFor({ timeout: 95000 })
+      assert(failures > 0, 'SQLite did not report full storage')
+      assert.match(await page.locator('footer.status').innerText(), /Save pending/)
+      const pending = await snapshot()
+      assert.equal(pending.turns.length, 1)
+      assert.equal(pending.turns[0].status, 'running')
+      assert(!pending.memos.some((m) => m.replyTo === pending.turns[0].work))
+      assert.deepEqual(calls, [greeting])
+      runner.send('restore')
+      await warning.waitFor({ state: 'hidden' })
+    }
     const first = log.locator('.chatLine:not([data-own]) p')
     await first.first().waitFor({ timeout: 95000 })
     const visible = Math.round(performance.now() - start)
@@ -112,6 +174,18 @@ async function run() {
     const answer = c.memos.find((m) => m.replyTo === c.turns[0].work)
     assert(answer?.body.trim() && answer.author === 'E-102')
     assert.equal(await answers.first().textContent(), answer.body)
+    if (storageTrial) {
+      assert.deepEqual(calls, [greeting])
+      assert.match(await page.locator('footer.status').innerText(), /Synced/)
+      console.log(
+        'PASS · Real Ollama reply survived SQLITE_FULL. One generation, one receipt, one visible answer.',
+        c.turns[0].input,
+        'in',
+        c.turns[0].output,
+        'out',
+      )
+      return
+    }
     console.log(
       model,
       visible,

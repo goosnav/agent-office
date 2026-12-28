@@ -9,8 +9,9 @@ import type { Company } from './types'
 
 // Seed one decision per active profile. Waiting is durable and budgeted just
 // like a message. The employee authors the work, not the startup routine.
-export function startBriefings(c: Company, at: number) {
+export function startBriefings(c: Company, at: number, previous?: Company, play = false) {
   if (!c.initiative || c.example || c.paused || c.allHands || c.reviewOnly) return
+  const resumeAll = play || !previous?.initiative || previous.paused || previous.allHands
   for (const e of c.employees) {
     if (!availableForInternalWork(c, e)) continue
     if (c.jobs.some((j) => j.owner === e.id && ['prepare', 'review'].includes(j.stage))) continue
@@ -24,6 +25,24 @@ export function startBriefings(c: Company, at: number) {
       )
     )
       continue
+    // Hiring, votes and unrelated desk changes must not restart an
+    // interrupted generation. Outside a company resume, only newly active
+    // profiles and pending invitations stopped by a CEO transfer qualify.
+    if (previous && !resumeAll) {
+      const prior = previous.employees.find((p) => p.id === e.id)
+      if (
+        prior?.revision === e.revision &&
+        availableForInternalWork(previous, prior) &&
+        !previous.memos.some(
+          (m) =>
+            m.context?.kind === 'briefing' &&
+            m.recipient === e.id &&
+            m.body === body &&
+            m.state === 'waiting',
+        )
+      )
+        continue
+    }
     c.memos.push({
       id: `M-${c.memos.length + 1}`,
       kind: 'message',

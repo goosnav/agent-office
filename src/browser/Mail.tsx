@@ -53,7 +53,7 @@ type Letter = Pick<
 type View = { folder: 'Inbox' | 'Sent'; id?: string; compose?: boolean }
 const everyoneLabel = (count: number) => `Everyone · ${count} employees`
 
-function Compose({ parent, sent }: { parent?: Letter; sent: (id: string) => void }) {
+function Compose({ parent, sent }: { parent?: Letter; sent: (id?: string) => void }) {
   const { c, e, send } = useOffice()
   const staff = roster(c).filter((p) => p.kind === 'ai')
   const [recipient, choose] = useState(
@@ -108,19 +108,23 @@ function Compose({ parent, sent }: { parent?: Letter; sent: (id: string) => void
         ev.preventDefault()
         if (!canSend || busy) return
         submitting(true)
-        const ok = await send({
-          type: 'mail',
-          recipient: to.id,
-          cc: everyone ? staff.slice(1).map((p) => p.id) : cc,
-          ...(everyone ? { everyone } : {}),
-          subject,
-          body,
-          reply,
-          ...(assess && readers.length ? { assess: true } : {}),
-          ...(parent ? { parent: parent.id } : {}),
-        })
-        if (ok) sent(`M-${c.memos.length + 1}`)
-        else submitting(false)
+        const ok = await send(
+          {
+            type: 'mail',
+            recipient: to.id,
+            cc: everyone ? staff.slice(1).map((p) => p.id) : cc,
+            ...(everyone ? { everyone } : {}),
+            subject,
+            body,
+            reply,
+            ...(assess && readers.length ? { assess: true } : {}),
+            ...(parent ? { parent: parent.id } : {}),
+          },
+          // A replay may arrive after later messages. Use the original journal
+          // entry, falling back to Sent if the entry has no message number.
+          (event) => sent(/^Sent email · (M-\d+) · /.exec(event.description)?.[1]),
+        )
+        if (!ok) submitting(false)
       }}
     >
       <label>
