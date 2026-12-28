@@ -187,8 +187,8 @@ export class Workspace {
         new Date(at).toISOString(),
         mail ? 'Internal email' : topic,
         `From ${from}`,
-        to && `To ${to}`,
-        mail?.cc.length && `Cc ${mail.cc.join(', ')}`,
+        to && (mail?.everyone ? `To Everyone · ${[to, ...mail.cc].join(', ')}` : `To ${to}`),
+        !mail?.everyone && mail?.cc.length && `Cc ${mail.cc.join(', ')}`,
         mail?.parent && `Reply to ${mail.parent}`,
         mail && `Subject: ${mail.subject}`,
       ]

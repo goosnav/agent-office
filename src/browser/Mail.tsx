@@ -47,6 +47,7 @@ type Letter = Pick<Message, 'id' | 'at' | 'recipient' | 'author' | 'body' | 'sta
   decision?: boolean
 }
 type View = { folder: 'Inbox' | 'Sent'; id?: string; compose?: boolean }
+const everyoneLabel = (count: number) => `Everyone · ${count} employees`
 
 function Compose({ parent, sent }: { parent?: Letter; sent: (id: string) => void }) {
   const { c, e, send } = useOffice()
@@ -65,8 +66,10 @@ function Compose({ parent, sent }: { parent?: Letter; sent: (id: string) => void
   const [body, write] = useState('')
   const [reply, ask] = useState(false)
   const [busy, submitting] = useState(false)
-  const to = staff.find((p) => p.id === recipient)
-  const available = desktop && !c.example && to && c.models.includes(to.model)
+  const everyone = recipient === 'everyone'
+  const to = everyone ? staff[0] : staff.find((p) => p.id === recipient)
+  const canSend = !!to && (!everyone || staff.length > 1)
+  const available = !everyone && desktop && !c.example && to && c.models.includes(to.model)
   const blocked =
     !available ||
     c.paused ||
@@ -80,12 +83,13 @@ function Compose({ parent, sent }: { parent?: Letter; sent: (id: string) => void
     <form
       onSubmit={async (ev) => {
         ev.preventDefault()
-        if (!recipient || busy) return
+        if (!canSend || busy) return
         submitting(true)
         const ok = await send({
           type: 'mail',
-          recipient,
-          cc,
+          recipient: to.id,
+          cc: everyone ? staff.slice(1).map((p) => p.id) : cc,
+          ...(everyone ? { everyone } : {}),
           subject,
           body,
           reply,
@@ -105,10 +109,15 @@ function Compose({ parent, sent }: { parent?: Letter; sent: (id: string) => void
           onChange={(ev) => {
             const id = ev.target.value
             choose(id)
-            copy(cc.filter((key) => key !== id))
+            copy(id === 'everyone' ? [] : cc.filter((key) => key !== id))
             ask(false)
           }}
         >
+          {!parent && (staff.length > 1 || everyone) && (
+            <option value="everyone" disabled={staff.length < 2}>
+              {everyoneLabel(staff.length)}
+            </option>
+          )}
           {staff.map((p) => (
             <option value={p.id} key={p.id}>
               {p.name} · {p.roles[0]} · {p.id}
@@ -116,7 +125,7 @@ function Compose({ parent, sent }: { parent?: Letter; sent: (id: string) => void
           ))}
         </select>
       </label>
-      {staff.length > 1 && (
+      {!everyone && staff.length > 1 && (
         <details>
           <summary>Cc{cc.length ? ` · ${cc.length}` : ''}</summary>
           <div className="mailCopies">
@@ -175,7 +184,7 @@ function Compose({ parent, sent }: { parent?: Letter; sent: (id: string) => void
       <button
         type="submit"
         className="primary"
-        disabled={busy || !subject.trim() || !body.trim() || !to || tooLong || (reply && blocked)}
+        disabled={busy || !subject.trim() || !body.trim() || !canSend || tooLong || (reply && blocked)}
       >
         Send
       </button>
@@ -218,6 +227,8 @@ export function Mail() {
   const reply = items.find((m) => m.mail?.parent === current?.id)
   const show = (m: Letter) => set({ folder: m.author === owner ? 'Sent' : 'Inbox', id: m.id })
   const contact = current?.author === owner ? current?.recipient : current?.author
+  const audience = (letter: Letter) =>
+    letter.mail?.everyone ? everyoneLabel(letter.mail.cc.length + 1) : name(letter.recipient)
   return (
     <>
       <Heading>Mail</Heading>
@@ -256,8 +267,12 @@ export function Mail() {
           <div>
             From <b>{name(current.author)}</b>
             <br />
-            To {name(current.recipient)}
-            {!!current.mail?.cc.length && <div>Cc {current.mail.cc.map(name).join(', ')}</div>}
+            To <span>{audience(current)}</span>
+            {current.mail?.everyone ? (
+              <div>{[current.recipient, ...current.mail.cc].map(name).join(', ')}</div>
+            ) : (
+              !!current.mail?.cc.length && <div>Cc {current.mail.cc.map(name).join(', ')}</div>
+            )}
           </div>
           <small>{when(current.at)}</small>
           <pre>{current.body}</pre>
@@ -278,6 +293,7 @@ export function Mail() {
               </button>
             ) : (
               !c.reviewOnly &&
+              !current.mail?.everyone &&
               staff.some((p) => p.id === contact) && (
                 <button type="button" onClick={() => set({ ...view, compose: true })}>
                   <Glyph name="back" /> Reply
@@ -315,7 +331,7 @@ export function Mail() {
           {list.map((m) => (
             <button type="button" key={m.id} onClick={() => show(m)}>
               <span className="row">
-                <b>{folder === 'Sent' ? `To ${name(m.recipient)}` : name(m.author)}</b>
+                <b>{folder === 'Sent' ? `To ${audience(m)}` : name(m.author)}</b>
                 <time title={when(m.at)}>
                   {new Date(m.at).toLocaleDateString(undefined, {
                     month: 'short',

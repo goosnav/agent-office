@@ -184,6 +184,7 @@ const workflow = z.strictObject({
 })
 const mailFields = {
   cc: z.array(id).max(63),
+  everyone: z.literal(true).optional(),
   subject: text.refine((s) => s.isWellFormed() && !/[\p{Cc}\p{Zl}\p{Zp}]/u.test(s)),
   parent: id.optional(),
 }

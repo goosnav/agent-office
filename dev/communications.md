@@ -10,7 +10,9 @@ Employees can also [ask colleagues for input](assignments.md#ask-a-colleague) du
 
 Ask about “my token usage today” to include the employee’s usage and company allowance in the reply context. A model can misread figures. Check the [Server Rack ledger](actions.md#token-and-hiring-limits) for recorded usage. Talk can also use short excerpts from this employee’s [desk and approved files](company-file.md#live-folders-and-terminal-work). Editable instructions can influence an answer without appearing as messages in the transcript.
 
-Use **Mail → New** for company email. Pick one employee in **To**, optional colleagues in **Cc**, a subject and a message. **Request a reply** asks the primary recipient for one metered response. Copies create no reply request. The original goes to the sender and named recipients. An automatic reply goes to the owner alone. Look in **Inbox** and **Sent** for the thread. The desktop runner also writes participant copies under `desks/<employee>/messages/`. Filesystem access to these folders can expose message contents.
+Use **Mail → New → To → Everyone** to send one announcement to all current employees, including paused staff. Sent retains the original recipients. A broadcast requests no replies and starts no model calls.
+
+For individual mail, pick one employee in **To**, optional colleagues in **Cc**, a subject and a message. **Request a reply** asks the primary recipient for one metered response. Copies create no reply request. The original goes to the sender and named recipients. An automatic reply goes to the owner alone. Look in **Inbox** and **Sent** for the thread. The desktop runner also writes participant copies under `desks/<employee>/messages/`. Filesystem access to these folders can expose message contents.
 
 An employee can ask for a human business role by its title. A [question for you](people.md#finding-colleagues-today) reaches **My work** and your desk. Responding or skipping records a single internal message linked to the question. The runner includes the answer in that assignment and leaves it out of general owner feedback in Talk.
 

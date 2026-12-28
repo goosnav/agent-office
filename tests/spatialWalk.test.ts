@@ -40,7 +40,7 @@ function bind(surface: Surface) {
   return { control, turns, unlocks: () => unlocks, dispose: () => events.abort() }
 }
 
-test('Mouse look needs a gesture, uses both relative axes and opens commands once on native unlock', () => {
+test('Mouse look needs a gesture, uses both relative axes and opens commands once on native unlock', async () => {
   const surface = new Surface()
   surface.requestPointerLock = () => surface.lock()
   const { control, turns, unlocks, dispose } = bind(surface)
@@ -69,6 +69,7 @@ test('Mouse look needs a gesture, uses both relative axes and opens commands onc
   assert.equal(doc.pointerLockElement, null)
   control.capture()
   dispose()
+  await Promise.resolve()
   assert.equal(doc.pointerLockElement, null)
   assert.equal(unlocks(), 2)
 })
@@ -98,7 +99,7 @@ test('Unsupported or temporarily denied lock preserves focused free look, Escape
   assert.equal(unlocks(), 1)
 })
 
-test('Safari looks on mouse movement and reopens commands without asking to hide the pointer', () => {
+test('Safari locks on a room click for unlimited rotation, never just from closing a menu', () => {
   const surface = new Surface()
   Object.assign(surface.ownerDocument, {
     defaultView: { navigator: { userAgent: 'AppleWebKit/605.1.15 Version/27.2 Safari/605.1.15' } },
@@ -107,26 +108,66 @@ test('Safari looks on mouse movement and reopens commands without asking to hide
   let requests = 0
   surface.requestPointerLock = () => {
     requests++
+    surface.lock()
   }
   const { control, turns, unlocks, dispose } = bind(surface)
-  const move = (offsetX: number, movementX: number) =>
-    surface.dispatchEvent(Object.assign(new Event('mousemove'), { offsetX, movementX, movementY: -3 }))
-  control.capture()
-  move(500, 10)
-  assert(control.escape())
-  move(500, 5)
-  control.capture()
-  move(999, 10)
-  move(989, -10)
-  assert(control.escape())
+  control.capture(true)
+  assert(!control.active())
   assert.equal(requests, 0)
-  assert.equal(unlocks(), 2)
-  assert.deepEqual(turns, [
-    [10, -3],
-    [30, -3],
-    [-10, -3],
-  ])
+  control.capture()
+  assert.equal(surface.ownerDocument.pointerLockElement, surface)
+  for (let i = 0; i < 32; i++)
+    surface.dispatchEvent(
+      Object.assign(new Event('mousemove'), { offsetX: 999, movementX: 100, movementY: 0 }),
+    )
+  assert.equal(
+    turns.reduce((yaw, [dx]) => yaw + dx, 0),
+    3200,
+  )
+  assert.equal(control.edgeTurn(), 0)
+  assert(control.escape())
+  control.capture(true)
+  assert.equal(requests, 1)
+  assert.equal(unlocks(), 1)
   dispose()
+})
+
+test('Unlocked edge turning stops on inward movement, leaving the canvas and Escape', () => {
+  const surface = new Surface()
+  Object.assign(surface, { clientWidth: 1000 })
+  const { control, dispose } = bind(surface)
+  const move = (offsetX: number, movementX: number) =>
+    surface.dispatchEvent(Object.assign(new Event('mousemove'), { offsetX, movementX, movementY: 0 }))
+  control.capture()
+  move(999, 8)
+  assert(control.edgeTurn() > 0.9)
+  move(997, -2)
+  assert.equal(control.edgeTurn(), 0)
+  move(2, -8)
+  assert(control.edgeTurn() < -0.9)
+  surface.dispatchEvent(new Event('mouseleave'))
+  assert.equal(control.edgeTurn(), 0)
+  move(998, 6)
+  control.escape()
+  assert.equal(control.edgeTurn(), 0)
+  dispose()
+})
+
+test('Refreshing the scene preserves an active lock until the canvas actually closes', async () => {
+  const surface = new Surface()
+  surface.requestPointerLock = () => surface.lock()
+  const first = bind(surface)
+  first.control.capture()
+  first.dispose()
+  const next = bind(surface)
+  await Promise.resolve()
+  assert.equal(surface.ownerDocument.pointerLockElement, surface)
+  surface.move(90, 7)
+  assert.deepEqual(next.turns, [[90, 7]])
+  assert.deepEqual(first.turns, [])
+  next.dispose()
+  await Promise.resolve()
+  assert.equal(surface.ownerDocument.pointerLockElement, null)
 })
 
 test('A pending lock cannot steal the pointer from a popup or release a rebuilt scene', async () => {

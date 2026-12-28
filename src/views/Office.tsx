@@ -130,7 +130,7 @@ function Room(props: OfficeProps) {
   }
   function returnToView() {
     close()
-    if (matchMedia('(pointer:fine)').matches) controls.current?.capture()
+    if (matchMedia('(pointer:fine)').matches) controls.current?.capture(true)
   }
 
   function remap(name: keyof Keys, value: string) {

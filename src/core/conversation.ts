@@ -6,7 +6,7 @@ import { decorChoices, decorPrompt, isDecorRequest } from './decor'
 import { check, file, reportHeader } from './inventory'
 import { profilePrompt, renderProfile } from './profile'
 import { budgetBrief, hireAllowance } from './staffingBudget'
-import { human, offline, person } from './team'
+import { human, offline, person, roster } from './team'
 import { type Command, type Company, MailCommandSchema } from './types'
 
 export type Message = Company['memos'][number]
@@ -43,7 +43,7 @@ export function developProfile(c: Company, recipient: string, at: number) {
 export function sendMail(c: Company, input: Extract<Command, { type: 'mail' }>, at: number) {
   const parsed = MailCommandSchema.safeParse(input)
   check(parsed.success, 'Check the email subject, recipients and body length.')
-  const { recipient, cc, subject, parent, body, reply } = parsed.data
+  const { recipient, cc, subject, parent, body, reply, everyone } = parsed.data
   const audience = [recipient, ...cc]
   check(
     !c.reviewOnly &&
@@ -51,11 +51,16 @@ export function sendMail(c: Company, input: Extract<Command, { type: 'mail' }>, 
       audience.every((id) => person(c, id).kind === 'ai'),
     'Choose distinct employees in this company.',
   )
+  if (everyone)
+    check(
+      !reply && !parent && cc.length && audience.length === roster(c).filter((p) => p.kind === 'ai').length,
+      'Send a new message to all current employees without requesting a reply.',
+    )
   if (parent) {
     const previous = c.memos.find((m) => m.id === parent)
     check(previous && includesEmployee(previous, recipient), 'Reply only to a participant in this email.')
   }
-  const mail = { cc, subject, ...(parent ? { parent } : {}) }
+  const mail = { cc, subject, ...(parent ? { parent } : {}), ...(everyone ? { everyone } : {}) }
   if (reply) ask(c, recipient, body, at, false, mail)
   else
     c.memos.push({
@@ -67,7 +72,7 @@ export function sendMail(c: Company, input: Extract<Command, { type: 'mail' }>, 
       mail,
       at,
     })
-  return `Sent email · M-${c.memos.length} · To ${recipient}`
+  return `Sent email · M-${c.memos.length} · To ${everyone ? 'Everyone' : recipient}`
 }
 
 export function includesEmployee(m: Message, id: string) {

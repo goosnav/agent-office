@@ -27,7 +27,7 @@ export type Controls = {
   go: (destination: string) => void
   meetings: () => void
   stop: () => void
-  capture: () => void
+  capture: (returning?: boolean) => void
   release: () => void
   visit: (id: string) => void
   interact: () => void
@@ -43,21 +43,24 @@ export function mouseLook(
   onUnlock: () => void,
 ) {
   const doc = canvas.ownerDocument
-  // Safari puts a browser banner over the room on each pointer lock, including
-  // after dismissing a dialog. Keep its cursor free and use canvas deltas.
+  // Safari displays its pointer-lock banner on every acquisition. Only ask
+  // there when the user explicitly clicks the room, never on closing a menu.
   const safari = /\bVersion\/\S+.*\bSafari\//.test(doc.defaultView?.navigator.userAgent ?? '')
   owners.set(canvas, signal)
-  let engaged = false
-  let locked = false
-  let pending = false
   const owns = () => doc.pointerLockElement === canvas
+  let engaged = owns()
+  let locked = engaged
+  let pending = false
+  let edge = 0
   function release() {
+    edge = 0
     engaged = locked = false
     if (owners.get(canvas) === signal && owns()) doc.exitPointerLock()
   }
   function changed() {
     if (owners.get(canvas) !== signal) return
     if (owns()) {
+      edge = 0
       pending = false
       if (engaged) locked = true
       else doc.exitPointerLock()
@@ -70,12 +73,12 @@ export function mouseLook(
     // Keep canvas-relative motion available during the browser's Escape cooldown.
     pending = false
   }
-  function capture() {
-    if (signal.aborted || doc.hidden || !canvas.isConnected) return
+  function capture(returning = false) {
+    if (signal.aborted || doc.hidden || !canvas.isConnected || (returning && safari)) return
     canvas.focus({ preventScroll: true })
     engaged = true
     if (owns()) locked = true
-    else if (!safari && !pending && canvas.requestPointerLock) {
+    else if (!pending && canvas.requestPointerLock) {
       pending = true
       try {
         // Older browsers signal the result exclusively through document events.
@@ -91,7 +94,7 @@ export function mouseLook(
       locked = true
       doc.exitPointerLock()
     } else {
-      engaged = locked = false
+      release()
       onUnlock()
     }
     return true
@@ -102,21 +105,39 @@ export function mouseLook(
     'mousemove',
     (e) => {
       if (!engaged || doc.activeElement !== canvas || doc.hidden) return
-      let dx = e.movementX
-      if (safari && dx) {
-        // Give outward strokes extra reach near either edge. Returning toward
-        // the centre uses the usual sensitivity. A resting mouse never turns.
+      // A denied lock cannot confine the system cursor. Keep turning while
+      // resting just inside a side edge until the mouse returns or leaves.
+      if (!owns() && e.movementX) {
         const width = canvas.clientWidth
-        const margin = dx > 0 ? width - e.offsetX : e.offsetX
-        const edge = Math.max(0, Math.min(100, width * 0.15) - margin)
-        dx += Math.sign(dx) * 2 * Math.min(Math.abs(dx), edge)
+        const band = Math.min(48, width * 0.08)
+        const margin = e.movementX > 0 ? width - e.offsetX : e.offsetX
+        edge = margin >= 0 && margin < band ? Math.sign(e.movementX) * (1 - margin / band) : 0
       }
-      if (dx || e.movementY) turn(dx, e.movementY)
+      if (e.movementX || e.movementY) turn(e.movementX, e.movementY)
     },
     { signal },
   )
-  signal.addEventListener('abort', release, { once: true })
-  return { active: () => engaged, capture, release, escape: escapeLook }
+  canvas.addEventListener(
+    'mouseleave',
+    () => {
+      edge = 0
+    },
+    { signal },
+  )
+  function edgeTurn() {
+    return engaged && !owns() && !doc.hidden && doc.activeElement === canvas ? edge : 0
+  }
+  signal.addEventListener(
+    'abort',
+    () => {
+      // Desk updates rebuild the scene on the same canvas. Give the next
+      // binding a chance to inherit the lock without another user gesture.
+      if (owns() && canvas.isConnected) queueMicrotask(release)
+      else release()
+    },
+    { once: true },
+  )
+  return { active: () => engaged, capture, release, escape: escapeLook, edgeTurn }
 }
 
 function colliders(plan: Plan, props: ViewProps) {
@@ -253,12 +274,12 @@ export function walk(
       onUnlock?.()
     },
   )
-  function capture() {
+  function capture(returning = false) {
     if (!active) return
     releaseLook()
     hovering = false
     aim.set(0, 0)
-    mouse.capture()
+    mouse.capture(returning)
     refresh()
   }
   // A commands popup frees the pointer without interrupting a planned walk.
@@ -320,7 +341,8 @@ export function walk(
       const keyRight = down('d', 'ArrowRight') - down('a', 'ArrowLeft')
       const forward = advance + keyForward
       const right = lateral + keyRight
-      pose.yaw += (down(keys.left) - down(keys.right)) * dt * 1.85
+      const edge = mouse.edgeTurn()
+      pose.yaw += ((down(keys.left) - down(keys.right)) * 1.85 - edge * 2.5) * dt
       pose.pitch = T.MathUtils.clamp(pose.pitch + (down(keys.up) - down(keys.down)) * dt * 1.45, -1.28, 1.25)
       const pace = shift && (keyForward || keyRight) ? 6 : 3
       const speed = (dt * pace) / Math.max(1, Math.hypot(forward, right))
@@ -357,7 +379,7 @@ export function walk(
         actor.bounds.max.set(pos.x + 0.32, pos.seated ? 1.4 : 1.68, pos.z + 0.32)
         targets.push(actor)
       }
-      const moving = held.size > 0 || !!lateral || !!advance || path.length > 0 || motion.active
+      const moving = !!edge || held.size > 0 || !!lateral || !!advance || path.length > 0 || motion.active
       if (moving !== reduced) {
         reduced = moving
         sampledAt = time

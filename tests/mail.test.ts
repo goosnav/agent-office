@@ -7,6 +7,7 @@ import { test } from 'node:test'
 import { commit } from '../src/core/company'
 import { dialogue, nextQuestion, questionPrompt } from '../src/core/conversation'
 import { validateSnapshot } from '../src/core/restore'
+import { seats } from '../src/core/seats'
 import { analysts } from '../src/core/team'
 import { type Command, CommandSchema, type Company, type WorkerCommand } from '../src/core/types'
 import { Scheduler } from '../src/runner/scheduler'
@@ -52,6 +53,28 @@ function reply(c: Company, output: string) {
   })
 }
 const setup = () => apply(undefined, create)
+
+test('Everyone sends one internal announcement to the full roster without starting a turn', () => {
+  const people = seats(64).map(({ id }) => ({ ...create.people[0], station: id, name: `Staff ${id}` }))
+  const c = apply(undefined, { ...create, positions: 64, people })
+  const cc = c.employees.slice(2).map((p) => p.id)
+  const announcement = { ...mail, cc, reply: false, everyone: true } as const
+  assert.equal(cc.length, 63)
+  assert.throws(() => apply(c, { ...announcement, cc: cc.slice(1) }))
+  assert.throws(() => apply(c, { ...announcement, reply: true }))
+  const sent = apply(c, announcement)
+  assert.equal(sent.memos.length, 1)
+  assert.equal(sent.memos[0].recipient, recipient)
+  assert.deepEqual(sent.memos[0].mail, { subject: mail.subject, cc, everyone: true })
+  assert.equal(nextQuestion(sent), undefined)
+  assert.throws(() => apply(sent, { ...announcement, parent: 'M-1' }))
+  const smaller = apply(sent, { type: 'retire', id: observer })
+  assert.throws(() => apply(smaller, announcement))
+  const updated = apply(smaller, { ...announcement, cc: cc.slice(1) })
+  assert.equal(updated.memos[0].mail?.cc.length, 63)
+  assert.equal(updated.memos[1].mail?.cc.length, 62)
+  validateSnapshot(updated)
+})
 
 test('Thread context is limited to earlier mail visible to the responder, separate from chat', () => {
   let c = reply(start(apply(setup(), ask)), 'Private IM response')
@@ -226,4 +249,18 @@ test('One durable delivery per participant, one plain-text turn, no tool or file
   assert(store.apply(envelope).replay)
   assert.equal(readFileSync(path(observer, 'M-1'), 'utf8'), original)
   assert(!existsSync(path(observer, 'M-2')))
+  const announcement = {
+    company,
+    request: randomUUID(),
+    expected: store.get(company).revision,
+    command: { ...mail, reply: false, everyone: true } as const,
+  }
+  store.apply(announcement)
+  store.close()
+  store = new Store(root)
+  assert(store.apply(announcement).replay)
+  const notice = readFileSync(path('E-01', 'M-3'), 'utf8')
+  assert.match(notice, /To Everyone · E-101, E-102/)
+  for (const who of [recipient, observer]) assert.equal(readFileSync(path(who, 'M-3'), 'utf8'), notice)
+  assert.equal(store.get(company).turns.length, 1)
 })

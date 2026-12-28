@@ -27158,6 +27158,7 @@ var workflow = external_exports.strictObject({
 });
 var mailFields = {
   cc: external_exports.array(id5).max(63),
+  everyone: external_exports.literal(true).optional(),
   subject: text.refine((s) => s.isWellFormed() && !/[\p{Cc}\p{Zl}\p{Zp}]/u.test(s)),
   parent: id5.optional()
 };
@@ -28782,17 +28783,22 @@ function developProfile(c, recipient, at) {
 function sendMail(c, input2, at) {
   const parsed = MailCommandSchema.safeParse(input2);
   check(parsed.success, "Check the email subject, recipients and body length.");
-  const { recipient, cc, subject, parent, body: body2, reply } = parsed.data;
+  const { recipient, cc, subject, parent, body: body2, reply, everyone } = parsed.data;
   const audience = [recipient, ...cc];
   check(
     !c.reviewOnly && new Set(audience).size === audience.length && audience.every((id6) => person(c, id6).kind === "ai"),
     "Choose distinct employees in this company."
   );
+  if (everyone)
+    check(
+      !reply && !parent && cc.length && audience.length === roster(c).filter((p) => p.kind === "ai").length,
+      "Send a new message to all current employees without requesting a reply."
+    );
   if (parent) {
     const previous = c.memos.find((m) => m.id === parent);
     check(previous && includesEmployee(previous, recipient), "Reply only to a participant in this email.");
   }
-  const mail = { cc, subject, ...parent ? { parent } : {} };
+  const mail = { cc, subject, ...parent ? { parent } : {}, ...everyone ? { everyone } : {} };
   if (reply) ask(c, recipient, body2, at, false, mail);
   else
     c.memos.push({
@@ -28804,7 +28810,7 @@ function sendMail(c, input2, at) {
       mail,
       at
     });
-  return `Sent email \xB7 M-${c.memos.length} \xB7 To ${recipient}`;
+  return `Sent email \xB7 M-${c.memos.length} \xB7 To ${everyone ? "Everyone" : recipient}`;
 }
 function includesEmployee(m, id6) {
   return m.mail && (m.recipient === id6 || m.author === id6 || m.mail.cc.includes(id6));
@@ -48520,6 +48526,7 @@ function messages2(c, { employees, owner, turns, memos, files, jobs: jobs2 }) {
       );
       unique([m.author, m.recipient, ...m.mail.cc]);
       valid4(m.mail.cc.every((id6) => employees.get(id6)?.kind === "ai"));
+      if (m.mail.everyone) valid4(m.mail.cc.length && !m.mail.parent && !m.state && !m.replyTo);
       if (!m.replyTo) valid4(employees.get(m.recipient)?.kind === "ai" && (!m.state || m.body.length <= 1200));
       if (m.mail.parent) {
         const prior = memos.get(m.mail.parent);
@@ -50576,8 +50583,8 @@ var Workspace = class {
         new Date(at).toISOString(),
         mail ? "Internal email" : topic2,
         `From ${from}`,
-        to && `To ${to}`,
-        mail?.cc.length && `Cc ${mail.cc.join(", ")}`,
+        to && (mail?.everyone ? `To Everyone \xB7 ${[to, ...mail.cc].join(", ")}` : `To ${to}`),
+        !mail?.everyone && mail?.cc.length && `Cc ${mail.cc.join(", ")}`,
         mail?.parent && `Reply to ${mail.parent}`,
         mail && `Subject: ${mail.subject}`
       ].filter(Boolean).join(" \xB7 ");

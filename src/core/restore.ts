@@ -590,6 +590,7 @@ function messages(c: Company, { employees, owner, turns, memos, files, jobs }: I
       )
       unique([m.author, m.recipient, ...m.mail.cc])
       valid(m.mail.cc.every((id) => employees.get(id)?.kind === 'ai'))
+      if (m.mail.everyone) valid(m.mail.cc.length && !m.mail.parent && !m.state && !m.replyTo)
       if (!m.replyTo) valid(employees.get(m.recipient)?.kind === 'ai' && (!m.state || m.body.length <= 1200))
       if (m.mail.parent) {
         const prior = memos.get(m.mail.parent)
