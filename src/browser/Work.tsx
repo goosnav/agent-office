@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { file, inventory, sample } from '../core/inventory'
+import { inventoryPath } from '../core/portable'
 import { citation, item, savedTarget } from '../core/targets'
 import { offline, person, roster } from '../core/team'
 import type { Artifact, Command, Job } from '../core/types'
@@ -7,10 +8,12 @@ import { isOpen } from '../core/work'
 import { download } from './backup'
 import Catalog from './Catalog'
 import Checklist from './Checklist'
-import { desktop, workspace } from './client'
+import { catalog, desktop, workspace } from './client'
 import { Glyph } from './Glyph'
 import { ReportLink } from './Performance'
 import { attempt, Heading, Icon, modelName, stages, useDraft, useOffice, when, workFor } from './shared'
+
+const hasContent = (f: Artifact) => f.name !== 'inventory.csv' || !!f.body
 
 function Document({ item }: { item: Artifact }) {
   const { c } = useOffice()
@@ -65,13 +68,14 @@ function DeskFolder({ company, employee }: { company: string; employee: string }
 
 export function Files() {
   const { c, e, section } = useOffice()
-  const list =
+  const list = (
     section === 'files'
       ? c.files
       : c.files.filter(
           (f) =>
             f.author === e.id || workFor(c, e.id).some((j) => [j.source, j.report, j.result].includes(f.id)),
         )
+  ).filter(hasContent)
   return (
     <>
       <Heading>{section === 'files' ? 'File Room' : `${e.name} · Files`}</Heading>
@@ -124,6 +128,7 @@ function Report({ j }: { j: Job }) {
   const [remember, saveDefault] = useState(false)
   const [observed, confirmCount] = useState(false)
   const scope = j.stage === 'target' && !savedTarget(c, source.body) ? item(source.body) : undefined
+  const workflow = j.awaitingSource && c.workflows.find((w) => w.revision === j.workflow)
   return (
     <>
       <Heading>
@@ -165,7 +170,7 @@ function Report({ j }: { j: Job }) {
           </dl>
         )}
         {c.files
-          .filter((f) => f.work === j.id || f.id === j.source)
+          .filter((f) => hasContent(f) && (f.work === j.id || f.id === j.source))
           .reverse()
           .map((f) => (
             <Document key={f.id} item={f} />
@@ -213,6 +218,13 @@ function Report({ j }: { j: Job }) {
           )}
         {j.stage === 'blocked' && j.kind !== 'writing' && (
           <>
+            {workflow && (
+              <p>
+                {desktop && !c.reviewOnly && !workflow.detached && workflow === c.workflows.at(-1)
+                  ? `The runner rechecks library/${workflow.library} while the company is active. You can also supply a count below.`
+                  : 'Supply a count below for this assignment.'}
+              </p>
+            )}
             <label>
               Correct source
               <textarea rows={5} value={csv} onChange={(ev) => change(ev.target.value)} />
@@ -236,7 +248,11 @@ function Report({ j }: { j: Job }) {
                 I checked these counts against a fresh observation.
               </label>
             )}
-            <button type="button" onClick={() => send({ type: 'repair', id: j.id, csv, observed })}>
+            <button
+              type="button"
+              disabled={!csv.trim()}
+              onClick={() => send({ type: 'repair', id: j.id, csv, observed })}
+            >
               Retry with this source
             </button>
           </>
@@ -367,13 +383,34 @@ export function Assignment() {
       staff.find((p) => p.id !== owner)?.id ??
       '',
   )
-  const [csv, C] = useDraft(`${section}/csv`, w ? file(c, w.source).body : c.example ? sample : '')
+  const [csv, C] = useDraft(
+    `${section}/csv`,
+    w && !w.library ? file(c, w.source).body : c.example ? sample : '',
+  )
   const [target, T] = useDraft(`${section}/units`, String(w?.target ?? (c.example ? 12 : '')))
-  const [title, N] = useDraft(`${section}/title`, 'Stock check')
+  const [title, N] = useDraft(`${section}/title`, w?.title ?? 'Stock check')
   const [brief, B] = useDraft(`${section}/brief`)
   const [time, H] = useState(w?.time ?? '09:00')
   const [weekdays, W] = useState(w?.weekdays ?? false)
-  const [preview, P] = useState('')
+  const canLink = publish && desktop && !c.example && !c.reviewOnly
+  const [linked, link] = useState(canLink && !!w?.library)
+  const [path, setPath] = useState(w?.library ?? '')
+  const [trial, setTrial] = useState<{ revision: number; csv: string; message: string }>()
+  const [reading, setReading] = useState(false)
+  const request = useRef(0)
+  const preview = trial?.revision === c.revision ? trial : undefined
+  // An earlier file read must not reinstate a preview after a form edit or a company switch.
+  useEffect(
+    () => () => {
+      request.current++
+    },
+    [],
+  )
+  function invalidate() {
+    request.current++
+    setTrial(undefined)
+    setReading(false)
+  }
   if (staff.length < 2)
     return (
       <section>
@@ -383,9 +420,9 @@ export function Assignment() {
         </button>
       </section>
     )
-  const field = { owner, reviewer, title, csv, target: target === '' ? undefined : Number(target) }
-  const inherited = target === '' ? savedTarget(c, csv) : undefined
-  const effective = field.target ?? inherited?.units
+  const rows = linked ? (preview?.csv ?? '') : csv
+  const field = { owner, reviewer, title, csv: rows, target: target === '' ? undefined : Number(target) }
+  const inherited = target === '' && rows ? savedTarget(c, rows) : undefined
   const writing = mode === 'write'
   const participants = copies ? group.filter((id) => id !== reviewer) : [owner]
   const models = [...participants, reviewer].map((id) => person(c, id).model)
@@ -396,31 +433,55 @@ export function Assignment() {
     </option>
   ))
   const command: Command = publish
-    ? { type: 'publish', ...field, time, weekdays }
+    ? { type: 'publish', ...field, time, weekdays, ...(linked && { library: path }) }
     : writing
       ? { type: 'write', title, owner, reviewer, brief }
       : { type: 'assign', ...field, collaborators: group, copies }
+  async function dryRun() {
+    const token = ++request.current
+    error('')
+    try {
+      let text = csv
+      if (linked) {
+        if (!inventoryPath.safeParse(path).success)
+          throw Error('Enter a CSV path relative to Library, such as reference/stock.csv.')
+        setReading(true)
+        const result = await catalog(c.id, 'library', path.split('/'))
+        if (token !== request.current) return
+        if (result.text === undefined) throw Error(result.error || 'Choose a CSV file in Library.')
+        text = result.text
+      }
+      const units = field.target ?? savedTarget(c, text)?.units
+      const f = inventory(text, units ?? 0)
+      const counts = `${f.sku} at ${f.location} · ${f.stock} available · ${f.incoming} incoming`
+      const decision =
+        units === undefined
+          ? 'Request missing target in My work.'
+          : `${units} target · ${f.shortage} units short.`
+      setTrial({ revision: c.revision, csv: text, message: `${counts} · ${decision}` })
+    } catch (err) {
+      if (token === request.current) error((err as Error).message)
+    } finally {
+      if (token === request.current) setReading(false)
+    }
+  }
   return (
     <>
       <Heading>{publish ? 'Publish workflow' : 'Assign work'}</Heading>
       <form
         onSubmit={async (ev) => {
           ev.preventDefault()
+          if (reading) return
           if (publish && !preview) {
-            try {
-              const f = inventory(csv, effective ?? 0)
-              P(effective !== undefined ? `${f.shortage} units short.` : 'Request missing target in My work.')
-            } catch (err) {
-              error((err as Error).message)
-            }
+            await dryRun()
             return
           }
           if (await send(command)) {
             if (publish) open('history')
             else select(owner)
-          }
+          } else invalidate()
         }}
-        onChange={() => P('')}
+        onChangeCapture={invalidate}
       >
         {!publish && desktop && !c.example && (
           <label>
@@ -469,32 +530,61 @@ export function Assignment() {
           </>
         ) : (
           <>
-            <label>
-              Read-only inventory CSV
-              <input
-                type="file"
-                accept=".csv,text/csv"
-                onChange={(ev) => {
-                  const f = ev.target.files?.[0]
-                  if (f)
+            {canLink && (
+              <label>
+                <input type="checkbox" checked={linked} onChange={(ev) => link(ev.target.checked)} /> Read
+                from Library on each run
+              </label>
+            )}
+            {linked ? (
+              <>
+                {w?.detached && <p>Preview and publish again to reconnect the CSV on this computer.</p>}
+                <label>
+                  Library CSV path
+                  <input
+                    required
+                    placeholder="reference/stock.csv"
+                    value={path}
+                    onChange={(ev) => setPath(ev.target.value)}
+                  />
+                </label>
+                <small>
+                  Use a path inside this company’s library folder. Preview reads the current file.
+                </small>
+              </>
+            ) : (
+              <label>
+                Read-only inventory CSV
+                <input
+                  type="file"
+                  accept=".csv,text/csv"
+                  onChange={(ev) => {
+                    const f = ev.target.files?.[0]
+                    if (!f) return
+                    const token = request.current
                     attempt(async () => {
                       if (f.size > 200000) throw Error('Use a CSV under 200 KB.')
-                      C(await f.text())
-                      P('')
+                      const text = await f.text()
+                      if (token === request.current) C(text)
                     }, error)
-                }}
-              />
-            </label>
-            <label>
-              Source rows
-              <textarea
-                required
-                value={csv}
-                rows={5}
-                placeholder={sample}
-                onChange={(ev) => C(ev.target.value)}
-              />
-            </label>
+                  }}
+                />
+              </label>
+            )}
+            {(!linked || preview) && (
+              <label>
+                Source rows
+                <textarea
+                  aria-label="Source rows"
+                  required={!linked}
+                  readOnly={linked}
+                  value={rows}
+                  rows={5}
+                  placeholder={sample}
+                  onChange={(ev) => C(ev.target.value)}
+                />
+              </label>
+            )}
             <button type="button" onClick={() => download('inventory.csv', sample)}>
               Download CSV example
             </button>
@@ -543,9 +633,11 @@ export function Assignment() {
         )}
         <p>{turns ? `${turns} model steps per pass` : 'Local rules only · no AI'} · No purchases</p>
         {preview && (
-          <p>Dry run · {preview} Publishing creates a new version. Existing jobs keep their version.</p>
+          <p>
+            Dry run · {preview.message} Publishing creates a new version. Existing jobs keep their version.
+          </p>
         )}
-        <button type="submit" className="primary" disabled={owner === reviewer}>
+        <button type="submit" className="primary" disabled={reading || owner === reviewer}>
           {!publish && <Glyph name="assign" />}{' '}
           {publish ? (preview ? 'Publish' : 'Preview workflow') : 'Assign now'}
         </button>

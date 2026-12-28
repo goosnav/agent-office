@@ -5991,7 +5991,7 @@ function units(raw, label) {
   check(raw && /^\d{1,9}$/.test(raw), unitErrors[label]);
   return Number(raw);
 }
-function inventory(csv, target2, extra = 0) {
+function rowsAndOrders(csv) {
   const { data, errors: errors2 } = import_papaparse.default.parse(csv, { skipEmptyLines: true, delimiter: "," });
   check(!errors2.length && data.length >= 2, "Supply a header and at least one valid inventory row.");
   const [header3, ...rows] = data;
@@ -6017,6 +6017,15 @@ function inventory(csv, target2, extra = 0) {
     check(!orders.has(key3) || orders.get(key3) === n, `Conflicting quantities for order ${key3}`);
     orders.set(key3, n);
   }
+  return { sku, location: location2, stock, orders };
+}
+function sameObservation(a, b) {
+  const before = rowsAndOrders(a);
+  const after = rowsAndOrders(b);
+  return before.sku === after.sku && before.location === after.location && before.stock === after.stock && before.orders.size === after.orders.size && [...before.orders].every(([id5, n]) => after.orders.get(id5) === n);
+}
+function inventory(csv, target2, extra = 0) {
+  const { sku, location: location2, stock, orders } = rowsAndOrders(csv);
   const incoming = [...orders.values()].reduce((a, b) => a + b, extra);
   const shortage = Math.max(0, target2 - stock - incoming);
   return { sku, location: location2, stock, incoming, target: target2, shortage };
@@ -25972,6 +25981,10 @@ function notePart(name2) {
   return /^[a-z0-9][a-z0-9._ -]{0,79}$/i.test(name2) && !/[. ]$/.test(name2) && !device.test(name2) && !privateName(name2) && !privateContent(name2) && !/^(?:[FM]-\d+-|agent-office$|tools(?:\.txt)?$)/i.test(name2);
 }
 var noteExtension = /\.(?:txt|md|csv)$/i;
+var inventoryPath = external_exports.string().max(323).refine((path3) => {
+  const parts = path3.split("/");
+  return parts.length <= 4 && parts.every(notePart) && /\.csv$/i.test(path3);
+}, "Choose a CSV path relative to Library, up to four levels deep.");
 function requireFile(ok) {
   if (!ok) throw Error("Invalid portable file. Check names, file types, sizes and private content.");
 }
@@ -26577,6 +26590,7 @@ var job = external_exports.strictObject({
   attempts: count3,
   occurrence: text,
   workflow: count3,
+  awaitingSource: external_exports.literal(true).optional(),
   collaborators: external_exports.array(id4)
 });
 var artifact = external_exports.strictObject({
@@ -26597,6 +26611,7 @@ var event = external_exports.strictObject({
   description: external_exports.string().max(4e3).regex(/\S/),
   checklist: ChecklistRecord.optional(),
   roleBrief: id4.optional(),
+  unchanged: external_exports.strictObject({ date: external_exports.iso.date(), source: id4, work: id4 }).optional(),
   followUp: external_exports.strictObject({
     employee: id4,
     work: id4,
@@ -26646,6 +26661,9 @@ var workflow = external_exports.strictObject({
   source: id4,
   target: count3.optional(),
   weekdays: external_exports.boolean(),
+  library: inventoryPath.optional(),
+  detached: external_exports.literal(true).optional(),
+  title: text.optional(),
   time: external_exports.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
   published: count3
 });
@@ -26776,6 +26794,7 @@ var CommandSchema = external_exports.discriminatedUnion("type", [
   external_exports.strictObject({
     type: external_exports.literal("publish"),
     ...assignFields,
+    library: inventoryPath.optional(),
     time: workflow.shape.time,
     weekdays: external_exports.boolean()
   }),
@@ -29337,7 +29356,7 @@ function createJob(c, slot, at, occurrence, title2, collaborators = [], workflow
 }
 function dueDate(c, at) {
   const wf = c.workflows.at(-1);
-  if (!wf?.weekdays || c.example || c.paused || c.allHands || c.reviewOnly) return;
+  if (!wf?.weekdays || wf.detached || c.example || c.paused || c.allHands || c.reviewOnly) return;
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: c.zone,
     weekday: "short",
@@ -29351,7 +29370,7 @@ function dueDate(c, at) {
   const get = (k) => parts.find((p) => p.type === k)?.value ?? "";
   if (["Sat", "Sun"].includes(get("weekday")) || `${get("hour")}:${get("minute")}` < wf.time) return;
   const date5 = [get("year"), get("month"), get("day")].join("-");
-  if (!c.jobs.some((j) => j.occurrence === `weekday-${date5}` || j.workflow === wf.revision && isOpen(j)))
+  if (!c.jobs.some((j) => j.occurrence === `weekday-${date5}` || j.workflow === wf.revision && isOpen(j)) && !c.events.some((e) => e.unchanged?.date === date5))
     return date5;
 }
 var assignee = (j) => j.stage === "review" ? j.reviewer : j.owner;
@@ -29396,13 +29415,6 @@ function advance(c, x, at) {
   if (x.type === "expireMeeting") return expireMeeting(c, x.id, at);
   if (x.type === "dispatch") return startDispatch(c, x.id, x.lease, at);
   if (x.type === "answer") return startQuestion(c, x.id, x.lease, at);
-  if (x.type === "due") {
-    check(dueDate(c, at) === x.date, "This check is no longer due.");
-    const w = c.workflows.at(-1);
-    check(w, "Missing workflow.");
-    createJob(c, w, at, `weekday-${x.date}`, "Weekday stock check", [], w.revision);
-    return `Scheduled stock check \xB7 ${x.date}`;
-  }
   if (x.type === "claim") {
     const j2 = ready(c, at);
     check(j2 && j2.id === x.id && !c.turns.some((t2) => t2.lease === x.lease), "Stale claim.");
@@ -44370,8 +44382,13 @@ var Scheduler = class {
         continue;
       c = this.approvals.poll(c);
       c = this.store.receive(c, now);
-      const date5 = checkSchedule && dueDate(c, now);
-      if (date5) c = this.store.step(c.id, { type: "due", date: date5 }, now);
+      if (checkSchedule) {
+        const w = c.workflows.at(-1);
+        const waiting = w?.library && !w.detached && c.jobs.find((j) => j.workflow === w.revision && j.awaitingSource && j.stage === "blocked");
+        const date5 = dueDate(c, now);
+        if (waiting) c = this.store.step(c.id, { type: "refreshStock", id: waiting.id }, now);
+        else if (date5) c = this.store.step(c.id, { type: "due", date: date5 }, now);
+      }
       const work = ready(c, now);
       const queued = work ? void 0 : nextQuestion(c);
       const urgent = queued && !queued.profile;
@@ -45263,6 +45280,24 @@ function assignments(c, ix) {
       w.revision === i + (c.example ? 5 : 1) && time3(w.published) && ai(w.owner, current2) !== ai(w.reviewer, current2) && src?.name === "inventory.csv" && !src.work
     );
     inventory(src.body, w.target ?? 0);
+    valid2(!w.detached || w.library);
+    if (w.library) valid2(!c.example && src.at <= w.published && w.published - src.at <= 864e5);
+  }
+  const dates = new Set(c.jobs.map((j) => j.occurrence));
+  const observations = /* @__PURE__ */ new Set();
+  for (const event2 of c.events) {
+    const read = event2.unchanged;
+    if (!read) continue;
+    const prior = jobs2.get(read.work);
+    const w = prior && workflows.get(prior.workflow);
+    const source2 = files.get(read.source);
+    const original = prior && files.get(prior.source);
+    const day2 = "weekday-" + read.date;
+    valid2(
+      event2.actor === "runner" && !dates.has(day2) && !observations.has(read.source) && w?.library && w.weekdays && prior?.stage === "complete" && prior.updated <= event2.at && prior.owner === w.owner && source2?.name === "inventory.csv" && !source2.work && source2.id !== w.source && source2.at <= event2.at && event2.at - source2.at <= 864e5 && original && sameObservation(original.body, source2.body)
+    );
+    dates.add(day2);
+    observations.add(source2.id);
   }
   const seed = c.example ? jobs2.get("W-42") : void 0;
   valid2(!c.example || seed);
@@ -45282,7 +45317,16 @@ function assignments(c, ix) {
       valid2(
         w && w.reviewer === j.reviewer && (src.work || w.source === src.id) && (w.target === void 0 || j.target === w.target)
       );
+      if (w.library) {
+        valid2(src.work === j.id && !j.kind);
+        if (!j.awaitingSource)
+          valid2(sameItem(inventory(src.body, 0), inventory(files.get(w.source).body, 0)));
+      }
     }
+    if (j.awaitingSource)
+      valid2(
+        workflows.get(j.workflow)?.library && !src.body && !j.targetVersion && !attempts2.length && !outputs.length && !j.report && !j.result && (j.stage === "blocked" || j.stage === "vetoed")
+      );
     if (j === seed) {
       const f = outputs[0];
       valid2(
@@ -45297,7 +45341,7 @@ function assignments(c, ix) {
       );
     } else
       valid2(
-        src.name === "inventory.csv" && !j.feedback && !j.firstDraft && (j.target === void 0 ? ["target", "vetoed"].includes(j.stage) && !j.report : j.stage !== "target")
+        src.name === "inventory.csv" && !j.feedback && !j.firstDraft && (j.target === void 0 ? (j.awaitingSource || ["target", "vetoed"].includes(j.stage)) && !j.report : j.stage !== "target")
       );
     valid2(
       (j.stage !== "complete" || j.result) && (j.stage !== "review" || j.report) && (j.stage !== "prepare" || !j.report) && (!j.result || j.report && (j.stage === "complete" || j.kind && ["blocked", "vetoed"].includes(j.stage)))
@@ -45325,6 +45369,77 @@ function validateSnapshot(input2, request4) {
   checkApprovals(c, ix);
   assignments(c, ix);
   return c;
+}
+
+// src/core/stockFlow.ts
+function sourceProblem(expected, read, at) {
+  if (!read)
+    return "Check the Library CSV path, size and permissions. Use a regular file outside repositories.";
+  if (read.modified > at || at - read.modified > 864e5)
+    return "Supply a current Library export. Its file time must be within the last 24 hours.";
+  const scope = item(expected);
+  const seen = item(read.csv);
+  if (!seen) return "Correct the Library CSV. Check the available count, incoming quantities and order IDs.";
+  if (!scope || !sameItem(scope, seen)) return "The Library CSV must match the published item and location.";
+}
+function reusable(c, w, csv) {
+  const prior = c.jobs.findLast((j) => j.workflow === w.revision);
+  if (!prior || prior.stage !== "complete" || prior.owner !== w.owner || prior.reviewer !== w.reviewer) return;
+  const target2 = w.target === void 0 ? savedTarget(c, csv) : void 0;
+  if (prior.target !== (w.target ?? target2?.units) || prior.targetVersion !== target2?.version) return;
+  if (sameObservation(file(c, prior.source).body, csv)) return prior;
+}
+function runStock(c, at, run3, read) {
+  const w = c.workflows.at(-1);
+  check(w && !w.detached, "Publish the Library source again on this computer.");
+  const scheduled = "date" in run3;
+  if (scheduled) check(dueDate(c, at) === run3.date, "This check is no longer due.");
+  else check(w.revision === run3.revision, "Refresh this workflow before running.");
+  const occurrence = scheduled ? `weekday-${run3.date}` : run3.request;
+  const title2 = w.title ?? (scheduled ? "Weekday stock check" : "Stock check");
+  let source2 = file(c, w.source);
+  let problem;
+  if (w.library) {
+    check(!c.example && !c.paused && !c.allHands, "Resume the company to read the Library source.");
+    check(!c.jobs.some((j) => j.workflow === w.revision && isOpen(j)), "Finish the open check first.");
+    problem = sourceProblem(source2.body, read, at);
+    if (read && !problem) {
+      source2 = addFile(c, "inventory.csv", read.csv, human(c).id, read.modified);
+      const prior = scheduled && reusable(c, w, read.csv);
+      if (prior) {
+        return {
+          description: `Stock unchanged \xB7 ${run3.date} \xB7 ${source2.id} matches ${prior.id} \xB7 No new review`,
+          unchanged: { date: run3.date, source: source2.id, work: prior.id }
+        };
+      }
+    } else {
+      source2 = addFile(c, "inventory.csv", "", human(c).id, at);
+    }
+  }
+  const job2 = createJob(c, { ...w, source: source2.id }, at, occurrence, title2, [], w.revision);
+  if (w.library) source2.work = job2.id;
+  if (problem) {
+    job2.stage = "blocked";
+    job2.awaitingSource = true;
+    job2.reason = problem;
+    return { description: `${job2.id} blocked \xB7 ${problem}` };
+  }
+  return { description: scheduled ? `Scheduled stock check \xB7 ${run3.date}` : `Started ${job2.id}` };
+}
+function acceptSource(c, job2, read, at) {
+  const w = c.workflows.find((w2) => w2.revision === job2.workflow);
+  check(w?.library && job2.awaitingSource && job2.stage === "blocked", "This job is not waiting for a file.");
+  const problem = sourceProblem(file(c, w.source).body, read, at);
+  check(!problem, problem ?? "Check the Library CSV.");
+  job2.source = addFile(c, "inventory.csv", read.csv, human(c).id, read.modified, job2.id).id;
+  delete job2.awaitingSource;
+  const target2 = w.target === void 0 ? savedTarget(c, read.csv) : void 0;
+  job2.target = w.target ?? target2?.units;
+  job2.targetVersion = target2?.version;
+  job2.stage = job2.target === void 0 ? "target" : "prepare";
+  job2.reason = job2.stage === "target" ? "Set the inventory target in My work." : "";
+  job2.updated = at;
+  return `Received corrected inventory \xB7 ${job2.id} \xB7 ${job2.source}`;
 }
 
 // src/core/company.ts
@@ -45396,7 +45511,7 @@ function stop(c, at, employee2) {
     if (j.lease && (!employee2 || [j.owner, j.reviewer].includes(employee2)))
       interrupt(c, j, "Interrupted. Check the last attempt before retrying.", at);
 }
-function op(c, x, at, request4) {
+function op(c, x, at, request4, read) {
   const owner = human(c);
   switch (x.type) {
     case "create":
@@ -45546,12 +45661,27 @@ function op(c, x, at, request4) {
     case "assign":
     case "publish": {
       pair(c, x.owner, x.reviewer);
-      const source2 = addFile(c, "inventory.csv", x.csv, owner.id, at).id;
+      const linked = x.type === "publish" && x.library;
+      if (linked) {
+        check(!c.example && read, "Choose a readable CSV in this desktop company\u2019s Library.");
+        check(read.csv === x.csv, "The Library file changed. Preview the new count before publishing.");
+        const problem = sourceProblem(x.csv, read, at);
+        if (problem) throw Error(problem);
+      }
+      const source2 = addFile(c, "inventory.csv", x.csv, owner.id, linked && read ? read.modified : at).id;
       const slot = { owner: x.owner, reviewer: x.reviewer, target: x.target, source: source2 };
       if (x.type === "publish") {
         inventory(x.csv, x.target ?? 0);
         const revision = (c.workflows.at(-1)?.revision ?? 0) + 1;
-        c.workflows.push({ ...slot, revision, weekdays: x.weekdays, time: x.time, published: at });
+        c.workflows.push({
+          ...slot,
+          revision,
+          title: x.title,
+          library: x.library,
+          weekdays: x.weekdays,
+          time: x.time,
+          published: at
+        });
         return `Published stock check v${revision}`;
       }
       const team = [...new Set(x.collaborators ?? [])].filter((id5) => id5 !== x.owner && id5 !== x.reviewer);
@@ -45561,11 +45691,8 @@ function op(c, x, at, request4) {
         (lead, i) => createJob(c, { ...slot, owner: lead }, at, `${request4}-${i}`, x.title, x.copies ? [] : team).id
       ).join(", ");
     }
-    case "run": {
-      const w = c.workflows.at(-1);
-      check(w && w.revision === x.revision, "Refresh this workflow before running.");
-      return `Started ${createJob(c, w, at, request4, "Stock check", [], w.revision).id}`;
-    }
+    case "run":
+      return runStock(c, at, { revision: x.revision, request: request4 }, read).description;
     case "reviseTarget": {
       const next = reviseTarget(c, x.version, x.units, at);
       let affected = 0;
@@ -45660,6 +45787,7 @@ function op(c, x, at, request4) {
         case "repair":
           check(j.kind !== "writing", "Use Retry for a writing job.");
           check(j.stage === "blocked", "Only blocked work can be repaired.");
+          if (j.awaitingSource) return acceptSource(c, j, { csv: x.csv, modified: at }, at);
           check(
             j.attempts < 3 || file(c, j.source).body !== x.csv,
             "Retry limit reached. Supply corrected evidence."
@@ -45707,8 +45835,9 @@ function op(c, x, at, request4) {
     }
   }
 }
-function commit(previous, id5, x, at, request4) {
+function commit(previous, id5, x, at, request4, read) {
   let c, description2, actor;
+  let unchanged;
   if (!previous) {
     if (x.type === "create") {
       const setup = CreateSchema.parse(x);
@@ -45751,7 +45880,10 @@ function commit(previous, id5, x, at, request4) {
       c.paused = true;
       c.background = false;
       c.models = [];
-      if (!c.reviewOnly) c.staffing = [];
+      if (!c.reviewOnly) {
+        c.staffing = [];
+        for (const w of c.workflows) if (w.library) w.detached = true;
+      }
       stop(c, at);
     } else throw Error("Company not found.");
     actor = human(c).id;
@@ -45768,6 +45900,24 @@ function commit(previous, id5, x, at, request4) {
         actor = "runner";
         description2 = approvalStep(c, x, at);
         break;
+      case "due": {
+        actor = "runner";
+        const event2 = runStock(c, at, x, read);
+        description2 = event2.description;
+        unchanged = event2.unchanged;
+        break;
+      }
+      case "refreshStock": {
+        actor = "runner";
+        const w = c.workflows.at(-1);
+        const job2 = c.jobs.find((j) => j.id === x.id);
+        check(
+          read && w?.library && !w.detached && job2 && job2.workflow === w.revision && !c.paused && !c.allHands && !c.example,
+          "Refresh unavailable."
+        );
+        description2 = acceptSource(c, job2, read, at);
+        break;
+      }
       case "speak":
       case "expireMeeting":
       case "dispatch":
@@ -45775,7 +45925,6 @@ function commit(previous, id5, x, at, request4) {
       case "claim":
       case "finish":
       case "interrupt":
-      case "due":
         actor = "runner";
         description2 = advance(c, x, at);
         applyBudget(c, x, at);
@@ -45790,7 +45939,7 @@ function commit(previous, id5, x, at, request4) {
         break;
       default:
         actor = human(c).id;
-        description2 = op(c, x, at, request4);
+        description2 = op(c, x, at, request4, read);
     }
   }
   checkTeam(c);
@@ -45812,6 +45961,7 @@ function commit(previous, id5, x, at, request4) {
     request: request4,
     actor,
     description: description2,
+    ...unchanged ? { unchanged } : {},
     ...roleBrief ? { roleBrief } : {},
     ...followUp2 ? { followUp: followUp2 } : {},
     ...x.type === "checklist" ? { checklist: checklistRecord(c, x, at, previous) } : {}
@@ -45852,7 +46002,7 @@ function binding(c, input2) {
   );
   return `v2:${digest(payload)}`;
 }
-function transact(old, prior, input2, at, attachments = "") {
+function transact(old, prior, input2, at, attachments = "", read) {
   const { command, company, expected, request: request4 } = input2;
   if (prior) {
     const event2 = old?.events[prior.revision - 1];
@@ -45867,7 +46017,7 @@ function transact(old, prior, input2, at, attachments = "") {
   const work = command.type === "write" && attachments ? { ...command, brief: `${command.brief}
 
 ${attachments}` } : command;
-  const snapshot = commit(old, company, work, at, request4);
+  const snapshot = commit(old, company, work, at, request4, read);
   const receipt3 = { binding: binding(old ?? snapshot, input2), revision: snapshot.revision };
   return { snapshot, receipt: receipt3, replay: false };
 }
@@ -46149,11 +46299,17 @@ var DeskDisk = class {
     );
   }
   read(parts, maxBytes3, portable = false) {
-    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
-      this.readBytes(parts, maxBytes3, portable)
-    );
+    return this.readStamped(parts, maxBytes3, portable).body;
+  }
+  readStamped(parts, maxBytes3, portable = false) {
+    const { bytes: bytes3, modified } = this.readFile(parts, maxBytes3, portable);
+    const body2 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes3);
+    return { body: body2, modified };
   }
   readBytes(parts, maxBytes3, portable = false) {
+    return this.readFile(parts, maxBytes3, portable).bytes;
+  }
+  readFile(parts, maxBytes3, portable) {
     const name2 = parts.at(-1);
     ensure(
       name2 && parts.length >= 2 && Number.isSafeInteger(maxBytes3) && maxBytes3 >= 0,
@@ -46186,7 +46342,7 @@ var DeskDisk = class {
           ensure(offset === Number(before.size));
           unchanged((0, import_node_fs6.fstatSync)(fd, big));
           unchanged((0, import_node_fs6.lstatSync)(path3, big));
-          return bytes3.subarray(0, offset);
+          return { bytes: bytes3.subarray(0, offset), modified: Number(before.mtimeMs) };
         } finally {
           (0, import_node_fs6.closeSync)(fd);
         }
@@ -47115,6 +47271,20 @@ async function deliverReview(db, disk, folder, current2, p, signal, transport = 
   return receipt3(String(row.oid), true);
 }
 
+// src/runner/stockSource.ts
+var unavailable5 = "Choose a regular UTF-8 CSV in this company\u2019s Library, up to 128 KiB. Keep it outside repositories and remove links or credentials.";
+function readStock(disk, folder, path3) {
+  if (!inventoryPath.safeParse(path3).success) throw Error(unavailable5);
+  const parts = path3.split("/");
+  if (!parts.every(visibleName)) throw Error(unavailable5);
+  try {
+    const { body: body2, modified } = disk.readStamped([folder, "library", ...parts], portableLimits.note, true);
+    return { csv: checkReference(body2), modified };
+  } catch {
+    throw Error(unavailable5);
+  }
+}
+
 // src/prompts/profile.json
 var profile_default = [
   "Write in the first person as {employee}. Expand the job description with concrete details. Avoid inventing schedules, promises or company policies. Answer each question in one short sentence.",
@@ -47626,7 +47796,7 @@ ${body2}
 // src/runner/store.ts
 var newer = "A newer version of Agent Office saved this company. Update the app before opening it.";
 var damaged = "Company data could not be verified. Keep the original file and open a verified backup for review.";
-function unavailable5(error63) {
+function unavailable6(error63) {
   if (error63 instanceof Error && error63.message === newer) return newer;
   const code = Number(error63?.errcode) & 255;
   if (code === 5 || code === 6) return "Company is locked. Quit the other runner and reopen Agent Office.";
@@ -47782,7 +47952,7 @@ var Store = class {
       } catch (error63) {
         this.companies.delete(id5);
         db?.db.close();
-        this.failures.set(id5, unavailable5(error63));
+        this.failures.set(id5, unavailable6(error63));
       }
     }
     for (const [id5, db] of this.companies) {
@@ -47799,7 +47969,7 @@ var Store = class {
       } catch (error63) {
         this.companies.delete(id5);
         db?.db.close();
-        this.failures.set(id5, unavailable5(error63));
+        this.failures.set(id5, unavailable6(error63));
       }
     }
   }
@@ -47816,6 +47986,16 @@ var Store = class {
     check(name2, "Company workspace unavailable.");
     check(this.disk.read([name2, ".company-id"], 64).trim() === id5, "Company workspace identity mismatch.");
     return name2;
+  }
+  stock(c, path3) {
+    try {
+      const folder = this.location(c.id);
+      const read = readStock(this.disk, folder, path3);
+      check(this.location(c.id) === folder, "Company workspace changed.");
+      return read;
+    } catch {
+      return void 0;
+    }
   }
   // Commit the company first. Write-once copies are recoverable on the next
   // sync after a disk failure, without ever replaying the work or the model.
@@ -47977,7 +48157,11 @@ var Store = class {
       );
     }
     const attachments = !receipt3 && cmd.type === "write" && cmd.brief.includes("@") ? this.resources(id5, cmd.owner).references(cmd.brief) : "";
-    const out = transact(db?.current, receipt3, input2, at, attachments);
+    const c = db?.current;
+    const workflow2 = c?.workflows.at(-1);
+    const path3 = cmd.type === "publish" ? cmd.library : cmd.type === "run" && !workflow2?.detached && workflow2?.revision === cmd.revision ? workflow2.library : void 0;
+    const read = !receipt3 && path3 && c && !c.example && !c.reviewOnly && c.revision === input2.expected ? this.stock(c, path3) : void 0;
+    const out = transact(c, receipt3, input2, at, attachments, read);
     if (!out.replay && cmd.type === "importCompany") {
       check(!db && /^[a-f0-9-]{36}$/.test(id5), "Open the ZIP as a new company.");
       const name2 = this.disk.allocate();
@@ -48000,9 +48184,9 @@ var Store = class {
     if (!out.replay) {
       const previous = db.current;
       if (destinationStamp) {
-        const path3 = deliveryPath(this.location(id5), input2.request);
-        this.disk.seed(path3, destinationStamp);
-        check(this.disk.read(path3, 256) === destinationStamp, "Destination changed. Submit a new request.");
+        const path4 = deliveryPath(this.location(id5), input2.request);
+        this.disk.seed(path4, destinationStamp);
+        check(this.disk.read(path4, 256) === destinationStamp, "Destination changed. Submit a new request.");
       }
       db.save(out.snapshot, out.receipt);
       this.publishing.get(id5)?.abort();
@@ -48014,7 +48198,11 @@ var Store = class {
     const db = this.available(id5);
     check(db, "Missing company.");
     const previous = this.get(id5);
-    let next = commit(previous, id5, cmd, at, (0, import_node_crypto16.randomUUID)());
+    const w = previous.workflows.at(-1);
+    const read = (cmd.type === "due" || cmd.type === "refreshStock") && w?.library && !w.detached && !previous.paused && !previous.reviewOnly && !previous.allHands ? this.stock(previous, w.library) : void 0;
+    if (cmd.type === "refreshStock" && w && sourceProblem(file(previous, w.source).body, read, at))
+      return previous;
+    let next = commit(previous, id5, cmd, at, (0, import_node_crypto16.randomUUID)(), read);
     if (cmd.type === "finish") {
       const t = next.turns.find((t2) => t2.lease === cmd.lease && t2.status === "verified");
       const d = t && next.dispatches?.find((d2) => d2.id === t.work);

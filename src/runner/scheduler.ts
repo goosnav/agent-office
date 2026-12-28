@@ -83,8 +83,16 @@ export class Scheduler {
         continue
       c = this.approvals.poll(c)
       c = this.store.receive(c, now)
-      const date = checkSchedule && dueDate(c, now)
-      if (date) c = this.store.step(c.id, { type: 'due', date }, now)
+      if (checkSchedule) {
+        const w = c.workflows.at(-1)
+        const waiting =
+          w?.library &&
+          !w.detached &&
+          c.jobs.find((j) => j.workflow === w.revision && j.awaitingSource && j.stage === 'blocked')
+        const date = dueDate(c, now)
+        if (waiting) c = this.store.step(c.id, { type: 'refreshStock', id: waiting.id }, now)
+        else if (date) c = this.store.step(c.id, { type: 'due', date }, now)
+      }
       const work = ready(c, now)
       const queued = work ? undefined : nextQuestion(c)
       const urgent = queued && !queued.profile

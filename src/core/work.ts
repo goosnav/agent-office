@@ -58,7 +58,7 @@ export function createJob(
 }
 export function dueDate(c: Company, at: number) {
   const wf = c.workflows.at(-1)
-  if (!wf?.weekdays || c.example || c.paused || c.allHands || c.reviewOnly) return
+  if (!wf?.weekdays || wf.detached || c.example || c.paused || c.allHands || c.reviewOnly) return
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: c.zone,
     weekday: 'short',
@@ -72,7 +72,10 @@ export function dueDate(c: Company, at: number) {
   const get = (k: string) => parts.find((p) => p.type === k)?.value ?? ''
   if (['Sat', 'Sun'].includes(get('weekday')) || `${get('hour')}:${get('minute')}` < wf.time) return
   const date = [get('year'), get('month'), get('day')].join('-')
-  if (!c.jobs.some((j) => j.occurrence === `weekday-${date}` || (j.workflow === wf.revision && isOpen(j))))
+  if (
+    !c.jobs.some((j) => j.occurrence === `weekday-${date}` || (j.workflow === wf.revision && isOpen(j))) &&
+    !c.events.some((e) => e.unchanged?.date === date)
+  )
     return date
 }
 export const assignee = (j: Job) => (j.stage === 'review' ? j.reviewer : j.owner)
@@ -119,20 +122,13 @@ function verifyResponse(f: ReturnType<typeof readEvidence>, result?: string) {
     'The model figures disagree with the inventory. Check the source and model.',
   )
 }
-export function advance(c: Company, x: WorkerCommand, at: number) {
+export function advance(c: Company, x: Exclude<WorkerCommand, { type: 'due' | 'refreshStock' }>, at: number) {
   if (x.type === 'claim' || x.type === 'answer' || x.type === 'dispatch')
     check(!c.meetings?.some((m) => m.state === 'running'), 'A meeting turn is already active.')
   if (x.type === 'speak') return startSpeech(c, x.id, x.index, x.lease, at)
   if (x.type === 'expireMeeting') return expireMeeting(c, x.id, at)
   if (x.type === 'dispatch') return startDispatch(c, x.id, x.lease, at)
   if (x.type === 'answer') return startQuestion(c, x.id, x.lease, at)
-  if (x.type === 'due') {
-    check(dueDate(c, at) === x.date, 'This check is no longer due.')
-    const w = c.workflows.at(-1)
-    check(w, 'Missing workflow.')
-    createJob(c, w, at, `weekday-${x.date}`, 'Weekday stock check', [], w.revision)
-    return `Scheduled stock check · ${x.date}`
-  }
   if (x.type === 'claim') {
     const j = ready(c, at)
     check(j && j.id === x.id && !c.turns.some((t) => t.lease === x.lease), 'Stale claim.')

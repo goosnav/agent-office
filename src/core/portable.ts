@@ -49,6 +49,13 @@ export function notePart(name: string) {
   )
 }
 export const noteExtension = /\.(?:txt|md|csv)$/i
+export const inventoryPath = z
+  .string()
+  .max(323)
+  .refine((path) => {
+    const parts = path.split('/')
+    return parts.length <= 4 && parts.every(notePart) && /\.csv$/i.test(path)
+  }, 'Choose a CSV path relative to Library, up to four levels deep.')
 
 function requireFile(ok: unknown): asserts ok {
   if (!ok) throw Error('Invalid portable file. Check names, file types, sizes and private content.')

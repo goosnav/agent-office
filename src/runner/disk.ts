@@ -331,12 +331,20 @@ export class DeskDisk {
   }
 
   read(parts: string[], maxBytes: number, portable = false): string {
-    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(
-      this.readBytes(parts, maxBytes, portable),
-    )
+    return this.readStamped(parts, maxBytes, portable).body
+  }
+
+  readStamped(parts: string[], maxBytes: number, portable = false) {
+    const { bytes, modified } = this.readFile(parts, maxBytes, portable)
+    const body = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)
+    return { body, modified }
   }
 
   readBytes(parts: string[], maxBytes: number, portable = false): Buffer {
+    return this.readFile(parts, maxBytes, portable).bytes
+  }
+
+  private readFile(parts: string[], maxBytes: number, portable: boolean) {
     const name = parts.at(-1)
     ensure(
       name && parts.length >= 2 && Number.isSafeInteger(maxBytes) && maxBytes >= 0,
@@ -373,7 +381,8 @@ export class DeskDisk {
           ensure(offset === Number(before.size))
           unchanged(fstatSync(fd, big))
           unchanged(lstatSync(path, big))
-          return bytes.subarray(0, offset)
+          // The timestamp belongs to these exact bytes, even if an editor replaces the path next.
+          return { bytes: bytes.subarray(0, offset), modified: Number(before.mtimeMs) }
         } finally {
           closeSync(fd)
         }

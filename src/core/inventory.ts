@@ -23,7 +23,7 @@ function units(raw: string | undefined, label: keyof typeof unitErrors) {
   check(raw && /^\d{1,9}$/.test(raw), unitErrors[label])
   return Number(raw)
 }
-export function inventory(csv: string, target: number, extra = 0) {
+function rowsAndOrders(csv: string) {
   const { data, errors } = Papa.parse<string[]>(csv, { skipEmptyLines: true, delimiter: ',' })
   check(!errors.length && data.length >= 2, 'Supply a header and at least one valid inventory row.')
   const [header, ...rows] = data
@@ -49,6 +49,21 @@ export function inventory(csv: string, target: number, extra = 0) {
     check(!orders.has(key) || orders.get(key) === n, `Conflicting quantities for order ${key}`)
     orders.set(key, n)
   }
+  return { sku, location, stock, orders }
+}
+export function sameObservation(a: string, b: string) {
+  const before = rowsAndOrders(a)
+  const after = rowsAndOrders(b)
+  return (
+    before.sku === after.sku &&
+    before.location === after.location &&
+    before.stock === after.stock &&
+    before.orders.size === after.orders.size &&
+    [...before.orders].every(([id, n]) => after.orders.get(id) === n)
+  )
+}
+export function inventory(csv: string, target: number, extra = 0) {
+  const { sku, location, stock, orders } = rowsAndOrders(csv)
   const incoming = [...orders.values()].reduce((a, b) => a + b, extra)
   const shortage = Math.max(0, target - stock - incoming)
   return { sku, location, stock, incoming, target, shortage }

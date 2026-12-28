@@ -4,7 +4,7 @@ import { ApprovalSchema } from './approvalTypes'
 import { ChecklistAttachment, ChecklistCommand, ChecklistRecord } from './checklist'
 import { managementCommands, managementFields } from './managementTypes'
 import { meetingCommands, meetingFields } from './meetingTypes'
-import { portableFiles } from './portable'
+import { inventoryPath, portableFiles } from './portable'
 import { handbook, objective, starterFields } from './starter'
 
 const text = z.string().trim().min(1).max(180)
@@ -79,6 +79,7 @@ const job = z.strictObject({
   attempts: count,
   occurrence: text,
   workflow: count,
+  awaitingSource: z.literal(true).optional(),
   collaborators: z.array(id),
 })
 const artifact = z.strictObject({
@@ -99,6 +100,7 @@ const event = z.strictObject({
   description: z.string().max(4000).regex(/\S/),
   checklist: ChecklistRecord.optional(),
   roleBrief: id.optional(),
+  unchanged: z.strictObject({ date: z.iso.date(), source: id, work: id }).optional(),
   followUp: z
     .strictObject({
       employee: id,
@@ -153,6 +155,9 @@ const workflow = z.strictObject({
   source: id,
   target: count.optional(),
   weekdays: z.boolean(),
+  library: inventoryPath.optional(),
+  detached: z.literal(true).optional(),
+  title: text.optional(),
   time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
   published: count,
 })
@@ -287,6 +292,7 @@ export const CommandSchema = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal('publish'),
     ...assignFields,
+    library: inventoryPath.optional(),
     time: workflow.shape.time,
     weekdays: z.boolean(),
   }),
@@ -341,4 +347,5 @@ export type WorkerCommand =
       error?: string
     }
   | { type: 'due'; date: string }
+  | { type: 'refreshStock'; id: string }
   | { type: 'interrupt'; lease: string; reason: string }

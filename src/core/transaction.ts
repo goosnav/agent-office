@@ -1,5 +1,6 @@
 import { commit } from './company'
 import { check, digest } from './inventory'
+import type { StockRead } from './stockFlow'
 import { ceo, human } from './team'
 import type { Company, Envelope } from './types'
 
@@ -56,6 +57,7 @@ export function transact(
   input: Envelope,
   at: number,
   attachments = '',
+  read?: StockRead,
 ) {
   const { command, company, expected, request } = input
   if (prior) {
@@ -79,7 +81,7 @@ export function transact(
     command.type === 'write' && attachments
       ? { ...command, brief: `${command.brief}\n\n${attachments}` }
       : command
-  const snapshot = commit(old, company, work, at, request)
+  const snapshot = commit(old, company, work, at, request, read)
   const receipt = { binding: binding(old ?? snapshot, input), revision: snapshot.revision }
   return { snapshot, receipt, replay: false }
 }

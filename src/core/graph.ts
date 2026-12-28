@@ -48,6 +48,7 @@ const sampleLinks: Link[] = [
 
 const reviewLinks: Link[] = [
   ['N-1', 'due', 'target'],
+  ['target', 'missing source', 'repair'],
   ['target', 'units supplied', 'prepare'],
   ['target', 'veto', 'veto'],
   ['prepare', 'report', 'check'],
@@ -246,7 +247,13 @@ export function traceWorkflow(c: Company, assignment: Assignment, graph: Graph, 
     trace[trace.length - 1].reason = reason
     return trace
   }
-  if (!job && !trial) return trace
+  if (!job && !trial) {
+    if ('revision' in assignment && assignment.library)
+      return stop(assignment.detached
+        ? 'Publish this Library source again on this computer.'
+        : `Recheck library/${assignment.library} on each run.`)
+    return trace
+  }
   const source = file(c, assignment.source)
   if (graph.writing && job) {
     check(source.work === job.id && source.author === human(c).id, 'Missing or unrelated brief.')
@@ -281,6 +288,10 @@ export function traceWorkflow(c: Company, assignment: Assignment, graph: Graph, 
   }
   const input = trial ?? trialFor(c, assignment)
   follow('due', `${source.name} · ${source.id}`)
+  if (!trial && job?.awaitingSource) {
+    follow(job.stage === 'vetoed' ? 'veto' : 'missing source', job.reason)
+    return trace
+  }
   if (!graph.sample) {
     if (!input.target.trim()) {
       if (!trial && job?.stage === 'vetoed') follow('veto', job.reason)

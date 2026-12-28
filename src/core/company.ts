@@ -12,6 +12,7 @@ import { validatePortable } from './portable'
 import { validateSnapshot } from './restore'
 import { available, seats } from './seats'
 import { teamLinks } from './starter'
+import { acceptSource, runStock, sourceProblem, type StockRead } from './stockFlow'
 import { item, recordTarget, reviseTarget, sameItem } from './targets'
 import { analysts, ceo, checkTeam, colors, exampleOwner, hire, human, offline, person, roster } from './team'
 import { type Command, type Company, CreateSchema, PurposeSchema, type WorkerCommand } from './types'
@@ -92,7 +93,7 @@ function stop(c: Company, at: number, employee?: string) {
     if (j.lease && (!employee || [j.owner, j.reviewer].includes(employee)))
       interrupt(c, j, 'Interrupted. Check the last attempt before retrying.', at)
 }
-function op(c: Company, x: Command, at: number, request: string): string {
+function op(c: Company, x: Command, at: number, request: string, read?: StockRead): string {
   const owner = human(c)
   switch (x.type) {
     case 'create':
@@ -247,12 +248,27 @@ function op(c: Company, x: Command, at: number, request: string): string {
     case 'assign':
     case 'publish': {
       pair(c, x.owner, x.reviewer)
-      const source = addFile(c, 'inventory.csv', x.csv, owner.id, at).id
+      const linked = x.type === 'publish' && x.library
+      if (linked) {
+        check(!c.example && read, 'Choose a readable CSV in this desktop company’s Library.')
+        check(read.csv === x.csv, 'The Library file changed. Preview the new count before publishing.')
+        const problem = sourceProblem(x.csv, read, at)
+        if (problem) throw Error(problem)
+      }
+      const source = addFile(c, 'inventory.csv', x.csv, owner.id, linked && read ? read.modified : at).id
       const slot = { owner: x.owner, reviewer: x.reviewer, target: x.target, source }
       if (x.type === 'publish') {
         inventory(x.csv, x.target ?? 0)
         const revision = (c.workflows.at(-1)?.revision ?? 0) + 1
-        c.workflows.push({ ...slot, revision, weekdays: x.weekdays, time: x.time, published: at })
+        c.workflows.push({
+          ...slot,
+          revision,
+          title: x.title,
+          library: x.library,
+          weekdays: x.weekdays,
+          time: x.time,
+          published: at,
+        })
         return `Published stock check v${revision}`
       }
       const team = [...new Set(x.collaborators ?? [])].filter((id) => id !== x.owner && id !== x.reviewer)
@@ -268,11 +284,8 @@ function op(c: Company, x: Command, at: number, request: string): string {
           .join(', ')
       )
     }
-    case 'run': {
-      const w = c.workflows.at(-1)
-      check(w && w.revision === x.revision, 'Refresh this workflow before running.')
-      return `Started ${createJob(c, w, at, request, 'Stock check', [], w.revision).id}`
-    }
+    case 'run':
+      return runStock(c, at, { revision: x.revision, request }, read).description
     case 'reviseTarget': {
       const next = reviseTarget(c, x.version, x.units, at)
       let affected = 0
@@ -370,6 +383,7 @@ function op(c: Company, x: Command, at: number, request: string): string {
         case 'repair':
           check(j.kind !== 'writing', 'Use Retry for a writing job.')
           check(j.stage === 'blocked', 'Only blocked work can be repaired.')
+          if (j.awaitingSource) return acceptSource(c, j, { csv: x.csv, modified: at }, at)
           check(
             j.attempts < 3 || file(c, j.source).body !== x.csv,
             'Retry limit reached. Supply corrected evidence.',
@@ -424,8 +438,10 @@ export function commit(
   x: Command | WorkerCommand | ApprovalStep,
   at: number,
   request: string,
+  read?: StockRead,
 ): Company {
   let c: Company, description: string, actor: string
+  let unchanged: Company['events'][number]['unchanged']
   if (!previous) {
     if (x.type === 'create') {
       // Build the complete roster before the single create receipt is persisted.
@@ -471,7 +487,10 @@ export function commit(
       c.paused = true
       c.background = false
       c.models = []
-      if (!c.reviewOnly) c.staffing = []
+      if (!c.reviewOnly) {
+        c.staffing = []
+        for (const w of c.workflows) if (w.library) w.detached = true
+      }
       stop(c, at)
     } else throw Error('Company not found.')
     actor = human(c).id
@@ -492,6 +511,31 @@ export function commit(
         actor = 'runner'
         description = approvalStep(c, x, at)
         break
+      case 'due': {
+        actor = 'runner'
+        const event = runStock(c, at, x, read)
+        description = event.description
+        unchanged = event.unchanged
+        break
+      }
+      case 'refreshStock': {
+        actor = 'runner'
+        const w = c.workflows.at(-1)
+        const job = c.jobs.find((j) => j.id === x.id)
+        check(
+          read &&
+            w?.library &&
+            !w.detached &&
+            job &&
+            job.workflow === w.revision &&
+            !c.paused &&
+            !c.allHands &&
+            !c.example,
+          'Refresh unavailable.',
+        )
+        description = acceptSource(c, job, read, at)
+        break
+      }
       case 'speak':
       case 'expireMeeting':
       case 'dispatch':
@@ -499,7 +543,6 @@ export function commit(
       case 'claim':
       case 'finish':
       case 'interrupt':
-      case 'due':
         actor = 'runner'
         description = advance(c, x, at)
         applyBudget(c, x, at)
@@ -514,7 +557,7 @@ export function commit(
         break
       default:
         actor = human(c).id
-        description = op(c, x, at, request)
+        description = op(c, x, at, request, read)
     }
   }
   checkTeam(c)
@@ -544,6 +587,7 @@ export function commit(
     request,
     actor,
     description,
+    ...(unchanged ? { unchanged } : {}),
     ...(roleBrief ? { roleBrief } : {}),
     ...(followUp ? { followUp } : {}),
     ...(x.type === 'checklist' ? { checklist: checklistRecord(c, x, at, previous) } : {}),

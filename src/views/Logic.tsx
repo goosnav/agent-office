@@ -521,7 +521,7 @@ function WorkflowView(props: Props & { assignment: Assignment; showLatest: () =>
         {!test && isCurrent && (
           <button
             type="button"
-            disabled={busy || c.reviewOnly || c.paused || c.allHands}
+            disabled={busy || c.reviewOnly || c.paused || c.allHands || c.workflows.at(-1)?.detached}
             onClick={async () => {
               wait(true)
               try {

@@ -9,7 +9,7 @@ import { replyTokens, sizeOf } from './budget'
 import { validateChecklist } from './checklist'
 import { includesEmployee } from './conversation'
 import { readInterview } from './interview'
-import { check, digest, inventory, report, sample } from './inventory'
+import { check, digest, inventory, report, sameObservation, sample } from './inventory'
 import { authorized, dispatchDigest, judgment, outcomeKey } from './management'
 import type { Dispatch } from './managementTypes'
 import { checkMeetings } from './meetingHistory'
@@ -757,6 +757,38 @@ function assignments(c: Company, ix: Index) {
         !src.work,
     )
     inventory(src.body, w.target ?? 0)
+    valid(!w.detached || w.library)
+    if (w.library) valid(!c.example && src.at <= w.published && w.published - src.at <= 86_400_000)
+  }
+  const dates = new Set(c.jobs.map((j) => j.occurrence))
+  const observations = new Set<string>()
+  for (const event of c.events) {
+    const read = event.unchanged
+    if (!read) continue
+    const prior = jobs.get(read.work)
+    const w = prior && workflows.get(prior.workflow)
+    const source = files.get(read.source)
+    const original = prior && files.get(prior.source)
+    const day = 'weekday-' + read.date
+    valid(
+      event.actor === 'runner' &&
+        !dates.has(day) &&
+        !observations.has(read.source) &&
+        w?.library &&
+        w.weekdays &&
+        prior?.stage === 'complete' &&
+        prior.updated <= event.at &&
+        prior.owner === w.owner &&
+        source?.name === 'inventory.csv' &&
+        !source.work &&
+        source.id !== w.source &&
+        source.at <= event.at &&
+        event.at - source.at <= 86_400_000 &&
+        original &&
+        sameObservation(original.body, source.body),
+    )
+    dates.add(day)
+    observations.add(source.id)
   }
   const seed = c.example ? jobs.get('W-42') : undefined
   valid(!c.example || seed)
@@ -782,7 +814,23 @@ function assignments(c: Company, ix: Index) {
           (src.work || w.source === src.id) &&
           (w.target === undefined || j.target === w.target),
       )
+      if (w.library) {
+        valid(src.work === j.id && !j.kind)
+        if (!j.awaitingSource)
+          valid(sameItem(inventory(src.body, 0), inventory(files.get(w.source)!.body, 0)))
+      }
     }
+    if (j.awaitingSource)
+      valid(
+        workflows.get(j.workflow)?.library &&
+          !src.body &&
+          !j.targetVersion &&
+          !attempts.length &&
+          !outputs.length &&
+          !j.report &&
+          !j.result &&
+          (j.stage === 'blocked' || j.stage === 'vetoed'),
+      )
     if (j === seed) {
       const f = outputs[0]
       valid(
@@ -824,7 +872,7 @@ function assignments(c: Company, ix: Index) {
           !j.feedback &&
           !j.firstDraft &&
           (j.target === undefined
-            ? ['target', 'vetoed'].includes(j.stage) && !j.report
+            ? (j.awaitingSource || ['target', 'vetoed'].includes(j.stage)) && !j.report
             : j.stage !== 'target'),
       )
     valid(

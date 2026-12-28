@@ -6,7 +6,8 @@ import { approvalStep } from '../core/approvals'
 import type { ApprovalStep } from '../core/approvalTypes'
 import type { CatalogRoot, CatalogView } from '../core/catalog'
 import { commit } from '../core/company'
-import { check, digest } from '../core/inventory'
+import { check, digest, file } from '../core/inventory'
+import { sourceProblem } from '../core/stockFlow'
 import { checkOrganization } from '../core/organization'
 import { staffingReview } from '../core/staffing'
 import { checkTeam, refreshExampleNames } from '../core/team'
@@ -19,6 +20,7 @@ import { Inbox } from './inbox'
 import { deliveryPath, destination } from './library'
 import { Resources } from './resources'
 import { Approval, deliverReview } from './reviewDelivery'
+import { readStock } from './stockSource'
 import { type Purpose, Workspace } from './workspace'
 
 const newer = 'A newer version of Agent Office saved this company. Update the app before opening it.'
@@ -232,6 +234,16 @@ export class Store {
     check(this.disk.read([name, '.company-id'], 64).trim() === id, 'Company workspace identity mismatch.')
     return name
   }
+  private stock(c: Company, path: string) {
+    try {
+      const folder = this.location(c.id)
+      const read = readStock(this.disk, folder, path)
+      check(this.location(c.id) === folder, 'Company workspace changed.')
+      return read
+    } catch {
+      return undefined
+    }
+  }
   // Commit the company first. Write-once copies are recoverable on the next
   // sync after a disk failure, without ever replaying the work or the model.
   private project(c: Company, previous?: Company) {
@@ -417,7 +429,19 @@ export class Store {
       !receipt && cmd.type === 'write' && cmd.brief.includes('@')
         ? this.resources(id, cmd.owner).references(cmd.brief)
         : ''
-    const out = transact(db?.current, receipt, input, at, attachments)
+    const c = db?.current
+    const workflow = c?.workflows.at(-1)
+    const path =
+      cmd.type === 'publish'
+        ? cmd.library
+        : cmd.type === 'run' && !workflow?.detached && workflow?.revision === cmd.revision
+          ? workflow.library
+          : undefined
+    const read =
+      !receipt && path && c && !c.example && !c.reviewOnly && c.revision === input.expected
+        ? this.stock(c, path)
+        : undefined
+    const out = transact(c, receipt, input, at, attachments, read)
     if (!out.replay && cmd.type === 'importCompany') {
       check(!db && /^[a-f0-9-]{36}$/.test(id), 'Open the ZIP as a new company.')
       // Stage the editable files before publishing a database or acknowledging
@@ -457,7 +481,20 @@ export class Store {
     const db = this.available(id)
     check(db, 'Missing company.')
     const previous = this.get(id)
-    let next = commit(previous, id, cmd, at, randomUUID())
+    const w = previous.workflows.at(-1)
+    const read =
+      (cmd.type === 'due' || cmd.type === 'refreshStock') &&
+      w?.library &&
+      !w.detached &&
+      !previous.paused &&
+      !previous.reviewOnly &&
+      !previous.allHands
+        ? this.stock(previous, w.library)
+        : undefined
+    // Rechecking a still-missing source must not append events or repeat notifications.
+    if (cmd.type === 'refreshStock' && w && sourceProblem(file(previous, w.source).body, read, at))
+      return previous
+    let next = commit(previous, id, cmd, at, randomUUID(), read)
     // Only a freshly verified manager response can originate a staffing
     // request. Never scan historical messages, imported decisions or drafts.
     if (cmd.type === 'finish') {

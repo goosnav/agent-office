@@ -64,6 +64,12 @@ This input is four units short. Try two identical rows with `PO22,4` in the last
 
 With two connected employees, **Assign → AI writing** produces a text draft and separate editorial review with at most one revision. **Talk** can request a metered answer about the employee’s work. Generated commentary can be wrong, including when the stock calculation is correct. Verify important claims against the source.
 
+## Recheck inventory from a file
+
+On desktop, put a current UTF-8 CSV in the company’s Library, for example `library/reference/stock.csv`. In **Logic → Publish workflow** select **Read from Library on each run**, enter `reference/stock.csv`, choose the two employees, and preview the count. Select **Weekdays** and a local time for recurring work. Publish to approve this item and location. Use a regular file under 128 KiB outside repositories. The file modification time is the observation time. Replace the file with an actual fresh export at least daily.
+
+Each run reads one snapshot. A missing, invalid or stale file produces one blocked task. Correct the file to continue. A weekday check with unchanged stock, order identities, quantities and target records the observation in Activity without waking either model again. Manual runs request a fresh review. After moving a company by ZIP, preview and publish again to reconnect its local file.
+
 ## Run the office
 
 - Press **1**, **2** or **3** to switch between **3D office**, **2D office** and **Logic**. Click inside the room once to look with your mouse. Walk with WASD or the arrow keys. Hold **Shift** to run. Interact with **E** or a click. On touchscreens, use the circular joystick and swipe the room to look around. **Esc** releases the pointer and opens Office commands. Select a workspace on the left. It opens on the right and is remembered per company. The red **×** closes the window. Work continues while it is open.
