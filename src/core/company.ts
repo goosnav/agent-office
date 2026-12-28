@@ -1,8 +1,11 @@
+import { approvalStep, cancelReview } from './approvals'
+import type { ApprovalStep } from './approvalTypes'
 import { applyBudget, configureBudget } from './budget'
 import { ask, cancelQuestions, developProfile, sendMail } from './conversation'
 import { addFile, check, digest, file, inventory, report, sample } from './inventory'
 import { cancelDispatches, configureManagement, observeOutcome } from './management'
-import { cancelMeetings, endMeeting, startMeeting } from './meetings'
+import { cancelMeetings, endMeeting, interject, startMeeting } from './meetings'
+import { checkOrganization, configureSupervision, retireReporting, transferReporting } from './organization'
 import { recordFollowUp } from './performance'
 import { validatePortable } from './portable'
 import { validateSnapshot } from './restore'
@@ -77,6 +80,9 @@ function northstar(id: string, at: number) {
   return c
 }
 function stop(c: Company, at: number, employee?: string) {
+  for (const a of c.approvals ?? [])
+    if (a.state === 'pending' && (!employee || a.approvers.some((v) => v.id === employee)))
+      cancelReview(c, a, at, 'Work stopped. Request a fresh review.')
   cancelDispatches(c, at, employee)
   cancelQuestions(c, at, employee)
   cancelMeetings(c, at, employee)
@@ -131,6 +137,8 @@ function op(c: Company, x: Command, at: number, request: string): string {
         for (const e of roster(c)) if (e.model === x.model) stop(c, at, e.id)
       }
       return (x.enabled ? 'Connected ' : 'Disconnected ') + x.model
+    case 'supervision':
+      return configureSupervision(c, x)
     case 'hire': {
       const names = x.people.map((p) => {
         const employee = hire(c, p, `E-${100 + c.employees.length}`)
@@ -164,6 +172,7 @@ function op(c: Company, x: Command, at: number, request: string): string {
       if (x.swap) [next.station, prev.station] = [prev.station, next.station]
       prev.revision++
       next.revision++
+      transferReporting(c, prev.id, next.id)
       return `${prev.name} transferred CEO to ${next.name}`
     }
     case 'pause': {
@@ -183,6 +192,7 @@ function op(c: Company, x: Command, at: number, request: string): string {
       cancelDispatches(c, at, e.id)
       cancelQuestions(c, at, e.id)
       cancelMeetings(c, at, e.id)
+      retireReporting(c, e.id)
       e.archived = true
       return `Retired ${e.name}`
     }
@@ -282,9 +292,15 @@ function op(c: Company, x: Command, at: number, request: string): string {
       return `${next.sku} · ${next.location} · target v${next.version} · ${x.units ?? 'removed'} · ${affected} pending checks reset`
     }
     case 'meet': {
-      const m = startMeeting(c, { chair: x.chair, guests: x.guests, agenda: x.agenda, work: x.work }, at)
-      return `Called meeting · ${m.id} · ${m.profiles.length} participants`
+      const m = startMeeting(
+        c,
+        { chair: x.chair, guests: x.guests, limit: x.limit, agenda: x.agenda, work: x.work },
+        at,
+      )
+      return `Called meeting · ${m.id} · ${m.profiles.length} participants · ${m.limit} turns`
     }
+    case 'interject':
+      return interject(c, x.id, x.body, at)
     case 'endMeeting':
       return endMeeting(c, x.id, at)
     case 'mail':
@@ -401,7 +417,7 @@ function op(c: Company, x: Command, at: number, request: string): string {
 export function commit(
   previous: Company | undefined,
   id: string,
-  x: Command | WorkerCommand,
+  x: Command | WorkerCommand | ApprovalStep,
   at: number,
   request: string,
 ): Company {
@@ -433,6 +449,7 @@ export function commit(
       c.paused = true
       c.background = false
       c.models = []
+      if (!c.reviewOnly) c.staffing = []
       stop(c, at)
     } else throw Error('Company not found.')
     actor = human(c).id
@@ -445,6 +462,14 @@ export function commit(
     check(previous.id === id && !previous.reviewOnly, 'Backups open in review mode.')
     c = structuredClone(previous)
     switch (x.type) {
+      case 'requestApproval':
+      case 'vote':
+      case 'advanceApproval':
+      case 'submitMail':
+      case 'acceptMail':
+        actor = 'runner'
+        description = approvalStep(c, x, at)
+        break
       case 'speak':
       case 'expireMeeting':
       case 'dispatch':
@@ -471,6 +496,7 @@ export function commit(
     }
   }
   checkTeam(c)
+  checkOrganization(c)
   const followUp =
     x.type === 'followUp'
       ? {

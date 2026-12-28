@@ -16,6 +16,19 @@ import (
 	"time"
 )
 
+func TestRunnerEnvironment(t *testing.T) {
+	for _, name := range []string{"AO_SMTP_COMPANY", "AO_SMTP_HOST", "AO_SMTP_PORT", "AO_SMTP_USER", "AO_SMTP_PASS", "AO_SMTP_FROM", "PATH", "OPENAI_API_KEY"} {
+		if !allowRunnerVariable(name) {
+			t.Errorf("blocked expected setting %s", name)
+		}
+	}
+	for _, name := range []string{"AO_SMTP_URL", "AO_SMTP_INSECURE", "AO_SMTP_PASSPHRASE", "AO_PORT", "AO_HOME", "AO_WEB", "AO_LAUNCH_KEY", "NODE_OPTIONS", "node_extra_ca_certs", "ao_debug"} {
+		if allowRunnerVariable(name) {
+			t.Errorf("accepted unexpected setting %s", name)
+		}
+	}
+}
+
 func TestOwnerKey(t *testing.T) {
 	home := t.TempDir()
 	a, err := ownerKey(home)

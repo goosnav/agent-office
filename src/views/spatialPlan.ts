@@ -2,6 +2,7 @@ import type { Company } from '../core/types'
 
 export interface ViewProps {
   company: Company
+  meetingVisit?: { room: string; key: number }
   selected: string
   select: (id: string) => void
   open: (section: string) => void

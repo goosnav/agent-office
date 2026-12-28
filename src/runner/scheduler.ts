@@ -1,14 +1,23 @@
 import { randomUUID } from 'node:crypto'
-import { admission, budgetState, preflightFailure, writingTokens } from '../core/budget'
+import { reviewFieldsPRL } from '../core/approvalTypes'
+import { admission, budgetState, preflightFailure, replyTokens } from '../core/budget'
+import { chatWindow, excerpt } from '../core/context'
 import { nextQuestion, questionPrompt } from '../core/conversation'
 import { check, digest } from '../core/inventory'
 import { dispatchFields, dispatchPrompt, nextDispatch } from '../core/management'
-import { isMeetingOpen, meetingDeadline, meetingPrompt, nextMeeting } from '../core/meetings'
+import {
+  isMeetingOpen,
+  meetingDeadline,
+  meetingFieldsFor,
+  meetingPrompt,
+  nextMeeting,
+} from '../core/meetings'
 import { profileFields } from '../core/profile'
 import { planModel } from '../core/source'
 import { offline, person } from '../core/team'
 import { assignee, dueDate, ready } from '../core/work'
 import { writingLimits } from '../core/writing'
+import { Approvals } from './approvals'
 import { cloudInfer } from './cloud'
 import { infer, prompt, stockFields } from './ollama'
 import { planInfer } from './plan'
@@ -33,7 +42,10 @@ export class Scheduler {
   private seen = new Map<string, number>()
   private cursor = 0
   private lastCheck = 0
-  constructor(private store: Store) {}
+  readonly approvals: Approvals
+  constructor(private store: Store) {
+    this.approvals = new Approvals(store)
+  }
   visit(id: string) {
     this.seen.set(id, Date.now())
   }
@@ -67,6 +79,7 @@ export class Scheduler {
         (!c.background && now - (this.seen.get(c.id) ?? 0) > 8000)
       )
         continue
+      c = this.approvals.poll(c)
       c = this.store.receive(c, now)
       const date = checkSchedule && dueDate(c, now)
       if (date) c = this.store.step(c.id, { type: 'due', date }, now)
@@ -76,7 +89,7 @@ export class Scheduler {
       const meeting = work || urgent ? undefined : nextMeeting(c, now)
       const dispatch = work || urgent || meeting ? undefined : nextDispatch(c, now)
       const question = meeting || dispatch ? undefined : queued
-      if (question && !admission(budgetState(c, now), writingTokens).ok) continue
+      if (question && !admission(budgetState(c, now), replyTokens(question)).ok) continue
       const candidate = work || question || meeting || dispatch
       if (!candidate) continue
       const model = work
@@ -124,25 +137,33 @@ export class Scheduler {
         const resources = this.store.resources(c.id, turn.employee)
         const objective =
           decision?.kind === 'judgment' ? claimed.management?.[decision.policy - 1]?.objective : ''
-        if (remote && question && !question.mail && /^\s*@"?tools\//m.test(question.body))
+        if (remote && question && !question.mail && !question.review && /^\s*@"?tools\//m.test(question.body))
           throw Error('Local tools require an Ollama employee.')
-        const refs = question?.profile
-          ? ''
-          : resources.references(
-              [notes, objective, remote && !question?.mail ? question?.body : ''].join('\n'),
-            )
+        const refs =
+          question?.profile || question?.review
+            ? ''
+            : resources.references(
+                [notes, objective, remote && !question?.mail ? question?.body : ''].join('\n'),
+              )
         const signal = question
           ? AbortSignal.any([controller.signal, AbortSignal.timeout(90000)])
           : controller.signal
         const local =
-          question && !question.profile && !question.mail && !remote
+          question && !question.profile && !question.mail && !question.review && !remote
             ? await resources.question(question.id, question.body, signal)
             : undefined
         controller.signal.throwIfAborted()
-        const desk = notes + refs + (local?.notes ?? '')
+        const chat = question && !question.profile && !question.review && !question.mail
+        const window = chatWindow(question)
+        const recall = chat ? this.store.recall(c.id, turn.employee, question.body) : ''
+        const desk = chat ? [local?.notes, refs, recall, notes].filter(Boolean).join('\n') : notes + refs
         const writing = !job || job.kind === 'writing'
         // Assume up to one token per byte and reserve response and template space.
-        const room = writing ? writingLimits.context - writingLimits.output - 256 : 2048 - 200 - 160
+        const room = window
+          ? window.context - window.output - 192
+          : writing
+            ? writingLimits.context - writingLimits.output - 256
+            : 2048 - 200 - 160
         const taskRoom = room - Buffer.byteLength(desk) - (claimed.purpose ? 100 : 0)
         const task = meeting
           ? desk + meetingPrompt(claimed, meeting.id, taskRoom)
@@ -150,20 +171,29 @@ export class Scheduler {
             ? desk + prompt(claimed, job, now)
             : dispatch
               ? desk + dispatchPrompt(claimed, dispatch.id, taskRoom)
-              : questionPrompt(claimed, candidate.id, desk, local?.tools)
-        const background = companyContext(claimed.purpose, room - Buffer.byteLength(task))
+              : questionPrompt(claimed, candidate.id, desk, local?.tools, Math.min(room - 80, 5200))
+        const background =
+          question?.mail || question?.review
+            ? ''
+            : companyContext(
+                chat ? excerpt(claimed.purpose ?? '', 120) : claimed.purpose,
+                room - Buffer.byteLength(task),
+              )
         // Add the editable role only after resolving owner references. Never
         // read files, invoke tools or displace task instructions on its behalf.
         // Keep model-authored suggestions out of factual production and
         // independent review. Use them in conversations and team decisions.
-        const draft = job || question?.profile ? '' : this.store.role(c.id, turn.employee)
+        const draft =
+          job || chat || question?.mail || question?.profile || question?.review
+            ? ''
+            : this.store.role(c.id, turn.employee)
         const role = draft && Buffer.byteLength(background + task + draft) <= room ? draft : ''
         const input =
           job?.kind === 'writing' && background
             ? desk + prompt(claimed, job, now, background)
             : background + role + task
-        const context = background + role + desk
-        if (context) {
+        const context = chat ? input : background + role + desk
+        if (context || question?.review) {
           check(
             Buffer.byteLength(input) <= room,
             'Shorten the desk instructions or assignment to fit the model context.',
@@ -180,11 +210,15 @@ export class Scheduler {
           generating = true
         }
         const stage = !job ? 'prepare' : job.kind === 'writing' ? job.stage : undefined
-        const structure = question?.profile
-          ? profileFields
-          : dispatch
-            ? dispatchFields(claimed, dispatch.id)
-            : undefined
+        const structure = current
+          ? meetingFieldsFor(current)
+          : question?.review
+            ? reviewFieldsPRL
+            : question?.profile
+              ? profileFields
+              : dispatch
+                ? dispatchFields(claimed, dispatch.id)
+                : undefined
         const limit = writing ? writingLimits.output : 200
         const fields =
           structure ?? (stage === 'prepare' ? undefined : stage === 'review' ? reviewFields : stockFields)
@@ -209,6 +243,7 @@ export class Scheduler {
                 stage,
                 structure,
                 job?.kind === 'writing' && job.stage === 'prepare',
+                window,
               )
         if (
           local &&

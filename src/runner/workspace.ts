@@ -1,4 +1,5 @@
 import { check } from '../core/inventory'
+import { meetingTranscript } from '../core/meetings'
 import {
   noteExtension,
   notePart,
@@ -7,15 +8,15 @@ import {
   validatePortable,
 } from '../core/portable'
 import { defaultPRL } from '../core/prl'
-import type { Company } from '../core/types'
+import type { Company, Employee } from '../core/types'
 import profile from '../prompts/profile.json'
 import sustainability from '../prompts/sustainability.json'
+import { deskContext } from './deskContext'
 import type { DeskDisk } from './disk'
 import { folderGuide } from './folderGuide'
 import { recordOutcome } from './library'
 
 export type Purpose = (typeof purposes)[number]
-const limit = 4096
 const advice = sustainability.join('\n')
 const activityDefaults: Partial<Record<Purpose | 'company', string>> = {
   manager: advice,
@@ -34,9 +35,10 @@ Read FOLDERS.md for inbox requests, Library references, tools and results.
 ## Edit instructions
 
 Write plain UTF-8 Markdown below the comments or replace the file. For each
-model turn the app reads four instruction files, with a combined limit of 4096 UTF-8
-bytes including labels and formatting. Keep instructions brief. The task
-itself also needs room within the model's input limit.
+model turn the app reads four instruction files. Put essentials first. The
+app shares at most 800 UTF-8 bytes for Talk or 4,096 bytes for other tasks,
+including labels. Long files get excerpts. Files over 128 KiB are skipped.
+Use separate files in your desk's files/ folder for longer references.
 
 - prompts/company.md applies to every employee.
 - prompts/profile.md guides one-time AI role briefs on setup or hire.
@@ -49,8 +51,9 @@ itself also needs room within the model's input limit.
   delegated work and meeting.md for meetings. Manager and analysis prompts
   start with guidance on people, resource use and profit. Edit or clear
   that text to suit your company.
-- desks/E-101/job.md adds instructions for employee E-101. Edit the
-  live profile in Manage. An employee keeps their folder when they move.
+- desks/E-101/job.md adds instructions for employee E-101. Manage saves
+  each new profile as profile-1.md, profile-2.md and so on. An employee
+  keeps their folder when they move.
 - desks/E-101/context.md adds background for that employee. Use the
   employee ID shown in the app to find another person's folder.
 
@@ -66,6 +69,19 @@ become instructions. Existing files stay untouched. Restart Agent Office to
 restore missing files. For private observations and personal accounts, use
 Performance → Download report in the app.
 `
+}
+
+export function profileText(e: Employee) {
+  return `${[
+    `# ${e.name} · ${e.id} · profile ${e.revision}`,
+    'Update the live profile in Manage. Add desk instructions in job.md and background in context.md.',
+    '## Roles',
+    e.roles.join(', '),
+    '## Personality',
+    e.personality,
+    '## Charter',
+    e.charter,
+  ].join('\n\n')}\n`
 }
 
 function hint(text: string) {
@@ -109,6 +125,12 @@ export class Workspace {
     function desk(id: string) {
       check(/^E-\d+$/.test(id) && people.has(id), 'Invalid workspace employee.')
       return [name, 'desks', id]
+    }
+    // Versioned records preserve owner annotations across edits and leadership transfers.
+    for (const [i, e] of c.employees.entries()) {
+      if (e.revision === previous?.employees[i]?.revision) continue
+      check(Number.isSafeInteger(e.revision) && e.revision >= 0, 'Invalid profile revision.')
+      disk.seed([...desk(e.id), `profile-${e.revision}.md`], profileText(e))
     }
     // Staff, files, memos and owner responses are append-only.
     for (const e of c.employees.slice(previous?.employees.length ?? 0)) {
@@ -185,7 +207,14 @@ export class Workspace {
     // once, never a raw turn (which may contain a private report).
     for (const [i, d] of (c.dispatches ?? []).entries()) {
       if (d.state !== 'complete' || !d.body || previous?.dispatches?.[i]?.state === 'complete') continue
-      deliver(d.id, d.employee, d.recipient, d.updated, d.body, `${d.action ?? d.kind} · ${d.work}`)
+      deliver(
+        d.id,
+        d.employee,
+        d.action === 'hire' || d.action === 'dismiss' ? undefined : d.recipient,
+        d.updated,
+        d.body,
+        `${d.action ?? d.kind} · ${d.work}`,
+      )
     }
     // Publish the closed record only to original participants. A private
     // review must never be projected as a bulletin or a general assignment.
@@ -194,11 +223,11 @@ export class Workspace {
       check(/^R-\d+$/.test(m.id), 'Invalid meeting ID.')
       const text = [
         [m.id, m.work, m.agenda].filter(Boolean).join(' · '),
-        ...m.lines.map((line, index) =>
+        ...meetingTranscript(m).map((line) =>
           [
             new Date(line.at).toISOString(),
             line.employee,
-            ...(index === m.lines.length - 1 ? ['Draft minutes · AI'] : []),
+            ...(line === m.lines.at(-1) ? ['Draft minutes · AI'] : []),
             line.body,
           ].join(' · '),
         ),
@@ -278,7 +307,7 @@ export class Workspace {
       )
   }
 
-  context(c: Company, employee: string, purpose: Purpose): string {
+  context(c: Company, employee: string, purpose: Purpose, maxBytes = 4096): string {
     if (c.example || c.reviewOnly) return ''
     const e = c.employees.find((p) => p.id === employee)
     check(/^E-\d+$/.test(employee) && e?.kind === 'ai' && !e.archived, 'Invalid workspace employee.')
@@ -295,13 +324,12 @@ export class Workspace {
       const key = parts.join('/')
       let text: string
       try {
-        // Allow space for the seed comment even when a user fills the budget.
-        text = this.disk.read([this.name, ...parts], limit + 2048)
+        text = this.disk.read([this.name, ...parts], portableLimits.note)
         check(!text.includes('\0'), 'Expected text.')
-      } catch {
-        throw Error(
-          `Check ${this.name}/${key}. Use a regular UTF-8 file within the ${limit}-byte limit. Restart to restore a missing file.`,
-        )
+      } catch (error) {
+        // DeskDisk checks directory identity, links and file type before size.
+        if (error instanceof Error && error.message === `File exceeds ${portableLimits.note} bytes.`) continue
+        throw Error(`Check ${this.name}/${key}. Use a regular UTF-8 file. Restart to restore a missing file.`)
       }
       // Recognize only the untouched comment shipped before activity templates.
       // An edited or deliberately emptied file always wins, including on restart.
@@ -310,29 +338,8 @@ export class Workspace {
       const body = text.replace(/<!--[\s\S]*?-->/g, '').trim()
       if (body) notes[key] = body
     }
-    if (!Object.keys(notes).length) return ''
-    const render = () => {
-      // Small models can mistake internal headings for a description of the job.
-      if (purpose === 'profile') return Object.values(notes).join('\n')
-      const content = Object.entries(notes)
-        .map(([key, body]) => `## ${key}\n${body}`)
-        .join('\n\n')
-      return `Local notes for this task. Existing permissions, output requirements and checked facts take precedence.\n${content}\n`
-    }
-    let context = render()
-    // An upgrade must never crowd out the company's own instructions.
-    if (
-      notes[activity] &&
-      notes[activity] === activityDefaults[purpose] &&
-      Buffer.byteLength(context) > limit
-    ) {
-      delete notes[activity]
-      context = render()
-    }
-    check(
-      Buffer.byteLength(context) <= limit,
-      `Shorten workspace instructions to ${limit} UTF-8 bytes combined, including labels and formatting.`,
-    )
-    return context
+    const limit = Math.min(maxBytes, purpose === 'talk' ? 800 : 4096)
+    const optional = notes[activity] && notes[activity] === activityDefaults[purpose] ? activity : undefined
+    return deskContext(notes, purpose === 'profile', limit, optional)
   }
 }

@@ -17,6 +17,7 @@ import {
 import { Dialogs } from './browser/Dialogs'
 import { Glyph } from './browser/Glyph'
 import { Inspector } from './browser/Inspector'
+import { MeetingCaption } from './browser/Meetings'
 import { companyLabel, type OpenCompany, Setup, savedCompany } from './browser/Setup'
 import {
   attempt,
@@ -30,6 +31,7 @@ import {
   useOffice,
   workFor,
 } from './browser/shared'
+import { ownerReviews } from './core/approvals'
 import { exportCompanyTemplate } from './core/companyTemplate'
 import { file } from './core/inventory'
 import { isHosted, isPlan } from './core/source'
@@ -37,6 +39,7 @@ import { directory, human, roster } from './core/team'
 import type { Summary } from './core/transaction'
 import type { Command, Company } from './core/types'
 import Floor from './views/Floor'
+import { meetingRoom } from './views/meetingTravel'
 import type { ViewProps } from './views/spatialPlan'
 import './office.css'
 
@@ -174,6 +177,8 @@ function App({
     return () => window.removeEventListener('focus', refresh)
   }, [])
   const [mode, switchMode] = useState(Number(tabPreference('view') ?? 1))
+  const [meetingVisit, visitMeeting] = useState<{ room: string; key: number; id: string }>()
+  const leaveMeeting = useCallback(() => visitMeeting(undefined), [])
   const [selected, choose] = useState(
     tabPreference(`${c.id}/selection`) ?? (c.example ? 'E-17' : human(c).id),
   )
@@ -191,7 +196,7 @@ function App({
     active = useRef(c.id),
     selection = useRef(0)
   const e = roster(c).find((p) => p.id === selected) ?? human(c)
-  const count = pending(c).length + escalations(c).length
+  const count = pending(c).length + escalations(c).length + ownerReviews(c).length
   const locationKey = useRef('')
   locationKey.current = [c.id, e.id, section].join('/')
   const update = useCallback((next: Company) => {
@@ -230,10 +235,12 @@ function App({
   }
   function change(index: number) {
     tabPreference('view', String(index))
+    visitMeeting(undefined)
     switchMode(index)
     show('canvas')
   }
   function load(next: Company) {
+    visitMeeting(undefined)
     selection.current++
     active.current = next.id
     tabPreference('company', next.id)
@@ -286,6 +293,13 @@ function App({
       })
       if (active.current !== next.id) return false
       update(next)
+      if (command.type === 'meet' && mode === 0 && writingFrom === locationKey.current) {
+        const m = next.meetings?.at(-1)
+        if (m) {
+          visitMeeting({ room: meetingRoom(next, m), id: m.id, key: Date.now() })
+          show('canvas')
+        }
+      }
       if (command.type === 'rename') setAll(await companies())
       return writingFrom === locationKey.current
     } catch (err) {
@@ -373,6 +387,7 @@ function App({
   if (closed) return <div className="window ended">Runner closed. Open Agent Office again to resume.</div>
   const props: ViewProps = {
     company: c,
+    meetingVisit,
     selected: e.id,
     select,
     open,
@@ -483,6 +498,11 @@ function App({
         send: issue,
         open,
         select,
+        joinMeeting: (room, id) => {
+          if (mode === 2) change(0)
+          visitMeeting({ room, id, key: Date.now() })
+          show('canvas')
+        },
         switchEmployee: (id) => select(id, 'manage'),
         error,
         stop,
@@ -707,6 +727,9 @@ function App({
                   )}
                 </Suspense>
               </Boundary>
+              {meetingVisit && panel === 'canvas' && (
+                <MeetingCaption id={meetingVisit.id} leave={leaveMeeting} />
+              )}
             </div>
           </div>
           {mode === 0 && panel !== 'canvas' && (

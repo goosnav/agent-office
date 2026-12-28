@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { ownerReviews } from '../core/approvals'
 import { file, inventory, sample } from '../core/inventory'
 import { citation, item, savedTarget } from '../core/targets'
 import { offline, person, roster } from '../core/team'
@@ -327,7 +328,15 @@ export function Progress() {
   }
   return (
     <>
-      {personal && <Heading>My work · {jobs.length + decisions.length}</Heading>}
+      {personal && <Heading>My work · {jobs.length + decisions.length + ownerReviews(c).length}</Heading>}
+      {personal && ((desktop && !c.example && !c.reviewOnly) || !!c.approvals?.length) && (
+        <section>
+          <button type="button" onClick={() => open('approvals')}>
+            Approvals
+          </button>
+          {ownerReviews(c).length > 0 && <span>{ownerReviews(c).length} awaiting your decision</span>}
+        </section>
+      )}
       {personal &&
         decisions.map((d) => (
           <section key={d.id}>
@@ -580,9 +589,7 @@ export function Assignment() {
         {group.length > 1 && (
           <p>{copies ? `${participants.length} copies` : `One job with ${group.length} participants`}</p>
         )}
-        <p>
-          {turns ? `${turns} model steps per pass` : 'Local rules only · no AI'} · No purchases
-        </p>
+        <p>{turns ? `${turns} model steps per pass` : 'Local rules only · no AI'} · No purchases</p>
         {preview && (
           <p>Dry run · {preview} Publishing creates a new version. Existing jobs keep their version.</p>
         )}

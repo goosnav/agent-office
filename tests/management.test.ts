@@ -545,7 +545,11 @@ test('optional manager review is metered, backed by receipts, and included only 
     'Try a shorter checklist.',
   ].entries()) {
     const lease = randomUUID()
-    c = finish(send(c, { type: 'speak', id: 'R-1', index, lease }), line, lease)
+    c = finish(
+      send(c, { type: 'speak', id: 'R-1', index, lease }),
+      JSON.stringify({ body: line, next: [owner, manager, ''][index] }),
+      lease,
+    )
   }
   const backup = validateSnapshot(JSON.parse(JSON.stringify(c)))
   for (const e of backup.employees) {

@@ -3,7 +3,8 @@
  * The copy, indexes and evidence replay are isolated from every live company.
  * No model, scheduler, storage or external connector participates in this check.
  */
-import { sizeOf } from './budget'
+import { DecisionSchema } from './approvalTypes'
+import { replyTokens, sizeOf } from './budget'
 import { includesEmployee } from './conversation'
 import { readInterview } from './interview'
 import { check, digest, inventory, report, sample } from './inventory'
@@ -11,6 +12,7 @@ import { authorized, dispatchDigest, judgment, outcomeKey } from './management'
 import type { Dispatch } from './managementTypes'
 import { checkMeetings } from './meetingHistory'
 import { reportedMood } from './mood'
+import { checkOrganization } from './organization'
 import { seats } from './seats'
 import { sameItem } from './targets'
 import { checkTeam, human, offline } from './team'
@@ -29,6 +31,7 @@ const time = (value: number) => Number.isFinite(new Date(value).getTime())
 
 function index(c: Company) {
   checkTeam(c)
+  checkOrganization(c)
   new Intl.DateTimeFormat('en', { timeZone: c.zone })
   const owner = human(c)
   valid(
@@ -178,7 +181,8 @@ function ledger(c: Company, { jobs, employees, memos, dispatches, meetings }: In
     if (t.hold)
       valid(
         t.model !== offline &&
-          t.hold.tokens === sizeOf(j, t.model) &&
+          (t.hold.tokens === sizeOf(j, t.model) ||
+            (memos.has(t.work) && t.hold.tokens === replyTokens(memos.get(t.work)))) &&
           t.hold.protected <= t.hold.tokens &&
           (!t.hold.protected || j?.reviewer === t.employee) &&
           time(t.hold.at),
@@ -229,7 +233,8 @@ function dispatchResult(d: Dispatch, t: Turn | undefined, { owner, employees }: 
   }
   const proposal = judgment.parse(JSON.parse(t.response))
   valid(d.action === proposal.action && d.body === proposal.body)
-  if (d.action === 'meeting' && proposal.recipient === 'team') valid(!d.recipient)
+  if (d.action === 'hire') valid(d.recipient === proposal.recipient && /^[a-z0-9-]+$/.test(d.recipient))
+  else if (d.action === 'meeting' && proposal.recipient === 'team') valid(!d.recipient)
   else if (d.action === 'hold') valid(!d.recipient)
   else if (d.action === 'escalate') valid(d.recipient === owner.id)
   else
@@ -435,6 +440,81 @@ function followUps(c: Company, { jobs, employees, owner }: Index) {
   valid(index === notes.length)
 }
 
+// A recovered history is inert. Still require every recorded employee decision
+// to agree with its own metered answer and the original named reviewer.
+function checkApprovals(c: Company, { employees, memos, turns, owner, dispatches }: Index) {
+  const linked = new Map<string, string>()
+  for (const [i, a] of (c.approvals ?? []).entries()) {
+    valid(!c.example && a.id === `A-${i + 1}` && time(a.at) && time(a.updated) && a.updated >= a.at)
+    unique(a.approvers.map((v) => v.id))
+    const sent = a.state === 'accepted' || a.state === 'unknown'
+    valid(
+      (a.action === 'email') === !!a.from &&
+        (!sent || a.action === 'email') &&
+        (a.action === 'payment') === (a.cents !== undefined),
+    )
+    valid(a.action !== 'email' || a.state !== 'approved')
+    if (a.source) {
+      const m = memos.get(a.source)
+      valid(a.action === 'email' && m?.mail && m.replyTo && !a.approvers.some((v) => v.id === m.author))
+    }
+    if (a.staffing) {
+      const d = dispatches.get(a.staffing)
+      valid(
+        a.action === 'task' &&
+          d?.state === 'complete' &&
+          (d.action === 'hire' || d.action === 'dismiss') &&
+          d.action === a.target &&
+          !a.approvers.some((v) => v.id === d.employee || v.id === d.recipient),
+      )
+    }
+    const rejected = a.approvers.some((v) => v.decision === 'reject')
+    valid(rejected === (a.state === 'rejected'))
+    for (const v of a.approvers) {
+      const e = employees.get(v.id)
+      valid(e && e.revision >= v.revision && !!v.decision === !!v.reason)
+      if (sent || a.state === 'approved') valid(v.decision === 'approve')
+      if (v.id === owner.id) {
+        valid(!v.question)
+        if (v.decision)
+          valid(
+            c.events.some(
+              (evt) =>
+                evt.actor === 'runner' &&
+                evt.description.startsWith(`${a.id} · `) &&
+                evt.description.endsWith(` · Owner ${v.decision}`),
+            ),
+          )
+        continue
+      }
+      if (!v.question) {
+        valid(!v.decision)
+        continue
+      }
+      const q = memos.get(v.question)
+      valid(
+        q?.state && q.review === a.id && q.recipient === v.id && q.author === owner.id && !linked.has(q.id),
+      )
+      linked.set(q.id, a.id)
+      if (v.decision) {
+        const raw = turns.get(q.id)?.[0]?.response
+        valid(q.state === 'answered' && raw)
+        const parsed = DecisionSchema.parse(JSON.parse(raw))
+        valid(parsed.decision === v.decision && parsed.reason === v.reason)
+      }
+    }
+  }
+  for (const m of c.memos)
+    if (m.review)
+      valid(
+        !m.mail &&
+          !m.profile &&
+          !m.evidence &&
+          linked.get(m.replyTo ?? m.id) === m.review &&
+          (!m.replyTo || turns.get(m.replyTo)?.[0]?.response === m.body),
+      )
+}
+
 function messages(c: Company, { employees, owner, turns, memos, files, jobs }: Index) {
   const replies = Map.groupBy(
     c.memos.filter((m) => m.replyTo),
@@ -485,6 +565,7 @@ function messages(c: Company, { employees, owner, turns, memos, files, jobs }: I
           m.author === q.recipient &&
           m.recipient === owner.id &&
           q.evidence === m.evidence &&
+          q.review === m.review &&
           !!q.mail === !!m.mail,
       )
       if (m.mail) {
@@ -757,6 +838,7 @@ export function validateSnapshot(input: unknown, request?: string) {
   checkMeetings(c)
   followUps(c, ix)
   messages(c, ix)
+  checkApprovals(c, ix)
   assignments(c, ix)
   return c
 }

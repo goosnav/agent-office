@@ -1,7 +1,16 @@
-import { type ReactNode, useState } from 'react'
-import { isMeetingOpen, meetingAvailable, meetingDeadline, meetingSpeaker } from '../core/meetings'
+import { type ReactNode, useEffect, useState } from 'react'
+import {
+  canInterject,
+  defaultMeetingLimit,
+  isMeetingOpen,
+  meetingAvailable,
+  meetingDeadline,
+  meetingSpeaker,
+  meetingTranscript,
+} from '../core/meetings'
 import type { Meeting } from '../core/meetingTypes'
 import type { Employee } from '../core/types'
+import { canJoinMeeting, meetingRoom } from '../views/meetingTravel'
 import { desktop } from './client'
 import { Glyph } from './Glyph'
 import { Heading, stages, useOffice, when } from './shared'
@@ -10,6 +19,7 @@ function Invite({ people }: { people: Employee[] }) {
   const { c, e, open, send } = useOffice()
   const [chair, setChair] = useState(people.find((p) => p.id === e.id)?.id ?? people[0]?.id ?? '')
   const [invited, invite] = useState<string[]>([])
+  const [limit, setLimit] = useState(String(defaultMeetingLimit))
   const [agenda, setAgenda] = useState('')
   const [work, setWork] = useState('')
   const [sending, setSending] = useState(false)
@@ -35,7 +45,16 @@ function Invite({ people }: { people: Employee[] }) {
         event.preventDefault()
         setSending(true)
         try {
-          if (await send({ type: 'meet', chair, guests, agenda: agenda.trim(), work: work || undefined })) {
+          if (
+            await send({
+              type: 'meet',
+              chair,
+              guests,
+              limit: Number(limit),
+              agenda: agenda.trim(),
+              work: work || undefined,
+            })
+          ) {
             invite([])
             setAgenda('')
             setWork('')
@@ -124,6 +143,18 @@ function Invite({ people }: { people: Employee[] }) {
           ))}
         </select>
       </label>
+      <label>
+        Turn limit
+        <input
+          aria-label="Turn limit"
+          type="number"
+          required
+          min="3"
+          max="64"
+          value={limit}
+          onChange={(ev) => setLimit(ev.target.value)}
+        />
+      </label>
       <small>
         Guests and chair receive the agenda and excerpts from the discussion.
         {linked &&
@@ -131,7 +162,7 @@ function Invite({ people }: { people: Employee[] }) {
       </small>
       <small>
         {guests.length
-          ? `Up to ${guests.length + 2} AI turns. The chair opens and closes. Each guest speaks once.`
+          ? `Up to ${limit} AI turns. Speakers choose who goes next. The chair may close early.`
           : 'Choose one guest for a one-on-one or several for a group.'}
       </small>
       <button
@@ -146,16 +177,23 @@ function Invite({ people }: { people: Employee[] }) {
 }
 
 function Discussion({ meeting: m }: { meeting: Meeting }) {
-  const { c, send, open } = useOffice()
-  const name = (id: string) => c.employees.find((p) => p.id === id)?.name ?? id
+  const { c, send, open, joinMeeting } = useOffice()
+  const [note, type] = useState('')
+  const [busy, waiting] = useState(false)
+  const name = (id: string) => (id === 'owner' ? 'You' : (c.employees.find((p) => p.id === id)?.name ?? id))
   const minutes = m.state === 'complete' ? m.lines.at(-1) : undefined
-  const lines = minutes ? m.lines.slice(0, -1) : m.lines
+  const lines = meetingTranscript(m).filter((l) => l !== minutes)
   return (
     <section>
       {(isMeetingOpen(m) || m.agenda.length > 64) && <strong>{m.agenda}</strong>}
       <small>
         {m.id} · {when(m.created)} · {name(m.chair)} chairs
       </small>
+      {canJoinMeeting(c, m) && (
+        <button type="button" onClick={() => joinMeeting(meetingRoom(c, m), m.id)}>
+          <Glyph name="locate" /> Join at {meetingRoom(c, m)}
+        </button>
+      )}
       {m.guests.length > 4 ? (
         <details>
           <summary>Guests</summary>
@@ -170,6 +208,31 @@ function Discussion({ meeting: m }: { meeting: Meeting }) {
             {m.state === 'running' ? 'Speaking' : 'Waiting for'} · {name(meetingSpeaker(m))}
           </p>
           <small>Ends by {when(meetingDeadline(m))}</small>
+          {desktop && canInterject(m) && (
+            <form
+              onSubmit={async (ev) => {
+                ev.preventDefault()
+                waiting(true)
+                if (await send({ type: 'interject', id: m.id, body: note })) type('')
+                waiting(false)
+              }}
+            >
+              <textarea
+                aria-label="Meeting message"
+                placeholder="Say something to the room…"
+                maxLength={1200}
+                rows={2}
+                value={note}
+                onChange={(ev) => type(ev.target.value)}
+              />
+              <div className="row">
+                <button type="submit" disabled={!note.trim() || busy}>
+                  Send
+                </button>
+                <small>Shared with everyone here</small>
+              </div>
+            </form>
+          )}
           {desktop && !c.reviewOnly && (
             <button type="button" onClick={() => send({ type: 'endMeeting', id: m.id })}>
               End meeting
@@ -182,7 +245,7 @@ function Discussion({ meeting: m }: { meeting: Meeting }) {
         <details open>
           <summary>Transcript</summary>
           {lines.map((line) => (
-            <div key={line.employee}>
+            <div key={`${line.employee}-${line.at}-${line.body}`}>
               <strong>{name(line.employee)}</strong> · {when(line.at)}
               <pre>{line.body}</pre>
             </div>
@@ -265,5 +328,42 @@ export default function Meetings({ children }: { children: ReactNode }) {
         </section>
       ))}
     </>
+  )
+}
+
+// Follow the meeting the user chose, without interfering with walking or pausing work.
+export function MeetingCaption({ id, leave }: { id: string; leave: () => void }) {
+  const { c, open } = useOffice()
+  const meeting = c.meetings?.find((m) => m.id === id)
+  const closed = meeting && !isMeetingOpen(meeting)
+  useEffect(() => {
+    if (!closed) return
+    const timer = setTimeout(leave, 15000)
+    return () => clearTimeout(timer)
+  }, [closed, leave])
+  if (!meeting) return null
+  const line = meetingTranscript(meeting).at(-1)
+  const speaker =
+    line?.employee === 'owner'
+      ? 'You'
+      : c.employees.find((e) => e.id === (line?.employee ?? meeting.chair))?.name
+  return (
+    <div className="meetingCaption">
+      <button
+        type="button"
+        className="meetingText"
+        aria-label="Open meeting"
+        onClick={() => open('meetings')}
+      >
+        <strong>
+          {meetingRoom(c, meeting)} ·{' '}
+          {closed ? (meeting.state === 'complete' ? 'Meeting ended' : 'Meeting stopped') : speaker}
+        </strong>
+        <span aria-live="polite">{meeting.failure ?? line?.body ?? meeting.agenda}</span>
+      </button>
+      <button type="button" title="Hide conversation" aria-label="Hide conversation" onClick={leave}>
+        ×
+      </button>
+    </div>
   )
 }

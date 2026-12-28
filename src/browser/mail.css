@@ -6,9 +6,6 @@
   background: var(--fw-rail);
   z-index: 1;
 }
-.mailBar button:last-child:nth-child(3) {
-  margin-left: auto;
-}
 .mailList button {
   width: 100%;
   display: grid;
@@ -50,4 +47,8 @@
   margin: 0;
   padding: 10px;
   line-height: 1.45;
+}
+
+.mailBar button:nth-child(3) {
+  margin-left: auto;
 }

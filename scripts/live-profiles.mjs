@@ -159,7 +159,7 @@ async function run() {
         for (const t of c.turns)
           assert(
             t.model.startsWith(tag + '@') &&
-              t.hold.tokens === 8704 &&
+              t.hold.tokens === (c.memos.find(m=>m.id===t.work)?.profile ? 8704 : 2368) &&
               t.input > 0 &&
               t.input <= 8192 &&
               t.output > 0 &&
@@ -252,6 +252,8 @@ async function run() {
     await stop()
     const edited = read(role(writer)).trimEnd() + '\n' + note + '\n'
     writeFileSync(role(writer), edited)
+    writeFileSync(join(role(writer), '..', 'context.md'), 'Ordinary information about our shelves.\n'.repeat(2000))
+    writeFileSync(join(role(writer), '..', 'job.md'), 'Optional material.\n'.repeat(9000))
     await launch('ask')
     assert.equal(await label(page, 'Company').inputValue(), company)
     const reopened = await snapshot()
@@ -274,7 +276,8 @@ async function run() {
     assert.equal(read(role(writer)), edited)
     await delay(1200)
     assert.equal((await snapshot()).revision, last.revision)
-    assert(calls[2].includes(JSON.stringify(edited.trim())), 'Edited role.md missing from actual input')
+    assert(calls[2].includes(note) && !calls[2].includes(JSON.stringify(edited.trim())), 'Only the relevant excerpt should be loaded.')
+    assert(Buffer.byteLength(calls[2])<1600, 'Optional desk files crowded out Talk')
     assert.equal(calls.length, 3)
     console.log(
       'PASS · Two distinct AI briefs, original charters, Manage, cold restart and one metered question with the edited role in its prompt.',

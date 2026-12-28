@@ -5,6 +5,7 @@ import { offline, roster } from '../core/team'
 import type { Company } from '../core/types'
 import { desktop } from './client'
 import { Glyph } from './Glyph'
+import Organization from './Organization'
 import { Heading, modelName, useOffice, when } from './shared'
 
 const name = (c: Company, id: string) => c.employees.find((p) => p.id === id)?.name ?? id
@@ -62,12 +63,12 @@ function Mandate() {
               interview a participant, message a teammate, request an analysis or ask you for a decision.
             </p>
             <small>
-              Decisions and replies are AI suggestions. Verify claims against the linked evidence. Small
-              models can miss instructions or misread quantities.
+              Check decisions against the linked evidence. Small models can miss instructions or misread
+              quantities.
             </small>
             <small>
-              Internal only. Each distinct result can start a review and one reply unless meetings are
-              enabled. Each turn reserves {writingTokens.toLocaleString()} tokens, including manual retries.
+              Staffing proposals follow PRL.csv. Each reviewer uses one turn. Each turn reserves{' '}
+              {writingTokens.toLocaleString()} tokens, including manual retries.
             </small>
             {active ? (
               <small>
@@ -120,7 +121,7 @@ function Mandate() {
                   <input name="meetings" type="checkbox" /> Allow meetings with task participants
                 </label>
                 <small>
-                  Each meeting adds two chair turns and one per guest. A group shares its agenda and task
+                  Speakers choose the next person for up to eight turns. A group shares its agenda and task
                   outcome.
                 </small>
                 <button type="submit">Enable management</button>
@@ -149,6 +150,8 @@ function Message({ entry: d }: { entry: Dispatch }) {
   const { c, send } = useOffice()
   const recipient = d.recipient ? name(c, d.recipient) : ''
   const action = {
+    hire: `Requested a hire · ${d.recipient}`,
+    dismiss: `Requested dismissal of ${recipient}`,
     hold: 'No further action',
     meeting: recipient ? `Called a review with ${recipient}` : 'Called a team meeting',
     escalate: 'Asked you for a decision',
@@ -170,6 +173,7 @@ function Message({ entry: d }: { entry: Dispatch }) {
         {d.state !== 'complete' && ` · ${d.state}`}
       </p>
       {d.body && <pre>{d.body}</pre>}
+      {d.staffingError && <p role="alert">{d.staffingError}</p>}
       {d.failure && <p>{d.failure}</p>}
       <small>
         {d.id} · {modelName(d.model)} · {when(d.updated)}
@@ -195,6 +199,7 @@ export default function Management() {
   const responses = new Map(entries.filter((d) => d.parent).map((d) => [d.parent, d]))
   return (
     <>
+      <Organization />
       <Mandate />
       <Heading>Decision history</Heading>
       {!decisions.length && <section>No management decisions yet.</section>}

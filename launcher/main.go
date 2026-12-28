@@ -133,6 +133,15 @@ func issueTicket(base string, p payload, key string, deadline time.Time) (string
 	return grant.Ticket, nil
 }
 
+func allowRunnerVariable(name string) bool {
+	upper := strings.ToUpper(name)
+	switch upper {
+	case "AO_SMTP_COMPANY", "AO_SMTP_HOST", "AO_SMTP_PORT", "AO_SMTP_USER", "AO_SMTP_PASS", "AO_SMTP_FROM":
+		return name == upper || runtime.GOOS == "windows"
+	}
+	return !strings.HasPrefix(upper, "AO_") && !strings.HasPrefix(upper, "NODE_")
+}
+
 func launchEngine(p payload, key, port string) (*exec.Cmd, error) {
 	engine, err := prepareRuntime(p.root, p.home)
 	if err != nil {
@@ -149,8 +158,8 @@ func launchEngine(p payload, key, port string) (*exec.Cmd, error) {
 	c.Stdout, c.Stderr = log, log
 	detach(c)
 	for _, pair := range os.Environ() {
-		name, _, _ := strings.Cut(strings.ToUpper(pair), "=")
-		if !strings.HasPrefix(name, "AO_") && !strings.HasPrefix(name, "NODE_") {
+		name, _, _ := strings.Cut(pair, "=")
+		if allowRunnerVariable(name) {
 			c.Env = append(c.Env, pair)
 		}
 	}

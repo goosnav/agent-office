@@ -203,3 +203,15 @@ export async function portableDocuments(c: Company): Promise<Record<string, stri
     )) ?? {}
   )
 }
+
+import type { Proposal, Review } from '../core/approvalTypes'
+
+function approvalPath(method: string, id: string) {
+  return `approval-${method}?company=${encodeURIComponent(id)}`
+}
+export const approvalInfo = (id: string) => rpc<{ path?: string; from?: string }>(approvalPath('info', id))
+export const previewApproval = (id: string, p: Proposal) => rpc<Review>(approvalPath('preview', id), p)
+export const requestApproval = (id: string, proposal: Proposal, binding: string) =>
+  rpc<string>(approvalPath('request', id), { proposal, binding })
+export const decideApproval = (company: string, id: string, decision: 'approve' | 'reject' | 'cancel') =>
+  rpc<void>(approvalPath('decide', company), { id, decision })

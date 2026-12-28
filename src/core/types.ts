@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { ApprovalSchema } from './approvalTypes'
 import { managementCommands, managementFields } from './managementTypes'
 import { meetingCommands, meetingFields } from './meetingTypes'
 import { portableFiles } from './portable'
@@ -161,6 +162,7 @@ export const MailCommandSchema = z
   })
   .refine((m) => !m.reply || m.body.length <= 1200)
 const memo = z.strictObject({
+  review: id.optional(),
   mail: z.strictObject(mailFields).optional(),
   profile: z.literal(true).optional(),
   state: z.enum(['waiting', 'running', 'canceled', 'failed', 'answered']).optional(),
@@ -191,6 +193,8 @@ export const CompanySchema = z.strictObject({
   reviewOnly: z.boolean(),
   revision: count,
   employees: z.array(employee),
+  reporting: z.record(id, id).optional(),
+  staffing: z.array(id).max(63).optional(),
   released: z.array(id),
   jobs: z.array(job),
   targets: z
@@ -214,6 +218,7 @@ export const CompanySchema = z.strictObject({
   budget: z.array(z.strictObject({ ...tokenLimits, at: count, from: count })).optional(),
   workflows: z.array(workflow),
   memos: z.array(memo),
+  approvals: z.array(ApprovalSchema).optional(),
   allHands: z.boolean(),
   incoming: count,
   spent: count,
@@ -233,6 +238,12 @@ export const CreateSchema = z.strictObject({
 })
 export const CommandSchema = z.discriminatedUnion('type', [
   ...managementCommands,
+  z.strictObject({
+    type: z.literal('supervision'),
+    id,
+    manager: z.union([id, z.literal('')]),
+    staffing: z.boolean(),
+  }),
   ...meetingCommands,
   z.strictObject({ type: z.literal('respond'), dispatch: id, body: note }),
   CreateSchema,

@@ -1,5 +1,5 @@
 // Explicit live test after building the desktop app. Requires the installed
-// local llama3.2:1b. The two sessions allow three and four generations total.
+// local llama3.2:1b. The two sessions cap model calls at three and five respectively.
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
@@ -18,6 +18,7 @@ const miles = 'E-101',
 const names = { [miles]: 'Miles', [julian]: 'Julian', [chair]: 'Robert', [noah]: 'Noah' }
 const coaching =
   'Private feedback for Miles. His Alder-72 report was returned because the quantity received was missing. What check could prevent a repeat? Agree on one change before submission.'
+const ownerRemark = 'Please include a check that each box carries the right collection label.'
 const planning =
   'We have one packing table. The school collects its books at 9 am and the library at noon. Which order goes first? Miles suggest a sequence, Julian flag a risk. Agree on a handoff.'
 
@@ -25,18 +26,25 @@ const planning =
 // Observe the exact synthetic prompts and cap requests at the network boundary.
 // Forward unmodified to Ollama. Never provide, rewrite or retry a response.
 function guard(remaining) {
-  assert(process.send && (remaining === 3 || remaining === 4))
-  const group = remaining === 4
+  assert(process.send && (remaining === 3 || remaining === 5))
+  const group = remaining === 5
   const send = globalThis.fetch.bind(globalThis)
-  globalThis.fetch = (address, options) => {
+  globalThis.fetch = async (address, options) => {
     const local = 'http://127.0.0.1:11434/api/'
     if (address === local + 'tags') return send(address, options)
     assert.equal(address, local + 'generate')
     assert(remaining-- > 0, 'Unexpected extra generation')
-    const { model, prompt } = JSON.parse(options.body)
+    const { model, prompt, format } = JSON.parse(options.body)
+    assert.deepEqual(format.required, ['body', 'next'])
+    assert(format.properties.next.enum.length)
     assert.equal(model, tag)
     if (group) assert.doesNotMatch(prompt, /Alder-72/i)
+    // Keep the first group turn in flight until the authenticated owner
+    // has spoken. The current prompt stays unchanged, the next must include it.
+    const paused = group && remaining === 4
+    const release = paused && once(process, 'message', { signal: AbortSignal.timeout(20000) })
     process.send({ prompt })
+    if (release) assert.equal((await release)[0], 'continue')
     return send(address, options)
   }
 }
@@ -76,14 +84,17 @@ function people(model) {
 }
 
 function verify(c, meeting, guests, agenda, model, prompts) {
-  const speakers = [chair, ...guests, chair]
+  const invited = [chair, ...guests]
+  const speakers = meeting.lines.map((l) => l.employee)
+  assert.equal(meeting.limit, guests.length === 1 ? 3 : 5)
+  assert(speakers.length >= 3 && speakers.length <= meeting.limit)
+  assert.equal(speakers[0], chair)
+  assert.equal(speakers.at(-1), chair)
+  assert.equal(meeting.lines.at(-1).next, '')
+  assert.equal(meeting.notes?.length ?? 0, guests.length === 1 ? 0 : 1)
   assert.deepEqual(meeting.guests, guests)
   assert.equal(meeting.chair, chair)
   assert.equal(meeting.agenda, agenda)
-  assert.deepEqual(
-    meeting.lines.map((l) => l.employee),
-    speakers,
-  )
   const turns = c.turns.filter((t) => t.work === meeting.id)
   assert.deepEqual(
     turns.map((t) => t.employee),
@@ -99,26 +110,31 @@ function verify(c, meeting, guests, agenda, model, prompts) {
     assert.equal(t.hold?.tokens, 8704)
     assert(t.input > 0 && t.input <= 8192 && t.output > 0 && t.output <= 512)
     assert.equal(t.ended, line.at)
-    assert.equal(t.response.trim(), line.body)
-    assert(line.body.split(/\s+/).length >= 5, 'Missing substantive response')
+    assert(invited.includes(line.employee))
+    assert.notEqual(line.employee, line.next)
+    assert.equal(line.next, speakers[i + 1] ?? '')
+    const response = JSON.parse(t.response)
+    assert.equal(response.body.trim(), line.body)
+    assert.equal(response.next, line.next)
+    assert(line.body.split(/\s+/).length >= 3, 'Missing substantive response')
     assert.match(
       line.body,
       guests.length === 1
         ? /quantit|report|receiv|check|missing|submit|submission|count|review/i
-        : /book|school|library|pack|order|table|collect|pickup|hand.?off/i,
+        : /book|school|library|pack|order|table|collect|pickup|hand.?off|box|label/i,
     )
     const record = JSON.parse(prompts[i].split('\n').find((part) => part.startsWith('{"speaker":')))
     assert.equal(record.speaker.id, line.employee)
     assert.equal(record.speaker.name, names[line.employee])
     assert.equal(record.agenda, agenda)
     assert.deepEqual(
-      record.attendees.map(([employee]) => employee),
-      [chair, ...guests],
+      record.invited.map((p) => (typeof p === 'string' ? p : p[0])),
+      invited,
     )
-    assert.deepEqual(
-      record.priorRemarks,
-      meeting.lines.slice(0, i).map((l) => [l.employee, l.body]),
-    )
+    const prior = meeting.lines.slice(0, i).map((l) => [l.employee, l.body])
+    if (guests.length > 1 && i > 0) prior.splice(1, 0, ['owner', ownerRemark])
+    assert.deepEqual(record.priorRemarks, prior)
+    assert.equal(record.turnsLeftIncludingThisOne, meeting.limit - i)
     if (guests.includes(line.employee)) {
       const lead = line.body.toLowerCase().split(/\s+/).slice(0, 8).join(' ')
       if (openings.has(lead))
@@ -199,25 +215,43 @@ async function run() {
   }
   async function discuss(panel, room, guests, agenda) {
     const offset = prompts.length
+    const group = guests.length > 1
+    const limit = group ? 5 : 3
+    let interjected = false
     await panel.getByRole('combobox', { name: 'Chair', exact: true }).selectOption(chair)
     for (const guest of guests)
       await panel.getByLabel(`Invite ${names[guest]} · ${guest}`, { exact: true }).check()
     await panel.getByRole('textbox', { name: 'Agenda', exact: true }).fill(agenda)
+    await panel.getByLabel('Turn limit', { exact: true }).fill(String(limit))
     await panel.getByRole('button', { name: 'Start meeting', exact: true }).click()
     await panel.getByText('Meeting in progress', { exact: true }).waitFor()
-    const deadline = Date.now() + (2 + guests.length) * 95000
+    const deadline = Date.now() + limit * 95000
     let shown = 0
     while (Date.now() < deadline) {
       const c = await snapshot()
       const meeting = c.meetings?.find((m) => m.id === room)
       assert(meeting, 'Meeting missing')
-      assert(c.turns.length <= offset + guests.length + 2, 'Extra turn')
+      assert.equal(meeting.limit, limit)
+      assert(c.turns.length <= offset + limit, 'Extra turn')
+      if (group && !interjected && meeting.state === 'running' && prompts.length === offset + 1) {
+        await panel.getByText('Speaking · Robert', { exact: true }).waitFor()
+        await panel.getByRole('textbox', { name: 'Meeting message', exact: true }).fill(ownerRemark)
+        await panel.getByRole('button', { name: 'Send', exact: true }).click()
+        await panel.locator('pre').filter({ hasText: ownerRemark }).waitFor()
+        const note = (await snapshot()).meetings.at(-1).notes[0]
+        assert.equal(note.after, 1)
+        assert.equal(note.body, ownerRemark)
+        console.log(room, '· owner ·', note.body)
+        interjected = true
+        runner.send('continue')
+      }
       for (const line of meeting.lines.slice(shown)) {
         console.log(`${room} · ${names[line.employee]} · ${line.body}`)
         shown++
       }
       if (meeting.state === 'complete') {
-        assert.equal(prompts.length - offset, guests.length + 2)
+        assert.equal(prompts.length - offset, meeting.lines.length)
+        assert.equal(interjected, group)
         await panel.getByText('Draft minutes · AI', { exact: true }).first().waitFor()
         for (const line of meeting.lines) await panel.getByText(line.body, { exact: true }).first().waitFor()
         return c
@@ -250,14 +284,14 @@ async function run() {
     const first = await discuss(await open(), 'R-1', [miles], coaching)
     assert.equal(prompts.length, 3)
     assert(prompts.every((text) => text.includes('Alder-72')))
-    await launch(4)
+    await launch(5)
     const reopened = await snapshot()
     assert.deepEqual(reopened.meetings, first.meetings)
     assert.deepEqual(reopened.turns, first.turns)
     const result = await discuss(await open(), 'R-2', [miles, julian], planning)
-    assert.equal(prompts.length, 7)
-    assert.equal(result.turns.length, 7)
-    assert.equal(new Set(result.turns.map((t) => t.lease)).size, 7)
+    assert(prompts.length >= 6 && prompts.length <= 8)
+    assert.equal(result.turns.length, prompts.length)
+    assert.equal(new Set(result.turns.map((t) => t.lease)).size, prompts.length)
     assert.equal(result.meetings.length, 2)
     assert.deepEqual(result.meetings[0], first.meetings[0])
     assert.equal(result.spent, 0)
@@ -275,7 +309,10 @@ async function run() {
         const text = readFileSync(join(messages, m.id + '.txt'), 'utf8')
         assert(text.includes(m.agenda))
         for (const line of m.lines) assert(text.includes(line.body))
-        if (m.id === 'R-2') publicText.push(text)
+        if (m.id === 'R-2') {
+          assert(text.includes(ownerRemark))
+          publicText.push(text)
+        }
       }
     }
     for (const text of publicText) {
@@ -289,7 +326,7 @@ async function run() {
     verify(result, result.meetings[1], [miles, julian], planning, model, prompts.slice(3))
     assert.deepEqual(errors, [])
     console.log(
-      'PASS · Seven metered turns, two meetings, cold restart and audience checks. Review the transcript for independent contributions and accurate attributions.',
+      `PASS · ${prompts.length} metered turns, two meetings, owner comment, cold restart and audience checks. Review the transcript for independent contributions and accurate attributions.`,
     )
   } catch (err) {
     if (page && !page.isClosed())

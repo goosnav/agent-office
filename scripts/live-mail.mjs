@@ -182,7 +182,7 @@ async function run() {
     assert(turn.model.startsWith(`${tag}@`) && turn.hold.tokens === 8704)
     assert(turn.input > 0 && turn.input <= 8192 && turn.output > 0 && turn.output <= 512)
     assert.equal(turn.response, incoming.body)
-    assert(incoming.body.includes(code), 'Reply omitted the fresh delivery code')
+    assert(incoming.body.includes(code), 'Reply omitted the fresh delivery code: '+incoming.body)
     console.log('Verified reply', code, turn.input, 'in', turn.output, 'out', incoming.body)
     deliveredFiles(home, first)
     await click(panel, 'Sent')

@@ -26,7 +26,18 @@ export default function Floor(props: ViewProps) {
   return <MapView key={`${props.company.id}/${props.company.positions}`} {...props} />
 }
 
-function MapView({ company, selected, select, open, move, task, assign, reassign, onError }: ViewProps) {
+function MapView({
+  company,
+  meetingVisit,
+  selected,
+  select,
+  open,
+  move,
+  task,
+  assign,
+  reassign,
+  onError,
+}: ViewProps) {
   const map = useMemo(() => plan(company.positions), [company.positions])
   const seatsById = useMemo(
     () => new Map(seats(company.positions).map((s) => [s.id, s.label])),
@@ -75,9 +86,10 @@ function MapView({ company, selected, select, open, move, task, assign, reassign
       Array.from(svg.querySelectorAll<SVGGElement>('[data-seated]'), (el) => [el.dataset.seated, el]),
     )
     const walkers = svg.querySelectorAll<SVGGElement>('[data-walking]')
-    let frame = 0
+    let frame = 0,
+      timer = 0
     function tick(time: number) {
-      const { actors, active } = positions(journey, time)
+      const { actors, active, wake } = positions(journey, time)
       for (const walker of walkers) {
         const id = walker.dataset.walking
         if (!id) continue
@@ -88,9 +100,13 @@ function MapView({ company, selected, select, open, move, task, assign, reassign
         if (at) walker.setAttribute('transform', `${translate(at)} rotate(${(-at.yaw * 180) / Math.PI})`)
       }
       if (active) frame = requestAnimationFrame(tick)
+      else if (wake !== undefined) timer = window.setTimeout(() => tick(performance.now()), wake)
     }
     tick(performance.now())
-    return () => cancelAnimationFrame(frame)
+    return () => {
+      window.clearTimeout(timer)
+      cancelAnimationFrame(frame)
+    }
   }, [map, company])
 
   useEffect(() => {
@@ -128,6 +144,12 @@ function MapView({ company, selected, select, open, move, task, assign, reassign
     })
   }, [sx, sz, key, selected])
 
+  useEffect(() => {
+    if (!meetingVisit) return
+    const room = map.fixtures.find((f) => f.name === meetingVisit.room)
+    setList(false)
+    setCamera(room ? { x: room.x, z: room.z, zoom: 3.2 } : { x: 0, z: map.inner - 2, zoom: 1.3 })
+  }, [map, meetingVisit])
   function local(clientX: number, clientY: number) {
     const bounds = canvas.current?.getBoundingClientRect() ?? { left: 0, top: 0 }
     return { x: clientX - bounds.left - size.width / 2, z: clientY - bounds.top - size.height / 2 }
@@ -477,6 +499,7 @@ function MapView({ company, selected, select, open, move, task, assign, reassign
                 <Desk station={s} person={p?.avatar ? undefined : p} />
                 {p?.avatar && (
                   <foreignObject
+                    data-seated={p.id}
                     x="0"
                     y="0"
                     width="120"
@@ -530,7 +553,7 @@ function MapView({ company, selected, select, open, move, task, assign, reassign
             )
           })}
           {roster
-            .filter((p) => p.kind === 'ai' && !p.avatar)
+            .filter((p) => p.kind === 'ai')
             .map((p) => (
               <g
                 key={p.id}
@@ -541,7 +564,7 @@ function MapView({ company, selected, select, open, move, task, assign, reassign
               >
                 <title>{p.name}</title>
                 <ellipse rx=".39" ry=".35" fill="#23383247" />
-                <g transform="scale(.7) translate(0 .38)">
+                <g transform="scale(.57) translate(0 .38)">
                   <Sprite person={p} />
                 </g>
               </g>

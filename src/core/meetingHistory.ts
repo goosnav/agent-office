@@ -1,6 +1,15 @@
 import { check } from './inventory'
-import { authorizeMeeting, isMeetingOpen, meetingDeadline } from './meetings'
-import { offline } from './team'
+import {
+  authorizeMeeting,
+  defaultMeetingLimit,
+  isMeetingOpen,
+  meetingDeadline,
+  meetingLimit,
+  meetingSpeaker,
+  noteReceipt,
+  readSpeech,
+} from './meetings'
+import { human, offline } from './team'
 import type { Company } from './types'
 import { writingLimits } from './writing'
 
@@ -11,8 +20,11 @@ function valid(value: unknown): asserts value {
 // Validate a read-only import without replaying the conversation or asking a model.
 export function checkMeetings(c: Company) {
   const rooms = c.meetings ?? []
+  const receipts = c.events.filter((e) => /^(?:Owner remark|Called meeting) · R-\d+ · /.test(e.description))
+  const events = new Map(receipts.map((e) => [e.description, e]))
+  valid(events.size === receipts.length)
   if (!rooms.length) {
-    valid(!c.dispatches?.some((d) => d.action === 'meeting'))
+    valid(!events.size && !c.dispatches?.some((d) => d.action === 'meeting'))
     return
   }
   valid(!c.example)
@@ -24,6 +36,13 @@ export function checkMeetings(c: Company) {
     (t) => t.work,
   )
   const attending = new Set<string>()
+  const owner = human(c).id
+  function receipt(text: string, at: number) {
+    const e = events.get(text)
+    valid(e && e.at === at && e.actor === owner)
+    events.delete(text)
+    return e.seq
+  }
   for (const [i, m] of rooms.entries()) {
     const members = [m.chair, ...m.guests]
     valid(
@@ -57,7 +76,9 @@ export function checkMeetings(c: Company) {
         )
       if (m.stage === 'complete') valid(job.stage === 'complete' && m.evidence === job.result)
     } else valid(!m.stage && m.observed === undefined && !m.evidence)
+    let recorded = 0
     if (m.origin) {
+      valid(m.limit === undefined || m.limit === defaultMeetingLimit)
       const parent = actions.get(m.origin)
       valid(
         parent &&
@@ -81,12 +102,33 @@ export function checkMeetings(c: Company) {
         parent.recipient ? m.guests.length === 1 && m.guests[0] === parent.recipient : m.guests.length > 1,
       )
       actions.delete(m.origin)
+    } else {
+      const suffix = m.limit ? ` · ${m.limit} turns` : ''
+      recorded = receipt(`Called meeting · ${m.id} · ${members.length} participants${suffix}`, m.created)
     }
     const turns = calls.get(m.id) ?? []
     const running = m.state === 'running'
     const endedEarly = m.state === 'canceled' || m.state === 'failed'
     const count = m.lines.length
-    valid((m.state === 'complete') === (count === members.length + 1) && count <= members.length + 1)
+    const done = m.limit ? m.lines.at(-1)?.next === '' : count === meetingLimit(m)
+    valid((m.state === 'complete') === done && turns.length <= meetingLimit(m))
+    valid(!m.lines.slice(0, -1).some((line) => line.next === ''))
+    valid(!m.notes || m.limit)
+    let prior = m.created,
+      position = 0
+    for (const [index, note] of (m.notes ?? []).entries()) {
+      valid(note.after >= position && note.after <= turns.length)
+      valid(note.at >= prior && note.at <= m.updated && note.at < meetingDeadline(m))
+      // Remarks arriving in flight follow the already-started call, even if
+      // that call was subsequently interrupted or ended the meeting.
+      valid(!note.after || turns[note.after - 1].started <= note.at)
+      valid(!turns[note.after] || note.at <= turns[note.after].started)
+      const seq = receipt(noteReceipt(m, index), note.at)
+      valid(seq > recorded)
+      recorded = seq
+      prior = note.at
+      position = note.after
+    }
     valid(!!m.failure === endedEarly && !!m.lease === running)
     valid(turns.length === count + (running ? 1 : 0) || (endedEarly && turns.length === count + 1))
     if (m.state === 'failed') valid(turns.length === count + 1)
@@ -99,9 +141,10 @@ export function checkMeetings(c: Company) {
     }
     let after = m.created
     for (const [index, t] of turns.entries()) {
-      const member = m.profiles[index % members.length]
+      const member = m.profiles.find((p) => p.employee === meetingSpeaker(m, index))
       valid(
-        t.employee === member.employee &&
+        member &&
+          t.employee === member.employee &&
           t.model === member.model &&
           t.hold &&
           t.started >= after &&
@@ -117,6 +160,7 @@ export function checkMeetings(c: Company) {
         )
         continue
       }
+      const reply = readSpeech(m, index, t.response)
       valid(
         t.status === 'verified' &&
           !t.interrupted &&
@@ -130,15 +174,13 @@ export function checkMeetings(c: Company) {
           line.at - t.started <= writingLimits.seconds * 1000 &&
           line.at <= m.updated &&
           line.at < meetingDeadline(m) &&
-          t.response?.isWellFormed() &&
-          t.response.length <= 6000 &&
-          t.response.trim() === line.body &&
-          line.body.trim() &&
-          !line.body.includes('\0'),
+          reply &&
+          reply.body === line.body &&
+          reply.next === line.next,
       )
       after = line.at
     }
     if (m.state === 'complete') valid(after === m.updated)
   }
-  valid(!actions.size)
+  valid(!actions.size && !events.size)
 }

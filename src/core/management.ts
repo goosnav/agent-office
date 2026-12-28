@@ -5,6 +5,7 @@ import { interviewBrief, interviewFields, interviewRequest, readInterview } from
 import { check, digest, file } from './inventory'
 import { type Dispatch, type ManagementCommand, managementActions, type Policy } from './managementTypes'
 import { endMeeting, isMeetingOpen, meetingAvailable, startMeeting } from './meetings'
+import { staffChoices } from './staffing'
 import { human, offline, person } from './team'
 import type { Company, Employee, Job } from './types'
 import { writingLimits } from './writing'
@@ -348,6 +349,13 @@ export function finishDispatch(c: Company, t: Turn, at: number, output?: string,
       const { action, body } = result
       let recipient: string | undefined
       if (action === 'escalate') recipient = p.author
+      if (action === 'hire' || action === 'dismiss') {
+        check(
+          staffChoices(c, p.manager)[action].includes(result.recipient),
+          'Choose an eligible role or available direct report.',
+        )
+        recipient = result.recipient
+      }
       if (action === 'meeting') {
         check(p.allowMeetings, 'Meeting permission is off.')
         const invited = meetingInvitees(c, p, j)
@@ -435,7 +443,9 @@ export function dispatchFields(c: Company, id: string) {
   const teammates = directory(c, p).map((e) => e.id)
   const eligible = teammates.filter((id) => participant(j, id))
   const invited = p.allowMeetings ? meetingInvitees(c, p, j) : []
+  const staffing = staffChoices(c, p.manager)
   const actions = managementActions.filter((a) => {
+    if (a === 'hire' || a === 'dismiss') return staffing[a].length > 0
     if (a === 'meeting') return invited.length > 0
     return a !== 'interview' || eligible.length > 0
   })
@@ -443,7 +453,10 @@ export function dispatchFields(c: Company, id: string) {
     action: { type: 'string', enum: actions },
     recipient: {
       type: 'string',
-      enum: ['', p.author, ...teammates, ...(invited.length > 1 ? ['team'] : [])],
+      enum: [
+        ...new Set(['', p.author, ...teammates, ...staffing.hire, ...staffing.dismiss]),
+        ...(invited.length > 1 ? ['team'] : []),
+      ],
     },
     body: { type: 'string' },
     ...(canObserve(c, d, p) ? { observation: { type: 'string' } } : {}),
@@ -547,6 +560,14 @@ export function dispatchPrompt(c: Company, id: string, room = 7350): string {
             ]
           : []),
         'Meet the business objective first. Reject options that miss required outcomes. Limit internal communication to the intended audience.',
+        ...(['hire', 'dismiss'] as const).flatMap((kind) => {
+          const options = staffChoices(c, p.manager)[kind]
+          return options.length
+            ? [
+                `${kind} = propose ${kind === 'hire' ? 'a new direct report with this role' : 'archiving one current direct report'} for independent approval if needed. Explain the evidence in body. Pick recipient from ${options.join(', ')}.`,
+              ]
+            : []
+        }),
         'hold = write a private note (recipient ""). Use hold for private recommendations or no outreach.',
         'message = inform a teammate. delegate = request analysis from a teammate. Use their exact availableAI ID.',
         'interview = ask one participating AI teammate about their experience on this task.',

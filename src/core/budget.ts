@@ -1,3 +1,4 @@
+import { chatWindow } from './context'
 import { check } from './inventory'
 import { isPlan } from './source'
 import { offline, person } from './team'
@@ -15,6 +16,10 @@ const defaults: Limits = { daily: 240_000, reserve: 40_000, burst: 32_768, hours
 // Match the two bounded num_ctx + num_predict pairs in the local adapter.
 export const stockTokens = 2048 + 200
 export const writingTokens = writingLimits.context + writingLimits.output
+export function replyTokens(m?: Company['memos'][number]) {
+  const window = chatWindow(m)
+  return window ? window.context + window.output : writingTokens
+}
 export const sizeOf = (j?: Job, model = '') =>
   !j || j.kind === 'writing' || isPlan(model) ? writingTokens : stockTokens
 
@@ -187,7 +192,7 @@ export function applyBudget(c: Company, x: WorkerCommand, at: number) {
   if (!t || t.lease !== x.lease || t.model === offline) return
   check(t.status === 'running' && !t.hold, 'Attempt already reserved.')
   const j = c.jobs.find((job) => job.id === t.work)
-  const tokens = sizeOf(j, t.model)
+  const tokens = x.type === 'answer' ? replyTokens(c.memos.find((m) => m.id === t.work)) : sizeOf(j, t.model)
   const state = budgetState({ ...c, turns: c.turns.slice(0, -1) }, at)
   const result = admission(state, tokens, j?.stage === 'review')
   check(result.ok, result.reason)

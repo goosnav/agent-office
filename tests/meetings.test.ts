@@ -6,7 +6,17 @@ import { join } from 'node:path'
 import { type TestContext, test } from 'node:test'
 import { budgetState, preflightFailure, writingTokens } from '../src/core/budget'
 import { commit } from '../src/core/company'
-import { meetingDeadline, meetingPrompt, nextMeeting } from '../src/core/meetings'
+import {
+  canInterject,
+  meetingDeadline,
+  meetingFieldsFor,
+  meetingLimit,
+  meetingPrompt,
+  meetingSpeaker,
+  meetingTranscript,
+  nextMeeting,
+} from '../src/core/meetings'
+import { validateSnapshot } from '../src/core/restore'
 import { analysts, offline } from '../src/core/team'
 import { type Command, CommandSchema, type Company, type WorkerCommand } from '../src/core/types'
 import { Scheduler } from '../src/runner/scheduler'
@@ -29,6 +39,8 @@ const setup = {
 } as const
 const meet = { type: 'meet' as const, chair, guests: [guest], agenda: 'How can we improve handoffs?' }
 const speak = (index = 0, lease = 'turn') => ({ type: 'speak', id: 'R-1', index, lease }) as const
+const speech = (body: string, next: string) => JSON.stringify({ body, next })
+const note = (body: string) => ({ type: 'interject', id: 'R-1', body }) as const
 const finish = (output: string, lease = 'turn') =>
   ({ type: 'finish', lease, inputTokens: 100, outputTokens: 20, output }) as const
 const office = () => commit(undefined, randomUUID(), setup, Date.now(), randomUUID())
@@ -64,7 +76,7 @@ function disk(t: TestContext) {
   }
 }
 
-test('the chair opens, every guest gets one metered voice, and only the chair closes with minutes', async (t) => {
+test('the chair opens and closes a metered discussion with constrained handoffs and no side calls', async (t) => {
   const f = disk(t)
   const folder = f.store.workspace(f.company).path
   assert(folder)
@@ -72,17 +84,19 @@ test('the chair opens, every guest gets one metered voice, and only the chair cl
   writeFileSync(join(folder, 'desks', guest, 'context.md'), 'I work afternoons.')
   const inputs: string[] = []
   const replies = ['  What about the afternoon shift?  ', 'No input.', 'Ask the second shift for feedback.']
+  const outputs = replies.map((r, i) => speech(r, [guest, chair, ''][i]))
   t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
     if (url.endsWith('/tags')) return Response.json({ models: [local] })
     assert.equal(url, 'http://127.0.0.1:11434/api/generate')
     const body = JSON.parse(String(init.body))
-    assert.equal(body.format, undefined)
+    assert.deepEqual(body.format.required, ['body', 'next'])
+    assert.deepEqual(body.format.properties.next.enum, [[guest], [chair], ['', guest]][inputs.length])
     assert.equal(body.options.num_predict, 512)
     assert.equal(body.options.num_ctx, 8192)
     inputs.push(body.prompt)
     return Response.json({
       done: true,
-      response: replies[inputs.length - 1],
+      response: outputs[inputs.length - 1],
       prompt_eval_count: 100,
       eval_count: 20,
     })
@@ -125,7 +139,7 @@ test('the chair opens, every guest gets one metered voice, and only the chair cl
   )
   assert.deepEqual(
     c.turns.map((t) => t.response),
-    replies,
+    outputs,
   )
   assert(
     c.turns.every(
@@ -149,6 +163,9 @@ test('the chair opens, every guest gets one metered voice, and only the chair cl
 test('strict attendance, no overlapping invitations, duplicate starts or stale replies', () => {
   const c = office()
   for (const change of [
+    { limit: 2 },
+    { limit: 65 },
+    { limit: 4.5 },
     { guests: [] },
     { guests: [guest, guest] },
     { guests: [chair] },
@@ -173,7 +190,7 @@ test('strict attendance, no overlapping invitations, duplicate starts or stale r
   const running = apply(booked, speak())
   assert.throws(() => apply(running, speak(0, 'second')))
   assert.throws(() => apply(running, finish('Invented', 'different')))
-  const waiting = apply(running, finish('Thoughts?'))
+  const waiting = apply(running, finish(speech('Thoughts?', guest)))
   assert.throws(() => apply(waiting, finish('Changed.')))
   assert.throws(() => apply(waiting, speak(0, 'second')))
   assert.throws(() => apply(waiting, speak(1)))
@@ -216,7 +233,15 @@ test('invalid or unmetered contributions fail closed while confirmed preflight f
     finish('   '),
     finish('x\0'),
     finish('\ud800'),
-    finish('x'.repeat(2001)),
+    finish(speech('x'.repeat(2001), guest)),
+    finish(speech(' ', guest)),
+    finish(speech('bad\0', guest)),
+    finish(speech('bad\ud800', guest)),
+    finish(speech('Self nomination', chair)),
+    finish(speech('Minutes before anyone speaks', '')),
+    finish(speech('Uninvited', 'E-103')),
+    finish(speech('Owner is not an AI guest', 'E-01')),
+    finish(JSON.stringify({ body: 'A question', next: guest, extra: 'please' })),
     { ...finish('Over'), outputTokens: 513 },
     { ...finish('Over'), inputTokens: 8193 },
   ]) {
@@ -304,7 +329,7 @@ test('a full office has 63 distinct speakers and 64 bounded contributions', () =
   let c = commit(undefined, randomUUID(), create, Date.now(), randomUUID())
   c = apply(c, { type: 'hire', people: team })
   const members = c.employees.slice(1).map((e) => e.id)
-  c = apply(c, { ...meet, guests: members.slice(1) })
+  c = apply(c, { ...meet, guests: members.slice(1), limit: 64 })
   for (const [index, id] of [...members, chair].entries()) {
     const lease = `turn-${index}`
     c = apply(c, speak(index, lease))
@@ -312,20 +337,27 @@ test('a full office has 63 distinct speakers and 64 bounded contributions', () =
     const prompt = meetingPrompt(c, 'R-1')
     assert(Buffer.byteLength(prompt) <= 7300)
     if (index) assert(prompt.includes(`point-${index - 1} `))
-    c = apply(c, finish(`point-${index} ${'索'.repeat(1980)}`, lease))
+    c = apply(
+      c,
+      finish(speech(`point-${index} ${'索'.repeat(1980)}`, [...members, chair][index + 1] ?? ''), lease),
+    )
   }
   assert.equal(c.meetings?.[0].state, 'complete')
   assert.equal(c.turns.length, 64)
+  validateSnapshot(c)
   assert.equal(nextMeeting(c, Date.now()), undefined)
 })
 
 test('a review copy keeps ordered lines and charges but fences waiting and active turns', () => {
   const restore = (snapshot: Company) =>
     commit(undefined, randomUUID(), { type: 'restore', snapshot }, Date.now(), randomUUID())
-  const opened = apply(apply(apply(office(), meet), speak()), finish('What needs attention?'))
+  const opened = apply(apply(apply(office(), meet), speak()), finish(speech('What needs attention?', guest)))
   const running = apply(opened, speak(1, 'guest'))
-  const waiting = apply(running, finish('No comments.', 'guest'))
-  const closed = apply(apply(waiting, speak(2, 'minutes')), finish('No further concerns.', 'minutes'))
+  const waiting = apply(running, finish(speech('No comments.', chair), 'guest'))
+  const closed = apply(
+    apply(waiting, speak(2, 'minutes')),
+    finish(speech('No further concerns.', ''), 'minutes'),
+  )
   for (const c of [opened, running, waiting, closed]) {
     const copy = restore(c)
     assert.equal(copy.reviewOnly, true)
@@ -406,4 +438,174 @@ test('blocked discussions share fixed inventory validation without revealing sou
   blocked.jobs[0].reason = 'Conflicting quantities for order PRIVATE-ORDER'
   assert.doesNotMatch(prompt(blocked), /PRIVATE-ORDER/)
   assert.match(prompt(blocked), /Cause unknown/)
+})
+
+test('speakers can return to the same colleague, leave listeners silent and end early', () => {
+  const other = 'E-103'
+  let c = apply(office(), { ...meet, guests: [guest, other] })
+  assert.equal(c.meetings?.[0].limit, 8)
+  for (const [index, next] of [other, chair, other, chair, ''].entries()) {
+    const lease = randomUUID()
+    c = apply(c, speak(index, lease))
+    const m = c.meetings?.[0]
+    assert(m)
+    const options = meetingFieldsFor(m)?.next.enum
+    assert(options)
+    assert(options.includes(next))
+    assert(!options.includes(meetingSpeaker(m)))
+    if (index === 1) {
+      assert(options.includes(guest))
+      assert.equal(apply(c, finish(speech('I close this meeting.', ''), lease)).meetings?.[0].state, 'failed')
+    }
+    c = apply(c, finish(speech(`Remark ${index}`, next), lease))
+    validateSnapshot(c)
+  }
+  assert.deepEqual(
+    c.turns.map((t) => t.employee),
+    [chair, other, chair, other, chair],
+  )
+  assert.equal(c.meetings?.[0].state, 'complete')
+  assert(!nextMeeting(c, Date.now()))
+  for (const edit of [
+    (x: Company) => {
+      const m = x.meetings?.[0]
+      if (m) m.limit = 9
+    },
+    (x: Company) => {
+      const m = x.meetings?.[0]
+      if (m) m.lines[0].next = guest
+    },
+    (x: Company) => {
+      const m = x.meetings?.[0]
+      if (m) m.lines[0].next = guest
+      x.turns[0].response = speech('Remark 0', guest)
+    },
+    (x: Company) => {
+      const m = x.meetings?.[0]
+      if (m) m.lines[2].next = ''
+      x.turns[2].response = speech('Remark 2', '')
+    },
+  ]) {
+    const changed = structuredClone(c)
+    edit(changed)
+    assert.throws(() => validateSnapshot(changed))
+  }
+})
+
+test('reserved minutes handle odd and even limits without self-handoffs or extra turns', () => {
+  for (const limit of [3, 4, 5, 6]) {
+    let c = apply(office(), { ...meet, limit })
+    const count = limit % 2 ? limit : limit - 1
+    for (let i = 0; i < count; i++) {
+      const lease = randomUUID()
+      c = apply(c, speak(i, lease))
+      const m = c.meetings?.[0]
+      assert(m)
+      const last = i === count - 1
+      if (last) {
+        assert.deepEqual(meetingFieldsFor(m)?.next.enum, [''])
+        assert.match(meetingPrompt(c, 'R-1'), /minutes/)
+        assert.equal(apply(c, finish(speech('Continue?', guest), lease)).meetings?.[0].state, 'failed')
+      }
+      c = apply(c, finish(speech('Recorded.', last ? '' : i % 2 ? chair : guest), lease))
+    }
+    const m = c.meetings?.[0]
+    assert(m)
+    assert.equal(m.state, 'complete')
+    assert.equal(m.lines.length, count)
+    validateSnapshot(c)
+  }
+})
+
+test('owner comments keep their order, wait for the next speaker and never extend a closing meeting', () => {
+  let c = apply(office(), meet)
+  assert.throws(() => apply(c, note(' ')))
+  assert.throws(() => apply(c, note('x'.repeat(1201))))
+  c = apply(c, note('Start with pricing.'))
+  c = apply(c, speak())
+  const initial = meetingPrompt(c, 'R-1')
+  assert.match(initial, /\["owner","Start with pricing\."\]/)
+  c = apply(c, note('Look at delivery too.'))
+  assert.equal(meetingPrompt(c, 'R-1'), initial)
+  validateSnapshot(c)
+  c = apply(c, finish(speech('How much?', guest)))
+  c = apply(c, note('Keep it brief.'))
+  c = apply(c, speak(1, 'reply'))
+  const prompt = meetingPrompt(c, 'R-1')
+  assert.match(prompt, /How much\?.*Look at delivery.*Keep it brief/)
+  c = apply(c, finish(speech('Ten dollars.', chair), 'reply'))
+  c = apply(c, speak(2, 'close'))
+  c = apply(c, note('For next time.'))
+  assert(!meetingPrompt(c, 'R-1').includes('For next time.'))
+  c = apply(c, finish(speech('The price was discussed.', ''), 'close'))
+  const m = c.meetings?.[0]
+  assert(m)
+  assert(!canInterject(m))
+  assert.deepEqual(
+    m.notes?.map((n) => n.after),
+    [0, 1, 1, 3],
+  )
+  assert.deepEqual(
+    meetingTranscript(m).map((x) => x.employee),
+    ['owner', chair, 'owner', 'owner', guest, chair, 'owner'],
+  )
+  assert.equal(c.turns.length, 3)
+  assert(!nextMeeting(c, Date.now()))
+  assert.throws(() => apply(c, note('Too late')))
+  validateSnapshot(c)
+  for (const edit of ['text', 'order', 'missing']) {
+    const copy = structuredClone(c)
+    const notes = copy.meetings?.[0].notes
+    assert(notes)
+    if (edit === 'text') notes[0].body = 'Changed'
+    if (edit === 'order') notes[0].after = 1
+    if (edit === 'missing') notes.pop()
+    assert.throws(() => validateSnapshot(copy))
+  }
+  c = apply(c, meet)
+  c = apply(c, { ...speak(0, 'again'), id: 'R-2' })
+  assert.doesNotMatch(meetingPrompt(c, 'R-2'), /For next time|pricing|delivery/)
+})
+
+test('legacy no-limit records retain plain replies, original speaker order and replay validation', () => {
+  let c = apply(office(), meet)
+  const original = c.meetings?.[0]
+  assert(original)
+  delete original.limit
+  c.events[c.events.length - 1].description = 'Called meeting · R-1 · 2 participants'
+  assert.equal(meetingLimit(original), 3)
+  assert.equal(meetingFieldsFor(original), undefined)
+  assert.throws(() => apply(c, note('No new notes.')))
+  for (const [index, employee] of [chair, guest, chair].entries()) {
+    const lease = randomUUID()
+    c = apply(c, speak(index, lease))
+    assert.equal(c.turns.at(-1)?.employee, employee)
+    c = apply(c, finish('Legacy text.', lease))
+    validateSnapshot(c)
+  }
+  assert.equal(c.meetings?.[0].state, 'complete')
+  const m = c.meetings?.[0]
+  assert(m)
+  m.lines[1].next = guest
+  assert.throws(() => validateSnapshot(c))
+})
+
+test('bounded owner remarks fit a crowded prompt and survive a canceled turn without inference', () => {
+  let c = apply(office(), { ...meet, agenda: '倉'.repeat(1200) })
+  for (let i = 0; i < 63; i++) c = apply(c, note(`Note ${i} ${'品'.repeat(1100)}`))
+  c = apply(c, speak())
+  const prompt = meetingPrompt(c, 'R-1', 3200)
+  assert(Buffer.byteLength(prompt) <= 3200)
+  assert.match(prompt, /"owner","Note 62/)
+  assert.match(prompt, /"omitted":[1-9]/)
+  c = apply(c, note('Recorded despite cancellation.'))
+  assert.throws(() => apply(c, note('One more?')))
+  assert.equal(meetingPrompt(c, 'R-1', 3200), prompt)
+  c = apply(c, { type: 'endMeeting', id: 'R-1' })
+  const m = validateSnapshot(c).meetings?.[0]
+  assert(m)
+  assert.equal(meetingTranscript(m).at(-1)?.body, 'Recorded despite cancellation.')
+  assert.equal(m.lines.length, 0)
+  assert.equal(c.turns.length, 1)
+  assert.equal(c.turns[0].status, 'unknown')
 })

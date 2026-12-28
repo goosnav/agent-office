@@ -24,6 +24,7 @@ export const lookKeys = { left: 'q', right: 'r', up: 'PageUp', down: 'PageDown' 
 export type Keys = typeof lookKeys
 export type Controls = {
   go: (destination: string) => void
+  meetings: () => void
   stop: () => void
   capture: () => void
   release: () => void
@@ -326,9 +327,9 @@ export function walk(
       targets.length = fixed
       for (const [id, pos] of motion.actors) {
         const actor = walkers.get(id)
-        if (!actor) continue
+        if (!actor || (pos.walking && Math.hypot(pos.x - pose.x, pos.z - pose.z) < 0.52)) continue
         actor.bounds.min.set(pos.x - 0.32, 0, pos.z - 0.32)
-        actor.bounds.max.set(pos.x + 0.32, 1.68, pos.z + 0.32)
+        actor.bounds.max.set(pos.x + 0.32, pos.seated ? 1.4 : 1.68, pos.z + 0.32)
         targets.push(actor)
       }
       const moving = held.size > 0 || !!lateral || !!advance || path.length > 0 || motion.active
@@ -390,7 +391,18 @@ export function walk(
     status()
     refresh()
   }
+  function meetingView(room: string) {
+    if (room === 'Lobby') return { x: 0, z: plan.inner + 1.02, yaw: 0, pitch: -0.23 }
+    const table = plan.fixtures.find((f) => f.kit === 'table' && f.name === room)
+    if (table) return { ...visitFixture(table, 1), yaw: table.yaw, pitch: -0.31 }
+  }
   function visit(id: string) {
+    const room = building.roomFor(id)
+    const view = room && meetingView(room)
+    if (view) {
+      location(view)
+      return
+    }
     const employee = getProps().company.employees.find((e) => e.id === id && !e.archived)
     if (
       employee &&
@@ -413,10 +425,12 @@ export function walk(
     status()
   }
   function go(destination: string) {
+    const employee = getProps().company.employees.find((e) => e.station === destination && !e.archived)
+    const room = meetingView((employee && building.roomFor(employee.id)) || destination)
     const desk = plan.stations.find((s) => s.id === destination)
     const fixture = plan.fixtures.find((f) => f.name === destination)
-    if (!desk && !fixture) return
-    const arrival = desk ? visitDesk(plan, desk) : undefined
+    if (!desk && !fixture && !room) return
+    const arrival = room ?? (desk ? visitDesk(plan, desk) : undefined)
     const goal = arrival ?? (fixture ? visitFixture(fixture) : entrance(plan))
     const steps = route(plan, pose, goal)
     if (!steps.length) {
@@ -656,5 +670,21 @@ export function walk(
     audio?.close()
     renderer.dispose()
   }
-  return { go, stop, capture, release, enter: () => location({ ...initial }), back, visit, interact, dispose }
+  function meetings() {
+    building.meetings(getProps().company).catch(() => {
+      if (active) fail('A meeting model could not load. Reload the room or use Floor.')
+    })
+  }
+  return {
+    go,
+    meetings,
+    stop,
+    capture,
+    release,
+    enter: () => location({ ...initial }),
+    back,
+    visit,
+    interact,
+    dispose,
+  }
 }

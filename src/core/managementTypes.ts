@@ -18,7 +18,16 @@ const policy = z.strictObject({
   author: id,
 })
 
-export const managementActions = ['hold', 'escalate', 'message', 'delegate', 'interview', 'meeting'] as const
+export const managementActions = [
+  'hold',
+  'escalate',
+  'message',
+  'delegate',
+  'interview',
+  'meeting',
+  'hire',
+  'dismiss',
+] as const
 const dispatch = z.strictObject({
   id,
   work: id,
@@ -41,6 +50,7 @@ const dispatch = z.strictObject({
   action: z.enum(managementActions).optional(),
   recipient: id.optional(),
   body: z.string().min(1).max(2000).optional(),
+  staffingError: z.string().max(400).optional(),
   failure: z.string().max(400).optional(),
   lease: id.optional(),
 })

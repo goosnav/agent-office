@@ -62,6 +62,7 @@ export async function infer(
   writing?: Job['stage'],
   structure?: Record<string, unknown>,
   drafting = false,
+  window?: { context: number; output: number },
 ) {
   check(
     (await models(signal)).some((m) => m.model === model),
@@ -71,6 +72,7 @@ export async function infer(
   const body = {
     model: model.split('@')[0],
     stream: false,
+    think: false,
     format:
       !structure && writing === 'prepare'
         ? undefined
@@ -82,8 +84,8 @@ export async function infer(
           },
     options: {
       temperature: 0,
-      num_predict: writing ? writingLimits.output : 200,
-      num_ctx: writing ? writingLimits.context : 2048,
+      num_predict: window?.output ?? (writing ? writingLimits.output : 200),
+      num_ctx: window?.context ?? (writing ? writingLimits.context : 2048),
     },
     prompt,
   }

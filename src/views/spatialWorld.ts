@@ -335,6 +335,7 @@ function distant(source: T.BufferGeometry, spacing: number) {
 }
 
 type Batch = {
+  local: T.Matrix4
   mesh: T.InstancedMesh
   far: T.InstancedMesh
   items: { matrix: T.Matrix4; sphere: T.Sphere; color: T.Color; seated?: string }[]
@@ -370,7 +371,7 @@ function batchGeometry(scene: T.Scene, model: T.Group, places: Placement[], batc
     })
     part.material.dispose()
     scene.add(mesh, far)
-    batches.push({ mesh, far, items })
+    batches.push({ mesh, far, items, local: part.matrixWorld })
   })
 }
 
@@ -425,16 +426,20 @@ function visitors(
   const placement = new T.Matrix4()
   const offset = new T.Matrix4()
   disposeScene(rig)
-  return (actors: Map<string, Actor>, frustum: T.Frustum) => {
+  const shortStep = new T.Vector3(1, 1, 0.69)
+  return (actors: Map<string, Actor>, frustum: T.Frustum, eye: T.Vector3) => {
     for (const batch of batches) batch.count = 0
     for (const [id, a] of actors) {
+      // Seated people use their regular desk geometry. A visitor can share the narrow doorway.
+      if (a.seated || (a.walking && Math.hypot(a.x - eye.x, a.z - eye.z) < 0.52)) continue
       const data = roster.get(id)
       sphere.center.set(a.x, 0.84, a.z)
       if (!data || !frustum.intersectsSphere(sphere)) continue
       const pose = poses[a.walking ? ((Math.floor(a.distance * 10) % 12) + 12) % 12 : 12]
       placement.makeRotationY(a.yaw).setPosition(a.x, 0, a.z)
       shadow.setMatrixAt(shadow.count++, offset.makeRotationX(-Math.PI / 2).setPosition(a.x, 0.006, a.z))
-      pose.body.setMatrixAt(pose.body.count++, placement)
+      // Shorten leg travel in the passage behind conference chairs.
+      pose.body.setMatrixAt(pose.body.count++, a.short ? offset.copy(placement).scale(shortStep) : placement)
       pose.shirt.setColorAt(pose.shirt.count, data.color)
       pose.shirt.setMatrixAt(pose.shirt.count++, placement)
       const head = faces.get(data.face)
@@ -451,12 +456,11 @@ function visitors(
 }
 
 export function world(scene: T.Scene, plan: Plan, props: ViewProps, refresh: () => void) {
-  const journey = movement(
-    plan,
-    props.company,
-    performance.now(),
-    matchMedia('(prefers-reduced-motion: reduce)').matches,
-  )
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  let journey = movement(plan, props.company, performance.now(), reduced)
+  let wake = 0
+  let assembled = false
+  let loading: Promise<void> | undefined
   let drawVisitors: ReturnType<typeof visitors> | undefined
   const heads = new Map<string, T.Mesh>()
   const labels: Label[] = []
@@ -464,7 +468,7 @@ export function world(scene: T.Scene, plan: Plan, props: ViewProps, refresh: () 
   const lookup = new Map(seats(props.company.positions).map((s) => [s.id, s.label]))
   const batches: Batch[] = []
   const places = new Map<Model, Placement[]>()
-  const personal: { uri: string; station: Placement }[] = []
+  const personal = new Map<string, { uri: string; station: Placement; model?: T.Group }>()
   function place(model: Model, p: Placement) {
     const list = places.get(model) ?? []
     list.push(p)
@@ -491,8 +495,11 @@ export function world(scene: T.Scene, plan: Plan, props: ViewProps, refresh: () 
     const person = roster.find((e) => e.station === desk.id)
     const current = person && props.task?.(person.id)
     place(person?.avatar ? 'standing' : 'desk', desk)
-    if (person?.avatar) personal.push({ uri: person.avatar, station: desk })
-    else if (person) place(character(person), { ...desk, color: person.color, seated: person.id })
+    if (person?.avatar) personal.set(person.id, { uri: person.avatar, station: desk })
+    // A private standing import has no reliable walk or seated pose. Use the staff
+    // member's standard outfit for their trip and restore the import on return.
+    if (person && (!person.avatar || person.kind === 'ai'))
+      place(character(person), { ...desk, color: person.color, seated: person.id })
     const dx = Math.sin(desk.yaw),
       dz = Math.cos(desk.yaw)
     const rise = person?.avatar?.length ? 0.26 : 0
@@ -534,6 +541,27 @@ export function world(scene: T.Scene, plan: Plan, props: ViewProps, refresh: () 
   signage(scene, labels)
   let active = true
   let failed = false
+  function visitorsReady() {
+    if (!active || !assembled || drawVisitors || !(journey.tracks.length || journey.trips?.length)) return
+    const motion = positions(journey, performance.now())
+    if (!motion.active && !motion.actors.size && motion.wake === undefined) return
+    loading ??= loadModel('walk').then((rig) => {
+      if (active) drawVisitors = visitors(scene, rig, heads, roster)
+      else disposeScene(rig)
+      refresh()
+    })
+    return loading
+  }
+
+  async function meetings(company: ViewProps['company']) {
+    const next = movement(plan, company, performance.now(), reduced)
+    if (next === journey) return
+    journey = next
+    clearTimeout(wake)
+    wake = 0
+    await visitorsReady()
+    refresh()
+  }
   async function setup() {
     await Promise.all(
       [...places.entries()].map(async ([name, entries]) => {
@@ -548,18 +576,11 @@ export function world(scene: T.Scene, plan: Plan, props: ViewProps, refresh: () 
         refresh()
       }),
     )
-    if (
-      active &&
-      journey.tracks.length &&
-      (journey.mode === 'gather' || positions(journey, performance.now()).active)
-    ) {
-      const rig = await loadModel('walk')
-      if (active) drawVisitors = visitors(scene, rig, heads, roster)
-      else disposeScene(rig)
-      refresh()
-    }
+    assembled = true
+    await visitorsReady()
     // Decode private models one at a time to keep peak memory bounded.
-    for (const { uri, station } of personal) {
+    for (const imported of personal.values()) {
+      const { uri, station } = imported
       if (!active) break
       try {
         const actor = await personalModel(uri)
@@ -570,6 +591,7 @@ export function world(scene: T.Scene, plan: Plan, props: ViewProps, refresh: () 
         const parent = new T.Group()
         parent.position.set(station.x, 0, station.z)
         parent.rotation.y = station.yaw
+        imported.model = parent
         parent.add(actor)
         scene.add(parent)
         refresh()
@@ -583,21 +605,43 @@ export function world(scene: T.Scene, plan: Plan, props: ViewProps, refresh: () 
   }
   const frustum = new T.Frustum()
   const matrix = new T.Matrix4()
+  const moved = new T.Matrix4()
+  const guest = new T.Sphere(new T.Vector3(), 1.1)
   function cull(camera: T.PerspectiveCamera, time: number) {
     const motion = drawVisitors
       ? positions(journey, time)
-      : { actors: new Map<string, Actor>(), active: false }
+      : { actors: new Map<string, Actor>(), active: false, wake: undefined }
+    if (!wake && !motion.active && motion.wake !== undefined) {
+      wake = window.setTimeout(() => {
+        wake = 0
+        refresh()
+      }, motion.wake)
+    }
+    for (const [id, imported] of personal) {
+      if (imported.model) imported.model.visible = !motion.actors.has(id)
+    }
     camera.updateMatrixWorld()
     frustum.setFromProjectionMatrix(
       matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
     )
-    for (const { mesh, far, items } of batches) {
+    for (const { mesh, far, items, local } of batches) {
       mesh.count = far.count = 0
       for (const item of items) {
-        if (item.seated && motion.actors.has(item.seated)) continue
-        if (!frustum.intersectsSphere(item.sphere)) continue
-        const target = item.sphere.center.distanceToSquared(camera.position) > 20.25 ? far : mesh
-        target.setMatrixAt(target.count, item.matrix)
+        const at = item.seated && motion.actors.get(item.seated)
+        let { matrix, sphere } = item
+        if (at) {
+          if (!at.seated) continue
+          // The desk GLB's hips are 39.5cm behind its origin. Centre them on the chair.
+          matrix = moved
+            .makeRotationY(at.yaw)
+            .setPosition(at.x + 0.395 * Math.sin(at.yaw), 0, at.z + 0.395 * Math.cos(at.yaw))
+            .multiply(local)
+          guest.center.set(at.x, 0.8, at.z)
+          sphere = guest
+        } else if (item.seated && personal.has(item.seated)) continue
+        if (!frustum.intersectsSphere(sphere)) continue
+        const target = sphere.center.distanceToSquared(camera.position) > 20.25 ? far : mesh
+        target.setMatrixAt(target.count, matrix)
         target.setColorAt(target.count, item.color)
         target.count++
       }
@@ -608,14 +652,19 @@ export function world(scene: T.Scene, plan: Plan, props: ViewProps, refresh: () 
         if (target.instanceColor) target.instanceColor.needsUpdate = true
       }
     }
-    drawVisitors?.(motion.actors, frustum)
+    drawVisitors?.(motion.actors, frustum, camera.position)
     return motion
   }
   return {
     setup,
     cull,
+    meetings,
+    roomFor: (id: string) =>
+      journey.trips?.find((t) => performance.now() < t.leave && t.tracks.some((track) => track.id === id))
+        ?.room,
     destroy: () => {
       active = false
+      clearTimeout(wake)
       disposeScene(scene)
     },
   }

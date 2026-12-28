@@ -15,6 +15,7 @@
     "test:browser": "node scripts/browser.mjs && node scripts/setup.mjs && node scripts/motion.mjs && node scripts/company-templates.mjs && node scripts/mobile-office.mjs && node scripts/sources.mjs && node scripts/office-commands.mjs && node scripts/portable.mjs",
     "test:plan": "node scripts/live-plan.mjs",
     "test:sources": "node scripts/live-sources.mjs",
+    "test:approvals": "node scripts/live-approvals.mjs",
     "test:mail": "node scripts/live-mail.mjs",
     "test:profiles": "node scripts/live-profiles.mjs",
     "test:tools": "tsx scripts/live-tool.ts",
@@ -38,6 +39,7 @@
   "dependencies": {
     "@noble/hashes": "2.5.1",
     "fflate": "0.8.4",
+    "nodemailer": "11.4.1",
     "papaparse": "5.7.2",
     "react": "19.3.1",
     "react-dom": "19.3.1",
@@ -47,6 +49,7 @@
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
     "@types/node": "24.19.5",
+    "@types/nodemailer": "8.0.2",
     "@types/papaparse": "5.5.3",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",

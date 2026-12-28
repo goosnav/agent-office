@@ -1,0 +1,121 @@
+.inspectScroll:has(> .chat),
+.chat {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+.chat {
+  flex: 1 0 auto;
+  min-width: 0;
+}
+html[data-layout] [data-office] .inspector .inspectScroll:has(> .chat) {
+  height: min(70dvh, 500px);
+  max-height: none;
+  flex: 0 1 auto;
+}
+html[data-layout="mobile"] [data-office][data-panel="inspector"] .workbench > .inspector:has(.chat) {
+  position: fixed;
+  bottom: 6px;
+  max-height: calc(100dvh - 64px);
+}
+.chatThread {
+  position: relative;
+  flex: 1;
+  min-height: clamp(44px, 40dvh - 100px, 76px);
+  background: #fff;
+  border-bottom: 1px solid var(--line);
+}
+.chatLog {
+  position: absolute;
+  inset: 0;
+  padding: 0 10px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.chatLatest {
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.chatDay,
+.chatEmpty {
+  display: block;
+  text-align: center;
+  margin-block: 10px;
+}
+.chatLine {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  margin: 0 0 12px;
+}
+.chatLine[data-own] {
+  align-items: flex-end;
+}
+.chatLine > small {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+}
+.chatLine[data-own] > small {
+  justify-content: flex-end;
+}
+.chatLine b {
+  color: #253634;
+}
+.chatLine small[role="alert"] {
+  color: #8b2922;
+}
+.chatLine p {
+  max-width: 90%;
+  padding: 6px 9px;
+  background: #eef0f2;
+  color: #182526;
+  white-space: pre-wrap;
+  line-height: 1.45;
+  font-size: max(14px, 1em);
+  user-select: text;
+}
+.chatLine[data-own] p {
+  background: #d6ebe7;
+}
+.chatLine details {
+  max-width: 100%;
+}
+.inspector .chatReference {
+  padding: 4px 9px;
+  max-height: 16dvh;
+  overflow: auto;
+}
+.inspector .chat form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 5px;
+  padding: 7px;
+}
+.inspector .chat textarea {
+  resize: none;
+  font-size: max(14px, 1em);
+  line-height: 1.35;
+}
+.inspector .chat form > button {
+  align-self: stretch;
+}
+.chatHint {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.inspector .chat .chatHint button {
+  flex: none;
+}
+@media (pointer: coarse) {
+  .inspector .chat textarea {
+    font-size: max(16px, 1em);
+  }
+}

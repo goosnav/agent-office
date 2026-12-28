@@ -1,10 +1,11 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { dialogue } from '../core/conversation'
 import { seats } from '../core/seats'
-import { callType, isHosted } from '../core/source'
+import { isHosted } from '../core/source'
 import { offline } from '../core/team'
+import { Approvals } from './Approvals'
 import Budget from './Budget'
 import Catalog from './Catalog'
+import Chat from './Chat'
 import { desktop, missingSources } from './client'
 import { Glyph } from './Glyph'
 import { Mail, Messages } from './Mail'
@@ -13,7 +14,7 @@ import Meetings from './Meetings'
 import { ModelSource } from './ModelSource'
 import { People, Plan } from './People'
 import { Performance } from './Performance'
-import { ClosePanel, Heading, modelName, status, useDraft, useOffice, when, workFor } from './shared'
+import { ClosePanel, Heading, modelName, status, useDraft, useOffice, when } from './shared'
 import Targets from './Targets'
 import { Assignment, Files, JobDetail, Progress } from './Work'
 
@@ -95,25 +96,15 @@ function Connections() {
   )
 }
 function Notes() {
+  const { c, section, e } = useOffice()
+  if (section === 'talk') return <Chat key={`${c.id}/${e.id}`} />
+  return <Notices />
+}
+function Notices() {
   const { c, section, e, send } = useOffice()
-  const kind =
-    section === 'talk'
-      ? 'message'
-      : section === 'meetings'
-        ? 'address'
-        : section === 'board'
-          ? 'board'
-          : 'library'
-  const [value, V] = useDraft(`${section}/${e.id}`)
-  const notes = kind === 'message' ? dialogue(c, e.id) : c.memos.filter((m) => m.kind === kind)
-  const available =
-    kind === 'message' && desktop && !c.example && c.models.includes(e.model) && e.kind === 'ai'
-  const queue = c.memos.filter(
-    (m) => m.recipient === e.id && (m.state === 'waiting' || m.state === 'running'),
-  )
-  const pending = queue.find((m) => !m.profile) ?? queue[0]
-  const paused = c.paused || e.paused || c.allHands
-  const last = workFor(c, e.id)[0]
+  const kind = section === 'meetings' ? 'address' : section === 'board' ? 'board' : 'library'
+  const [value, edit] = useDraft(`${section}/${e.id}`)
+  const notes = c.memos.filter((m) => m.kind === kind)
   return (
     <>
       {section === 'library' && desktop && !c.example && !c.reviewOnly && (
@@ -122,41 +113,8 @@ function Notes() {
         </section>
       )}
       {kind === 'library' && <Targets />}
-      {kind !== 'address' && (
-        <Heading>
-          {kind === 'message' ? `Message ${e.name}` : kind === 'board' ? 'Corkboard' : 'Library · Principles'}
-        </Heading>
-      )}
+      {kind !== 'address' && <Heading>{kind === 'board' ? 'Corkboard' : 'Library · Principles'}</Heading>}
       <section>
-        {kind === 'message' && (
-          <>
-            <small>
-              {available
-                ? paused
-                  ? 'Resume work for a reply.'
-                  : pending && !pending.profile
-                    ? pending.mail
-                      ? 'Answering an email…'
-                      : 'Waiting for a reply…'
-                    : `One ${callType(e.model)} turn per reply.`
-                : e.kind === 'human'
-                  ? 'Saved to your own desk.'
-                  : 'Messages are saved. Connect a model for replies.'}
-            </small>
-            {pending && (
-              <button type="button" onClick={() => send({ type: 'cancelQuestion', id: pending.id })}>
-                {pending.profile ? 'Cancel role brief' : pending.mail ? 'Cancel email reply' : 'Cancel reply'}
-              </button>
-            )}
-            {last && (
-              <details>
-                <summary>Why this result?</summary>
-                <p>{last.reason}</p>
-                {last.report && <pre>{c.files.find((f) => f.id === last.report)?.body}</pre>}
-              </details>
-            )}
-          </>
-        )}
         {kind === 'address' && (
           <>
             <p>
@@ -177,74 +135,31 @@ function Notes() {
         <form
           onSubmit={async (ev) => {
             ev.preventDefault()
-            if (
-              await send(
-                available
-                  ? { type: 'ask', recipient: e.id, body: value }
-                  : {
-                      type: 'memo',
-                      kind,
-                      body: value,
-                      recipient: kind === 'message' ? e.id : undefined,
-                    },
-              )
-            )
-              V('')
+            if (await send({ type: 'memo', kind, body: value })) edit('')
           }}
         >
           <label>
-            {kind === 'message' ? 'Message' : 'Text'}
+            Text
             <textarea
-              maxLength={available ? 1200 : 4000}
-              rows={kind === 'message' ? 3 : 5}
-              onKeyDown={(ev) => {
-                if (
-                  kind === 'message' &&
-                  ev.key === 'Enter' &&
-                  !ev.shiftKey &&
-                  !ev.nativeEvent.isComposing &&
-                  !matchMedia('(pointer: coarse)').matches
-                ) {
-                  ev.preventDefault()
-                  ev.currentTarget.form?.querySelector<HTMLButtonElement>('button[type="submit"]')?.click()
-                }
-              }}
+              maxLength={4000}
+              rows={5}
               value={value}
               required
-              onChange={(ev) => V(ev.target.value)}
+              onChange={(ev) => edit(ev.target.value)}
             />
           </label>
-          {available && value.length > 1200 && <p>Use up to 1,200 characters for a question.</p>}
-          <button
-            type="submit"
-            className="primary"
-            disabled={
-              !value.trim() ||
-              (available && (value.length > 1200 || paused || (!!pending && !pending.profile)))
-            }
-          >
-            {kind === 'address' && !c.allHands ? 'Start all hands' : kind === 'message' ? 'Send' : 'Post'}
+          <button type="submit" className="primary" disabled={!value.trim()}>
+            {kind === 'address' && !c.allHands ? 'Start all hands' : 'Post'}
           </button>
         </form>
-        {notes
-          .slice()
-          .reverse()
-          .map((m) => (
-            <section key={m.id}>
-              <p>
-                {when(m.at)} · {c.employees.find((p) => p.id === m.author)?.name} {m.state}{' '}
-                {m.replyTo ? '· AI reply' : ''}
-              </p>
-              <pre>{m.body}</pre>
-              {m.replyTo && m.evidence && (
-                <details open>
-                  <summary>Check the cited file · {m.evidence}</summary>
-                  <pre>{c.files.find((f) => f.id === m.evidence)?.body}</pre>
-                </details>
-              )}
-              {m.failure && <p role="alert">{m.failure}</p>}
-            </section>
-          ))}
+        {notes.reverse().map((m) => (
+          <section key={m.id}>
+            <p>
+              {when(m.at)} · {c.employees.find((p) => p.id === m.author)?.name}
+            </p>
+            <pre>{m.body}</pre>
+          </section>
+        ))}
       </section>
     </>
   )
@@ -315,6 +230,8 @@ function Content() {
           <section>Customer intake is disconnected. No inbound customer cases.</section>
         </>
       )
+    case 'approvals':
+      return <Approvals />
     case 'messages':
       return <Messages />
     case 'mail':

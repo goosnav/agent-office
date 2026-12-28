@@ -1,0 +1,23 @@
+.inspector .approvalReview pre {
+  font: inherit;
+  line-height: 1.45;
+  margin: 0;
+  overflow-wrap: anywhere;
+  unicode-bidi: plaintext;
+}
+.approvalVote {
+  border-top: 1px solid var(--line);
+  padding-top: 5px;
+}
+.approvalVote .row {
+  justify-content: space-between;
+}
+.approvalSetup[open] {
+  display: grid;
+  gap: 6px;
+}
+.approvalSetup code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: all;
+}

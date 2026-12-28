@@ -24,6 +24,7 @@ function binding(c: Company, input: Envelope) {
       'background',
       'budget',
       'transfer',
+      'supervision',
     ].includes(cmd.type) ||
     (cmd.type === 'pause' && (!cmd.id || cmd.id === actor.id)) ||
     (cmd.type === 'edit' && cmd.id === actor.id)

@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import {
   appendFileSync,
   existsSync,
+  linkSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -108,24 +109,79 @@ test('company decision prompts can be replaced or cleared and existing files are
   assert.equal(ws.context(c, 'E-101', 'analysis'), '')
 })
 
-test('Workspace bounds UTF-8 bytes including labels and rejects invalid or missing inputs', (t) => {
+test('Talk shares an 800-byte budget fairly, keeps complete characters and never invents references', (t) => {
+  const { c, ws, file } = setup(t)
+  ws.sync(c)
+  const read = (n?: number) => ws.context(c, 'E-101', 'talk', n)
+  const files = ['prompts/company.md', 'prompts/talk.md', 'desks/E-101/job.md', 'desks/E-101/context.md']
+  for (const [index, path] of files.entries())
+    writeFileSync(file(path), `source ${index}\n${'台🌿'.repeat(10000)}`)
+  const result = read()
+  assert(Buffer.byteLength(result) <= 800)
+  assert.equal(result.match(/source /g)?.length, 4)
+  assert.doesNotMatch(result, /�/)
+  assert.match(result, /…/)
+  for (const n of [0, 5, 156, 350, 708, 50000]) assert(Buffer.byteLength(read(n)) <= Math.min(n, 800))
+  writeFileSync(file(files[0]), `Use @desk/ok.md\n@library/${'x'.repeat(500)}`)
+  writeFileSync(file(files[1]), `@"guide/notes ${'y'.repeat(500)}.md"`)
+  assert.match(read(), /@desk\/ok.md/)
+  assert.doesNotMatch(read(), /@library|@"guide/)
+  writeFileSync(file(files[2]), 'Speak plainly.')
+  assert.match(read(), /Speak plainly/)
+  assert(Buffer.byteLength(ws.context(c, 'E-101', 'inventory', 401)) <= 401)
+  assert(Buffer.byteLength(ws.context(c, 'E-101', 'writing')) <= 4096)
+})
+
+test('Oversize files are skipped but invalid, missing and linked instructions still fail closed', (t) => {
   const { c, ws, file } = setup(t)
   ws.sync(c)
   const prompt = file('prompts/talk.md')
   const read = () => ws.context(c, 'E-101', 'talk')
-  writeFileSync(prompt, '台'.repeat(1000))
-  appendFileSync(prompt, 'x'.repeat(4096 - Buffer.byteLength(read())))
-  assert.equal(Buffer.byteLength(read()), 4096)
-  writeFileSync(file('desks/E-101/context.md'), 'extra')
-  assert.throws(read, /4096/)
-  writeFileSync(prompt, 'x'.repeat(9000))
-  assert.throws(read, /talk.md.*4096/)
+  writeFileSync(prompt, 'x'.repeat(128 * 1024 + 1))
+  writeFileSync(file('desks/E-101/context.md'), 'Use examples.')
+  assert.match(read(), /Use examples/)
+  assert.doesNotMatch(read(), /xxxx/)
+  linkSync(prompt, file('desks/E-102/files/other.md'))
+  assert.throws(read, /talk.md/)
+  rmSync(prompt)
   writeFileSync(prompt, Buffer.from([0xff]))
   assert.throws(read, /talk.md.*UTF-8/)
   writeFileSync(prompt, 'binary\0data')
   assert.throws(read, /talk.md.*UTF-8/)
   rmSync(prompt)
   assert.throws(read, /talk.md.*missing/)
+})
+
+test('Profile revisions retain employee instructions and never become implicit file grants', (t) => {
+  const { c, ws, file, read } = setup(t)
+  ws.sync(c)
+  const first = 'desks/E-101/profile-1.md'
+  const second = 'desks/E-101/profile-2.md'
+  const original = read(first)
+  for (const text of ['E-101', analysts[0].roles[0], analysts[0].charter, analysts[0].personality])
+    assert(original.includes(text))
+  appendFileSync(file(first), 'Private annotations')
+  writeFileSync(file('desks/E-101/job.md'), 'Review notes.')
+  const edited = send(c, {
+    type: 'edit',
+    id: 'E-101',
+    ...analysts[0],
+    model,
+    personality: 'Careful',
+    charter: 'Keep @desk/notes.txt handy.',
+    roles: ['Analyst', 'Buyer'],
+  })
+  ws.sync(edited, c)
+  ws.sync(edited)
+  assert.match(read(first), /Private annotations/)
+  assert.match(read(second), /Analyst, Buyer[\s\S]*Careful[\s\S]*Keep @desk/)
+  assert(!existsSync(file('desks/E-102/profile-2.md')))
+  assert.match(ws.context(edited, 'E-101', 'talk'), /Review notes/)
+  assert.doesNotMatch(ws.context(edited, 'E-101', 'talk'), /Private annotations|@desk/)
+  const transferred = send(edited, { type: 'transfer', id: 'E-101', swap: false })
+  ws.sync(transferred, edited)
+  assert.match(read('desks/E-101/profile-3.md'), /CEO/)
+  assert.doesNotMatch(read('desks/E-01/profile-2.md'), /CEO/)
 })
 
 test('Sync extends the workspace on hire and only repairs gaps at startup, preserving local edits', (t) => {

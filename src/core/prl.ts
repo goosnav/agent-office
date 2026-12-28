@@ -9,9 +9,11 @@ export const defaultPRL = `${header.join(',')}
 email,*,,owner
 payment,*,,owner
 task,*,,owner
+hire,*,,owner
+dismiss,*,,owner
 `
 
-type Request = { action: 'email' | 'payment' | 'task'; target: string; cents?: number }
+type Request = { action: 'email' | 'payment' | 'task' | 'hire' | 'dismiss'; target: string; cents?: number }
 const invalid = 'Check PRL.csv. Use Action, Target, UpToUSD and Approvers with one rule per row.'
 
 function cell(value: string) {
@@ -60,7 +62,10 @@ export function routePRL(c: Company, csv: string, input: Request): string[] {
     'Use a PRL.csv file up to 128 KiB.',
   )
   const { action, target: raw, cents } = input
-  check(['email', 'payment', 'task'].includes(action), 'Choose email, payment or task.')
+  check(
+    ['email', 'payment', 'task', 'hire', 'dismiss'].includes(action),
+    'Choose email, payment, task, hire or dismiss.',
+  )
   check(
     action === 'payment' ? Number.isSafeInteger(cents) && Number(cents) > 0 : cents === undefined,
     'Specify a positive amount in whole cents for payments only.',
@@ -85,7 +90,10 @@ export function routePRL(c: Company, csv: string, input: Request): string[] {
     check(row.length === 4, invalid)
     const [kind, to, amount, approvers] = order.map((n) => cell(row[n]))
     const operation = kind.toLowerCase()
-    check(['email', 'payment', 'task'].includes(operation), `Unknown action in PRL.csv row ${i + 2}.`)
+    check(
+      ['email', 'payment', 'task', 'hire', 'dismiss'].includes(operation),
+      `Unknown action in PRL.csv row ${i + 2}.`,
+    )
     const name = target(operation, to, true)
     const max = ceiling(operation, amount)
     const key = JSON.stringify([operation, name, max])

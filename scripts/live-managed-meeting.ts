@@ -1,4 +1,4 @@
-// One manager decision plus a three-turn meeting with a missing inventory count.
+// One manager decision plus up to five meeting turns with a missing inventory count.
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -61,7 +61,8 @@ try {
     target: 12,
     csv: sample.replace('CARTON-1,West,8', 'CABLE-51,West,'),
   })
-  for (let i = 0; i < 5; i++) {
+  // One preflight, one judgment, then no more than five model turns.
+  for (let i = 0; i < 7; i++) {
     await new Scheduler(store).tick()
     store.close()
     store = new Store(home)
@@ -73,16 +74,43 @@ try {
     validateSnapshot(c)
     if (i > 0) assert.equal(d?.state, 'complete')
     if (i === 1) assert.equal(d?.action, 'meeting')
+    const room = c.meetings?.[0]
+    if (room) {
+      assert.equal(room.origin, d?.id)
+      assert.equal(room.chair, manager)
+      assert.deepEqual(room.guests, [employee])
+      assert(room.limit && room.limit <= 8)
+      assert(['complete', 'waiting'].includes(room.state), room.failure)
+      if (room.state === 'complete') break
+      if (i === 6) {
+        send({ type: 'endMeeting', id: room.id })
+        throw Error('Chair continued past the live trial quota of five turns. Stopped the meeting.')
+      }
+    }
   }
   const c = store.get(company)
   assert.equal(c.meetings?.[0].state, 'complete')
   assert.deepEqual(c.meetings?.[0].guests, [employee])
   console.log(c.turns.map((t) => [t.input, t.output, t.status]))
-  assert.equal(c.turns.length, 4)
+  const meeting = c.meetings?.[0]
+  assert(meeting)
+  const lines = meeting.lines
+  assert(lines.length === 3 || lines.length === 5)
+  assert.equal(c.turns.length, 1 + lines.length)
+  for (const [index, line] of lines.entries()) {
+    assert.equal(line.employee, index % 2 ? employee : manager)
+    assert.equal(line.next, lines[index + 1]?.employee ?? '')
+    const turn = c.turns[index + 1]
+    assert.equal(turn.work, meeting.id)
+    assert.equal(turn.employee, line.employee)
+    assert(turn.response)
+    const raw = JSON.parse(turn.response)
+    assert.equal(raw.body.trim(), line.body)
+    assert.equal(raw.next, line.next)
+  }
   assert.equal(c.jobs[0].reason, 'Missing or invalid available count. Supply a whole number of units.')
-  const lines = c.meetings?.[0].lines
-  assert(lines)
-  for (const line of lines.slice(1)) assert.match(line.body, /missing|invalid|available count/i)
+  assert.match(lines[1].body, /missing|invalid|available count/i)
+  assert.match(lines.at(-1)?.body ?? '', /missing|invalid|available count/i)
   assert(
     c.turns.every(
       (t) =>

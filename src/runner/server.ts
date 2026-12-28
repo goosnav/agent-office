@@ -186,6 +186,16 @@ async function route(req: IncomingMessage, res: ServerResponse) {
       const input = await body(req)
       return json(res, store.catalog(q.get('company') ?? '', input?.root, input?.parts))
     }
+    case '/api/approval-info':
+      return json(res, scheduler.approvals.info(q.get('company') ?? ''))
+    case '/api/approval-preview':
+      return json(res, scheduler.approvals.preview(q.get('company') ?? '', await body(req, 32000)))
+    case '/api/approval-request':
+      return json(res, scheduler.approvals.submit(q.get('company') ?? '', await body(req, 32000)))
+    case '/api/approval-decide':
+      scheduler.approvals.decide(q.get('company') ?? '', await body(req, 1024))
+      scheduler.fence()
+      return json(res, null)
     case '/api/portable':
       return json(res, store.portable(q.get('company') ?? '', Number(q.get('revision'))))
     case '/api/workspace':

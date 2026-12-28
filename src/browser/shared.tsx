@@ -9,6 +9,7 @@ type Context = {
   section: string
   send: (action: Command) => Promise<boolean>
   open: (section: string) => void
+  joinMeeting: (room: string, id: string) => void
   select: (id: string, destination?: string) => void
   switchEmployee: (id: string) => void
   error: (msg: string) => void

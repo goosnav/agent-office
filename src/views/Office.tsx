@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Glyph } from '../browser/Glyph'
 import { Icon } from '../browser/shared'
+import { meetingRevision } from './spatialMovement'
 import { plan, type ViewProps } from './spatialPlan'
 import { type Controls, type Keys, lookKeys, walk } from './spatialWalk'
 import './spatial.css'
@@ -85,6 +86,11 @@ function Room(props: OfficeProps) {
     }
   }, [map, revision])
 
+  const meetings = meetingRevision(company)
+  useEffect(() => {
+    if (meetings) controls.current?.meetings()
+  }, [meetings])
+
   useEffect(() => {
     if (!canvas.current?.closest('[inert]')) canvas.current?.focus({ preventScroll: true })
     const key = `ao/walk/${company.id}/${company.positions}/focus`
@@ -95,7 +101,8 @@ function Room(props: OfficeProps) {
     } catch {
       /* Focus without persistence. */
     }
-    if (selected && selected !== last) controls.current?.visit(selected)
+    if (selected && selected !== last && (!state.current.meetingVisit || focus.current))
+      controls.current?.visit(selected)
     focus.current = selected
   }, [selected, company.id, company.positions])
 
@@ -104,6 +111,10 @@ function Room(props: OfficeProps) {
     if (props.covered) controls.current?.stop()
     if (props.commands && !popup.current?.open) popup.current?.showModal()
   }, [props.covered, props.commands])
+  const { room, key } = props.meetingVisit ?? {}
+  useEffect(() => {
+    if (room && key !== undefined) controls.current?.go(room)
+  }, [room, key])
   function close() {
     popup.current?.close()
     props.onCommands(false)

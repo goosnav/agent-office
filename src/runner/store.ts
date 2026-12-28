@@ -2,13 +2,18 @@ import { randomUUID } from 'node:crypto'
 import { closeSync, lstatSync, mkdirSync, openSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { approvalStep } from '../core/approvals'
+import type { ApprovalStep } from '../core/approvalTypes'
 import type { CatalogRoot, CatalogView } from '../core/catalog'
 import { commit } from '../core/company'
 import { check, digest } from '../core/inventory'
+import { checkOrganization } from '../core/organization'
+import { staffingReview } from '../core/staffing'
 import { checkTeam, refreshExampleNames } from '../core/team'
 import { type Receipt, summary, transact } from '../core/transaction'
 import { type Company, CompanySchema, type Envelope, type WorkerCommand } from '../core/types'
 import { catalog } from './catalog'
+import { recall } from './deskRecall'
 import { DeskDisk } from './disk'
 import { Inbox } from './inbox'
 import { deliveryPath, destination } from './library'
@@ -55,6 +60,7 @@ function load(db: DatabaseSync, id: string): Company {
   check(row, damaged)
   const c = CompanySchema.parse(JSON.parse(String(row.snapshot)))
   checkTeam(c)
+  checkOrganization(c)
   check(c.id === id && c.revision === c.events.length && c.revision > 0, damaged)
   let seq = 0
   const local = firstLocal(db, c)
@@ -269,6 +275,12 @@ export class Store {
       return this.get(c.id)
     }
   }
+  policy(id: string) {
+    const name = this.location(id)
+    const csv = this.disk.read([name, 'PRL.csv'], 131072)
+    check(name === this.location(id), 'Company folder changed. Review PRL.csv again.')
+    return csv
+  }
   portable(id: string, revision: number): Record<string, string> {
     const c = this.get(id)
     check(c.revision === revision, 'Company changed during export. Save the ZIP again.')
@@ -305,6 +317,12 @@ export class Store {
     )
     return new Resources(this.disk, this.location(id), employee, id)
   }
+  recall(id: string, employee: string, query: string) {
+    const c = this.get(id)
+    const e = c.employees.find((p) => p.id === employee && !p.archived && p.kind === 'ai')
+    check(e && !c.reviewOnly && !c.example && /^E-\d+$/.test(e.id), 'Unknown desk.')
+    return recall(this.disk, this.location(id), e, query)
+  }
   role(id: string, employee: string) {
     const c = this.get(id)
     if (
@@ -327,7 +345,12 @@ export class Store {
   context(id: string, employee: string, purpose: Purpose) {
     const location = this.workspace(id)
     check(location.path, location.error ?? 'Company workspace unavailable.')
-    return new Workspace(this.disk, this.location(id)).context(this.get(id), employee, purpose)
+    return new Workspace(this.disk, this.location(id)).context(
+      this.get(id),
+      employee,
+      purpose,
+      purpose === 'inventory' ? 320 : purpose === 'meeting' ? 800 : undefined,
+    )
   }
   issues() {
     return Array.from(this.failures, ([id, message]) => ({ id, message }))
@@ -412,11 +435,35 @@ export class Store {
     }
     return out
   }
-  step(id: string, cmd: WorkerCommand, at = Date.now()) {
+  step(id: string, cmd: WorkerCommand | ApprovalStep, at = Date.now()) {
     const db = this.available(id)
     check(db, 'Missing company.')
     const previous = this.get(id)
-    const next = db.save(commit(previous, id, cmd, at, randomUUID()))
+    let next = commit(previous, id, cmd, at, randomUUID())
+    // Only a freshly verified manager response can originate a staffing
+    // request. Never scan historical messages, imported decisions or drafts.
+    if (cmd.type === 'finish') {
+      const t = next.turns.find((t) => t.lease === cmd.lease && t.status === 'verified')
+      const d = t && next.dispatches?.find((d) => d.id === t.work)
+      if (
+        d &&
+        (d.action === 'hire' || d.action === 'dismiss') &&
+        previous.turns.some((t) => t.lease === cmd.lease && t.status === 'running')
+      ) {
+        try {
+          const review = staffingReview(next, d, this.policy(id))
+          const staged = structuredClone(next)
+          const event = staged.events.at(-1)
+          check(event, 'Missing review event.')
+          event.description += ` · ${approvalStep(staged, { type: 'requestApproval', review }, at)}`
+          next = staged
+        } catch (error) {
+          d.staffingError =
+            error instanceof Error && !('code' in error) ? error.message.slice(0, 400) : 'Review PRL.csv.'
+        }
+      }
+    }
+    db.save(next)
     this.project(next, previous)
     return next
   }

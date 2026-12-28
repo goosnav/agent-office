@@ -242,6 +242,11 @@ export function Mail() {
             <Glyph name="add" /> New
           </button>
         )}
+        {desktop && !c.reviewOnly && !c.example && (
+          <button type="button" onClick={() => open('approvals:email')}>
+            Outside…
+          </button>
+        )}
       </div>
       {view.compose ? (
         <Compose key={current?.id ?? 'new'} parent={current} sent={(id) => set({ folder: 'Sent', id })} />
@@ -278,6 +283,11 @@ export function Mail() {
                   <Glyph name="back" /> Reply
                 </button>
               )
+            )}
+            {desktop && !c.reviewOnly && !c.example && !current.decision && current.author !== owner && (
+              <button type="button" onClick={() => open(`approvals:${current.id}`)}>
+                Use as draft…
+              </button>
             )}
             {prior && (
               <button type="button" onClick={() => show(prior)}>

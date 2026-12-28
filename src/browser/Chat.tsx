@@ -1,0 +1,193 @@
+import { useLayoutEffect, useRef, useState } from 'react'
+import { dialogue, type Message } from '../core/conversation'
+import { callType } from '../core/source'
+import { human } from '../core/team'
+import { desktop } from './client'
+import { Heading, useDraft, useOffice, workFor } from './shared'
+import './chat.css'
+
+const clock = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' })
+const day = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+const delivery = {
+  waiting: 'Sent · Queued',
+  running: 'Sent · Replying…',
+  answered: 'Sent',
+  failed: 'Sent · Reply failed',
+  canceled: 'Sent · Reply canceled',
+}
+
+function Thread({ messages }: { messages: Message[] }) {
+  const { c, e } = useOffice()
+  const owner = human(c).id
+  const log = useRef<HTMLDivElement>(null)
+  const [following, follow] = useState(true)
+  function end() {
+    if (log.current) log.current.scrollTop = log.current.scrollHeight
+  }
+  useLayoutEffect(() => {
+    if (!following || !log.current) return
+    const box = log.current
+    const stick = () => {
+      box.scrollTop = box.scrollHeight
+    }
+    stick()
+    const resize = new ResizeObserver(stick)
+    resize.observe(box)
+    if (box.firstElementChild) resize.observe(box.firstElementChild)
+    return () => resize.disconnect()
+  }, [following])
+  return (
+    <div className="chatThread">
+      <div
+        className="chatLog"
+        ref={log}
+        role="log"
+        aria-label={`Conversation with ${e.name}`}
+        onScroll={({ currentTarget: box }) =>
+          follow(box.scrollHeight - box.scrollTop - box.clientHeight < 14)
+        }
+      >
+        <div>
+          {!messages.length && <small className="chatEmpty">No messages yet</small>}
+          {messages.map((m, i) => {
+            const own = m.author === owner
+            const date = day.format(m.at)
+            return (
+              <div key={m.id}>
+                {(!i || date !== day.format(messages[i - 1].at)) && <small className="chatDay">{date}</small>}
+                <div className="chatLine" data-own={own || undefined}>
+                  <small>
+                    <b>{own ? 'You' : e.name}</b>
+                    <time dateTime={new Date(m.at).toISOString()}>{clock.format(m.at)}</time>
+                    {own && <span>{m.state ? delivery[m.state] : 'Saved'}</span>}
+                  </small>
+                  <p dir="auto">{m.body}</p>
+                  {m.failure && <small role="alert">{m.failure}</small>}
+                  {m.replyTo && m.evidence && (
+                    <details>
+                      <summary>Check the cited file · {m.evidence}</summary>
+                      <pre>{c.files.find((f) => f.id === m.evidence)?.body}</pre>
+                    </details>
+                  )}
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      </div>
+      {!following && (
+        <button type="button" className="chatLatest" onClick={end}>
+          Latest ↓
+        </button>
+      )}
+    </div>
+  )
+}
+
+export default function Chat() {
+  const { c, e, send } = useOffice()
+  const [body, edit] = useDraft(`talk/${e.id}`)
+  const input = useRef<HTMLTextAreaElement>(null)
+  const [deliveryState, setDeliveryState] = useState<'sending' | 'failed'>()
+  const sending = deliveryState === 'sending'
+  const last = workFor(c, e.id)[0]
+  const available = desktop && !c.example && e.kind === 'ai' && c.models.includes(e.model)
+  const paused = c.paused || e.paused || c.allHands
+  const messages = dialogue(c, e.id).filter(
+    (m) =>
+      (e.kind === 'ai' || (m.author === e.id && m.recipient === e.id)) &&
+      !m.profile &&
+      !(m.replyTo && c.memos[Number(m.replyTo.slice(2)) - 1]?.profile),
+  )
+  const pending = c.memos.find(
+    (m) => m.recipient === e.id && !m.profile && (m.state === 'waiting' || m.state === 'running'),
+  )
+  const tooLong = available && body.length > 1200
+  const disabled = sending || !body.trim() || tooLong || (available && (paused || !!pending))
+  const hint = sending
+    ? 'Sending…'
+    : deliveryState === 'failed'
+      ? 'Send unconfirmed. Check messages.'
+      : tooLong
+        ? 'Use up to 1,200 characters.'
+        : !available
+          ? e.kind === 'human'
+            ? 'Saved to your desk.'
+            : 'Saved only. Connect a model for replies.'
+          : paused
+            ? 'Resume work for a reply.'
+            : pending?.mail
+              ? 'Waiting for an email reply.'
+              : pending?.review
+                ? 'Waiting for an approval review.'
+                : `One ${callType(e.model)} turn per reply.`
+  async function submit() {
+    if (disabled) return
+    setDeliveryState('sending')
+    const ok = await send(
+      available
+        ? { type: 'ask', recipient: e.id, body }
+        : { type: 'memo', kind: 'message', recipient: e.id, body },
+    )
+    if (ok && input.current?.value === body) edit('')
+    setDeliveryState(ok ? undefined : 'failed')
+  }
+  return (
+    <div className="chat">
+      <Heading>Message {e.name}</Heading>
+      {last && (
+        <details className="chatReference">
+          <summary>Why this result?</summary>
+          <p>{last.reason}</p>
+          {last.report && <pre>{c.files.find((f) => f.id === last.report)?.body}</pre>}
+        </details>
+      )}
+      <Thread messages={messages} />
+      {c.reviewOnly ? (
+        <small>Read-only backup</small>
+      ) : (
+        <form
+          onSubmit={(ev) => {
+            ev.preventDefault()
+            void submit()
+          }}
+        >
+          <textarea
+            aria-label="Message"
+            placeholder="Write a message…"
+            ref={input}
+            rows={2}
+            value={body}
+            onChange={(ev) => {
+              if (deliveryState === 'failed') setDeliveryState(undefined)
+              edit(ev.target.value)
+            }}
+            maxLength={available ? 1200 : 4000}
+            onKeyDown={(ev) => {
+              if (
+                ev.key === 'Enter' &&
+                !ev.shiftKey &&
+                !ev.nativeEvent.isComposing &&
+                !matchMedia('(pointer: coarse)').matches
+              ) {
+                ev.preventDefault()
+                if (!ev.repeat) ev.currentTarget.form?.requestSubmit()
+              }
+            }}
+          />
+          <button className="primary" disabled={disabled} type="submit">
+            Send
+          </button>
+          <div className="chatHint">
+            <small role="status">{hint}</small>
+            {pending && !pending.mail && !pending.review && (
+              <button type="button" onClick={() => send({ type: 'cancelQuestion', id: pending.id })}>
+                Cancel reply
+              </button>
+            )}
+          </div>
+        </form>
+      )}
+    </div>
+  )
+}
