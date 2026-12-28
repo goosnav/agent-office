@@ -4,7 +4,7 @@ Give work to named employees, inspect the evidence they use and reopen a result 
 
 **Development build** · [Launch and recovery](docs/launch.md) · [Build evidence](dev/progress.md) · [Roadmap](dev/roadmap.md) · [Requirements](dev/README.md) · [Acceptance](dev/acceptance.md)
 
-[Company setup](docs/screenshots/setup.png) · [Employee setup](docs/screenshots/team.png) · [AI source](docs/screenshots/ai-source.png) · [Office view](docs/screenshots/office.png) · [Walk-up conversation](docs/screenshots/conversation.png) · [Office commands](docs/screenshots/commands.png) · [Meeting room](docs/screenshots/meeting.png) · [Floor plan](docs/screenshots/floor.png)
+[Company setup](docs/screenshots/setup.png) · [Employee setup](docs/screenshots/team.png) · [AI source](docs/screenshots/ai-source.png) · [Office view](docs/screenshots/office.png) · [Walk-up conversation](docs/screenshots/conversation.png) · [Office commands](docs/screenshots/commands.png) · [My work](docs/screenshots/my-work.png) · [Meeting room](docs/screenshots/meeting.png) · [Floor plan](docs/screenshots/floor.png)
 
 ## Start locally
 
@@ -18,7 +18,7 @@ Extract the entire customer ZIP or clone this repository. Keep the bundled launc
 
 These launchers are unsigned. Linux has been exercised on the build host. The Windows and macOS builds still require native system checks. Keep normal OS protections enabled.
 
-The launcher opens the default browser and keeps a local SQLite runner on this computer. Keep the temporary launch link private. To reopen a window, use the launcher or the tray menu. **File → Keep working after close** lets this company continue while its tab is closed and the computer is awake. **Stop all** pauses work. **File → Quit runner** stops the service. Back up companies separately with **File → Back up company**. A backup opens as a separate, paused review copy. Keep its passphrase safe.
+The launcher opens the default browser and keeps a local SQLite runner on this computer. Keep the temporary launch link private. To reopen a window, use the launcher or the tray menu. **File → Keep working after close** lets this company continue while its tab is closed and the computer is awake. **Stop all** pauses work. **File → Quit runner** stops the service. Use **File → Save company** for a portable ZIP or **Back up company** for a read-only archive. Keep the passphrase safe.
 
 ## Try an assignment
 
@@ -58,7 +58,8 @@ With two connected employees, **Assign → AI writing** produces a text draft an
 
 ## Run the office
 
-- Press **1**, **2** or **3** to switch between Office, Floor and Logic. Click inside the room once to look with your mouse. Walk with WASD or arrows and interact with **E** or a click. On touchscreens, use the circular joystick and swipe the room to look around. **Esc** releases the pointer and opens Office commands. Walk to a colleague, start a meeting or open messages. Close with **×**. Work continues while the menu is open.
+- Press **1**, **2** or **3** to switch between Office, Floor and Logic. Click inside the room once to look with your mouse. Walk with WASD or arrows and interact with **E** or a click. On touchscreens, use the circular joystick and swipe the room to look around. **Esc** releases the pointer and opens Office commands. Select a workspace on the left. It opens on the right and is remembered per company. The red **×** closes the window. Work continues while it is open.
+- **My work** is a scrollable checklist. Select a row to review the request, respond or attach a UTF-8 text, Markdown or CSV file up to 128 KiB. The green back arrow returns to the list. Checking, reopening or deleting a reminder sends a private notification to the active employee and preserves the original assignment. Approvals require their own decision.
 - **Talk** and **Messages** share a conversation. Ask about token usage, work or a document such as `@self/role.md`. **Mail** keeps separate correspondence with a subject, one primary recipient and optional CCs. Request a reply from the primary recipient to get a private answer. **Outside…** needs a configured sending account and approval under the company's rules.
 - Use **File → Save company** or **Ctrl+S** to save an encrypted ZIP. Keep its passphrase separately. **File → Open ZIP or backup…** creates a paused copy with a new identity. Reconnect before resuming. See [what moves](dev/company-file.md#copies-and-recovery).
 - **Performance → Download report** gives you dated results, usage, task check-ins and written observations. A task mood costs no separate call. The employee’s words and manager’s assessment have separate authors. Treat them as fallible views of that assignment.
@@ -81,6 +82,10 @@ companies/company-001/
   inbox/
   receipts/
   library/
+    templates/
+    branding/
+    policies/
+    reference/
   tools/
   prompts/company.md
   prompts/profile.md
@@ -99,6 +104,8 @@ companies/company-001/
     files/
     messages/
 ```
+
+In **Office → Esc → Library**, click a folder name to open it in the desktop file manager. The small arrow beside the name browses in the app. Click a supported text file to preview it and see how to refer to it in a brief. **Open folder** opens the current directory. Stock these folders however you like. A document in `library/templates/` stays a shared business document. The setup wizard loads company templates through **Load…**.
 
 For [terminal operation](docs/launch.md#work-from-a-terminal) on Ubuntu, run `./"Agent Office" --headless` from the installation folder. It prints the companies directory. Open the assigned folder in your editor. Read `FOLDERS.md` for examples. **Library**, **Supply Corner** and **Workspace** show the actual folders while open. A plain file, folder or Git checkout appears without an import. Source files remain inert until you name them. Add a reference to a role prompt to reuse it on each applicable turn.
 
@@ -133,7 +140,7 @@ Open the one-use URL printed by the development runner. It uses a separate devel
 
 **Live subscription test** · `npm run test:plan` uses the signed-in Codex CLI and a disposable company. It runs one connection check and two real employee turns on synthetic stock data. `npm run test:plan -- claude` selects Claude Code. Both require a verified native login and use provider allowance. Neither runs during the ordinary suite. `npm run test:sources` checks the wizard and runs one local Ollama test.
 
-Other opt-in live checks use disposable companies and installed local models. After building, `npm run test:profiles` creates two employee briefs with `llama3.2:1b`, restarts and verifies a third call uses an edited desk file. `npm run test:live` exercises two inventory handoffs, a forced process kill, saved targets and a question on `llama3.2:1b`. `npm run test:manager` checks delegation and restraint. `npm run test:interview` checks a real manager and employee exchange. Both use `llama3:latest` unless `AO_MANAGER_MODEL` selects another installed model. `npm run test:staffing` gives a manager a specific staffing need and asks an independent reviewer to decide. The two replies come from installed Ollama models. `npm run test:mail` checks internal replies and `npm run test:approvals` checks local decision records. After building, `npm run test:meetings` checks a one-on-one and a three-person discussion in at most eight calls. `npm run test:review` gives a manager permission to call a one-on-one after a blocked count and checks four local calls on `llama3:latest`. On a compatible Linux host, `npm run test:tools` checks a real model choosing from two approved tools. `npm run test:folders` checks live folder changes, two model answers after browser close and a sandbox receipt. `npm run test:headless` exercises the native terminal launcher, two AI employees, local Git delivery and a restart. See [packaging](docs/launch.md) for a frozen build. Test that ZIP on Linux with `python3 scripts/package-smoke.py "$archive"` followed by `node scripts/package-writing.mjs "$archive"`.
+Other opt-in live checks use disposable companies and installed local models. After building, `npm run test:profiles` creates two employee briefs with `llama3.2:1b`, restarts and verifies a third call uses an edited desk file. `npm run test:live` exercises two inventory handoffs, a forced process kill, saved targets and a question on `llama3.2:1b`. `npm run test:manager` checks delegation and restraint. `npm run test:interview` checks a real manager and employee exchange. Both use `llama3:latest` unless `AO_MANAGER_MODEL` selects another installed model. `npm run test:budget` asks a local `qwen3:0.6b` employee for a fresh daily limit and checks that the ledger agrees with the Ollama response. Set `AO_BUDGET_MODEL` to try a different installed model. `npm run test:staffing` gives a manager a specific staffing need and asks an independent reviewer to decide. The two replies come from installed Ollama models. `npm run test:mail` checks internal replies and `npm run test:approvals` checks local decision records. After building, `npm run test:meetings` checks a one-on-one and a three-person discussion in at most eight calls using `llama3:latest` or the installed model named by `AO_MEETING_MODEL`. `npm run test:review` gives a manager permission to call a one-on-one after a blocked count and checks four local calls on `llama3:latest`. On a compatible Linux host, `npm run test:tools` checks a real model choosing from two approved tools. `npm run test:folders` checks live folder changes, two model answers after browser close and a sandbox receipt. `npm run test:headless` exercises the native terminal launcher, two AI employees, local Git delivery and a restart. See [packaging](docs/launch.md) for a frozen build. Test that ZIP on Linux with `python3 scripts/package-smoke.py "$archive"` followed by `node scripts/package-writing.mjs "$archive"`.
 
 For AI editing and meetings, select a model you have checked on representative work. In local trials the 1B model sometimes missed changed facts or added claims to minutes. The 8B model caught a changed destination in a controlled comparison. Always check proposals against the underlying brief or transcript.
 

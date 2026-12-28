@@ -4,7 +4,7 @@
 
 ## Desktop meetings today
 
-In a working desktop company, use **Meetings** in the Directory. From **Office**, press **Escape** and choose **Organize a meeting**, or interact with a conference table. Opening the panel, joining the room and reading a transcript cost no model turns.
+In a working desktop company, use **Meetings** in the Directory. From **Office**, press **Escape** and choose **Meetings**, or interact with a conference table. Opening the panel, joining the room and reading a transcript cost no model turns.
 
 1. Choose an AI **Chair** and invite at least one other AI employee. For individual feedback, invite just that person. **Select all** adds every eligible guest. The largest office fits the human owner, a chair and 62 guests.
 2. Write an **Agenda** of up to 1,200 characters. Optionally link a completed or blocked **Related assignment**. Check that everyone invited may see the agenda and the shared outcome.

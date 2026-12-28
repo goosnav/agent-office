@@ -196,3 +196,13 @@ A fast animation cannot compensate for a failed safety assertion. A performance 
 
 4. Let an employee choose between two approved tools based on a normal-language question. Confirm only one eligible tool runs, its input hash matches the intended operands and a sentence before the call does not suppress it. Inline examples remain inert.
 5. For a reviewed Library save, use an isolated bare Git destination and an exact owner grant. Verify only one new branch and one file addition with the approved bytes and parent. Test competing creation, changed base, revoked approval, pause, edited draft, dropped response and restart. An ambiguous result allows read-back only. No remote operation follows a clone or a prompt.
+
+## Desktop authority and budget checks
+
+Run the controlled [team routing](../tests/teamManagement.test.ts), [manager hiring](../tests/staffing.test.ts), [token ledger](../tests/budget.test.ts) and [approval delivery](../tests/approvalDelivery.test.ts) tests on disposable companies. Use [the browser trial](../scripts/team-budget.mjs) for setting and reopening a reporting chain, Team objective, staffing permission, token limits and API planning rates. The second company should retain independent settings with identical employee IDs.
+
+1. Assign competing Team objectives and one company fallback. Verify only the closest enabled supervisor receives an eligible outcome. Change the reporting line while a proposal is open. Verify that another team's independent work survives.
+2. Allow one manager hire. Check the open request against another supervisor, revoke the slot after a vote and verify no employee is created. Repeat with approval. Restart, dismiss the hire and advance the day. Confirm that neither action refunds the slot.
+3. Include a failed API call with usage, change rates between calls, mix local and CLI turns, and interrupt a request. Verify separate input, output, pending, unpriced, excluded plan and estimated dollar amounts. Lower the daily budget until only protected review funding is available. Ensure a hire is ineligible.
+4. Run `npm run test:staffing` with Ollama for a live staffing judgment and independent decision under an employee-only approval rule. The scenario names a desired hire. Evaluate the reasoning separately. Either decision must match the raw response and execution record, including after restart.
+5. Run `npm run test:budget` with an installed compact model. The random daily limit must come from the company. Verify the question, model, context size, provider receipt, reply and daily remainder. An oversized optional desk file must leave the prompt usable.

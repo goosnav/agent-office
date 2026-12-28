@@ -93,6 +93,14 @@ Use **File → Save company** or **Ctrl+S**. Store the passphrase separately and
 
 The ZIP includes the operating record and [selected text documents](../dev/company-file.md#copies-and-recovery). Keep a separate copy of local edits, tools, repositories and files outside those limits. Never copy a live SQLite database without its journal. To make a full cold copy, quit the runner first and preserve the private state directory.
 
+## Use Office commands
+
+Press **Esc** in Office. Choose a workspace on the left. To return to the room use the red **×**. The next time you open commands, the same workspace opens for that company.
+
+- **My work** opens a scrolling checklist. Select a row and choose **Respond** to send a note or attach a text, Markdown or CSV file up to 128 KiB. Use the green back arrow for the list. Checking or deleting a reminder notifies the assigned employee and retains the original request. Review outstanding approvals separately.
+- **Library** contains starter folders for templates, branding, policies and reference material. Click a folder name to work in the desktop file manager. Select the adjacent Browse arrow to stay in Agent Office. Use the path field to copy the current directory if your file manager cannot open it.
+- **Meetings** opens invitations and transcripts. Attendees walk to the meeting. Select a caption to speak to them. A chair can close the meeting early. Only invited employees receive a transcript in their desks.
+
 ## Give a manager responsibility
 
 1. In **Management → Organization**, choose each report and set **Reports to**. Grant **Allow staffing proposals** only to trusted managers.
