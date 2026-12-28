@@ -24,8 +24,7 @@ dialog.setup {
   color: var(--accent);
 }
 
-.setupNote,
-.companyList small {
+.setupNote {
   color: var(--muted);
 }
 .setup .dialogBody {
@@ -68,8 +67,7 @@ dialog.setup {
   flex: 1;
   min-width: 0;
 }
-.setupReview,
-.companyList {
+.setupReview {
   background: var(--paper);
   border: 1px solid var(--line);
   box-shadow: inset 1px 1px 2px #0002;
@@ -90,25 +88,6 @@ dialog.setup {
   margin-right: 7px;
   display: inline-block;
   vertical-align: middle;
-}
-.setup .companyList button {
-  width: 100%;
-  border: 1px solid transparent;
-  background: none;
-  box-shadow: none;
-  padding: 8px;
-  white-space: normal;
-  text-align: left;
-  gap: 8px;
-}
-.companyList button:hover,
-.companyList button:focus-visible {
-  background: var(--fw-selection);
-  border-color: var(--line);
-}
-.companyList button span {
-  flex: 1;
-  overflow-wrap: anywhere;
 }
 .welcome {
   width: min(330px, 96vw);

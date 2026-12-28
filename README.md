@@ -18,7 +18,7 @@ Extract the entire customer ZIP or clone this repository. Keep the bundled launc
 
 These launchers are unsigned. Linux has been exercised on the build host. The Windows and macOS builds still require native system checks. Keep normal OS protections enabled.
 
-The launcher opens the default browser and keeps a local SQLite runner on this computer. Keep the temporary launch link private. To reopen a window, use the launcher or the tray menu. **File → Keep working after close** lets this company continue while its tab is closed and the computer is awake. Use **Stop** in the title bar to stop this company and **Play** in the same place to restart it. It keeps the background preference. **File → Stop all**, Company home and the tray can stop all loaded companies. **File → Quit runner** stops the service. Use **File → Save company** for a portable ZIP or **Back up company** for a read-only archive. Keep the passphrase safe.
+The launcher opens the default browser and keeps a local SQLite runner on this computer. Keep the temporary launch link private. To reopen a window, use the launcher or the tray menu. **File → Keep working after close** lets this company continue while its tab is closed and the computer is awake. Use **Stop** in the title bar to stop this company and **Activate** in the same place to restart it. It keeps the background preference. **File → Stop all**, Company home and the tray can stop all loaded companies. **File → Quit runner** stops the service. Use **File → Save company** for a portable ZIP or **Back up company** for a read-only archive. Keep the passphrase safe.
 
 ## Try an assignment
 
@@ -48,7 +48,7 @@ CLI work uses the installed client and its signed-in account. Provider limits an
 
 With a CLI plan or Ollama, **Develop profiles with AI** is on by default. With a billed API, opt in separately. Each new employee gets one budgeted call to describe responsibilities, a concrete objective, boundaries and working relationships. View the initial draft in **Manage → AI role brief**. Edit `desks/E-101/role.md` for that desk or empty the file to stop using the draft. It guides open assignments, conversations, meetings and management. Writing and inventory rely on your approved job and source material. The employee keeps the original job instructions. Reopening a company does not repeat the calls. **Local rules** skips generation.
 
-Use **File → New company…** for another company. A fresh launch opens your only live company automatically or asks which to open when you have several. **View → Open in new tab** keeps you signed in to the same company. Each tab can show a different view. They share work and one owner. The small **Demo** link on first launch opens a separate offline example.
+Use **File → New company…** for another company. A fresh launch opens your only live company automatically or asks which to open on **Agent Office · Companies** when you have several. **View → Open in new tab** keeps you signed in to the same company. Each tab can show a different view. They share work and one owner. The small **Demo** link on first launch opens a separate offline example.
 
 ### Give someone a task
 
@@ -60,7 +60,7 @@ For an independent editorial review of a draft, select **Request a review** and 
 
 ### Manage companies and usage
 
-Click the **Agent Office** name or logo for [**Home**](docs/screenshots/home.png). Choose a company to enter it. **Play** enables background work and resumes that company without opening it. The desktop runner must stay on. **Pause** interrupts work. **Delete** asks for confirmation and stops the company. On desktop its database and workspace move into a hidden `.deleted-…` folder under `companies/`. Browser-only deletion is permanent. Save a ZIP before deleting if you may need a portable copy.
+Click the **Agent Office** name or logo for [**Home**](docs/screenshots/home.png). Choose a company to enter it. **Activate** enables background work and resumes that company without opening it. The desktop runner must stay on. **Stop** interrupts work. Choose **Activate all** to enable background work in all listed working companies. When background work is active the same control becomes **Stop all**. The red **×** in the desktop Home title bar quits the runner after confirmation. **Delete** asks for confirmation and stops the company. On desktop its database and workspace move into a hidden `.deleted-…` folder under `companies/`. Browser-only deletion is permanent. Save a ZIP before deleting if you may need a portable copy.
 
 The bottom bar shows all-time confirmed employee tokens and estimated API spend when applicable. Click the count for **Usage and reports**, including company and global breakdowns. Rates are set in Server Rack. Plan and local tokens are counted separately from priced API traffic. Connection tests are outside company ledgers. Imported working copies retain their history, so opening a second working copy can count that history twice.
 

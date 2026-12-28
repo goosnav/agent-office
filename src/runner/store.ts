@@ -48,6 +48,15 @@ function unavailable(error: unknown) {
   return damaged
 }
 
+// JSON preserves lone surrogates, but SQLite TEXT replaces them. Reject that
+// mismatch before staging a folder or saving a receipt that cannot be reopened.
+const invalidEvidence = 'File contents must be valid Unicode. Check the source text.'
+function validNewEvidence(next: Company, previous?: Company) {
+  for (let i = previous?.files.length ?? 0; i < next.files.length; i++)
+    if (!next.files[i].body.isWellFormed()) return false
+  return true
+}
+
 // Verify the snapshot against the independent journal before scheduling work.
 // Imports retain old events, but receipts apply only to requests issued here.
 function firstLocal(db: DatabaseSync, c: Company) {
@@ -487,6 +496,7 @@ export class Store {
         ? this.stock(c, path)
         : undefined
     const out = transact(c, receipt, input, at, attachments, read)
+    check(out.replay || validNewEvidence(out.snapshot, c), invalidEvidence)
     if (!out.replay && cmd.type === 'importCompany') {
       check(!db && /^[a-f0-9-]{36}$/.test(id), 'Open the ZIP as a new company.')
       // Stage the editable files before publishing a database or acknowledging
@@ -539,7 +549,13 @@ export class Store {
     // Rechecking a still-missing source must not append events or repeat notifications.
     if (cmd.type === 'refreshStock' && w && sourceProblem(file(previous, w.source).body, read, at))
       return previous
-    let next = commit(previous, id, cmd, at, randomUUID(), read)
+    const request = randomUUID()
+    let next = commit(previous, id, cmd, at, request, read)
+    if (!validNewEvidence(next, previous)) {
+      // Discard the proposed output while settling the same lease and usage.
+      check(cmd.type === 'finish', invalidEvidence)
+      next = commit(previous, id, { ...cmd, output: undefined, error: invalidEvidence }, at, request)
+    }
     // Only a freshly verified manager response can originate a staffing
     // request. Never scan historical messages, imported decisions or drafts.
     if (cmd.type === 'finish') {

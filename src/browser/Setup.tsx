@@ -27,7 +27,7 @@ export function companyLabel(item: Summary, list: Summary[]) {
   return `${item.folder ?? id} · ${title}`
 }
 
-type Mode = 'New company' | 'Open company' | 'Open backup'
+type Mode = 'New company' | 'Open backup'
 export type OpenCompany = (company: Company, summaries: Summary[]) => void
 
 const steps = ['New company', 'Office size', 'Employees', 'Review company']
@@ -69,11 +69,9 @@ export function Setup({
   const dialog = useRef<HTMLDialogElement>(null)
   const panel = useRef<HTMLDivElement>(null)
   const pending = useRef<{ company: string; request: string; command: Command } | undefined>(undefined)
-  const choosing = mode === 'Open company'
   const creating = mode === 'New company'
   const last = step === steps.length - 1
-  const saved = list.filter(savedCompany)
-  const firstLaunch = startup && !saved.length
+  const firstLaunch = startup && !list.some(savedCompany)
   const demo = list.find((s) => s.example && !s.reviewOnly)
   useEffect(() => {
     dialog.current?.showModal()
@@ -154,7 +152,6 @@ export function Setup({
       })
       return
     }
-    if (!creating) return
     if (!name.trim() || !owner.trim()) return setError('Enter the company name and your name.')
     try {
       new Intl.DateTimeFormat('en', { timeZone: zone.trim() })
@@ -201,8 +198,8 @@ export function Setup({
       }}
     >
       <div className="titlebar">
-        <Icon name={choosing ? 'folder-open' : 'chimera'} />
-        <strong>{creating ? steps[step] : choosing ? mode : 'Open ZIP or backup'}</strong>
+        <Icon name="chimera" />
+        <strong>{creating ? steps[step] : 'Open ZIP or backup'}</strong>
         {creating && (
           <span>
             Step {step + 1} of {steps.length}
@@ -219,25 +216,6 @@ export function Setup({
         }}
       >
         <div className="dialogBody" ref={panel}>
-          {choosing && (
-            <>
-              <div className="companyList">
-                {saved.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    disabled={busy}
-                    onClick={() => act(() => snapshot(item.id))}
-                  >
-                    <Icon name={item.reviewOnly ? 'file' : 'folder'} />
-                    <span>{companyLabel(item, saved)}</span>
-                    <small>{item.reviewOnly ? 'Read only' : item.paused ? 'Paused' : ''}</small>
-                  </button>
-                ))}
-              </div>
-              {!saved.length && <p>No saved companies yet.</p>}
-            </>
-          )}
           {mode === 'Open backup' && (
             <>
               <p>
@@ -460,7 +438,7 @@ export function Setup({
               Demo
             </button>
           )}
-          {(choosing || (startup && creating && !step)) && (
+          {startup && creating && !step && (
             <button
               type="button"
               aria-label="Open ZIP or backup…"
@@ -475,16 +453,6 @@ export function Setup({
             </button>
           )}
           <div className="setupActions">
-            {choosing && (
-              <button
-                type="button"
-                className="primary"
-                disabled={busy}
-                onClick={() => setMode('New company')}
-              >
-                <Glyph name="add" /> New company…
-              </button>
-            )}
             {creating && step > 0 && (
               <button type="button" disabled={busy} onClick={close}>
                 Cancel
@@ -511,20 +479,18 @@ export function Setup({
                 )}
               </button>
             )}
-            {!choosing && (
-              <button type="submit" disabled={busy || (last && finding)} className="primary">
-                {busy
-                  ? 'Opening…'
-                  : mode === 'Open backup'
-                    ? zip
-                      ? 'Open ZIP'
-                      : 'Open read-only'
-                    : last
-                      ? 'Create company'
-                      : 'Next'}
-                {!busy && <Glyph name="next" />}
-              </button>
-            )}
+            <button type="submit" disabled={busy || (last && finding)} className="primary">
+              {busy
+                ? 'Opening…'
+                : mode === 'Open backup'
+                  ? zip
+                    ? 'Open ZIP'
+                    : 'Open read-only'
+                  : last
+                    ? 'Create company'
+                    : 'Next'}
+              {!busy && <Glyph name="next" />}
+            </button>
           </div>
         </div>
       </form>

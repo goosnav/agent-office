@@ -49028,6 +49028,12 @@ function unavailable6(error63) {
     return "Company storage unavailable. Check permissions and free disk space, then reopen Agent Office.";
   return damaged;
 }
+var invalidEvidence = "File contents must be valid Unicode. Check the source text.";
+function validNewEvidence(next, previous) {
+  for (let i = previous?.files.length ?? 0; i < next.files.length; i++)
+    if (!next.files[i].body.isWellFormed()) return false;
+  return true;
+}
 function firstLocal(db, c) {
   const imported = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='local_origin'").get();
   if (!imported) return c.reviewOnly ? c.revision : 1;
@@ -49423,6 +49429,7 @@ var Store = class {
     const path3 = cmd.type === "publish" ? cmd.library : cmd.type === "run" && !workflow2?.detached && workflow2?.revision === cmd.revision ? workflow2.library : void 0;
     const read = !receipt3 && path3 && c && !c.example && !c.reviewOnly && c.revision === input2.expected ? this.stock(c, path3) : void 0;
     const out = transact(c, receipt3, input2, at, attachments, read);
+    check(out.replay || validNewEvidence(out.snapshot, c), invalidEvidence);
     if (!out.replay && cmd.type === "importCompany") {
       check(!db && /^[a-f0-9-]{36}$/.test(id5), "Open the ZIP as a new company.");
       const name2 = this.disk.allocate();
@@ -49463,7 +49470,12 @@ var Store = class {
     const read = (cmd.type === "due" || cmd.type === "refreshStock") && w?.library && !w.detached && !previous.paused && !previous.reviewOnly && !previous.allHands ? this.stock(previous, w.library) : void 0;
     if (cmd.type === "refreshStock" && w && sourceProblem(file(previous, w.source).body, read, at))
       return previous;
-    let next = commit(previous, id5, cmd, at, (0, import_node_crypto16.randomUUID)(), read);
+    const request4 = (0, import_node_crypto16.randomUUID)();
+    let next = commit(previous, id5, cmd, at, request4, read);
+    if (!validNewEvidence(next, previous)) {
+      check(cmd.type === "finish", invalidEvidence);
+      next = commit(previous, id5, { ...cmd, output: void 0, error: invalidEvidence }, at, request4);
+    }
     if (cmd.type === "finish") {
       const t = next.turns.find((t2) => t2.lease === cmd.lease && t2.status === "verified");
       const d = t && next.dispatches?.find((d2) => d2.id === t.work);

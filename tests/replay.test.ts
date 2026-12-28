@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -8,7 +8,7 @@ import { test } from 'node:test'
 import { digest, sample } from '../src/core/inventory'
 import { analysts } from '../src/core/team'
 import { transact } from '../src/core/transaction'
-import type { Command, Envelope } from '../src/core/types'
+import { type Command, type Envelope, EnvelopeSchema } from '../src/core/types'
 import { Store } from '../src/runner/store'
 
 function fixture() {
@@ -116,6 +116,68 @@ test('unscoped receipts cannot authorize replay and a restored copy cannot mutat
   assert(f.store.apply(copy).replay)
   assert.throws(() => f.store.apply(request(copy.company, 2, { type: 'rename', name: 'Read only' })))
   assert.equal(f.store.get(f.id).name, create.name)
+})
+
+test('T58 · malformed evidence cannot strand a receipt after restart or consume the request ID', () => {
+  using f = fixture()
+  const prior = f.store.apply(request(f.id, 0, { ...create, people: analysts })).snapshot
+  const assign = { type: 'assign', owner: 'E-101', reviewer: 'E-102', title: 'Boxes' } as const
+  const bad = EnvelopeSchema.parse(request(f.id, 1, { ...assign, csv: sample.replace(',,', ',\ud83d,') }))
+  assert.throws(() => f.store.apply(bad), /Unicode/)
+  assert.equal(f.store.replay(bad), undefined)
+  assert.deepEqual(f.store.get(f.id), prior)
+
+  const csv = sample.replace(',,', ',📦,')
+  const corrected = request(f.id, 1, { ...assign, csv }, bad.request)
+  const saved = f.store.apply(corrected)
+  assert(!saved.replay)
+  f.reopen()
+  assert.deepEqual(f.store.issues(), [])
+  assert.deepEqual(f.store.replay(corrected)?.receipt, saved.receipt)
+  assert.throws(() => f.store.apply(bad), /cannot be replayed/)
+  assert.equal(f.store.get(f.id).files[0].body, csv)
+  assert.equal(f.store.get(f.id).jobs.length, 1)
+
+  const snapshot = structuredClone(saved.snapshot)
+  snapshot.files[0].body = csv.replace('📦', '\ud83d')
+  snapshot.files[0].digest = digest(snapshot.files[0].body)
+  const entries = readdirSync(f.root)
+  for (const command of [
+    { type: 'restore', snapshot },
+    { type: 'importCompany', snapshot, files: {} },
+  ] as const) {
+    assert.throws(() => f.store.apply(request(randomUUID(), 0, command)), /Unicode/)
+    assert.deepEqual(readdirSync(f.root), entries)
+  }
+})
+
+test('T58 · malformed worker evidence preserves both billed usage and the original assignment receipt', () => {
+  using f = fixture()
+  const model = `fixture@${'1'.repeat(64)}`
+  const people = analysts.map((e) => ({ ...e, model }))
+  f.store.apply(request(f.id, 0, { ...create, model, people }))
+  const write = request(f.id, 1, {
+    type: 'write',
+    owner: 'E-101',
+    reviewer: 'E-102',
+    title: 'Boxes',
+    brief: 'Summarize the stock count.',
+  })
+  const saved = f.store.apply(write)
+  const lease = randomUUID()
+  f.store.step(f.id, { type: 'claim', id: 'W-1', lease })
+  f.store.step(f.id, { type: 'finish', lease, inputTokens: 90, outputTokens: 23, output: 'Boxes \ud83d' })
+  f.reopen()
+  assert.deepEqual(f.store.issues(), [])
+  assert.deepEqual(f.store.replay(write)?.receipt, saved.receipt)
+  const c = f.store.get(f.id)
+  assert.equal(c.files.length, 1)
+  assert.equal(c.jobs[0].stage, 'blocked')
+  assert.match(c.jobs[0].reason, /Unicode/)
+  assert.deepEqual(
+    c.turns.map((t) => [t.status, t.input, t.output]),
+    [['failed', 90, 23]],
+  )
 })
 
 test('startup isolates unreadable, incompatible, inconsistent and locked stores without overwriting them', () => {

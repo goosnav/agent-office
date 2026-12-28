@@ -9,7 +9,7 @@ A task starts with a request and a named person. A connected employee can work a
 3. Open **Progress** for the person to inspect the returned text, model and usage. Find the same result in **My work** and in `desks/E-101/files/F-…-result.md`, substituting the employee number. The result can be a proposal, a question or an explanation of a limitation. Check its substance before relying on it.
 4. For a separate editorial pass on a writing brief, choose **Request a review** when assigning. For structured stock calculations use **Tools → Inventory**. Only a deliberately published inventory workflow schedules inventory checks.
 
-For unattended work choose **Play** on Home, keep the local runner on and save a UTF-8 request as `inbox/E-101 Opening copy.task.md`. The runner waits for two consistent reads and writes an intake receipt under `receipts/`. A repeated filename and body identify the same submission. Use a different filename for a new run. A plain `.md` addressed to one desk is a message. Treat write access to the inbox as owner access. The hosted browser edition has no desktop runner, local model or workspace access.
+For unattended work choose **Activate** on Home, keep the local runner on and save a UTF-8 request as `inbox/E-101 Opening copy.task.md`. The runner waits for two consistent reads and writes an intake receipt under `receipts/`. A repeated filename and body identify the same submission. Use a different filename for a new run. A plain `.md` addressed to one desk is a message. Treat write access to the inbox as owner access. The hosted browser edition has no desktop runner, local model or workspace access.
 
 ## Audit findings and design decisions
 

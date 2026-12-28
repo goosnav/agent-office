@@ -14,7 +14,7 @@ import {
   uuid,
 } from './client'
 import { Glyph } from './Glyph'
-import { companyLabel, type OpenCompany, Setup } from './Setup'
+import { companyLabel, type OpenCompany, savedCompany, Setup } from './Setup'
 import { Icon } from './shared'
 import './home.css'
 
@@ -61,15 +61,17 @@ function DeleteCompany({
 export function Home({
   open,
   issues: initialIssues,
-  initial,
+  setup = false,
 }: {
   open: OpenCompany
   issues: CompanyIssue[]
-  initial?: 'Open company' | 'New company'
+  setup?: boolean
 }) {
   const [list, replace] = useState<Summary[]>()
   const [issues, setIssues] = useState(initialIssues)
-  const [dialog, show] = useState<'Open company' | 'New company' | 'Open backup' | undefined>(initial)
+  const [dialog, show] = useState<'New company' | 'Open backup' | undefined>(
+    setup ? 'New company' : undefined,
+  )
   const [target, choose] = useState<Summary>()
   const [error, notice] = useState('')
   const [busy, setBusy] = useState(false)
@@ -109,13 +111,32 @@ export function Home({
       setBusy(false)
     }
   }
-  const stop = () =>
-    action(async () => {
-      await stopAll()
-      notice('All companies paused.')
-    })
   if (closed) return <div className="window ended">Runner closed. Open Agent Office again to resume.</div>
-  const active = list?.filter((c) => !c.example && !c.reviewOnly) ?? []
+  const saved = list?.filter(savedCompany) ?? []
+  const working = saved.filter((c) => !c.reviewOnly)
+  const pendingStop = issues.some((i) => i.pendingStop)
+  const canStop = pendingStop || working.some((c) => c.background && !c.paused)
+  async function setActive(item: Summary, activate: boolean) {
+    await send({
+      company: item.id,
+      expected: item.revision,
+      request: uuid(),
+      command: activate ? { type: 'play' } : { type: 'pause', value: true },
+    })
+  }
+  async function toggleAll() {
+    if (canStop) {
+      await stopAll()
+      return
+    }
+    // Pin the visible set and revisions. A new company or a concurrent stop
+    // in another tab must never be overwritten by a stale activation.
+    const results = await Promise.allSettled(working.map((item) => setActive(item, true)))
+    const failed = results.flatMap((result, index) =>
+      result.status === 'rejected' ? [companyLabel(working[index], working)] : [],
+    )
+    if (failed.length) notice(`Could not activate ${failed.join(', ')}. Check each company and retry.`)
+  }
   return (
     <>
       <section
@@ -126,9 +147,30 @@ export function Home({
       >
         <div className="titlebar">
           <Icon name="chimera" />
-          <strong>Agent Office</strong>
-          <span className="space" />
-          Companies
+          <strong>Agent Office · Companies</strong>
+          {desktop && (
+            <button
+              type="button"
+              className="fw-close"
+              title="Quit runner"
+              aria-label="Quit runner"
+              disabled={busy}
+              onClick={() => {
+                if (
+                  !confirm(
+                    'Quit the local runner? This interrupts active turns and suspends all schedules until relaunch.',
+                  )
+                )
+                  return
+                void action(async () => {
+                  await quit()
+                  close(true)
+                })
+              }}
+            >
+              ×
+            </button>
+          )}
         </div>
         <div className="homeBar">
           <button
@@ -143,9 +185,19 @@ export function Home({
             <Icon name="folder-open" /> Open backup…
           </button>
           <span className="space" />
-          {(active.length > 0 || issues.some((i) => i.pendingStop)) && (
-            <button type="button" className="danger" disabled={busy} onClick={stop}>
-              <Glyph name="stop" /> Stop all
+          {(working.length > 0 || pendingStop) && (
+            <button
+              type="button"
+              className={canStop ? 'danger' : 'activateAll'}
+              disabled={busy}
+              onClick={() => action(toggleAll)}
+              title={
+                canStop
+                  ? 'Stop work in all companies'
+                  : 'Activate background work in all listed working companies'
+              }
+            >
+              <Glyph name={canStop ? 'stop' : 'resume'} /> {canStop ? 'Stop all' : 'Activate all'}
             </button>
           )}
         </div>
@@ -159,19 +211,19 @@ export function Home({
           ))}
           {!list ? (
             <p>Loading…</p>
-          ) : !list.length && !issues.length ? (
+          ) : !saved.length && !issues.length ? (
             <p>No companies yet. Create one or open a backup.</p>
           ) : (
-            list.map((item) => {
+            saved.map((item) => {
               const label = companyLabel(item, list)
               const playable = !item.reviewOnly && !item.example
               const playing = playable && item.background && !item.paused
               const state = item.reviewOnly
                 ? 'Read only'
                 : item.paused
-                  ? 'Paused'
+                  ? 'Stopped'
                   : playing
-                    ? 'Background on'
+                    ? 'Active'
                     : 'While open'
               return (
                 <div className="homeRow" key={item.id}>
@@ -193,7 +245,7 @@ export function Home({
                       <small>
                         {item.folder && !label.startsWith(item.folder) ? `${item.folder} · ` : ''}
                         <b data-playing={playing || undefined}>{state}</b>
-                        {playable ? ` · ${usageLabel(item.usage)}` : ''}
+                        {playable && <span className="homeUsage">{usageLabel(item.usage)}</span>}
                       </small>
                     </span>
                   </button>
@@ -201,22 +253,13 @@ export function Home({
                     <button
                       type="button"
                       className="homeRun"
-                      disabled={busy}
-                      title={playing ? 'Pause company' : 'Run in the background'}
-                      aria-label={(playing ? 'Pause ' : 'Play ') + label}
-                      onClick={() =>
-                        action(async () => {
-                          await send({
-                            company: item.id,
-                            expected: item.revision,
-                            request: uuid(),
-                            command: playing ? { type: 'pause', value: true } : { type: 'play' },
-                          })
-                        })
-                      }
+                      disabled={busy || (pendingStop && !playing)}
+                      title={playing ? 'Stop company' : 'Activate background work'}
+                      aria-label={(playing ? 'Stop ' : 'Activate ') + label}
+                      onClick={() => action(() => setActive(item, !playing))}
                     >
-                      <Glyph name={playing ? 'pause' : 'resume'} />
-                      {playing ? 'Pause' : 'Play'}
+                      <Glyph name={playing ? 'stop' : 'resume'} />
+                      {playing ? 'Stop' : 'Activate'}
                     </button>
                   )}
                   <button
@@ -234,36 +277,14 @@ export function Home({
           )}
         </div>
         {error && !issues.some((i) => i.message === error) && <p role="alert">{error}</p>}
-        <div className="homeInfo">
-          {active.length > 0 && (
-            <div>
-              <strong>All companies · {usageLabel(combineUsage(active.map((c) => c.usage)))}</strong>
-              <small>
-                Play runs queued and scheduled work while{' '}
-                {desktop
-                  ? 'the desktop runner is on.'
-                  : 'an Agent Office tab stays open. Only local rules run here.'}
-              </small>
-            </div>
-          )}
-          {desktop && (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() =>
-                action(async () => {
-                  await quit()
-                  close(true)
-                })
-              }
-            >
-              Quit runner
-            </button>
-          )}
-        </div>
+        {working.length > 0 && (
+          <div className="homeInfo">
+            <strong>All companies · {usageLabel(combineUsage(working.map((c) => c.usage)))}</strong>
+          </div>
+        )}
       </section>
       {list && dialog && (
-        <Setup start={dialog} list={list} open={open} close={() => show(undefined)} startup={!!initial} />
+        <Setup start={dialog} list={list} open={open} close={() => show(undefined)} startup={setup} />
       )}
       {target && (
         <DeleteCompany

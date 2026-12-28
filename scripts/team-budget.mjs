@@ -326,7 +326,7 @@ async function run() {
 
     // Queue work while paused to check routing without triggering a generation.
     await click('Stop', page)
-    await page.getByRole('button', { name: 'Play', exact: true }).waitFor()
+    await page.getByRole('button', { name: 'Activate', exact: true }).waitFor()
     await click('2D office', page)
     await click('List', page)
     await page.getByLabel('Select Miles', { exact: true }).check()

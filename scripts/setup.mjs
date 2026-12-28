@@ -59,6 +59,12 @@ const button = (scope, name) => scope.getByRole('button', { name, exact: true })
 const click = (scope, name) => button(scope, name).click()
 const dialog = (page, name) => page.getByRole('dialog', { name, exact: true })
 const wizard = (page) => dialog(page, 'New company')
+async function companyHome(page) {
+  const list = page.getByRole('region', { name: 'Company home', exact: true })
+  await list.waitFor()
+  assert.equal(await page.getByRole('dialog').count(), 0)
+  return list
+}
 const combo = (scope, name) => scope.getByRole('combobox', { name, exact: true })
 const picker = (page) => combo(page, 'Company')
 const label = (scope, name) => scope.getByRole('textbox', { name, exact: true })
@@ -89,7 +95,7 @@ async function current(page) {
 async function sameCompany(page, expected, view) {
   const { id, revision, paused, employees } = expected
   await page.getByText(`Synced · Rev ${revision}`, { exact: true }).waitFor()
-  await button(page, paused ? 'Play' : 'Stop').waitFor()
+  await button(page, paused ? 'Activate' : 'Stop').waitFor()
   if (view) await page.getByRole('button', { name: view, pressed: true, exact: true }).waitFor()
   const c = await current(page)
   assert.equal(c.id, id)
@@ -227,7 +233,7 @@ try {
   await verify(inventory)
   await click(second, 'Stop')
   await verify({ ...inventory, revision: 2, paused: true })
-  await click(third, 'Play')
+  await click(third, 'Activate')
   const resumed = { ...inventory, revision: 3 }
   await verify(resumed)
   const blank = await create(first, {
@@ -248,17 +254,17 @@ try {
     0,
   )
   const trial = await launch()
-  await click(dialog(trial, 'Open company'), 'New company…')
+  await click(await companyHome(trial), 'New company…')
+  await wizard(trial).waitFor()
   assert.equal(await button(wizard(trial), 'Demo').count(), 0)
   const reopened = await launch()
-  const chooser = dialog(reopened, 'Open company')
-  await chooser.waitFor()
+  const chooser = await companyHome(reopened)
+  await button(chooser, 'Open Iris Studio').waitFor()
   assert.equal(await chooser.getByText(/Northstar/).count(), 0)
   const companies = await read(reopened, 'list')
   assert.deepEqual(companies.map((c) => c.id).sort(), [demo.id, inventory.id, blank.id].sort())
   assert.equal(companies.filter((c) => c.example).length, 1)
-  await chooser.getByRole('button', { name: /Iris Studio/ }).waitFor()
-  await chooser.getByRole('button', { name: /Mosaic Supply/ }).click()
+  await click(chooser, 'Open Mosaic Supply')
   await chooser.waitFor({ state: 'hidden' })
   await sameCompany(reopened, resumed)
   assert.equal((await current(reopened)).purpose, inventory.purpose)
@@ -304,14 +310,26 @@ try {
   }
   // A fresh browser and runner must open each saved plan with the same people.
   const fresh = await launch()
-  const savedPlans = dialog(fresh, 'Open company')
-  await savedPlans.getByRole('button', { name: /Venue Services/ }).click()
+  const savedPlans = await companyHome(fresh)
+  await click(savedPlans, 'Open Venue Services')
   await savedPlans.waitFor({ state: 'hidden' })
   await sameCompany(fresh, large)
   for (const expected of [blank, resumed]) {
     await picker(fresh).selectOption(expected.id)
     await sameCompany(fresh, expected)
   }
+  // Home activation enables background work even for companies previously
+  // running only while open. Demo data stays out of the batch.
+  await menu(fresh, 'File', 'Company home')
+  await click(await companyHome(fresh), 'Activate all')
+  await button(savedPlans, 'Stop all').waitFor()
+  const activated = await read(fresh, 'list')
+  assert.equal(activated.length, 6)
+  assert(activated.filter((c) => !c.example).every((c) => c.background && !c.paused))
+  assert.deepEqual(activated.find((c) => c.id === demo.id), companies.find((c) => c.id === demo.id))
+  await click(savedPlans, 'Stop all')
+  await button(savedPlans, 'Activate all').waitFor()
+  assert((await read(fresh, 'list')).filter((c) => !c.example).every((c) => c.paused))
   // A failing store is not a first launch. Show its diagnosis and recovery
   // controls even if there are no companies available to open.
   const data = join(home, 'recovery')
@@ -320,7 +338,8 @@ try {
   const damaged = randomUUID() + '.sqlite'
   writeFileSync(join(files, damaged), 'unreadable fixture')
   const repair = await launch(data)
-  const cause = repair.getByRole('alert').filter({ hasText: damaged })
+  const repairHome = await companyHome(repair)
+  const cause = repairHome.getByRole('alert').filter({ hasText: damaged })
   await cause.waitFor()
   assert.match(await cause.innerText(), /could not be verified/)
   assert.equal(await wizard(repair).count(), 0)
@@ -340,9 +359,11 @@ try {
   mkdirSync(marker)
   const recovery = await launch(data)
   await recovery.setViewportSize({ width: 320, height: 568 })
-  const held = recovery.getByRole('alert').filter({ hasText: good.id })
+  const pending = await companyHome(recovery)
+  const held = pending.getByRole('alert').filter({ hasText: good.id })
   await held.waitFor()
   assert.match(await held.innerText(), /retry Stop all/)
+  assert.equal(await button(pending, 'Activate all').count(), 0)
   assert.equal(await wizard(recovery).count(), 0)
   assert(await recovery.locator('.homeList').evaluate((el) => el.scrollWidth <= el.clientWidth))
   const [failed] = await Promise.all([
@@ -354,8 +375,9 @@ try {
   rmdirSync(marker)
   await click(recovery, 'Stop all')
   await held.waitFor({ state: 'detached' })
+  await button(pending, 'Activate all').waitFor()
   await click(recovery, 'Open Recovery')
-  await button(recovery, 'Play').waitFor()
+  await button(recovery, 'Activate').waitFor()
   assert.equal(await recovery.getByRole('alert').filter({ hasText: good.id }).count(), 0)
   assert.equal(await recovery.getByRole('alert').filter({ hasText: damaged }).count(), 1)
   assert.equal(readFileSync(join(files, damaged), 'utf8'), 'unreadable fixture')
@@ -363,7 +385,7 @@ try {
   console.log(
     'PASS',
     browser.version(),
-    'setup, templates, three synced tabs, picker, damaged files and retrying a failed Stop all',
+    'setup, templates, three synced tabs, Company home, bulk activation, damaged files and Stop all retry',
   )
 } catch (error) {
   for (const page of context?.pages() ?? []) {

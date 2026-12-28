@@ -20,11 +20,17 @@
 .homeBar {
   flex-wrap: wrap;
 }
-.homeInfo div {
-  flex: 1 1 230px;
-}
-.homeInfo button {
+.homeBar > button:last-child {
+  min-width: 108px;
   margin-left: auto;
+}
+.homeBar .activateAll {
+  color: #1b6735;
+  border-color: #709781;
+  font-weight: 700;
+}
+.homeInfo {
+  overflow-wrap: anywhere;
 }
 .companyHome small {
   display: block;
@@ -32,6 +38,7 @@
   margin-top: 3px;
 }
 .homeList {
+  min-height: 0;
   overflow: auto;
   margin: 0 12px;
   border: 1px solid var(--line);
@@ -65,6 +72,9 @@
   background: var(--chrome);
   border-color: var(--line);
 }
+.homeUsage::before {
+  content: " · ";
+}
 .homeRow b {
   font-weight: normal;
 }
@@ -73,7 +83,7 @@
   font-weight: bold;
 }
 .homeRun {
-  min-width: 75px;
+  min-width: 88px;
 }
 .companyHome p {
   margin: 8px 12px;
@@ -89,11 +99,25 @@ dialog.deleteCompany {
 .deleteCompany p {
   margin: 0;
 }
-html[data-layout="mobile"] :is(.companyHome, .deleteCompany) button {
+html[data-layout="mobile"] :is(.companyHome, .deleteCompany) button:not(.homeRun) {
   min-height: 44px;
   min-width: 44px;
 }
-@media (max-width: 440px) {
+html[data-layout="mobile"] .companyHome .homeRun {
+  min-height: 44px;
+}
+@media (max-width: 470px) {
+  .homeBar {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .homeBar .space {
+    display: none;
+  }
+  .homeBar > button:last-child {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
   .homeRow button.homeOpen {
     padding: 5px;
     gap: 4px;
@@ -101,6 +125,12 @@ html[data-layout="mobile"] :is(.companyHome, .deleteCompany) button {
   .homeRow {
     gap: 4px;
     padding-right: 4px;
+  }
+  .homeOpen .homeUsage {
+    display: block;
+  }
+  .homeUsage::before {
+    content: none;
   }
   .homeOpen img {
     display: none;

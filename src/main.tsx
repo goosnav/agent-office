@@ -241,7 +241,7 @@ function App({
       setIssues((items) => items.filter((i) => !i.pendingStop))
       const next = await snapshot(c.id)
       if (next) update(next)
-      error('All companies paused. Choose Play in each company to restart it.')
+      error('All companies stopped.')
     }, error)
   }
   useEffect(() => {
@@ -368,7 +368,6 @@ function App({
     File: {
       'Company home': home,
       'New company…': () => modal('New company'),
-      'Open company…': () => modal('Open company'),
       'Company details…': () => modal('Company details'),
       'Save company…': () => modal('Save company'),
       'Save as template': () => {
@@ -512,11 +511,11 @@ function App({
               type="button"
               className={c.paused ? 'companyRun' : 'companyRun danger'}
               disabled={!connected || !!switching}
-              title={`${c.paused ? 'Play' : 'Stop'} ${c.name}`}
+              title={`${c.paused ? 'Activate' : 'Stop'} ${c.name}`}
               onClick={() => issue({ type: 'pause', value: !c.paused })}
             >
               <Glyph name={c.paused ? 'resume' : 'stop'} />
-              {c.paused ? 'Play' : 'Stop'}
+              {c.paused ? 'Activate' : 'Stop'}
             </button>
           )}
         </header>
@@ -716,7 +715,7 @@ function App({
             {c.models.some(isHosted) || c.models.some(isPlan) ? 'Hosted AI' : 'Local processing'}
           </span>
         </footer>
-        {dialog === 'New company' || dialog === 'Open company' || dialog === 'Open backup' ? (
+        {dialog === 'New company' || dialog === 'Open backup' ? (
           <Setup
             start={dialog}
             list={all}
@@ -743,10 +742,11 @@ async function start() {
     const issues = await companyIssues()
     const list = await companies()
     const live = list.filter((a) => !a.example && !a.reviewOnly)
-    const remembered = list.find((a) => a.id === tabPreference('company'))
-    const existing = remembered ?? (live.length === 1 ? live[0] : undefined)
+    const selected = tabPreference('company')
+    const remembered = list.find((a) => a.id === selected)
+    const existing = remembered ?? (!selected && !issues.length && live.length === 1 ? live[0] : undefined)
     function home() {
-      tabPreference('company', '')
+      tabPreference('company', 'home')
       root.render(<Home issues={issues} open={open} />)
     }
     const open: OpenCompany = (initial, updated) => {
@@ -758,15 +758,8 @@ async function start() {
       const initial = await snapshot(existing.id)
       if (!initial) throw Error('Company unavailable.')
       open(initial, list)
-    } else if (issues.length) home()
-    else
-      root.render(
-        <Home
-          initial={list.some(savedCompany) ? 'Open company' : 'New company'}
-          issues={issues}
-          open={open}
-        />,
-      )
+    } else if (selected === 'home' || issues.length || list.some(savedCompany)) home()
+    else root.render(<Home setup issues={issues} open={open} />)
   } catch (err) {
     root.render(
       <section className="ended">

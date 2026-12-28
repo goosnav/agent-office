@@ -114,7 +114,7 @@ try {
   await click(inspector, 'Post')
   await page.getByText('Synced · Rev 2', { exact: true }).waitFor()
   await click(page, 'Stop')
-  await button(page, 'Play').waitFor()
+  await button(page, 'Activate').waitFor()
   const source = await current()
   assert(source.paused && source.memos.length === 1 && source.revision === 3)
   assert.equal(source.memos[0].body, privateNote)

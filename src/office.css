@@ -118,7 +118,7 @@ html[data-workspace="computer"][data-layout="desktop"] .shell {
   box-shadow: 2px 2px 3px #0002;
 }
 .menus .companyRun {
-  min-width: 72px;
+  min-width: 92px;
   margin-left: 6px;
   font-weight: 700;
 }
@@ -543,14 +543,18 @@ html[data-layout="mobile"] .mainbar button {
   padding-inline: 6px;
 }
 html[data-layout="mobile"] .shell .menus .companyRun {
-  min-width: 64px;
+  min-width: 82px;
   padding-inline: 4px;
   margin-left: 0;
 }
 @media (max-width: 359px) {
-  html[data-layout="mobile"] .shell .menus :is(.brand, div > button[aria-expanded]) {
-    min-width: 38px;
+  html[data-layout="mobile"] .shell .menus {
     padding-inline: 2px;
+    gap: 0;
+  }
+  html[data-layout="mobile"] .shell .menus :is(.brand, div > button[aria-expanded]) {
+    min-width: 36px;
+    padding-inline: 1px;
     justify-content: center;
   }
 }

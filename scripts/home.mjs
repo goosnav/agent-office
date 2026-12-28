@@ -54,14 +54,38 @@ async function menu(page, name, action) {
   await click(bar, action)
 }
 
+async function checkHome(page, desktop) {
+  const list = home(page)
+  await list.waitFor()
+  assert.equal(await page.getByRole('dialog').count(), 0)
+  assert.equal(await button(page, 'Quit runner').count(), desktop ? 1 : 0)
+  if (desktop) {
+    const close = button(list.locator('.titlebar'), 'Quit runner')
+    assert.equal(await close.innerText(), '×')
+    assert(await close.isVisible())
+  }
+}
+
+async function checkBulk(list, active) {
+  await button(list, active ? 'Stop all' : 'Activate all').waitFor()
+  assert.equal(await button(list, active ? 'Activate all' : 'Stop all').count(), 0)
+  for (const name of [first, second]) {
+    await button(list, (active ? 'Stop ' : 'Activate ') + name).waitFor()
+    assert.equal(await button(list, (active ? 'Activate ' : 'Stop ') + name).count(), 0)
+  }
+}
+
 async function checkControl(page, action, width) {
   await page.setViewportSize({ width, height: 680 })
   await page.locator(`html[data-layout="${width > 600 ? 'desktop' : 'mobile'}"]`).waitFor()
   const bar = page.locator('header.menus')
   const control = button(bar, action)
   await control.waitFor()
-  const actions = page.getByRole('button', { name: /^(Stop|Play|Stop all|Pause company|Resume company)$/ })
+  const actions = page.getByRole('button', {
+    name: /^(Stop|Activate|Play|Stop all|Activate all|Pause company|Resume company)$/,
+  })
   assert.equal(await actions.count(), 1)
+  assert.equal(await button(page, 'Quit runner').count(), 0)
   assert.equal(await control.locator('svg').count(), 1)
   assert.equal(await control.innerText(), action)
   const bounds = await control.boundingBox()
@@ -92,6 +116,9 @@ async function exercise(browser, ticket, mode) {
     await page.goto(desktop ? ticket : origin)
     await click(dialog(page, 'New company'), 'Close')
     await list.getByText(/No companies yet/).waitFor()
+    await checkHome(page, desktop)
+    assert.equal(await button(list, 'Activate all').count(), 0)
+    assert.equal(await button(list, 'Stop all').count(), 0)
     await click(list, 'New company…')
     const a = await create(page, first)
     const zip = await save(page)
@@ -101,36 +128,68 @@ async function exercise(browser, ticket, mode) {
     assert.equal(await selected(other), a)
     await click(page, 'Agent Office home')
     await button(list, 'Open ' + first).waitFor()
+    await page.reload()
+    await checkHome(page, desktop)
+    await button(list, 'Open ' + first).waitFor()
+    if (desktop) {
+      let quitPrompt
+      page.once('dialog', async (prompt) => {
+        quitPrompt = prompt.type()
+        await prompt.dismiss()
+      })
+      await click(list, 'Quit runner')
+      assert.equal(quitPrompt, 'confirm')
+      await button(list, 'Open ' + first).waitFor()
+    }
     await click(list, 'New company…')
     const b = await create(page, second)
     assert.notEqual(a, b)
-    await menu(page, 'File', 'Company home')
-    await click(list, 'Play ' + first)
-    await button(list, 'Pause ' + first).waitFor()
-    await click(list, 'Pause ' + first)
-    await button(other, 'Play').waitFor()
-    await click(list, 'Play ' + second)
-    await button(list, 'Pause ' + second).waitFor()
+    const bar = page.locator('header.menus')
+    assert.equal(await button(page, 'Quit runner').count(), 0)
+    await click(bar, 'File')
+    assert.equal(await button(bar, 'Open company…').count(), 0)
+    assert.equal(await button(bar, 'Quit runner').count(), desktop ? 1 : 0)
+    assert(await button(bar, 'Stop all').isVisible())
+    await click(bar, 'Company home')
+    await checkHome(page, desktop)
+    await checkBulk(list, false)
+    await page.reload()
+    await checkHome(page, desktop)
+    await checkBulk(list, false)
+    await click(list, 'Activate ' + first)
+    await button(list, 'Stop ' + first).waitFor()
+    assert(await button(list, 'Stop all').isVisible())
+    assert(await button(list, 'Activate ' + second).isVisible())
+    await click(list, 'Stop ' + first)
+    await button(other, 'Activate').waitFor()
+    await checkBulk(list, false)
+    await click(list, 'Activate ' + second)
+    await button(list, 'Stop ' + second).waitFor()
     // The office control preserves this company's background preference.
     // The other company stays active even while the first is stopped.
-    const narrow = await checkControl(other, 'Play', 640)
-    await click(other, 'Play')
-    await button(list, 'Pause ' + first).waitFor()
+    const narrow = await checkControl(other, 'Activate', 640)
+    await click(other, 'Activate')
+    await button(list, 'Stop ' + first).waitFor()
     assert.deepEqual(await checkControl(other, 'Stop', 640), narrow)
     const mobile = await checkControl(other, 'Stop', 320)
     await click(other, 'Stop')
-    await button(list, 'Play ' + first).waitFor()
-    assert(await button(list, 'Pause ' + second).isVisible())
-    assert.deepEqual(await checkControl(other, 'Play', 320), mobile)
-    await click(other, 'Play')
-    await button(list, 'Pause ' + first).waitFor()
+    await button(list, 'Activate ' + first).waitFor()
+    assert(await button(list, 'Stop ' + second).isVisible())
+    assert.deepEqual(await checkControl(other, 'Activate', 320), mobile)
+    await click(other, 'Activate')
+    await button(list, 'Stop ' + first).waitFor()
     await menu(other, 'File', 'Stop all')
-    await button(list, 'Play ' + second).waitFor()
-    await button(other, 'Play').waitFor()
-    await click(list, 'Play ' + second)
-    await button(list, 'Pause ' + second).waitFor()
+    await checkBulk(list, false)
+    await button(other, 'Activate').waitFor()
+    await click(list, 'Activate all')
+    await checkBulk(list, true)
+    await button(other, 'Stop').waitFor()
+    await click(list, 'Stop all')
+    await checkBulk(list, false)
+    await button(other, 'Activate').waitFor()
+    await click(list, 'Activate ' + second)
+    await button(list, 'Stop ' + second).waitFor()
     await other.setViewportSize({ width: 1280, height: 800 })
-    assert.equal(await button(list, 'Quit runner').count(), desktop ? 1 : 0)
     assert.match(await list.innerText(), /All companies.*0 tokens/)
     for (const [width, height] of [
       [1280, 800],
@@ -143,6 +202,7 @@ async function exercise(browser, ticket, mode) {
           () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
         ),
       )
+      await checkHome(page, desktop)
       if (process.env.AO_HOME_SHOTS)
         await page.screenshot({ path: join(process.env.AO_HOME_SHOTS, `home-${mode}-${width}.png`) })
       assert(
@@ -170,7 +230,7 @@ async function exercise(browser, ticket, mode) {
     // A decision made about an old revision cannot remove a company that
     // another tab resumed in the meantime.
     await click(list, 'Delete ' + first)
-    await click(other, 'Play')
+    await click(other, 'Activate')
     await button(other, 'Stop').waitFor()
     await click(confirm, 'Delete company')
     await list
@@ -179,8 +239,8 @@ async function exercise(browser, ticket, mode) {
       .waitFor()
     await button(list, 'Open ' + first).waitFor()
     await click(list, 'Stop all')
-    await button(list, 'Play ' + second).waitFor()
-    await click(list, 'Play ' + first)
+    await button(list, 'Activate ' + second).waitFor()
+    await click(list, 'Activate ' + first)
     await button(other, 'Stop').waitFor()
     await click(list, 'Delete ' + first)
     await click(confirm, 'Delete company')
@@ -201,19 +261,19 @@ async function exercise(browser, ticket, mode) {
     await restore.waitFor({ state: 'hidden' })
     const copy = await selected(page)
     assert(copy !== a && copy !== b)
-    await button(page, 'Play').waitFor()
+    await button(page, 'Activate').waitFor()
     await page.reload()
     assert.equal(await selected(page), copy)
-    await button(page, 'Play').waitFor()
+    await button(page, 'Activate').waitFor()
     await click(page, 'Agent Office home')
     await click(list, 'Open ' + second)
     assert.equal(await selected(page), b)
-    await button(page, 'Play').waitFor()
+    await button(page, 'Activate').waitFor()
     assert.deepEqual(errors, [])
     console.log(
       'PASS',
       mode,
-      '· setup, ZIP, reload, two tabs, scoped Stop/Play, background isolation, Stop all and narrow layout.',
+      '· setup, ZIP, reload, two tabs, scoped Activate/Stop, bulk controls, quit location and narrow layout.',
     )
   } catch (error) {
     console.error(

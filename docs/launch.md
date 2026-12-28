@@ -6,7 +6,7 @@ The primary entry is **Agent Office** on Ubuntu x64, **Agent Office.exe** on Win
 
 The GUI starts a bundled Node.js 24.21.0 engine and opens the default browser at `http://127.0.0.1:43851/`. A launch link contains a short-lived, single-use ticket. Treat the link as private. Use the launcher again to open another tab or recover an expired session.
 
-The title-bar **Stop** button applies to the open company. The same button changes to **Play**. **File → Stop all** and Company home can stop every loaded company. If a company cannot be stopped on disk, fix the storage problem and retry **Stop all** before restarting. Home shows the affected company file and offers recovery even when no company can open.
+The title-bar **Stop** button applies to the open company. The same button changes to **Activate**. **File → Stop all** and Company home can stop every loaded company. If a company cannot be stopped on disk, fix the storage problem and retry **Stop all** before restarting. Home shows the affected company file and offers recovery even when no company can open.
 
 The tray menu shows the count of active companies and contains Open Agent Office, Stop all and Quit runner. The macOS menu bar uses **AO**. On Linux, the indicator needs a desktop with D-Bus StatusNotifierItem support. The browser remains usable if the indicator is absent. Stop all pauses dispatch and keeps the app available. Quit runner shuts down local work. Reopening starts the runner and reads the saved companies. Closing only the browser leaves the runner active. Only enabled background work can proceed while the client is away. A sleeping or powered-off computer cannot run scheduled work.
 
@@ -29,7 +29,7 @@ The native launcher supports the same local account as the browser. On Ubuntu ru
 ./"Agent Office" --models
 ```
 
-`--headless` starts or attaches to the runner, prints the companies path and exits without opening a tab or starting the tray. `--list` returns each ID, current revision and assigned folder. `--stop` pauses all companies. `--quit` shuts down the runner. Choose **Play** on Home or enable **File → Keep working after close** for unattended operation. To enable this from a terminal, replace the example UUID and revision with values from `--list` and submit the following from the installation folder.
+`--headless` starts or attaches to the runner, prints the companies path and exits without opening a tab or starting the tray. `--list` returns each ID, current revision and assigned folder. `--stop` pauses all companies. `--quit` shuts down the runner. Choose **Activate** on Home or enable **File → Keep working after close** for unattended operation. To enable this from a terminal, replace the example UUID and revision with values from `--list` and submit the following from the installation folder.
 
 ```sh
 ./"Agent Office" --command <<'JSON'
@@ -55,7 +55,7 @@ If you enable team leads during setup they can review and delegate work using th
 
 **File → Save as template** downloads a reusable `.office-template.json` up to 24 MB. Choose **Load…** beside **Company template** in setup, enter the new owner's name and review the settings. The file is unencrypted. Inspect free text and any embedded characters before sharing. It includes setup details, active AI profiles, the current org chart, proposed objectives and the original handbook. Permissions, accounts, activities, local edits and conversation history remain in the original company. Use an encrypted backup for history.
 
-The app opens the only live company automatically. Click **Agent Office** to open Home, play or pause any company, start another, open a backup or confirm deletion. See [company storage](../dev/company-file.md#home-and-deletion). For several companies it shows a picker. Use **File → New company…** to run setup again or **View → Open in new tab** for a separate view of the current company.
+The app opens the only live company automatically. Click **Agent Office** to open Home, activate or stop a company, start another, open a backup or confirm deletion. See [company storage](../dev/company-file.md#home-and-deletion). With several companies, Home opens directly. **Activate all** enables background work for all listed working companies. The control switches to **Stop all** when any is active or when a stop needs retrying. The red **×** on desktop Home asks to quit the runner. Use **File → New company…** to run setup again or **View → Open in new tab** for a separate view of the current company.
 
 ## Choose an AI source
 

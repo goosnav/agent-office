@@ -6,7 +6,7 @@ The user should be able to answer three questions from any view within one selec
 
 ## Opening a company
 
-The first launch opens the same setup wizard as **File → New company…**. Cancel leaves the working company unchanged. No company or desk is created until the final confirmation. Offer a small **Demo** link only on the first setup screen when there are no saved companies. Keep the offline example out of the template list, company picker and other menus. A template fills in a real purpose and editable employees with roles, responsibilities, personalities and shirt colors. It contains no sample tasks or history. A fresh launch opens one live company directly. For multiple live companies, ask which to open before displaying any company data. Exclude review copies and examples from this count. Refreshing a tab preserves its own company and view.
+The first launch opens the same setup wizard as **File → New company…**. Cancel leaves the working company unchanged. No company or desk is created until the final confirmation. Offer a small **Demo** link only on the first setup screen when there are no saved companies. Keep the offline example out of the template list, company picker and other menus. A template fills in a real purpose and editable employees with roles, responsibilities, personalities and shirt colors. It contains no sample tasks or history. A fresh launch opens one live company directly. For multiple live companies, show **Agent Office · Companies** directly, with one list for opening and controlling companies. Use the same screen when returning Home. Exclude review copies and examples from this count. Refreshing a tab preserves its own company and view.
 
 Use **Load…** beside the template list to preview a [company template file](company-file.md#reusable-company-templates). In **Employees**, provide a roster with a current position, previous and next buttons and selection by name and role. Preserve each person's edits across switches. Offer the same navigation in **Hire** and **Manage** and guard unsaved changes when switching employees. A [role preset](people.md#starting-a-role) can be applied independently of the company template.
 
@@ -31,7 +31,7 @@ On return, restore the last view and selection. A compact **Since you left** lis
 | Find | Search name, role, project, task, evidence or decision ID. Enter opens the inspector. **Locate** reveals the desk or node. A hidden selection offers **Reveal** instead of silently changing filters. |
 | My work · top right | Open personal assignments, questions, reviews and decisions across your roles. Show a single item for a shared blocker. Open its brief, attach a deliverable, complete the task or veto it. [View the interaction](figures/my-work.svg). |
 | Directory | Look up any colleague by name, role, service or output. Inspect coverage, availability and handoff requirements. Open their workspace or route a request. |
-| Status and stop | Current active workers, spend committed and pending, connection health, one **Stop** or **Play** button with a symbol for the current company. **File → Stop all**, Company home and the system tray provide the global action. The tray remains available during a modal or renderer fault on supported desktops. |
+| Status and stop | Current active workers, spend committed and pending, connection health, one **Stop** or **Activate** button with a symbol for the current company. **File → Stop all**, Company home and the system tray provide the global action. The tray remains available during a modal or renderer fault on supported desktops. |
 
 Use stable selection keys `company / employee / work / action`. Preserve the open inspector section, unsent text, selected report, filters and draft graph edits on view switch. A selected rule with no desk highlights affected staff and opens its rule panel. A decision stays open on the same immutable revision. No extra submit occurs on focus, movement, tab change or reconnect.
 
@@ -114,7 +114,7 @@ An activity is visible because something happened. A handoff changes the receivi
 
 An employee’s Assign action opens a blank request for that employee. Allow one connected employee and no prescribed deliverable. Offer independent review explicitly. Keep inventory in Tools or the isolated demo. The [direct assignment contract](assignments.md) covers desk sources, tools and the limits of the runtime.
 
-Clicking the brand opens Home. Separate Open, Play, Pause and confirmed Delete. Keep the status bar usage control available in all three views. Management and Logic use the same top-down reporting tree. Paired branches preserve the actual supervisor of every employee, including larger teams.
+Clicking the brand opens Home. Select the company name to open it. Show **Activate** or **Stop** per company and a separate confirmed delete action. Put the quit **×** in the desktop title bar. Keep the status bar usage control available in all three views. Management and Logic use the same top-down reporting tree. Paired branches preserve the actual supervisor of every employee, including larger teams.
 
 ## A morning at Northstar
 
