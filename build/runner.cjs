@@ -47108,7 +47108,8 @@ ${brief}`;
     );
   requireContext(refs);
   if (latest) requireContext(observationLabel(latest.response) + excerpt(latest.observation ?? "", 1900));
-  if (tools.files && (remote || pending || /@tools\/(?:save|append)\b/.test(brief + "\n" + notes2))) {
+  if (tools.files && (remote || pending || /@tools\/(?:save|append)\b/.test(`${brief}
+${notes2}`))) {
     const save = remote ? "For file delivery use @tools/save NAME or @tools/append NAME on line one and raw text below. One filename with extension per turn, no folders or fences. Finish with a plain answer." : "Optional file actions: @tools/save, @tools/append. Source paths are read-only. Use one command with the filename on its first line and raw contents below.";
     if (bytes(save) + 1 <= left) add("", save, bytes(save));
   }
