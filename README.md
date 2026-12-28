@@ -52,7 +52,7 @@ Use **File → New company…** for another company. A fresh launch opens your o
 
 ### Give someone a task
 
-Choose any employee with a connected model, open **Assign**, describe the work in **Task** and click **Assign now**. One employee can run it. The employee chooses how to respond. For example, ask a producer to draft a welcome note for an event, or ask an engineer to identify a risk in `@library/reference/design.md`. The file must exist in that company. Check the result under **Progress** or **My work**, or read `desks/E-101/files/F-…-result.md` for that employee. The app records what the employee returned. Check the substance before relying on it.
+Choose any employee with a connected model, open [**Assign**](docs/screenshots/assignment.png), describe the work in **Task** and click **Assign now**. One employee can run it. The employee chooses how to respond. For example, ask a producer to draft a welcome note for an event, or ask an engineer to identify a risk in `@library/reference/design.md`. The file must exist in that company. Check the result under **Progress** or **My work**, or read `desks/E-101/files/F-…-result.md` for that employee. The app records what the employee returned. Check the substance before relying on it.
 
 The employee gets the company purpose, role, personality, reporting relationships, the request, relevant desk context and approved tools. Edit `prompts/task.md`, `desks/E-101/job.md`, `context.md` and `role.md` in a text editor. For a headless assignment save a request as `inbox/E-101 Welcome.task.md` while the company is active. See [task context, tools and limits](dev/assignments.md).
 
@@ -60,7 +60,7 @@ For an independent editorial review of a draft, select **Request a review** and 
 
 ### Manage companies and usage
 
-Click the **Agent Office** name or logo for **Home**. Choose a company to enter it. **Play** enables background work and resumes that company without opening it. The desktop runner must stay on. **Pause** interrupts work. **Delete** asks for confirmation and stops the company. On desktop its database and workspace move into a hidden `.deleted-…` folder under `companies/`. Browser-only deletion is permanent. Save a ZIP before deleting if you may need a portable copy.
+Click the **Agent Office** name or logo for [**Home**](docs/screenshots/home.png). Choose a company to enter it. **Play** enables background work and resumes that company without opening it. The desktop runner must stay on. **Pause** interrupts work. **Delete** asks for confirmation and stops the company. On desktop its database and workspace move into a hidden `.deleted-…` folder under `companies/`. Browser-only deletion is permanent. Save a ZIP before deleting if you may need a portable copy.
 
 The bottom bar shows all-time confirmed employee tokens and estimated API spend when applicable. Click the count for **Usage and reports**, including company and global breakdowns. Rates are set in Server Rack. Plan and local tokens are counted separately from priced API traffic. Connection tests are outside company ledgers. Imported working copies retain their history, so opening a second working copy can count that history twice.
 
