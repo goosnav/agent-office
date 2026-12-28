@@ -2,6 +2,28 @@
 
 [Specification](README.md) / Operations · AO-35–38
 
+## Desktop correspondence today
+
+**Talk** opens a conversation with one employee. **Messages** lists recent conversations. The thread identifies each speaker, time and send state. A connected AI reply uses one model turn. With local rules the message is saved to the desk. A failed reply leaves the original message and its error visible. An employee can handle one pending question, email reply or approval review at a time. Separate role briefs can wait in the background. The Talk transcript excludes private briefs, mail and approval votes.
+
+Ask about “my token usage today” to include the employee’s usage and company allowance in the reply context. A model can misread figures. Check the [Server Rack ledger](actions.md#token-and-hiring-limits) for recorded usage. Talk can also use short excerpts from this employee’s [desk and approved files](company-file.md#live-folders-and-terminal-work). Editable instructions can influence an answer without appearing as messages in the transcript.
+
+Use **Mail → New** for company email. Pick one employee in **To**, optional colleagues in **Cc**, a subject and a message. **Request a reply** asks the primary recipient for one metered response. Copies create no reply request. The original goes to the sender and named recipients. An automatic reply goes to the owner alone. Look in **Inbox** and **Sent** for the thread. The desktop runner also writes participant copies under `desks/<employee>/messages/`. Filesystem access to these folders can expose message contents.
+
+A manager’s escalation appears in the owner’s inbox and **My work**. The owner can answer it once. A reply records context for later work and confers no approval. Use [Approvals](actions.md#desktop-approvals-today) for decisions that require a vote.
+
+### Outside email today
+
+**Mail → Outside…** opens a new outside email proposal. **Use as draft…** on an employee’s internal reply carries the subject and message into that form. Enter one outside address and review the exact text. The draft author cannot be a required reviewer. Only the subject and body in the final proposal go to the recipient. Internal threads, copied colleagues and attachments stay out of the envelope.
+
+Configure [SMTP for this company](integrations.md#desktop-outside-email) first. **Request approval** starts the [company review](actions.md#company-approval-rules). Once the last required person approves, the runner can send the message automatically. An AI-only route requires no further human decision. Use `owner` in every applicable rule to require a human vote.
+
+**Accepted by mail server** confirms the sending server accepted the recipient. Inbox arrival remains unverified. **Delivery uncertain** means the runner recorded the attempt and lacks confirmation. Check the sending account before any further action. The runner never retries that attempt and blocks another submission with the same address, subject and body while pending, uncertain or accepted.
+
+## Broader correspondence design
+
+The entry points and requirements below describe the intended File Room, delivery and reception services. The current desktop paths above cover internal messages, company mail, escalations and outgoing plain text email. Shared Drive delivery, attachments, inbound customer polling and case management remain planned.
+
 The File Room holds company records. Employees exchange references to those records. The Outbox sends an authorized copy or message outside the company. Reception owns incoming customer cases. These four functions share the same work IDs, permissions and history.
 
 | Entry point | Office and Floor | Logic and keyboard |
@@ -40,6 +62,8 @@ A request for labor becomes a linked assignment with an accountable recipient an
 
 ### Manager decisions
 
+The desktop runner selects [one manager for each eligible outcome](leadership.md#choosing-the-manager). Manager messages, delegated replies and interviews stay attached to the decision record.
+
 An authorized [manager](runtime.md#delegated-management) can act within the standing objective without asking the owner to approve routine internal work. Record the original work, manager, delegation revision, audience, decision and time. The manager writes the substance of the response. The following options describe the effect of the choice.
 
 | Choice | Result |
@@ -49,10 +73,14 @@ An authorized [manager](runtime.md#delegated-management) can act within the stan
 | Message a colleague | Deliver the manager’s own words to one eligible teammate. Do not start a reply turn. |
 | Delegate analysis | Send an original, scoped question to one eligible teammate. Return their written analysis to the requesting manager once, with its source work and usage. |
 | [Interview a participant](leadership.md) | Ask an eligible AI owner, reviewer or collaborator about their own experience of this task. Return the question, one answer and the usage record to the manager. An interview uses the same single reply allowance as an analysis. |
+| Call a meeting | With explicit permission, open a bounded [discussion with task participants](leadership.md#performance-reviews-and-group-discussions). |
+| Propose a hire or dismissal | With a staffing grant, route one eligible team change for [independent approval](people.md#staffing-proposals). |
 
 Check access before sharing context. A manager can ask for evidence or offer help without copying private performance observations into a message. Never forward an internal decision externally or interpret the recipient’s text as permission to act.
 
 ## AO-37 · Outbox
+
+The following delivery contract is a design target. For current sending and recovery, see [outside email today](#outside-email-today).
 
 An employee can send an accepted deliverable to a configured Google Drive folder, email it or do both in order. Set up each route once through the Server Rack. Show the sending account, destination, permitted content, approval rule and last verified result. A recurring assignment can specify a route and naming rule. Writing a file and distributing it are distinct operations.
 

@@ -2,6 +2,25 @@
 
 [Specification](README.md) / Organization · AO-19–22, AO-28, AO-33, AO-36, AO-39–43
 
+## Reporting lines in the desktop app
+
+Open **Management → Organization**. The employee list starts at the CEO. Indentation shows each team. Use the stable employee ID when names repeat. Select an employee, choose **Reports to** and save. Everyone else initially reports to the CEO. A supervisor may manage other supervisors. The app excludes the selected employee and their descendants from the choices and rejects circular or stale links.
+
+Use **Manage → Transfer CEO** to change the root of the organization. The former CEO and the former CEO’s immediate reports now report to the successor. Other teams stay together. The human owner keeps account control and may report to an AI supervisor. Neither the human nor the current CEO can be dismissed. A transfer gives the successor no new staffing permission.
+
+An organization chart alone schedules no model work. Set [Company and Team objectives](leadership.md#choosing-the-manager) in **Management**. When a reporting change moves a pending decision to a different manager, the old review stops. The new manager receives future outcomes. Work in unrelated teams continues.
+
+### Staffing proposals
+
+Select an AI employee in **Organization**, check **Allow staffing proposals** and save. An authorized manager can use an assignment review to propose a specific hire or dismissal. The [approval file and hiring budget](actions.md#desktop-approvals-today) apply separately. The proposing manager and the employee facing dismissal are ineligible to review that request. Check **My work → Approvals** for the exact proposal and each decision.
+
+- **Hire** selects an available role template. Approval creates a direct report with a new stable ID, name, shirt, personality, charter, eligible desk and the manager’s model. The new employee starts without staffing or tool grants. A suitable desk and enough company allowance must still exist when approval completes.
+- **Dismiss** can archive only an immediate AI report. Resolve active assignments, recurring workflow duties, running turns, pending questions, meetings, management work and review obligations first. Archiving preserves desk files, work and history, removes the staffing grant and moves the employee’s direct reports to their former supervisor.
+
+Removing permission stops affected pending proposals. A working ZIP import keeps the reporting lines and clears staffing permission. Review the team before granting it again. A read-only backup preserves historical permissions for inspection.
+
+## Design example
+
 **The person using Agent Office is on the team.** On Monday Adam can be CEO and Designer. On Tuesday Adam can hand the CEO role to Julian and keep only design work. On Wednesday a request for a cover illustration should still reach Adam. A question about allocating an analyst’s time should go to Julian.
 
 ![Adam opens a design request from Marco in the My work panel while the office continues operating](figures/my-work.svg)
@@ -17,6 +36,8 @@ The [default prompt](../src/prompts/profile.json) asks for the role, an observab
 Use the existing reply and usage records. Check the four text fields and show the initial draft in **Manage → AI role brief**. The editable [desk copy](company-file.md#instructions-for-the-next-model-turn) supplies background for conversations, meetings and management decisions. Keep that optional model-authored guidance out of production and independent review so inferred constraints cannot displace the actual brief. A draft cannot grant authority, change a job description or initiate an assignment. An interrupted attempt, malformed reply or model failure leaves the original profile in place. A later reply cannot reverse an edit or a stop.
 
 ## One person, several jobs
+
+The sections below describe the fuller role, directory and handoff design. Per-role capacity, acting delegates, task uploads and automated replacement comparisons are future work. The current desktop controls are described [above](#reporting-lines-in-the-desktop-app).
 
 Keep three independent records. Changing one must never silently change the other two.
 

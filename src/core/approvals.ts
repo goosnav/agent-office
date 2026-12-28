@@ -51,7 +51,7 @@ function processVotes(c: Company, a: Approval, at: number) {
     return
   }
   if (approved(a)) {
-    if (a.staffing) a.reason = enactStaffing(c, a)
+    if (a.staffing) a.reason = enactStaffing(c, a, at)
     if (a.action !== 'email') a.state = 'approved'
     return
   }

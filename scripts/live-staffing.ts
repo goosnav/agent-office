@@ -1,3 +1,4 @@
+import {hireAllowance} from '../src/core/staffingBudget'
 // Local-only staffing trial. Observe genuine replies, never inject a vote or retry.
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
@@ -34,6 +35,9 @@ globalThis.fetch = async (url, opts) => {
   assert.equal(req.model, tag)
   assert(req.options.num_predict <= 512 && !req.tools)
   assert(++calls <= 2)
+  assert.match(req.prompt,/Daily limit 240000/)
+  assert.match(req.prompt,/Company manager hires: 0 used .* of 1 total/)
+  assert.match(req.prompt,/API estimate/)
   if (calls === 1) assert(fields.action.enum.includes('hire') && fields.recipient.enum.includes('assistant'))
   else assert(fields.decision && fields.reason && req.prompt.includes('You are Henry'))
   const res = await local(url, opts)
@@ -165,6 +169,8 @@ async function trial() {
   assert.deepEqual(restored.approvals, done.approvals)
   assert.deepEqual(restored.employees, done.employees)
   if (hired) assert(readFileSync(jobFile, 'utf8').includes(hired.name))
+  if(hired) assert.equal(hireAllowance(restored,Date.now(),model).capacity,0)
+  console.log(hireAllowance(restored,Date.now(),model).brief)
   assert.equal(new Scheduler(store).approvals.poll(restored).revision, done.revision)
 }
 try {

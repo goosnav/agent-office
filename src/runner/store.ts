@@ -451,7 +451,7 @@ export class Store {
         previous.turns.some((t) => t.lease === cmd.lease && t.status === 'running')
       ) {
         try {
-          const review = staffingReview(next, d, this.policy(id))
+          const review = staffingReview(next, d, this.policy(id), at)
           const staged = structuredClone(next)
           const event = staged.events.at(-1)
           check(event, 'Missing review event.')

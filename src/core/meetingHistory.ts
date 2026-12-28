@@ -9,6 +9,7 @@ import {
   noteReceipt,
   readSpeech,
 } from './meetings'
+import { currentMandate } from './organization'
 import { human, offline } from './team'
 import type { Company } from './types'
 import { writingLimits } from './writing'
@@ -95,7 +96,11 @@ export function checkMeetings(c: Company) {
           parent.model === m.profiles[0].model,
       )
       const policy = c.management?.[parent.policy - 1]
-      valid(policy?.allowMeetings && policy.enabled && (!isMeetingOpen(m) || policy === c.management?.at(-1)))
+      valid(
+        policy?.allowMeetings &&
+          policy.enabled &&
+          (!isMeetingOpen(m) || policy === currentMandate(c, parent)),
+      )
       const participants = new Set([parent.subject, job.reviewer, ...job.collaborators])
       valid(m.guests.every((id) => participants.has(id)))
       valid(

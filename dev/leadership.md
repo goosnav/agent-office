@@ -8,6 +8,20 @@ Miles reports that preparing a stock count was frustrating. The manager has the 
 
 See [current implementation evidence](progress.md), [T36](acceptance.md#manager-discretion-checks-for-t36) and [T51](acceptance.md#task-mood-checks-for-t51).
 
+## Choosing the manager
+
+In **Management**, choose **Scope**, an available AI manager and a standing objective. **Team** applies through the [reporting lines](people.md#reporting-lines-in-the-desktop-app) under that manager. Several supervisors can hold Team objectives simultaneously. **Company** supplies one fallback across the organization. Earlier objectives without a scope keep that company-wide meaning.
+
+Each newly finished or blocked assignment can produce one management decision. Start with the work owner’s immediate supervisor and walk toward the CEO. Use the first enabled Team objective. A manager’s own work starts one level above them. If the chain has no Team objective, use the Company objective when enabled. A company-wide manager can still review their own assignment in that role. Any separate independent approval requirement remains in force.
+
+For example, Miles reports to Julian, who reports to Robert. With both supervisors enabled, Julian reviews Miles’s new outcome. Robert can review Julian’s work. Disabling Julian’s objective lets Robert review future outcomes in that branch. It creates no extra turn for Miles’s existing outcome.
+
+The runner records the chosen objective revision, manager profile and linked evidence. An unavailable manager can leave a skipped review in Activity. Changing the responsible manager or replacing the objective stops affected pending work, including delegated answers and open manager-called meetings. Independent objectives continue. Re-enabling a supervisor never scans old work for new calls.
+
+### Considering a staffing proposal
+
+A manager with [staffing permission](people.md#staffing-proposals) receives the company’s current hiring allowance alongside token usage, eligible roles and available direct reports. Consider existing capacity first. Explain a specific recurring gap, the work a new employee would own and why the cost is justified. The decision can request one change. The [approval rules and company budget](actions.md#desktop-approvals-today) still govern it. Each independent AI vote uses its own turn. A mood report, leadership framework or employee interview can never grant permission or cast a vote.
+
 ## What the manager can learn from the work
 
 Give the manager a useful starting point in the existing review turn. Keep the owner’s objective, optional guidance, work evidence and authority limits distinct. Include the assignment, original employee, reviewed output, corrections, unresolved obstacles and relevant prior accounts. Preserve source and time. Treat an excerpt or a missing review as incomplete evidence.
@@ -41,7 +55,7 @@ During an authorized [management review](runtime.md#delegated-management), the m
 
 ## Performance reviews and group discussions
 
-For a review about one employee, open **Meetings**, choose an AI chair and invite just that employee. Use an agenda such as “Which part of the stock check went well, and what support would help next time?” The chair opens the discussion, the guest answers and the chair writes minutes. This costs up to three AI turns. A [one-question interview](#when-an-interview-helps) remains available when a single answer is enough.
+For a review about one employee, open **Meetings**, choose an AI chair and invite just that employee. Use an agenda such as “Which part of the stock check went well, and what support would help next time?” For a short exchange, set a limit of three AI turns for the opening, response and draft minutes. The default is eight turns. Speakers choose who goes next and the chair can close early. The owner can add a remark during the discussion. A [one-question interview](#when-an-interview-helps) remains available when a single answer is enough.
 
 **Delegating the invitation is optional.** In **Management**, select **Allow meetings with task participants** when enabling a manager. The permission starts off. For a new eligible completed or blocked outcome, the manager may choose a meeting as the action in the existing review turn. The manager chairs it, sets the shared agenda and links that outcome. The manager can invite one participating AI employee or the eligible task team drawn from the owner, reviewer and collaborators, excluding the manager. A group requires at least two guests. The runner checks availability before opening the meeting. A meeting adds the [speaker turns](meetings.md#desktop-meetings-today) to the manager’s decision. Disabling or replacing the policy ends its open meetings and preserves prior contributions. No mood, performance observation or title grants this permission.
 

@@ -1,6 +1,6 @@
 import { chatWindow } from './context'
 import { check } from './inventory'
-import { isPlan } from './source'
+import { isHosted, isPlan } from './source'
 import { offline, person } from './team'
 import type { Command, Company, Job, WorkerCommand } from './types'
 import { writingLimits } from './writing'
@@ -58,9 +58,21 @@ function clock(c: Company, at: number) {
  * an old hold at the current time could create an extra burst after a refill.
  * Policy changes retain existing debt and only change the rate going forward.
  */
-export function budgetState(c: Company, at: number) {
+export function budgetState(c: Company, at: number, employee?: string) {
   const now = clock(c, at)
   const start = now - (now % day)
+  // The rate effective at each admission stays with the receipt, even if
+  // today's planning rates have since changed. CLI plans are never priced as APIs.
+  const usage = {
+    input: 0,
+    output: 0,
+    ownInput: 0,
+    ownOutput: 0,
+    estimatedUSD: 0,
+    unpriced: 0,
+    plan: 0,
+    apiHeld: 0,
+  }
   let limits = defaults
   let last = 0,
     debt = 0,
@@ -92,8 +104,21 @@ export function budgetState(c: Company, at: number) {
     debt += (tokens - protectedUse) * period(limits)
     if (known && time < start) continue
     essential += protectedUse
-    if (known) spent += tokens
-    else {
+    if (known) {
+      spent += tokens
+      usage.input += t.input ?? 0
+      usage.output += t.output ?? 0
+      if (employee === t.employee) {
+        usage.ownInput += t.input ?? 0
+        usage.ownOutput += t.output ?? 0
+      }
+      if (isHosted(t.model)) {
+        const rates = limits.apiRates
+        if (!rates) usage.unpriced += tokens
+        else usage.estimatedUSD += ((t.input ?? 0) * rates.input + (t.output ?? 0) * rates.output) / 1_000_000
+      } else if (isPlan(t.model)) usage.plan += tokens
+    } else {
+      if (isHosted(t.model)) usage.apiHeld += tokens
       pending += tokens
       unresolved.push({ work: t.work, lease: t.lease, tokens, running: t.status === 'running' })
     }
@@ -106,6 +131,7 @@ export function budgetState(c: Company, at: number) {
   const available = Math.min(remaining - reserve, burst)
   return {
     now,
+    usage,
     reset: start + day,
     limits,
     spent,
@@ -162,10 +188,22 @@ export function configureBudget(c: Company, x: Controls, at: number) {
   check(!c.example, 'Northstar is offline.')
   const { daily, reserve, burst, hours } = x
   check(reserve <= daily, 'The review reserve cannot exceed the daily limit.')
-  const change = { daily, reserve, burst, hours, from: c.turns.length, at: clock(c, at) }
+  const previous = c.budget?.at(-1)
+  const managerHires = x.managerHires ?? previous?.managerHires ?? 1
+  const apiRates = x.apiRates === undefined ? previous?.apiRates : x.apiRates
+  const change = {
+    daily,
+    reserve,
+    burst,
+    hours,
+    managerHires,
+    ...(apiRates && { apiRates }),
+    from: c.turns.length,
+    at: clock(c, at),
+  }
   c.budget ??= []
   c.budget.push(change)
-  return `Token limits · ${daily} per UTC day · ${reserve} for review · ${burst} burst · ${hours}h refill`
+  return `Token limits · ${daily} per UTC day · ${reserve} for review · ${burst} burst · ${hours}h refill · ${managerHires} manager hires total`
 }
 
 /** Called after advance(), before the same transaction stores the new turn. */

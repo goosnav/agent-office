@@ -67,7 +67,8 @@ function Edit({ employee, choices }: { employee: Employee; choices: Employee[] }
             Allow staffing proposals
           </label>
           <small>
-            May propose hires for this team and dismissals of direct AI reports. Approval rules apply.
+            May propose hires for this team and dismissals of direct AI reports. Approval rules and the Server
+            Rack hiring limit apply.
           </small>
         </>
       )}

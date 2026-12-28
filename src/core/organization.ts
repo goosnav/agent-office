@@ -1,4 +1,5 @@
 import { check } from './inventory'
+import type { Dispatch, Policy } from './managementTypes'
 import { ceo, person, roster } from './team'
 import type { Command, Company } from './types'
 
@@ -77,4 +78,35 @@ export function retireReporting(c: Company, id: string): void {
     if (boss === lead) delete c.reporting[report]
     else c.reporting[report] = boss
   }
+}
+
+// Team policies are independent by manager. Older records without a scope
+// share the one company policy with explicitly company-wide records.
+export function policySlot(p: { scope?: 'company' | 'team'; manager: string }) {
+  return p.scope === 'team' ? p.manager : ''
+}
+
+export function mandates(c: Company) {
+  const latest = new Map<string, Policy>()
+  for (const p of c.management ?? []) latest.set(policySlot(p), p)
+  return latest
+}
+
+export function policyFor(c: Company, owner: string) {
+  const latest = mandates(c)
+  if (!latest.size || !roster(c).some((e) => e.id === owner)) return
+  // Start one level above the owner, including when the owner manages a team.
+  for (let boss = supervisor(c, owner); boss; boss = supervisor(c, boss)) {
+    const team = latest.get(boss)
+    if (team?.enabled) return team
+  }
+  const company = latest.get('')
+  if (company?.enabled) return company
+}
+
+export function currentMandate(c: Company, d: Dispatch) {
+  const job = c.jobs.find((j) => j.id === d.work)
+  if (!job || (d.subject && d.subject !== job.owner)) return
+  const p = policyFor(c, job.owner)
+  if (p?.revision === d.policy) return p
 }

@@ -116,6 +116,11 @@ export function People({ hire }: { hire: boolean }) {
             P(job.personality)
           }}
         />
+        {request && !brief && (
+          <small role="status">
+            AI role brief · {request.failure || request.state}
+          </small>
+        )}
         {brief && (
           <details>
             <summary>AI role brief</summary>

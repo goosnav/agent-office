@@ -3,7 +3,7 @@ import type { ApprovalStep } from './approvalTypes'
 import { applyBudget, configureBudget } from './budget'
 import { ask, cancelQuestions, developProfile, sendMail } from './conversation'
 import { addFile, check, digest, file, inventory, report, sample } from './inventory'
-import { cancelDispatches, configureManagement, observeOutcome } from './management'
+import { cancelDispatches, configureManagement, observeOutcome, reconcileManagement } from './management'
 import { cancelMeetings, endMeeting, interject, startMeeting } from './meetings'
 import { checkOrganization, configureSupervision, retireReporting, transferReporting } from './organization'
 import { recordFollowUp } from './performance'
@@ -497,6 +497,8 @@ export function commit(
   }
   checkTeam(c)
   checkOrganization(c)
+  if (['supervision', 'transfer', 'retire', 'vote', 'advanceApproval'].includes(x.type))
+    reconcileManagement(c, at)
   const followUp =
     x.type === 'followUp'
       ? {

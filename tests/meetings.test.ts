@@ -121,10 +121,14 @@ test('the chair opens and closes a metered discussion with constrained handoffs 
   assert(inputs[0].includes(people[0].personality))
   assert(inputs[1].includes(replies[0].trim()) && inputs[1].includes(people[1].personality))
   assert(inputs[2].includes(replies[1]) && inputs[2].includes('minutes'))
+  assert(inputs.every((input) => input.includes('Only people in priorRemarks have spoken.')))
   assert(inputs[1].endsWith('Do not mention other speakers.'))
+  assert(inputs[1].includes('Do not echo the previous text.'))
+  assert(inputs[1].split('\n').at(-1)?.includes(people[1].roles[0]))
   assert(inputs[1].split('\n').at(-1)?.includes(`"${people[1].name}" (${guest})`))
   assert(inputs[2].includes('only the recorded priorRemarks'))
   assert(inputs[2].includes('No new decisions'))
+  assert(inputs[2].includes('Paraphrase the key proposal in neutral language.'))
   assert.deepEqual(
     inputs.map((input) => input.includes('I work afternoons.')),
     [false, true, false],
@@ -252,7 +256,10 @@ test('invalid or unmetered contributions fail closed while confirmed preflight f
     assert(!nextMeeting(stopped, Date.now()))
   }
   assert.equal(apply(c, finish('Late'), c.turns[0].started + 90001).meetings?.[0].state, 'failed')
-  const missing = apply(c, { type: 'finish', lease: 'turn', output: 'No meter.' })
+  const bad = apply(c, finish(speech('Proposal', chair)))
+  assert.match(bad.meetings?.[0].failure ?? '', /speaker handoff/)
+  const missing = apply(c, { type: 'finish', lease: 'turn', output: speech('No meter.', guest) })
+  assert.match(missing.meetings?.[0].failure ?? '', /token usage/)
   assert.equal(budgetState(missing, Date.now()).pending, writingTokens)
   assert.equal(missing.turns[0].status, 'unknown')
   const unsent = apply(c, preflightFailure('turn', 'Offline'))

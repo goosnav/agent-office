@@ -1,6 +1,8 @@
+import { useState } from 'react'
 import { writingTokens } from '../core/budget'
 import { canRetryDispatch } from '../core/management'
 import type { Dispatch } from '../core/managementTypes'
+import { mandates } from '../core/organization'
 import { offline, roster } from '../core/team'
 import type { Company } from '../core/types'
 import { desktop } from './client'
@@ -13,80 +15,79 @@ const writable = (c: Company) => desktop && !c.example && !c.reviewOnly
 
 function Mandate() {
   const { c, open, send, error } = useOffice()
-  const policy = c.management?.at(-1)
+  const latest = mandates(c)
+  const active = [...latest.values()].filter((p) => p.enabled)
+  const company = latest.get('')
+  const [team, chooseTeam] = useState(false)
+  const scoped = team || !!company?.enabled
   const managers = roster(c).filter(
-    (p) => p.kind === 'ai' && !p.paused && p.model !== offline && c.models.includes(p.model),
+    (e) => e.kind === 'ai' && !e.paused && e.model !== offline && c.models.includes(e.model),
   )
-  const active = policy?.enabled
-  const manager = managers.find((p) => p.id === policy?.manager)
-  function disable() {
-    if (!policy) return
-    void send({ type: 'management', manager: policy.manager, objective: policy.objective, enabled: false })
-  }
+  const choices = managers.filter((e) => !scoped || !latest.get(e.id)?.enabled)
   return (
     <>
-      <Heading>Management · {active ? 'On' : 'Off'}</Heading>
+      <Heading>Management · {active.length ? 'On' : 'Off'}</Heading>
       <section>
-        {active && (
-          <>
-            <strong>
-              {name(c, policy.manager)} · {policy.manager}
-            </strong>
-            <p>{policy.objective}</p>
-            {policy.allowMeetings && <small>Meetings with task participants enabled.</small>}
-            <small>
-              Enabled {when(policy.at)} by {name(c, policy.author)}
-            </small>
+        {active.map((p) => (
+          <details key={p.revision} open={active.length === 1}>
+            <summary>
+              {p.scope === 'team' ? 'Team' : 'Company'} · {name(c, p.manager)} · {p.manager}
+            </summary>
+            <p>{p.objective}</p>
+            {p.allowMeetings && <small>Meetings with task participants enabled.</small>}
+            <p>
+              <small>
+                Enabled {when(p.at)} by {name(c, p.author)}
+              </small>
+            </p>
+            {!managers.some((e) => e.id === p.manager && e.revision === p.profile) && !c.reviewOnly && (
+              <p role="alert">
+                Manager unavailable or profile changed. Resume this manager or disable the objective and
+                review it before enabling it again.
+              </p>
+            )}
             {writable(c) && (
-              <button type="button" onClick={disable}>
+              <button
+                type="button"
+                onClick={() =>
+                  send({
+                    type: 'management',
+                    manager: p.manager,
+                    objective: p.objective,
+                    scope: p.scope,
+                    enabled: false,
+                  })
+                }
+              >
                 Disable management
               </button>
             )}
-          </>
-        )}
-        {active &&
-          !managers.some((e) => e.id === policy.manager && e.revision === policy.profile) &&
-          !c.reviewOnly && (
-            <p role="alert">
-              Manager unavailable or profile changed. Resume this employee or disable management and review
-              the objective before enabling it again.
-            </p>
-          )}
-        {c.reviewOnly ? (
-          <p>This backup is read-only.</p>
-        ) : !desktop || c.example ? (
-          <p>Use a desktop company with a connected model to enable management.</p>
+          </details>
+        ))}
+        {!writable(c) ? (
+          <p>
+            {c.reviewOnly
+              ? 'This backup is read-only.'
+              : 'Use a desktop company with a connected model to enable management.'}
+          </p>
         ) : (
           <>
-            <p>
-              The manager reviews assignments as they finish or become blocked. They can leave a note,
-              interview a participant, message a teammate, request an analysis or ask you for a decision.
-            </p>
             <small>
-              Check decisions against the linked evidence. Small models can miss instructions or misread
-              quantities.
+              One manager reviews each finished or blocked assignment. The closest supervisor with a Team
+              objective takes priority over the Company objective.
             </small>
-            <small>
-              Staffing proposals follow PRL.csv. Each reviewer uses one turn. Each turn reserves{' '}
-              {writingTokens.toLocaleString()} tokens, including manual retries.
-            </small>
-            {active ? (
-              <small>
-                {!manager && 'Manager unavailable. '}
-                Disabling stops pending reviews, replies and manager-called meetings. History stays available.
-              </small>
-            ) : managers.length ? (
+            {managers.length ? (
               <form
-                key={`${c.id}/${policy?.revision ?? 0}`}
-                onSubmit={(event) => {
-                  event.preventDefault()
-                  const fields = new FormData(event.currentTarget)
-                  const manager = String(fields.get('manager'))
+                key={`${c.id}/${c.management?.length ?? 0}`}
+                onSubmit={(ev) => {
+                  ev.preventDefault()
+                  const fields = new FormData(ev.currentTarget)
                   const objective = String(fields.get('objective')).trim()
                   if (!objective) return error('Describe what you want the manager to achieve.')
                   void send({
                     type: 'management',
-                    manager,
+                    scope: scoped ? 'team' : 'company',
+                    manager: String(fields.get('manager')),
                     objective,
                     enabled: true,
                     allowMeetings: fields.has('meetings'),
@@ -94,58 +95,89 @@ function Mandate() {
                 }}
               >
                 <label>
-                  Manager
-                  <select aria-label="Manager" name="manager" required defaultValue={manager?.id ?? ''}>
-                    <option value="" disabled>
-                      Choose a manager…
+                  Scope
+                  <select
+                    aria-label="Scope"
+                    value={scoped ? 'team' : 'company'}
+                    onChange={(ev) => chooseTeam(ev.target.value === 'team')}
+                  >
+                    <option value="company" disabled={company?.enabled}>
+                      Company
                     </option>
-                    {managers.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name} · {p.id} · {p.roles[0]} · {modelName(p.model)}
-                      </option>
-                    ))}
+                    <option value="team">Team</option>
                   </select>
                 </label>
-                <label>
-                  Standing objective
-                  <textarea
-                    name="objective"
-                    rows={4}
-                    maxLength={1200}
-                    required
-                    defaultValue={policy?.objective}
-                    placeholder="Keep West stocked. Ask a teammate to investigate missing figures."
-                  />
-                </label>
-                <label>
-                  <input name="meetings" type="checkbox" /> Allow meetings with task participants
-                </label>
-                <small>
-                  Speakers choose the next person for up to eight turns. A group shares its agenda and task
-                  outcome.
-                </small>
-                <button type="submit">Enable management</button>
+                {choices.length ? (
+                  <>
+                    <label>
+                      Manager
+                      <select
+                        key={String(scoped)}
+                        aria-label="Manager"
+                        name="manager"
+                        required
+                        defaultValue={
+                          !scoped && choices.some((e) => e.id === company?.manager) ? company?.manager : ''
+                        }
+                      >
+                        <option value="" disabled>
+                          Choose a manager…
+                        </option>
+                        {choices.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.name} · {p.id} · {p.roles[0]} · {modelName(p.model)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      Standing objective
+                      <textarea
+                        key={String(scoped)}
+                        name="objective"
+                        rows={3}
+                        maxLength={1200}
+                        required
+                        defaultValue={scoped ? '' : company?.objective}
+                        placeholder="Keep West stocked. Ask a teammate to investigate missing figures."
+                      />
+                    </label>
+                    <label>
+                      <input name="meetings" type="checkbox" /> Allow meetings with task participants
+                    </label>
+                    <small>A meeting shares the agenda and outcome for up to eight turns.</small>
+                    <button type="submit">Enable management</button>
+                  </>
+                ) : (
+                  <small>All available managers have a Team objective. Disable one to replace it.</small>
+                )}
               </form>
             ) : (
-              <>
-                <p>
-                  Choose an active AI employee with a connected model. Local rules cannot manage the team.
-                </p>
-                <button type="button" onClick={() => open('hire')}>
-                  <Glyph name="add" /> Hire…
-                </button>
-              </>
+              <button type="button" onClick={() => open('hire')}>
+                <Glyph name="add" /> Hire…
+              </button>
             )}
-            <button type="button" onClick={() => open('connections')}>
-              Server Rack · Models and budget
-            </button>
+            <details>
+              <summary>Permissions and usage</summary>
+              <p>
+                Managers can write notes, ask for input or escalate. Check decisions against the evidence.
+                Staffing proposals follow PRL.csv. Each reviewer uses one turn. Each turn reserves{' '}
+                {writingTokens.toLocaleString()} tokens, including retries.
+              </p>
+              <p>
+                Disabling an objective stops its pending reviews, replies and manager-called meetings. History
+                stays available.
+              </p>
+              <button type="button" onClick={() => open('connections')}>
+                Server Rack · Models and budget
+              </button>
+            </details>
           </>
         )}
       </section>
     </>
   )
 }
-
 function Message({ entry: d }: { entry: Dispatch }) {
   const { c, send } = useOffice()
   const recipient = d.recipient ? name(c, d.recipient) : ''

@@ -342,7 +342,9 @@ export function MeetingCaption({ id, leave }: { id: string; leave: () => void })
     return () => clearTimeout(timer)
   }, [closed, leave])
   if (!meeting) return null
-  const line = meetingTranscript(meeting).at(-1)
+  const line = meetingTranscript(meeting)
+    .sort((a, b) => a.at - b.at)
+    .at(-1)
   const speaker =
     line?.employee === 'owner'
       ? 'You'

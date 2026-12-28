@@ -1,6 +1,8 @@
 import { observations } from './guidance'
 import { interviews } from './interview'
+import { meetingTranscript } from './meetings'
 import type { PerformanceReport } from './performance'
+import { human } from './team'
 import type { Company, Employee } from './types'
 
 const when = (at: number) => new Date(at).toISOString()
@@ -67,9 +69,10 @@ export function exportText(c: Company, e: Employee, r: PerformanceReport, at: nu
   if (reviews.length) lines.push('', 'One-on-one meetings')
   for (const m of reviews) {
     lines.push('', [when(m.created), m.id, m.work && job(m.work), m.agenda].filter(Boolean).join(' · '))
-    for (const [index, line] of m.lines.entries()) {
-      if (index === m.lines.length - 1) lines.push('Draft minutes · AI')
-      lines.push(`${person(line.employee)} · ${line.body}`)
+    for (const line of meetingTranscript(m)) {
+      if (line === m.lines.at(-1)) lines.push('Draft minutes · AI')
+      const author = line.employee === 'owner' ? human(c).id : line.employee
+      lines.push(`${when(line.at)} · ${person(author)} · ${line.body}`)
     }
   }
   const followUps = (c.followUps ?? []).filter((n) => n.employee === e.id && n.at <= at)

@@ -9,7 +9,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 
-const tag = 'llama3.2:1b'
+const tag = process.env.AO_MEETING_MODEL ?? 'llama3.2:1b'
+const build = process.env.AO_MEETING_TEST_RUNNER === '1' ? '.work/meeting-test.cjs' : 'build/runner.cjs'
 const origin = 'http://127.0.0.1:43997'
 const miles = 'E-101',
   julian = 'E-102',
@@ -45,7 +46,23 @@ function guard(remaining) {
     const release = paused && once(process, 'message', { signal: AbortSignal.timeout(20000) })
     process.send({ prompt })
     if (release) assert.equal((await release)[0], 'continue')
-    return send(address, options)
+    const result = await send(address, options)
+    // Keep rejected results out of the production transcript. In this
+    // disposable fixture, inspect only the synthetic response and meter.
+    const raw = await result
+      .clone()
+      .json()
+      .catch(() => ({}))
+    process.send({
+      observation: {
+        response: raw.response?.slice(0, 6000),
+        next: format.properties.next.enum,
+        input: raw.prompt_eval_count,
+        output: raw.eval_count,
+        reason: raw.done_reason,
+      },
+    })
+    return result
   }
 }
 
@@ -156,7 +173,8 @@ async function run() {
   const home = mkdtempSync(join(tmpdir(), 'Agent Office meetings — '))
   const id = randomUUID(),
     errors = [],
-    prompts = []
+    prompts = [],
+    observations = []
   let browser, runner, exited, session, page
   async function stop() {
     try {
@@ -183,11 +201,14 @@ async function run() {
   const snapshot = () => call('snapshot?company=' + id)
   async function launch(limit) {
     await stop()
-    runner = spawn(process.execPath, ['--import', import.meta.url, 'build/runner.cjs'], {
-      env: { AO_HOME: home, AO_PORT: '43997', AO_MEETING_QUOTA: String(limit) },
+    runner = spawn(process.execPath, ['--import', import.meta.url, build], {
+      env: { AO_HOME: home, AO_PORT: '43997', AO_MEETING_QUOTA: String(limit), AO_MEETING_MODEL: tag },
       stdio: ['ignore', 'pipe', 'inherit', 'ipc'],
     })
-    runner.on('message', ({ prompt }) => prompts.push(prompt))
+    runner.on('message', ({ prompt, observation }) => {
+      if (observation) observations.push(observation)
+      if (prompt) prompts.push(prompt)
+    })
     exited = once(runner, 'exit')
     const [line] = await Promise.race([
       once(runner.stdout, 'data', { signal: AbortSignal.timeout(12000) }),
@@ -256,6 +277,7 @@ async function run() {
         for (const line of meeting.lines) await panel.getByText(line.body, { exact: true }).first().waitFor()
         return c
       }
+      if (meeting.state === 'failed') console.error('Rejected synthetic turn', observations[offset + shown])
       assert(['waiting', 'running'].includes(meeting.state), meeting.failure ?? meeting.state)
       await delay(450)
     }
@@ -265,7 +287,7 @@ async function run() {
     browser = await chromium.launch()
     await launch(3)
     const model = (await call('models')).find((m) => m.model.startsWith(tag + '@'))?.model
-    assert(model, 'Install llama3.2:1b in local Ollama first.')
+    assert(model, `Install ${tag} in local Ollama first.`)
     console.log('Live local meeting trial', model, browser.version())
     await call('command', {
       company: id,
@@ -291,6 +313,10 @@ async function run() {
     const result = await discuss(await open(), 'R-2', [miles, julian], planning)
     assert(prompts.length >= 6 && prompts.length <= 8)
     assert.equal(result.turns.length, prompts.length)
+    assert.deepEqual(
+      result.turns.map(({ response, input, output }) => [response, input, output]),
+      observations.map(({ response, input, output }) => [response, input, output]),
+    )
     assert.equal(new Set(result.turns.map((t) => t.lease)).size, prompts.length)
     assert.equal(result.meetings.length, 2)
     assert.deepEqual(result.meetings[0], first.meetings[0])

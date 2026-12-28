@@ -11,7 +11,11 @@ The first launch opens New company. Choose a template, enter your company and yo
 
 File > Save as template saves a plain-text setup file. Review its contents before sharing. Use Load beside Company template when creating a new company. Choose your model again. Templates leave work history and permissions behind.
 
-Your only live company opens automatically. If you have several, choose one from Open company. Use File > New company to set up another. View > Open in new tab gives you another view of the same company. Use File > Back up company for a separate copy. Open backup lets you inspect a saved company.
+Your only live company opens automatically. If you have several, choose one from Open company. Use File > New company to set up another. View > Open in new tab gives you another view of the same company. Use File > Save company to download an encrypted ZIP. File > Open ZIP or backup opens it as a separate paused company. Reconnect accounts and check PRL.csv before resuming. Back up repositories, tools and other local edits separately.
+
+Click inside Office to look with the mouse. Press E to interact. Escape opens commands and releases your cursor. Use Messages for a conversation or Mail for correspondence. The company keeps working.
+
+In Management, set reporting lines, team objectives and staffing permissions. Review PRL.csv in the numbered company folder. Owner approval is the default. Server Rack controls the token budget and cumulative manager hire limit, initially one across all teams.
 
 To sign in, run codex login with ChatGPT or claude auth login with your Claude plan in a terminal. Then choose Check again. Server Rack changes connections for existing companies. Hosted work shares instructions and relevant files with the provider. Plan allowances and any paid extras apply. There is no automatic API fallback.
 

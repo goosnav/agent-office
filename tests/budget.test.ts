@@ -8,6 +8,7 @@ import { admission, budgetState, preflightFailure, stockTokens, writingTokens } 
 import { commit } from '../src/core/company'
 import { sample } from '../src/core/inventory'
 import { performanceReport } from '../src/core/performance'
+import { budgetBrief, estimate, hireAllowance } from '../src/core/staffingBudget'
 import { analysts, offline } from '../src/core/team'
 import {
   type Command,
@@ -340,4 +341,59 @@ test('SQLite restart keeps unknown holds. A waiting inference cannot block indep
     store.close()
     rmSync(root, { recursive: true, force: true })
   }
+})
+
+test('Budget facts use each admission rate, distinguish plans and uncovered API calls, and respect UTC and holds', () => {
+  const api = `openai+env/test@${'b'.repeat(64)}`
+  const plan = `codex+plan/example@${'a'.repeat(64)}`
+  const c = team()
+  const record = (model: string, employee = 'E-101') => {
+    c.turns.push({
+      work: 'M-1',
+      lease: randomUUID(),
+      started: at,
+      status: 'failed',
+      model,
+      employee,
+      input: 1000,
+      output: 200,
+    })
+  }
+  record(api)
+  c.budget?.push({ ...rate, at, from: 1, apiRates: { input: 2, output: 5 } })
+  record(api)
+  record(plan)
+  c.budget?.push({ ...rate, at, from: 3, apiRates: { input: 10, output: 20 } })
+  record(api, 'E-102')
+  record(bind.model)
+  c.turns.push({ work: 'M-2', lease: 'late', started: at, status: 'unknown', model: api, employee: 'E-102' })
+  const s = budgetState(c, at, 'E-101')
+  assert.equal(s.usage.input, 5000)
+  assert.equal(s.usage.output, 1000)
+  assert.equal(s.usage.ownInput, 4000)
+  assert.equal(s.usage.ownOutput, 800)
+  assert.equal(s.usage.apiHeld, writingTokens)
+  assert.equal(s.usage.plan, 1200)
+  assert.equal(s.usage.unpriced, 1200)
+  assert(Math.abs(s.usage.estimatedUSD - 0.017) < 1e-10)
+  assert.match(estimate(s), /unknown .*0.0170 priced/)
+  assert.match(budgetBrief(c, 'E-102', at), /you 1000\/200/)
+  assert.equal(budgetState(c, at + 86400000).usage.estimatedUSD, 0)
+  assert.equal(budgetState(c, at + 86400000).usage.apiHeld, writingTokens)
+})
+
+test('Manager hiring on a billed model requires pricing and the owner can remove it', () => {
+  const api = `anthropic+session/example@${'a'.repeat(64)}`
+  const settings = { ...rate, burst: 32768, managerHires: 3 }
+  const old = send(team(), settings)
+  assert.match(hireAllowance(old, at, api).reason, /planning rates/)
+  const edited = send(old, { ...settings, apiRates: { input: 1, output: 2 } })
+  assert.equal(hireAllowance(edited, at, api).capacity, 3)
+  const cleared = send(edited, { ...settings, apiRates: null })
+  assert.equal(hireAllowance(cleared, at, api).capacity, 0)
+  assert.equal(hireAllowance(cleared, at, bind.model).capacity, 3)
+  for (const managerHires of [64, -1, 0.5])
+    assert(!CommandSchema.safeParse({ ...settings, managerHires }).success)
+  for (const input of [-2, NaN, Infinity])
+    assert(!CommandSchema.safeParse({ ...settings, apiRates: { input, output: 1 } }).success)
 })

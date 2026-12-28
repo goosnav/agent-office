@@ -3,6 +3,7 @@ import { z } from 'zod'
 const id = z.string().regex(/^[a-zA-Z0-9_-]{1,80}$/)
 const count = z.int().nonnegative()
 const policyFields = {
+  scope: z.enum(['company', 'team']).optional(),
   allowMeetings: z.boolean().optional(),
   manager: id,
   guidance: z.string().trim().max(1800).optional(),

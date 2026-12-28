@@ -37,6 +37,14 @@ Use stable selection keys `company / employee / work / action`. Preserve the ope
 
 **Offline behavior.** Show the time of the last reliable observation and visibly mark stale data. Allow reading and local drafts. Disable dispatch, approvals and claims of current activity until the runner has caught up. Explain the blocked action in place. Never queue a blind approval.
 
+### Owner decisions in the desktop app
+
+Open **My work → Approvals** to see requests and votes. **Approval rules & email setup** shows the active company’s `PRL.csv` path and the sending account when configured. Preview the exact text, target, amount where applicable and required reviewers before choosing **Request approval**. Every named reviewer must agree. A rule may require only employees, in which case the owner gets no further confirmation. Meeting remarks and chat messages cannot count as votes.
+
+For **Outside email**, unanimous approval authorizes one submission. **Accepted by mail server** records the server’s response. **Delivery uncertain** means check the sending account before taking further action. The runner does not retry automatically. **Payment** and **Task** requests record a decision. Payment and starting the task remain separate steps.
+
+In **Management → Organization**, select a colleague to review **Reports to** and, for an AI employee, **Allow staffing proposals**. That permission lets a manager propose a hire for the team or dismissal of a direct AI report under the company’s approval rules. A **Team** objective applies through reporting lines. For a completed or blocked assignment, the nearest supervisor with an active Team objective takes precedence over the **Company** objective. Permission to call meetings is a separate choice.
+
 ## One employee menu in all three views
 
 Approach the person in **Office** and press **E** or click. Right-click a cubicle or sprite in **Floor**. Open the context menu on a named employee node in **Logic**. Keyboard users can open the same menu with Shift+F10. In Office, interacting with a person or their occupied station opens Talk. Select Progress for work details. A single click on a Floor desk or a Logic node opens progress directly. Each entry resolves the same employee ID and command set.
@@ -69,7 +77,19 @@ Let the authorized manager or owner save a short follow-up against the selected 
 
 Use a classic white arrow on desktop, a pointing hand for clickable controls and an arrow with an hourglass over the loading area. Preserve native editing and resize cursors and the System preference. Keep controls small. A green plus adds something and a white arrow in a green box advances setup. Retain words on consequential actions and distinguish stopping all companies from pausing just one. Use SVG symbols, accessible names and short tooltips in tight toolbars. Keep template selection to one list on the first page. Additional business templates should supply the purpose and employee profiles through data alone.
 
-Keep the five employee actions. Room controls belong at the corresponding object and in Find. A companywide address starts at **Meetings → All hands** or from the shared hall. The employee menu stays unchanged.
+Keep the five employee actions. Room controls belong at the corresponding object and in Find. A companywide text address starts at **Meetings → All hands**. It pauses ordinary work and closes open discussions. Use a regular meeting when you want replies.
+
+### Attend a discussion
+
+From **Office**, press **Escape** and choose **Organize a meeting**. Choose the chair, guest list, agenda, optional assignment and turn limit. **Start meeting** sends the invitation and walks you to the room. For a discussion already in progress, open **Meetings** and choose **Join at** the named location. From **Floor** this frames the same gathering overhead. From **Logic** it takes you to Office. You can also stay in the panel to follow the exchange.
+
+Only invited staff leave their desks. Each conference table has space for five AI employees and the owner’s place. The owner faces the table on arrival. Larger groups gather in the open hall by the lobby. Office and Floor use the same [routes and timing](../src/views/spatialMovement.ts). An attendee appears in one place at a time. An imported standing model uses the employee’s standard character and shirt color while away and returns to the imported appearance at the desk. Reduced motion skips employee travel. The discussion can continue in any view. Enable **File → Keep working after close** for work to continue after all views close, with the runner still active.
+
+Click the caption above the scene to open **Meetings**. Type a **Meeting message** and choose **Send** to address everyone in that discussion. The caption follows the newest text by time. The transcript preserves the order in which remarks became available to speakers. Use **Hide conversation** to dismiss the caption or **End meeting** to stop the discussion. Staff stay together briefly after a normal close, then return to their desks. The [meeting guide](meetings.md#desktop-meetings-today) covers privacy, turn limits, one-on-one reports and draft minutes.
+
+### Room design targets
+
+These goals extend the current text meetings and room controls.
 
 | Place | Office | Floor | Logic |
 |---|---|---|---|
@@ -112,9 +132,11 @@ Use the full work area for the 3D scene. The directory and inspector stay closed
 Build a continuous, human-scale, first-person workplace. Use believable eye height, floor contact, sight lines, light, materials, collision and spatial audio with independent mute. Keep stylized imported characters legible in realistic lighting. A clear entry aisle leads to named rooms. Each room groups work for a project or department. The wall display shows its objective, current result, due date and unresolved decisions. The selected plan fixes the perimeter and station count. The user can explicitly change plans after previewing where every employee will sit.
 
 - On touchscreens use a circular joystick for proportional movement. A separate finger can drag to look while walking. A tap interacts. Ignore incidental movement near the center. Release movement on interruption, loss of capture, blur or a blocking panel.
-- Walk with WASD or the arrow keys. Look with the mouse or remappable keyboard controls. Walk past a desk without opening it. Aim at the employee for the dialogue menu and use Progress or Workspace to read the report. Use **E** or click. The nearest visible target receives a single outline and nameplate. Walls block interaction.
+- Walk with WASD or the arrow keys. Click open space to engage free mouse look. Where supported the pointer locks to the room. Aim the crosshair and click or press **E**. A first click directly on a nearby person or service opens it immediately. Remappable keyboard controls are available under **Office commands → Controls and sound**.
+- **Escape** releases mouse look and opens **Office commands**. **Walk to** starts a route to a person or room. Opening the commands again leaves the route running. Choose **Stop walking** or move manually to take control.
+- Walk past a desk without opening it. The nearest visible target receives a single outline and nameplate. Walls block interaction. Interact with the employee to open **Talk** or use **Progress** or **Workspace** to read a report.
 - The active display faces the employee. From the aisle the visitor sees the casing and vents. At the desk, a monitor shows the most recent authorized artifact, timestamp and check result. No artifact yet means **No report yet**. Inside report history, A/D or the on-screen controls step through dated results. Movement stops while inspecting. Escape backs out one layer and restores the previous view direction.
-- Select **Talk** to address this employee in their work context. Typing never moves the player. **Visit** from search can jump to an accessible point near the desk. Returning from another mode offers **Return to my position**. No user has to walk to reach a time-sensitive decision.
+- Select **Talk** to address this employee in their work context. Typing never moves the player. **Visit** can jump to an accessible point near the desk or to the employee’s meeting. **Return** restores the previous position after a visit. No user has to walk to reach a time-sensitive decision.
 - Characters may turn to speak, work at a desk or walk to a room. Movement is cosmetic. When an assignment is waiting but its employee is working elsewhere, show the current work and a separate waiting count. A completely blocked employee shows the reason and elapsed time, even without a matching animation. Pathfinding failure cannot hold up a task.
 
 **Character import.** Ship an original generic pack. Let the owner select local self-contained GLB files, preview and save a private company pack. Preserve the original proportions of short, tall, humanoid and non-humanoid rigs. Validate size, mesh and texture budgets, orientation, scale, supported extensions, skeleton, clips and bounds in an isolated importer. Reject external resource loads and executable content. Offer a standing station for rigs without a seated pose. Map idle, walk, work, speak and wait clips explicitly. Apply root motion or locomotion once. Missing clips use a still pose. Bake or supply a matching top-down sprite and portrait. Replacing an asset leaves employee ID, desk, work, permissions and history unchanged. Test with owner-supplied game exports without requiring access to a private repository.
@@ -138,6 +160,8 @@ Render only typed nodes, ports, values, statuses, clocks, run IDs and labeled ed
 4. In **Live**, follow a token of work through each check and inspect the exact evidence. **Pause here** stops future transitions at a safe boundary. **Revise** opens a new draft. Restoring an older plan publishes a new revision and preserves already executed effects.
 
 ## The employee conversation
+
+**Talk** opens a dated thread for the selected employee. The desktop shows whether a message is queued, receiving a reply, saved or failed. Scroll up to read earlier messages and use **Latest** to resume following new ones. Expand **Check the cited file** when an answer links evidence. A connected AI reply uses the employee’s selected model. An offline saved message stays in the record without generating a response. Use **Meeting message** for a remark intended for everyone in a discussion.
 
 Talk and Progress share the employee inspector. Its header shows name, active role, manager, current duty, status and freshness. Show a model’s summary separately from tool evidence. Never display private model reasoning.
 

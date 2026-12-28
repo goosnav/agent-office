@@ -17,6 +17,15 @@ Keep the runner on. To work without a browser, enable background work
 for this company and start Agent Office with --headless.
 Use --list for company IDs and revisions or --help for other owner commands.
 
+## Review budgets
+
+Ask an employee about their token usage or spending in Talk. Management
+and approval requests include live usage. Review the shared token limits,
+manager hiring allowance and API estimates in Server Rack. Managers share
+one cumulative hire by default. Firing does not refund the slot. To allow
+hiring on a billed API, enter company planning rates for both input and
+output. Provider invoices and CLI plan allowances are separate.
+
 ## Choose required approvers
 
 Edit PRL.csv in a spreadsheet and save as UTF-8 comma-separated values.

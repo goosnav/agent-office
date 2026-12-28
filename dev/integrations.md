@@ -2,6 +2,8 @@
 
 [Specification](README.md) / Integrations · AO-01–02, AO-08–12, AO-15–16, AO-22–25, AO-30–32, AO-35–38, AO-41–42
 
+The desktop runner supports [text connections](#desktop-text-connections--27-december-2026), [outside email](#desktop-outside-email), [limited local tools](#desktop-folder-tools) and [an owner-approved Git review branch](#approve-one-github-review-branch). The installation, broad harness and business connector contracts describe the intended support matrix. Check [release evidence](progress.md) for tested combinations.
+
 An employee has a name, job and history. An AI employee also has an execution profile. A human employee receives work through **My work** and requires no model. In one company the CMO can use an API while a maintainer uses Codex, a reviewer uses Claude Code and an analyst runs OpenCode with a local model. They exchange assignments and verified files without sharing transcripts, secrets or a common provider.
 
 ## Install and connect
@@ -22,9 +24,29 @@ The [wizard and rack](../docs/launch.md#choose-an-ai-source) share local discove
 - **Claude Code** uses the installed unmodified CLI and its own sign-in. Require first-party Claude.ai subscription evidence and account identification. Use `claude -p --output-format json` with one turn, no session persistence and tools disabled. Put any JSON schema and the task on stdin and validate the result. Do not collect OAuth credentials or broker another person's usage. Follow [Anthropic's conditions](https://code.claude.com/docs/en/legal-and-compliance) including commercial terms where applicable. Managed policy may change native behavior. Check managed installations independently. [Plan usage](https://support.claude.com/en/articles/15036540-use-the-claude-agent-sdk-with-your-claude-plan) can include extra charges enabled on the account. Linux detected 2.1.321 signed out. Response parsing and verified plan selection have fixture evidence only.
 - **Direct APIs** use HTTPS to the fixed OpenAI Responses and Anthropic Messages endpoints. Discovery filters supported text models. A ten-minute grant ties a successful test to the owner session, credential mode and model. Bind the key only on a committed company command. A pasted credential stays in runner memory and a changed environment key requires reconnection. Persist a keyed binding instead of the credential. Reject redirect, tool, refusal and incomplete responses. Offline protocol and scheduler tests cover this route. Live paid API verification remains open.
 
-The provider receives submitted work and relevant excerpts. Text connections have no local code tools. The existing scheduler can ask for text and structured decisions, validate them, commit permitted internal handoffs and produce desk files. Each turn starts fresh with bounded company context. This does not qualify native session resume, unrestricted manager tools, creative time, computer use or guaranteed provider charges. Account, model and installation changes require a fresh test. Change the binding version for incompatible adapter revisions. Portable templates and review copies grant no execution rights.
+The provider receives submitted work and relevant excerpts. CLI plans and direct APIs have no local code tools. An Ollama employee can use a [separately approved local tool](#desktop-folder-tools) in Talk on a supported machine. The existing scheduler can ask for text and structured decisions, validate them, commit permitted internal handoffs and produce desk files. Each turn starts fresh with bounded company context. This does not qualify native session resume, unrestricted manager tools, creative time, computer use or guaranteed provider charges. Account, model and installation changes require a fresh test. Change the binding version for incompatible adapter revisions. Portable templates and review copies grant no execution rights.
+
+## Desktop outside email
+
+An owner can configure one company per runner for authenticated SMTP. In a working desktop company, open **My work → Approvals → Approval rules & email setup**. This shows the company ID, the path to `PRL.csv` and the sender if configured. Set the following environment variables for the launcher or runner, then fully quit and restart the runner. Reloading the browser leaves the existing process and its environment in place.
+
+| Variable | Value |
+|---|---|
+| `AO_SMTP_COMPANY` | The exact working company UUID shown in setup |
+| `AO_SMTP_HOST` | The sending server’s hostname or IP address |
+| `AO_SMTP_PORT` | `465` for TLS on connection or `587` for mandatory STARTTLS |
+| `AO_SMTP_USER` and `AO_SMTP_PASS` | Account login and password supplied to the runner |
+| `AO_SMTP_FROM` | One bare sender address authorized for that account |
+
+Keep credentials out of company folders, prompts, model calls, exports and command arguments. The [launcher](../launcher/main.go) passes these six settings to the desktop runner. The [transport](../src/runner/smtp.ts) requires authentication, TLS 1.2 or higher and certificate verification. The displayed sender confirms local configuration only. Opening setup and reviewing a draft make no SMTP connection.
+
+The [approval workflow](actions.md#company-approval-rules) accepts one bare recipient address, a single-line subject up to 180 characters and plain text up to 4,000 characters. It binds the sending service, sender, proposal, reviewers and rule file. Reviewers see the proposed content through their configured models. No attachments, HTML, outside copies or remote content fetching are supported.
+
+After unanimous approval, the runner prepares a single-use authorization for the exact message and account. It expires in five minutes. The underlying review has a separate 24-hour lifetime. The runner consumes the authorization and records the attempt before connecting. On an uncertain result, [inspect the sending account](communications.md#outside-email-today). The [loopback SMTP tests](../tests/smtp.test.ts) cover both ports, rejection and duplicate prevention. They establish no delivery to an outside mailbox.
 
 ## Server Rack · Connections
+
+**Current desktop controls.** Configure model connections and the [shared token and hiring limits](actions.md#token-and-hiring-limits) in Server Rack. API planning rates estimate costs for each new turn. A CLI subscription uses its own provider allowance. The following connection management table is the broader design target.
 
 The rack in Office and Floor and the Connections page in Logic open the same searchable list. Separate model accounts, business services and local engines. A row shows alias, provider, environment, masked identifier, scope, health, expiry, last use and affected employees. Restrict credential management to the account owner. Employees discover only capabilities granted to them. Even an AI CEO cannot retrieve the keys.
 
@@ -123,6 +145,8 @@ Key a native binding by company, employee, acting role and assignment revision, 
 **Example trace to verify.** A CMO using a direct API requests `deck.build` with a verified report and approved artwork IDs. The broker binds the request to the work and tool version. Stage its output under a stable operation ID. Commit the artifact and successful operation record together before replying. The isolated builder returns a stored `.pptx` reference, digest and slide count. A separate renderer must open the file and check the expected slides before delivery. Interrupt after file creation, then resume with the same call. The employee must recover the existing artifact. One verified deck reaches the requester, with no external send or per-slide approval.
 
 ## Business connectors
+
+These are design targets for additional connectors. Use the [desktop SMTP instructions](#desktop-outside-email) for the current outside mail path.
 
 **Coding.** Configure an approved repository or local folder, allowed paths, test command and delivery rule. Give independent workers separate worktrees or sandboxes. Record base revision, patch, produced files, test command, exit status and output. Require a fresh check against the intended target before merge or deployment. Remote writes, secrets, startup hooks and deployment rights are separate grants. A passing test alone cannot authorize a push.
 

@@ -12,7 +12,7 @@ import { authorized, dispatchDigest, judgment, outcomeKey } from './management'
 import type { Dispatch } from './managementTypes'
 import { checkMeetings } from './meetingHistory'
 import { reportedMood } from './mood'
-import { checkOrganization } from './organization'
+import { checkOrganization, policySlot } from './organization'
 import { seats } from './seats'
 import { sameItem } from './targets'
 import { checkTeam, human, offline } from './team'
@@ -248,7 +248,11 @@ function dispatchResult(d: Dispatch, t: Turn | undefined, { owner, employees }: 
 
 function management(c: Company, ix: Index) {
   const { jobs, owner, employees, files, turns, dispatches } = ix
+  const latest = new Map<string, number>()
   for (const [i, p] of (c.management ?? []).entries()) {
+    const slot = policySlot(p)
+    const prior = latest.get(slot)
+    latest.set(slot, i)
     const manager = employees.get(p.manager)
     valid(
       !c.example &&
@@ -261,7 +265,7 @@ function management(c: Company, ix: Index) {
         p.profile <= manager.revision,
     )
     if (!p.enabled) {
-      const previous = c.management?.[i - 1]
+      const previous = prior === undefined ? undefined : c.management?.[prior]
       valid(
         previous?.enabled &&
           p.manager === previous.manager &&

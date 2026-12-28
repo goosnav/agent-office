@@ -2,7 +2,7 @@
 
 [Specification](README.md) / Persistence · AO-02, AO-09, AO-13–16, AO-19–28, AO-30–43
 
-**Owner promise.** Choose **Company → Move to another computer**. Save one encrypted `.office` file. Install Agent Office on the next computer, open the file, unlock it and see the same people, instructions, work, evidence, layout and obligations before connecting any service. The original application checkout is unnecessary. The extension is a proposed product convention.
+**Desktop transfer today.** Use **File → Save company** to create a passphrase-protected `.office.zip`. Open the intact file on the other computer through **File → Open ZIP or backup…**. Keep the original safe until the paused copy is verified. The fully coordinated move and backup rotation described below remain release targets.
 
 ## Everyday continuity
 
@@ -43,7 +43,7 @@ Seed `prompts/manager.md` and `prompts/analysis.md` with the [sustainability gui
 
 When a meeting finishes, write a transcript including minutes to `messages/R-<number>.txt` in each attendee's desk. Keep it out of other desks. A transcript is a local reference copy, never automatic prompt input. The owner can inspect all meetings. Desk folders share the owner's OS account.
 
-Ignore template comments. Limit the combined text submitted with the task to 4,096 UTF-8 bytes including wrappers, labels and formatting. Respect the smaller remaining model allowance. Missing, unreadable, unsafe or oversized inputs must fail before generation with a useful correction. Treat the text as unverified. It cannot change authority, output requirements, budgets or checked results. Local rules and human work never load these prompts. Never follow links or read arbitrary neighboring files, another desk or another company.
+Ignore template comments. Bound the context by activity and remaining model space, shortening optional instructions at UTF-8 boundaries. A short local Talk turn uses a 2,048-token window and up to 800 bytes of instructions. Skip optional documents above 128 KiB. Retain the latest question in full. Explicit references must resolve safely. Never follow links or search unrelated folders. Desk text cannot expand authority, budgets or checked results. See [desk instructions](../docs/launch.md).
 
 ### Copies and recovery
 
@@ -51,7 +51,9 @@ Commit the business record before writing local copies. Place authored work unde
 
 Create missing files once and preserve later edits. Changing a copy never rewrites verified evidence, sends a message or adds instructions. On restart rebuild missing templates and copies from the database without repeating a model call. Surface incomplete writes and recovery guidance independently of the company’s committed record.
 
-The current encrypted **Back up company** operation captures database records and their verified work. It excludes machine paths, the local folder binding, editable Markdown and manual changes to copies. Save local customizations separately. An imported backup opens for review and cannot attach to a live folder. The full transfer requirements below describe the release target.
+**Save company** creates an ordinary ZIP containing public reading instructions and an encrypted payload under 30 MB. The payload includes company records and supported editable files. Eligible text has a combined 2 MiB and 512-file limit. Company and activity prompts plus desk `job.md` and `context.md` are limited to 6,144 bytes each. Desk `role.md` is limited to 2,048 bytes. Supported personal notes under `desks/<id>/files/` and `library/` use `.txt`, `.md` or `.csv`, up to 128 KiB each. Keep a separate backup of working trees, tools, edited projections, links, binaries and anything outside the allowlist. See [portable limits](../src/core/portable.ts).
+
+Restoring a live ZIP creates a separate company and folder. Accounts are disconnected, background execution is off, pending requests are canceled and the destination starts paused with fresh owner-review rules and no manager staffing grants. Check external effects and stop the old instance before resuming the new one. Examples and legacy `.office` files open read-only. The remaining transfer requirements below describe the release target.
 
 ## Three distinct operations
 
@@ -127,7 +129,7 @@ On upgrade create missing `library/`, `tools/`, `inbox/`, `receipts/`, `FOLDERS.
 - Digest the company ID, filename and trimmed text into the normal command ID. A committed event prevents a repeat even after deleting a receipt. A rejection is terminal for that exact file while its receipt remains. Owner edits can submit a fresh request. Write outcomes under `receipts/` and correspondence under `messages/`. No pending work runs just because a tab is closed. Background permission, budget and pause still apply.
 - With `@save/brain` alone on the first line of an owner brief, pin the existing top-level Library folder to this submission. At acceptance create `library/brain/agent-office/E-101-W-1.md` once from the verified draft. Refuse a changed directory, link, existing different file or rejected draft. Never replay a save into a checkout on startup. If the disk failed during delivery, recover the verified draft from its desk and inspect the destination before copying. The [Git delivery](integrations.md) decision is separate.
 
-Local folders, tool grants, working trees, inbox items and operational receipts stay outside the portable backup. Embedded writing excerpts and correspondence are part of the company record. Keep the entire directory private to the owner. Filesystem access by a different OS process under that account is not an employee permission boundary.
+Portable transfer uses the text allowlist under [copies and recovery](#copies-and-recovery). Tool grants, repositories, inbox items and operational receipts stay on the source machine. Embedded writing excerpts and correspondence remain in the verified record.
 
 ### Keep private state out of Git
 

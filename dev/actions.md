@@ -2,6 +2,63 @@
 
 [Specification](README.md) / Authority · AO-07, AO-10–15, AO-18–25, AO-27–32, AO-37–41, AO-43
 
+## Desktop approvals today
+
+Open **My work → Approvals → New** in a working desktop company. Choose **Task**, **Payment** or **Outside email**. Enter the target, subject and details. **Review** shows the proposal, the required people and the model connection each AI reviewer would use. Check the information they will receive. **Request approval** starts the review.
+
+| Request | What unanimous approval does |
+|---|---|
+| Task | Saves the decision. Start the assignment separately. |
+| Payment | Saves the decision and the amount in USD. The operator still handles payment. Agent Office reserves no money and contacts no payment service. |
+| Outside email | Submits one plain text message to one recipient through the [configured SMTP account](integrations.md#desktop-outside-email). A rule naming only AI reviewers can send it without an additional owner click. |
+| Manager hire or dismissal | Applies the [specific staffing change](people.md#staffing-proposals) to the company. Only a new verified manager decision can initiate this route. A manually submitted task named “hire” stays a task. |
+
+### Company approval rules
+
+Open **Approval rules & email setup** for the location of `PRL.csv`. Each company gets its own UTF-8 CSV in the company folder. New files require `owner` for all five actions. The human retains this identity after a CEO transfer. Editing the file changes who must agree. It grants no approval on its own.
+
+This example keeps outside email under owner control, blocks one address, and requires an extra reviewer for larger payments to one payee. Replace the employee IDs with active IDs from this company before use.
+
+```csv
+Action,Target,UpToUSD,Approvers
+email,*,,owner
+email,example.com,,owner E-101
+email,orders@example.com,,deny
+payment,*,,owner
+payment,"Supply, Inc.",50.00,owner
+payment,"Supply, Inc.",250.00,owner E-102
+task,*,,owner
+hire,assistant,,owner E-102
+hire,*,,deny
+dismiss,*,,owner
+```
+
+- Use a single exact target or `*`. A hire targets the role key, such as `assistant`. A dismissal targets a specific employee ID. Email matches an exact address first, then its exact domain, then `*`. A domain rule excludes subdomains.
+- Select the target before testing payment limits. Use the smallest inclusive USD ceiling that covers the amount at that target. A blank ceiling has no upper limit. Leave this field blank for other actions. In this example a USD 251 request for Supply, Inc. is blocked even though the general payment rule has no ceiling.
+- Use `owner`, distinct employee IDs separated by spaces, a combination of those, or `deny` alone. A missing match, invalid row, duplicate rule or stale employee ID blocks routing. Use plain text without formulas and keep the file within 512 rules and 128 KiB. Check for obsolete IDs after staffing changes.
+
+### Review lifetime
+
+The runner rechecks the proposal, rule file and reviewer identities. A change to the CSV, including an unrelated edit, invalidates a pending review. A request expires after 24 hours. AI reviewers must be available with connected models. Each receives the proposal for one metered decision, independently of the other votes. The runner checks the recorded reply and usage. A rejection ends the request. A missing or invalid decision cannot approve anything. The owner may cancel a pending request or vote when named. Only the required people can supply votes.
+
+Inspect decisions in **Approvals**. An approved ordinary task or payment has no execution receipt. For outside email, [check the submission state](communications.md#outside-email-today) before acting again. A company opened from a working ZIP starts paused with fresh owner-only rules. Review the account, model connections and permissions on the destination computer.
+
+### Token and hiring limits
+
+**Server Rack → Company token budget** tracks confirmed usage, open reservations, ordinary capacity and the reserve for independent assignment review. The initial limit is 240,000 tokens per UTC day, including 40,000 reserved for review. Ordinary use has a 32,768-token burst limit and replenishes at the daily ordinary allocation divided by eight hours. A model turn needs enough capacity before it starts. Confirmed usage releases unused capacity. Missing receipts keep their reservation across midnight and restart. Manager decisions and approval votes draw from ordinary capacity.
+
+**Manager hires across all teams** is one cumulative company limit, initially one. Set it from zero through 63. Pending proposals hold places. Rejection or cancellation releases a pending place. An approved hire counts permanently, including after dismissal. Owner hiring through **Hire employee** is separate. The runner checks all of the following before a manager can add someone.
+
+- A suitable desk is free and the company limit has room for the hire.
+- The daily ordinary allocation can cover one full writing turn of 8,704 tokens for each unarchived AI employee assigned a model, each pending hire and the proposed hire. Paused employees still count. Employees using local rules consume no model capacity. The remaining ordinary tokens for today must cover pending hires and this one. The configured burst limit must also fit a full turn. This checks feasibility. Each future turn still needs its own reservation.
+- A hire using a billed API needs company input and output **API planning rates** in USD per million tokens. Estimates use the rates in force at admission. Missing rates leave usage unpriced. CLI plan tokens and pending API receipts appear separately. Check actual charges with the provider.
+
+Changing the budget invalidates a pending hire. See the [allowance calculation](../src/core/staffingBudget.ts) and [token ledger](../src/core/budget.ts).
+
+## Broader action design
+
+The following sections describe design targets for a general action broker, external spending, settlement and supervised computer use. The desktop paths and limits above define the current implementation.
+
 A worker can prepare a transaction. A trusted **action broker** decides whether it may be attempted, records the intent before dispatch and verifies what happened. A receipt or verified observation resolves the outcome. An operator may supply evidence or suspend investigation. An unsupported assertion cannot clear exposure. This separation must survive a crash, a malicious web page, an overconfident model and a switch between views.
 
 ## When does anyone need to ask?

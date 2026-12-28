@@ -4,31 +4,55 @@
 
 ## Desktop meetings today
 
-Open **Meetings** from the company navigation or a conference room. In a desktop company, choose a **Chair**, invite one guest for a one-on-one or several for a group, and write an **Agenda** of up to 1,200 characters. **Select all** includes every eligible guest. Check the audience before choosing **Start meeting**. The owner can read the discussion as each speaker finishes and choose **End meeting**. Opening the inspector costs no model turns.
+In a working desktop company, use **Meetings** in the Directory. From **Office**, press **Escape** and choose **Organize a meeting**, or interact with a conference table. Opening the panel, joining the room and reading a transcript cost no model turns.
 
-The chair and guests must be distinct, active AI employees with connected local models. A paused employee or someone already in another open meeting cannot join. At full occupancy the largest office allows one human owner, one AI chair and 62 AI guests. The owner observes and organizes. The example company and browser-only edition support the separate **All hands** text broadcast.
+1. Choose an AI **Chair** and invite at least one other AI employee. For individual feedback, invite just that person. **Select all** adds every eligible guest. The largest office fits the human owner, a chair and 62 guests.
+2. Write an **Agenda** of up to 1,200 characters. Optionally link a completed or blocked **Related assignment**. Check that everyone invited may see the agenda and the shared outcome.
+3. Set **Turn limit** between 3 and 64. The default is 8. Choose **Start meeting**. The chair opens, passes the floor to a guest and writes the closing minutes when the discussion ends.
 
-**What everyone receives.** The agenda, roster and prior remarks are shared within the meeting. If the owner links a completed or blocked **Related assignment**, the invitation shares its ID, title, status, owner and reviewer IDs, any fixed validation message about a missing or invalid count, and up to 240 characters from an available review. The runner checks that the linked outcome still matches before each turn. It does not attach the source files, drafts, private reports or raw error details. Each speaker also receives their own profile and applicable [local instructions](company-file.md#instructions-for-the-next-model-turn), including `prompts/meeting.md`. Keep sensitive material out of shared agendas and remarks. See [performance reviews and group discussions](leadership.md#performance-reviews-and-group-discussions) for the manager’s narrower invitation rights.
+Only active employees with connected models who are free of other open meetings can be invited. Employees may use different providers. Check the recipients and model routes before sharing sensitive information. **All hands** is a separate text broadcast available even in the example and browser-only edition.
 
-**Record of the discussion.** Show the attributed transcript first. Treat the chair’s final summary as an AI draft. Check claims against the previous remarks and source work before using them. A decision mentioned by the chair does not change an assignment.
+### Join and speak
 
-**How the discussion runs.** The chair opens, each guest has one turn in roster order, and the chair writes the minutes. Each contribution comes from that employee’s own model turn. The [runner](../src/core/meetings.ts) saves the speaker, text and time. A speaker can disagree or decline to offer a view. For long discussions, the runner shortens earlier remarks to fit the context window. If necessary it keeps excerpts of the opening and four most recent remarks and tells the speaker how many it omitted. Check the transcript before relying on the minutes. A proposed next step creates no assignment, order or external message.
+Starting a meeting in **Office** walks the owner to the room. For a meeting already under way, choose **Join at Conference N** or the other location shown in **Meetings**. From **Floor**, the same action frames the room overhead. From **Logic**, it opens Office. The transcript and message field also work directly in the panel.
 
-| Attendance | Maximum AI turns | Deadline from creation |
+The chair and guests leave their desks and take places around the table. Up to five AI employees fit beside the owner’s place. Simultaneous meetings use available rooms in the north, west, east and south wings. Larger groups and overflow gather in the open hall facing **Lobby**. People who were not invited keep their desks. Shared space grants no access to another group’s conversation.
+
+The room caption shows the agenda and then the most recent contribution by time. Open it to read **Transcript**. Write a **Meeting message** and choose **Send** to address the whole meeting as yourself. A meeting accepts up to 64 owner remarks of 1,200 characters each. These remarks use no AI turns. The next eligible speaker receives the remark. A speaker already answering keeps the prompt they received, so the transcript places the new remark after that turn. A remark sent while the chair is closing stays on record without reopening the meeting.
+
+**Hide conversation** dismisses the caption. **Stop walking** cancels the owner’s route. Neither ends the discussion. Use **End meeting** to stop it early. After a normal close, attendees briefly stay together so a short meeting is visible before they return to their desks. The runner never waits for travel or a viewer.
+
+### Speakers and limits
+
+The current speaker chooses who speaks next from the eligible invitees. Employees can return to a previous speaker, disagree, say they have no input or listen throughout. Only the chair can close. The [runner](../src/core/meetings.ts) restricts handoffs to leave room for minutes and can stop a meeting if a response names an invalid next speaker. The turn limit covers the opening, discussion and closing together. A large roster does not require a turn from every guest.
+
+| Turn limit | Example use | Deadline from creation |
 |---|---|---|
-| Chair and one guest | 3 | 16 minutes |
-| Chair and two guests | 4 | 18 minutes |
-| Chair and 62 guests | 64 | 138 minutes |
+| 3 | One question, one guest reply and minutes | 16 minutes |
+| 8 | Default discussion, including manager invitations | 26 minutes |
+| 64 | Maximum allowed exchange | 138 minutes |
 
-The deadline includes ten minutes plus two minutes per possible turn, including waits. Each turn has up to 90 seconds, an 8,192-token context, 512 output tokens and a 2,000-character contribution limit. The runner reserves 8,704 ordinary business tokens for each admitted turn and reconciles actual usage. Other work, questions and management decisions can run first. A large invitation can exhaust the available time or budget before everyone speaks. A long agenda or local instructions can leave too little room for the prompt. The roster limit alone gives no guarantee of completion or summary quality.
+The deadline includes ten minutes plus two minutes per possible turn, including waits. Each speaker has up to 90 seconds, an 8,192-token context, 512 output tokens and a 2,000-character contribution limit. The runner reserves 8,704 business tokens for each admitted turn and reconciles reported usage. Assignments and urgent questions can run first. A meeting can run out of time or budget before the chair closes. Older records without a turn limit keep their original roster order and do not accept owner remarks.
 
-**What survives.** **Past meetings** shows the transcript and, on completion, the chair’s minutes. The desktop writes a completed record such as `messages/R-1.txt` to each participant’s desk. An early stop, failed call, change of access or restart during a call can end the discussion with a partial transcript. Late usage can settle without adding a line. A restart between turns can continue eligible work within the original deadline. A read-only backup permits no further turns.
+### Audience and record
+
+The shared record includes the agenda, invited roster and prior remarks. A linked assignment adds its ID, title, status, owner and reviewer IDs, any fixed validation message about a missing or invalid count, and up to 240 characters from an available review. The runner rechecks that outcome before each turn. Linking the work grants no access to its source files, drafts, private reports or raw error details. Each speaker uses their own profile, applicable [desk instructions](company-file.md#instructions-for-the-next-model-turn), including `prompts/meeting.md`, and any permitted references in those instructions.
+
+When space is tight the runner shortens remarks. It can retain just excerpts of the opening, the latest owner comment and the four most recent remarks, and tells the speaker how many remarks it omitted. A long agenda or local instructions can still leave too little room. Read the attributed transcript before relying on **Draft minutes · AI**. A proposal in the discussion creates no assignment, approval or external message.
+
+Managers need the owner’s **Allow meetings with task participants** permission on their active objective. It starts off. An authorized manager may use a review turn to invite one eligible task participant or the eligible task team and chair a meeting about that outcome. The eight possible speaker turns are additional to the manager’s review. **Manager request** links back to Management. See [performance reviews and group discussions](leadership.md#performance-reviews-and-group-discussions).
+
+**Past meetings** keeps the transcript and any minutes. The owner can read all company meetings. On completion the desktop writes the record, including owner remarks, to each invited participant’s desk under a name such as `messages/R-1.txt`. The guest’s written performance report includes completed one-on-ones with dated contributions from the chair, guest and owner. It marks only the chair’s closing line as draft minutes. Group meetings stay out of employee reports. An early stop, failed call, change of access or restart during a call can leave a partial transcript. Late usage can settle without adding a line. A restart between turns can continue eligible work within the original deadline. A read-only backup permits no further turns.
 
 **All hands** lets the owner post one text address without generating replies. It pauses ordinary work and ends open discussions. **Adjourn** allows eligible work to resume. It does not reopen those discussions.
 
+### Checking the current behavior
+
+Run [the room check](../scripts/meeting-room.mjs) with `node scripts/meeting-room.mjs` after building. It uses an isolated desktop runner, a disposable company and three synthetic replies to check auto-join, Escape, the rendered attendees, compact and full layouts, the owner’s message and returns to desks. [Travel tests](../tests/meetingTravel.test.ts) cover all office sizes, concurrent rooms, reduced motion and early cancellation. The [desktop meeting checks](acceptance.md#desktop-meeting-checks-for-t34-and-t35) cover separate live model trials. A successful visual check says nothing about the quality of a model’s advice.
+
 ## Broader delivery and attendance goals
 
-The remaining sections describe the target workflow. Editable slide decks, live audio and captions, human speaking turns, automatic follow-up assignments, scheduled broadcasts and a return to interrupted meetings still require separate qualification. The [desktop meeting checks](acceptance.md#desktop-meeting-checks-for-t34-and-t35) cover the text discussion only.
+The remaining sections describe target workflows. Editable slide decks, live audio and synchronized speech captions, automatic follow-up assignments, scheduled broadcasts and a return to interrupted meetings still require separate qualification.
 
 The goal is for a department to finish a report, present it to another department and act on the decision while the human is away. Opening the Conference room should let the human join work in progress. A meeting earns its cost by resolving a question, assigning work or exposing a specific missing input.
 

@@ -43,7 +43,7 @@ See the [folder walkthrough](../README.md#edit-a-company-folder) for inbox reque
 
 On first launch, enter your details and select a template to fill the team and purpose. Choose a name from the employee list or use the arrows to move between people. Use the green plus to add someone. **Role template** supplies a starting role, job description and personality that you can edit. Choose the AI source before creating the company. An offline demo is available only through **Demo** on the first page of an empty installation.
 
-**Develop profiles with AI** proposes objectives, responsibilities, limits and working relationships. This uses one budgeted call per new employee. The option starts checked for CLI plans and Ollama. Direct API billing requires a separate opt-in. The company opens while they work. If the model fails, check **Talk** for the result. Your own entries still apply. View a successful draft in **Manage → AI role brief**. A new hire can use the same option.
+**Develop profiles with AI** proposes objectives, responsibilities, limits and working relationships. This uses one budgeted call per new employee. The option starts checked for CLI plans and Ollama. Direct API billing requires a separate opt-in. The company opens while they work. If the model fails, check **Manage** for the reason. Your own entries still apply. View a successful draft in **Manage → AI role brief**. A new hire can use the same option.
 
 **File → Save as template** downloads a reusable `.office-template.json` up to 24 MB. Choose **Load…** beside **Company template** in setup, enter the new owner's name and review the settings. The file is unencrypted. Inspect free text and any embedded characters before sharing. It includes setup details and active AI profiles. Permissions, accounts, activities, files and conversation history remain in the original company. Use an encrypted backup for history.
 
@@ -83,9 +83,22 @@ When two companies share a name, the switcher shows the folder first, such as **
 | One activity | `profile.md`, `inventory.md`, `writing.md`, `talk.md`, `manager.md`, `interview.md`, `analysis.md` or `meeting.md` in `prompts/` |
 | Local copies of authored work and correspondence | `files/` and `messages/` inside the desk. For personal performance reports use **Performance → Download report**. |
 
-Edit the instruction files in a text editor and save as UTF-8 Markdown. Write below the comment or replace it. For example, add “Double-check deliveries with repeated order IDs” to `prompts/inventory.md`. The next relevant model turn reads the company and activity instructions plus that employee’s job and context. Keep these four short. Their combined limit is 4,096 UTF-8 bytes including labels and formatting. Local rules ignore these files. Saving a file never starts a model call.
+Edit the instruction files in a text editor and save as UTF-8 Markdown. For example, add “Double-check deliveries with repeated order IDs” to `prompts/inventory.md`. The next relevant model turn reads the company and activity instructions plus the employee’s job and context. Keep key instructions first. The runner trims optional text to fit the activity. Short local Talk questions start at 2,048 context tokens with a 320-token output limit. Longer messages and explicit references get more room. Ask about `@self/profile.md`, `@self/job.md`, `@self/context.md` or `@self/role.md` for a short passage. Local rules ignore these files. Saving a file never starts a model call.
 
-Only the designated instructions reach the model from disk. They cannot grant access to your computer or another company. Keep secrets out of them. Workspace documents are ordinary local files. The encrypted company backup covers the official records separately and excludes local edits. Keep a separate private copy of any Markdown or edited work you want to preserve. Editing a desk copy leaves the verified work inside Agent Office unchanged.
+Keep secrets out of instructions and shared documents. They cannot grant access to your computer or another company. Editing a desk copy leaves verified work unchanged.
+
+## Save and reopen
+
+Use **File → Save company** or **Ctrl+S**. Store the passphrase separately and keep the source until you have opened the ZIP successfully. Use **File → Open ZIP or backup…** on the destination and select the intact ZIP. A live company opens under a new ID, paused. Reconnect model accounts, review staffing permissions and set the new approval rules before resuming. Keep one operating copy to avoid duplicate work. Legacy `.office` files and examples open for inspection.
+
+The ZIP includes the operating record and [selected text documents](../dev/company-file.md#copies-and-recovery). Keep a separate copy of local edits, tools, repositories and files outside those limits. Never copy a live SQLite database without its journal. To make a full cold copy, quit the runner first and preserve the private state directory.
+
+## Give a manager responsibility
+
+1. In **Management → Organization**, choose each report and set **Reports to**. Grant **Allow staffing proposals** only to trusted managers.
+2. Set a **Team** standing objective for the supervisor and enable it. The nearest active team policy covers new completed or blocked work, with the optional **Company** objective as fallback.
+3. In **Server Rack → Adjust token limits…**, review daily tokens, reserve and the hiring allowance. Set zero to disable manager hires. All managers share a cumulative limit of one by default. Enter both planning rates to enable manager hires on billed APIs. Ask an employee about their token budget in Talk.
+4. Open **My work → Approvals → Approval rules & email setup**. Edit the listed `PRL.csv` in a spreadsheet to name one or more independent reviewers. Each listed person must agree. Current owner-only defaults also cover email, payments and tasks. Payment and task records never execute transfers or launch work. [Approval rules and delivery](../dev/actions.md) cover the separately configured SMTP service.
 
 ## Recovery
 

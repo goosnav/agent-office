@@ -1,18 +1,21 @@
 import type { Review } from './approvalTypes'
 import { check, digest } from './inventory'
 import type { Dispatch } from './managementTypes'
-import { retireReporting, supervisor } from './organization'
+import { currentMandate, retireReporting, supervisor } from './organization'
 import { routePRL } from './prl'
 import { names, options } from './rosterTemplates'
 import { available } from './seats'
+import { hireAllowance } from './staffingBudget'
 import { ceo, colors, hire, offline, person, roster } from './team'
 import type { Company } from './types'
 
 const roles = new Map(options.map((p) => [p.roles[0].toLowerCase().replace(/[^a-z0-9]+/g, '-'), p]))
-export function staffChoices(c: Company, manager: string) {
+export function staffChoices(c: Company, manager: string, at = Date.now(), reconsider?: string) {
   if (!c.staffing?.includes(manager)) return { hire: [], dismiss: [] }
   return {
-    hire: [...roles].filter(([, p]) => available(c, p.roles).length).map(([key]) => key),
+    hire: hireAllowance(c, at, person(c, manager).model, reconsider).capacity
+      ? [...roles].filter(([, p]) => available(c, p.roles).length).map(([key]) => key)
+      : [],
     dismiss: roster(c)
       .filter((e) => e.kind === 'ai' && supervisor(c, e.id) === manager && !busy(c, e.id))
       .map((e) => e.id),
@@ -37,9 +40,9 @@ function busy(c: Company, id: string) {
     c.approvals?.some((a) => a.state === 'pending' && a.approvers.some((v) => v.id === id))
   )
 }
-function plan(c: Company, d: Dispatch) {
+function plan(c: Company, d: Dispatch, at: number) {
   const lead = person(c, d.employee)
-  const policy = c.management?.at(-1)
+  const policy = currentMandate(c, d)
   const target = d.recipient
   check(
     d.kind === 'judgment' &&
@@ -55,8 +58,12 @@ function plan(c: Company, d: Dispatch) {
       c.models.includes(lead.model),
     'Review the manager and standing objective again.',
   )
+  if (d.action === 'hire') {
+    const allowance = hireAllowance(c, at, lead.model, d.id)
+    check(allowance.capacity > 0, allowance.reason)
+  }
   check(
-    staffChoices(c, lead.id)[d.action].includes(target),
+    staffChoices(c, lead.id, at, d.id)[d.action].includes(target),
     'Manager lacks authority, the employee has pending duties or no desk is free.',
   )
   const head = `${lead.name} (${lead.id}) · ${d.work}\n${d.body}`
@@ -84,12 +91,12 @@ function plan(c: Company, d: Dispatch) {
     action: d.action,
     target,
     subject: `Hire ${name} · ${role.roles[0]}`,
-    body: `${head}\n${charter}\n${personality}\nReports to ${lead.id}. Uses the manager’s connected model. No tool or staffing grants.`,
+    body: `${head}\n${charter}\n${personality}\nReports to ${lead.id}. Uses the manager’s connected model. Uses one company hire slot and shares the ordinary token budget. No tool or staffing grants.`,
     candidate,
   }
 }
-export function staffingReview(c: Company, d: Dispatch, csv: string): Review {
-  const result = plan(c, d)
+export function staffingReview(c: Company, d: Dispatch, csv: string, at = Date.now()): Review {
+  const result = plan(c, d, at)
   const ids = routePRL(c, csv, result)
   check(
     !ids.includes(d.employee) && !ids.includes(result.target),
@@ -103,8 +110,18 @@ export function staffingReview(c: Company, d: Dispatch, csv: string): Review {
     )
     return { id, revision: e.revision }
   })
+  // plan() rechecks this manager's grant and eligible direct reports.
+  // Unrelated reporting lines cannot invalidate an independent review.
   const binding = digest(
-    JSON.stringify([c.id, d.id, d.digest, result, digest(csv), approvers, c.reporting, c.staffing]),
+    JSON.stringify([
+      c.id,
+      d.id,
+      d.digest,
+      result,
+      digest(csv),
+      approvers,
+      result.action === 'hire' ? c.budget?.at(-1) : undefined,
+    ]),
   )
   return {
     action: 'task',
@@ -116,10 +133,10 @@ export function staffingReview(c: Company, d: Dispatch, csv: string): Review {
     approvers,
   }
 }
-export function enactStaffing(c: Company, a: Review) {
+export function enactStaffing(c: Company, a: Review, at: number) {
   const d = c.dispatches?.find((d) => d.id === a.staffing)
   check(d, 'Unknown staffing decision.')
-  const result = plan(c, d)
+  const result = plan(c, d, at)
   check(
     result.subject === a.subject && result.body === a.body && result.action === a.target,
     'Staffing proposal changed.',

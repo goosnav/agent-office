@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { admission, budgetState, sizeOf, stockTokens, writingTokens } from '../core/budget'
+import { admission, budgetState, replyTokens, sizeOf, stockTokens, writingTokens } from '../core/budget'
+import { estimate, hireAllowance } from '../core/staffingBudget'
 import { offline } from '../core/team'
 import { Heading, useOffice, when } from './shared'
 
@@ -23,6 +24,7 @@ export default function Budget() {
   if (c.example) return null
   const state = budgetState(c, at)
   const { limits } = state
+  const hires = hireAllowance(c, at)
   const waiting = []
   for (const j of c.jobs) {
     if (j.lease || (j.stage !== 'prepare' && j.stage !== 'review')) continue
@@ -34,7 +36,7 @@ export default function Budget() {
   }
   for (const m of [...c.memos, ...(c.dispatches ?? [])]) {
     if (m.state !== 'waiting') continue
-    const result = admission(state, writingTokens)
+    const result = admission(state, 'author' in m ? replyTokens(m) : writingTokens)
     if (!result.ok) waiting.push({ id: m.id, ...result })
   }
   const amounts = [
@@ -58,8 +60,15 @@ export default function Budget() {
           ))}
         </dl>
         <p>
-          Resets at midnight UTC. Usage and pending holds follow this company across restarts. Local rules use
-          no tokens.
+          {state.usage.input.toLocaleString()} in · {state.usage.output.toLocaleString()} out · Estimated API
+          spend {estimate(state)}
+        </p>
+        <p>
+          Manager hires · {hires.used} approved · {hires.pending} pending · {hires.limit} total allowed
+        </p>
+        <p>
+          Tokens reset at midnight UTC. The hiring limit never resets automatically. Usage and pending holds
+          follow this company across restarts. Local rules use no tokens.
         </p>
         {state.unresolved.length > 0 && (
           <details>
@@ -91,6 +100,9 @@ export default function Budget() {
             onSubmit={async (e) => {
               e.preventDefault()
               const data = new FormData(e.currentTarget)
+              const input = data.get('input')
+              const output = data.get('output')
+              if (!!input !== !!output) return show('Enter both API rates or leave both empty.')
               setSaving(true)
               try {
                 const saved = await send({
@@ -99,6 +111,8 @@ export default function Budget() {
                   reserve: Number(data.get('reserve')),
                   burst: Number(data.get('burst')),
                   hours: Number(data.get('hours')),
+                  managerHires: Number(data.get('managerHires')),
+                  apiRates: input && output ? { input: Number(input), output: Number(output) } : null,
                 })
                 if (saved) show('Limits saved. Existing usage and holds still count.')
               } finally {
@@ -120,6 +134,43 @@ export default function Budget() {
                 />
               </label>
             ))}
+            <label>
+              Manager hires across all teams
+              <input
+                type="number"
+                name="managerHires"
+                min={0}
+                max={63}
+                required
+                defaultValue={hires.limit}
+                disabled={c.reviewOnly || saving}
+              />
+            </label>
+            <small>
+              Cumulative, including past hires. Set to zero to block new manager hires. Each new hire must fit
+              one full writing turn per model employee in the daily ordinary budget.
+            </small>
+            <details>
+              <summary>API planning rates</summary>
+              <p>
+                Company average USD per million tokens. Required for managers hiring API employees. Changes
+                apply to future calls. Estimates exclude CLI plans and are separate from provider billing.
+              </p>
+              {(['input', 'output'] as const).map((key) => (
+                <label key={key}>
+                  {key === 'input' ? 'Input' : 'Output'} USD per million
+                  <input
+                    type="number"
+                    name={key}
+                    min={0}
+                    max={100000}
+                    step="any"
+                    defaultValue={limits.apiRates?.[key] ?? ''}
+                    disabled={c.reviewOnly || saving}
+                  />
+                </label>
+              ))}
+            </details>
             <small>
               Ordinary capacity refills continuously at{' '}
               {((limits.daily - limits.reserve) / limits.hours).toLocaleString()} tokens per hour. Only

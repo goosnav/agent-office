@@ -198,3 +198,52 @@ test('Reassigning a report, revoking authority, new duties or changed rules inva
     assert.equal(f.poll().revision, c.revision)
   }
 })
+
+const limits = {
+  type: 'budget',
+  daily: 240000,
+  reserve: 40000,
+  burst: 32768,
+  hours: 8,
+  managerHires: 1,
+} as const
+
+test('All teams share the slot during review and after approval, even after retirement or a new day', async (t) => {
+  const f = await setup(t)
+  const initial = f.current()
+  assert(staffChoices(initial, clerk).hire.includes('assistant'))
+  const pending = f.propose('hire', 'assistant')
+  assert.deepEqual(staffChoices(pending, clerk).hire, [])
+  f.vote('approve')
+  const approved = f.poll()
+  assert.equal(approved.approvals?.[0].state, 'approved')
+  const tomorrow = Date.now() + 86400000
+  assert.deepEqual(staffChoices(approved, manager, tomorrow).hire, [])
+  const retired = f.send({ type: 'retire', id: 'E-105' })
+  assert.deepEqual(staffChoices(retired, clerk, tomorrow).hire, [])
+  const increased = f.send({ ...limits, managerHires: 2 })
+  assert(staffChoices(increased, manager).hire.includes('assistant'))
+  validateSnapshot(increased)
+})
+
+test('A canceled staffing request releases capacity, tightening the limit after votes prevents execution', async (t) => {
+  const f = await setup(t)
+  f.propose('hire', 'assistant')
+  f.vote('approve')
+  f.send({ ...limits, managerHires: 0 })
+  const blocked = f.poll()
+  assert.equal(blocked.approvals?.[0].state, 'canceled')
+  assert.match(blocked.approvals?.[0].reason ?? '', /hire limit/)
+  assert(!existsSync(join(f.root, 'desks', 'E-105')))
+  assert.deepEqual(staffChoices(blocked, manager).hire, [])
+  assert(staffChoices(f.send(limits), manager).hire.includes('assistant'))
+})
+
+test('Hiring cannot use protected review tokens or exceed ordinary funding, even with an open desk', async (t) => {
+  const f = await setup(t)
+  const current = f.send({ ...limits, daily: 60000 })
+  assert.deepEqual(staffChoices(current, manager).hire, [])
+  assert.deepEqual(staffChoices(current, manager).dismiss, [clerk])
+  assert.equal(f.propose('hire', 'assistant').dispatches?.[0].state, 'failed')
+  assert(!f.current().approvals?.length)
+})
