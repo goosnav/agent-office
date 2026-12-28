@@ -115,14 +115,24 @@ function colliders(plan: Plan, props: ViewProps) {
     const person = props.company.employees.find((e) => !e.archived && e.station === s.id)
     const label = lookup.get(s.id)
     items.push({
-      bounds: bounds({ ...s, w: 1.5, d: 1.5 }, person?.avatar ? 1.88 : person ? 1.45 : 1.2),
+      bounds: bounds(
+        { ...s, w: 1.5, d: 1.5 },
+        person?.avatar ? 1.88 : s.partition === 'walled' ? 1.55 : person ? 1.45 : 1.2,
+      ),
       name: person ? `${label} · ${person.name}` : s.id === 'R01' ? 'Reception' : `${label} · Hire`,
       employee: person?.id,
       section: s.id === 'R01' ? 'cases' : `hire:${s.id}`,
     })
   }
   for (const f of plan.fixtures)
-    items.push({ bounds: bounds(f, f.kit === 'table' ? 1.1 : 1.96), name: f.name, section: f.section })
+    items.push({
+      bounds: bounds(
+        f,
+        f.kit === 'table' ? 1.1 : f.kit === 'planter' ? 1.54 : f.kit === 'plant' ? 1.04 : 1.96,
+      ),
+      name: f.name,
+      section: f.section,
+    })
   return items
 }
 
@@ -147,7 +157,7 @@ export function walk(
   })
   renderer.setPixelRatio(1)
   scene.background = new T.Color('#dadac9')
-  scene.fog = new T.FogExp2(0xcccfc0, 0.037)
+  scene.fog = new T.FogExp2(0xe0d5c1, 0.029)
   lighting(scene)
   const targets = colliders(plan, props)
   const fixed = targets.length

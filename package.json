@@ -14,6 +14,7 @@
     "test:manager": "tsx scripts/live-management.ts",
     "test:browser": "node scripts/browser.mjs && node scripts/setup.mjs && node scripts/motion.mjs && node scripts/company-templates.mjs && node scripts/mobile-office.mjs && node scripts/sources.mjs && node scripts/office-commands.mjs && node scripts/portable.mjs && node scripts/team-budget.mjs && node scripts/meeting-room.mjs",
     "test:staffing": "tsx scripts/live-staffing.ts",
+    "test:decor": "tsx scripts/live-decor.ts",
     "test:budget": "tsx scripts/live-budget.ts",
     "test:plan": "node scripts/live-plan.mjs",
     "test:sources": "node scripts/live-sources.mjs",

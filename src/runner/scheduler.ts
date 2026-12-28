@@ -3,6 +3,7 @@ import { reviewFieldsPRL } from '../core/approvalTypes'
 import { admission, budgetState, preflightFailure, replyTokens } from '../core/budget'
 import { chatWindow, excerpt } from '../core/context'
 import { nextQuestion, questionPrompt } from '../core/conversation'
+import { isDecorRequest } from '../core/decor'
 import { check, digest } from '../core/inventory'
 import { dispatchFields, dispatchPrompt, nextDispatch } from '../core/management'
 import {
@@ -133,14 +134,17 @@ export class Scheduler {
         const account = sources.credentials(c.id, model)
         const plan = planModel(model)
         const remote = plan || account
-        const notes = this.store.context(c.id, turn.employee, activity)
+        const decor = question && isDecorRequest(question)
+        const chat = question && !question.profile && !question.review && !question.mail
+        const ordinaryTalk = chat && !decor ? question : undefined
+        const notes = decor ? '' : this.store.context(c.id, turn.employee, activity)
         const resources = this.store.resources(c.id, turn.employee)
         const objective =
           decision?.kind === 'judgment' ? claimed.management?.[decision.policy - 1]?.objective : ''
-        if (remote && question && !question.mail && !question.review && /^\s*@"?tools\//m.test(question.body))
+        if (remote && ordinaryTalk && /^\s*@"?tools\//m.test(ordinaryTalk.body))
           throw Error('Local tools require an Ollama employee.')
         const refs =
-          question?.profile || question?.review
+          question?.profile || question?.review || decor
             ? ''
             : resources.references(
                 [notes, objective, remote && !question?.mail ? question?.body : ''].join('\n'),
@@ -149,13 +153,12 @@ export class Scheduler {
           ? AbortSignal.any([controller.signal, AbortSignal.timeout(90000)])
           : controller.signal
         const local =
-          question && !question.profile && !question.mail && !question.review && !remote
-            ? await resources.question(question.id, question.body, signal)
+          ordinaryTalk && !remote
+            ? await resources.question(ordinaryTalk.id, ordinaryTalk.body, signal)
             : undefined
         controller.signal.throwIfAborted()
-        const chat = question && !question.profile && !question.review && !question.mail
         const window = chatWindow(question)
-        const recall = chat ? this.store.recall(c.id, turn.employee, question.body) : ''
+        const recall = ordinaryTalk ? this.store.recall(c.id, turn.employee, ordinaryTalk.body) : ''
         const desk = chat ? [local?.notes, refs, recall, notes].filter(Boolean).join('\n') : notes + refs
         const writing = !job || job.kind === 'writing'
         // Assume up to one token per byte and reserve response and template space.

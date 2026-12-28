@@ -30,6 +30,10 @@ export function Symbols() {
         ))}
         <circle r=".12" fill="#c6d961" />
       </g>
+      <g id="ao-planter">
+        <use href="#ao-plant" transform="rotate(29) scale(.82)" />
+        <use href="#ao-plant" transform="scale(.54)" />
+      </g>
       <g id="ao-table" stroke="#5e615c" strokeWidth=".052">
         {[-1, 1].flatMap((side) =>
           [-0.73, 0, 0.73].map((x) => (
@@ -79,8 +83,8 @@ export function Symbols() {
       </g>
       <g id="ao-desk">
         <rect x="-.76" y=".14" width="1.58" height=".70" rx=".05" fill="#2a2e3240" />
-        <rect x="-.76" y=".05" width="1.52" height=".74" fill="#fdf9ec" stroke="#716654" strokeWidth=".058" />
-        <path d="M-.73.69H.73" stroke="#d4b889" strokeWidth=".12" />
+        <rect x="-.76" y=".05" width="1.52" height=".74" fill="#cb9469" stroke="#716654" strokeWidth=".058" />
+        <path d="M-.73.69H.73" stroke="#815038" strokeWidth=".12" />
         <rect x="-.52" y=".37" width=".78" height=".25" fill="#323f48" rx=".04" />
         <path d="M-.43.32h.61" stroke="#97c0bc" strokeWidth=".065" />
         <path d="M-.34.18H.07M.31.19h.1" stroke="#9a968c" strokeWidth=".1" />
@@ -94,9 +98,9 @@ export function Symbols() {
           rx=".14"
           stroke="#4b5e65"
           strokeWidth=".07"
-          fill="#91a4ad"
+          fill="#b96450"
         />
-        <path d="M-.28-.64h.56" stroke="#657b83" strokeWidth=".1" />
+        <path d="M-.28-.64h.56" stroke="#864438" strokeWidth=".1" />
       </g>
     </defs>
   )
@@ -115,6 +119,15 @@ export function hashFace(id: string) {
 export function Desk({ station, person }: { station: Station; person?: { color: string; id: string } }) {
   return (
     <g transform={`rotate(${(-station.yaw * 180) / Math.PI})`}>
+      {station.partition && (
+        <path
+          data-partition={station.partition}
+          d={station.partition === 'walled' ? 'M-.74-.73H.74V.69' : 'M-.74-.73H.74V-.25'}
+          fill="none"
+          stroke={station.partition === 'walled' ? '#7d6047' : '#495d76'}
+          strokeWidth={station.partition === 'walled' ? '.16' : '.09'}
+        />
+      )}
       <use href="#ao-desk" />
       {person && (
         <g data-seated={person.id}>

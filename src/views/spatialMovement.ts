@@ -262,12 +262,19 @@ function trips(p: Plan, c: Company, time: number, now: number, instant: boolean,
 
 const history = new Map<
   string,
-  { seats: Map<string, string>; gathered: boolean; motion: Journey; meetings: string }
+  {
+    plants: Plan['decor']['plants']
+    seats: Map<string, string>
+    gathered: boolean
+    motion: Journey
+    meetings: string
+  }
 >()
 
 export function movement(p: Plan, c: Company, time: number, instant = false, now = Date.now()): Journey {
   const key = `${c.id}/${c.positions}`
-  const last = history.get(key)
+  const previous = history.get(key)
+  const last = previous?.plants === p.decor.plants ? previous : undefined
   const meetings = meetingRevision(c)
   const staff = c.employees.filter((e) => !e.archived && !e.avatar && e.kind === 'ai' && !e.paused)
   const seats = new Map(staff.map((e) => [e.id, e.station]))
@@ -312,6 +319,6 @@ export function movement(p: Plan, c: Company, time: number, instant = false, now
     const oldest = history.keys().next().value
     if (oldest !== undefined) history.delete(oldest)
   }
-  history.set(key, { seats, gathered: !!c.allHands, motion, meetings })
+  history.set(key, { plants: p.decor.plants, seats, gathered: !!c.allHands, motion, meetings })
   return motion
 }

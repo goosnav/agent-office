@@ -4,7 +4,8 @@ import { Glyph } from '../browser/Glyph'
 import { seats } from '../core/seats'
 import { box, Desk, Furniture, Sprite, Symbols, translate } from './spatialArt'
 import { movement, positions } from './spatialMovement'
-import { contains, type Point, plan, type Rect, readCamera, saveCamera, type ViewProps } from './spatialPlan'
+import { contains, type Point, type Rect, readCamera, saveCamera, type ViewProps } from './spatialPlan'
+import { useOfficePlan } from './useOfficePlan'
 import './spatial.css'
 
 const ImportedSprite = lazy(() => import('./spatialPreview'))
@@ -38,7 +39,7 @@ function MapView({
   reassign,
   onError,
 }: ViewProps) {
-  const map = useMemo(() => plan(company.positions), [company.positions])
+  const map = useOfficePlan(company)
   const seatsById = useMemo(
     () => new Map(seats(company.positions).map((s) => [s.id, s.label])),
     [company.positions],
@@ -344,7 +345,7 @@ function MapView({
             <g key={r.name} className={r.section ? 'ao-hit' : ''} onPointerEnter={() => setHint(r.name)}>
               <rect
                 {...box(r)}
-                fill={r.section === 'meetings' ? '#ccddeb' : r.section ? 'url(#ao-oak)' : '#c2dfd2'}
+                fill={r.section === 'meetings' ? '#ccddeb' : r.section ? 'url(#ao-oak)' : '#ebd8c2'}
               />
               <rect
                 x={r.x - r.w / 2 + 0.16}
@@ -383,34 +384,36 @@ function MapView({
               </g>
             )
           })}
-          {map.fixtures.map((item) => (
-            <g
-              key={`${item.x}/${item.z}`}
-              data-section={item.section || undefined}
-              className={item.section ? 'ao-hit' : ''}
-              onPointerEnter={() => setHint(item.name)}
-            >
-              <Furniture item={item} />
-              {item.section && item.kit === 'shelf' && item.yaw === -Math.PI / 2 ? (
-                <text x={item.x - 1.48} y={item.z} fill="#502b0e" fontSize={Math.min(font, 0.54)}>
-                  {item.name.split(' ').map((word, i, words) => (
-                    <tspan key={word} x={item.x - 1.48} y={item.z + (i - (words.length - 1) / 2) * 0.54}>
-                      {word}
-                    </tspan>
-                  ))}
-                </text>
-              ) : item.section && item.kit !== 'table' && item.name !== 'Break room' ? (
-                <text
-                  x={item.x}
-                  y={item.z - 1.08}
-                  fill="#502b0e"
-                  fontSize={Math.min(font, ((map.half - 3.8) * 0.255) / (item.name.length * 0.59))}
-                >
-                  {item.name}
-                </text>
-              ) : null}
-            </g>
-          ))}
+          {map.fixtures
+            .filter((f) => f.kit !== 'planter')
+            .map((item) => (
+              <g
+                key={`${item.x}/${item.z}`}
+                data-section={item.section || undefined}
+                className={item.section ? 'ao-hit' : ''}
+                onPointerEnter={() => setHint(item.name)}
+              >
+                <Furniture item={item} />
+                {item.section && item.kit === 'shelf' && item.yaw === -Math.PI / 2 ? (
+                  <text x={item.x - 1.48} y={item.z} fill="#502b0e" fontSize={Math.min(font, 0.54)}>
+                    {item.name.split(' ').map((word, i, words) => (
+                      <tspan key={word} x={item.x - 1.48} y={item.z + (i - (words.length - 1) / 2) * 0.54}>
+                        {word}
+                      </tspan>
+                    ))}
+                  </text>
+                ) : item.section && item.kit !== 'table' && item.name !== 'Break room' ? (
+                  <text
+                    x={item.x}
+                    y={item.z - 1.08}
+                    fill="#502b0e"
+                    fontSize={Math.min(font, ((map.half - 3.8) * 0.255) / (item.name.length * 0.59))}
+                  >
+                    {item.name}
+                  </text>
+                ) : null}
+              </g>
+            ))}
           {map.rooms.map((r) => {
             if (!r.section) return null
             const meeting = r.section === 'meetings'
@@ -436,7 +439,7 @@ function MapView({
             )
           })}
           {map.walls.map((w) => (
-            <rect key={[w.x, w.z].join('/')} {...box(w)} stroke="#36484e" strokeWidth=".04" fill="#475f62" />
+            <rect key={[w.x, w.z].join('/')} {...box(w)} stroke="#36484e" strokeWidth=".04" fill="#69544b" />
           ))}
           <path
             d={`M-2 ${map.half}H${-map.half}V${-map.half}H${map.half}V${map.half}H2`}
@@ -552,6 +555,13 @@ function MapView({
               </g>
             )
           })}
+          <g pointerEvents="none">
+            {map.fixtures
+              .filter((f) => f.kit === 'planter')
+              .map((f) => (
+                <Furniture key={`${f.x}/${f.z}`} item={f} />
+              ))}
+          </g>
           {roster
             .filter((p) => p.kind === 'ai')
             .map((p) => (

@@ -15,6 +15,9 @@ export const models = [
   'rack',
   'board',
   'plant',
+  'planter',
+  'open',
+  'walled',
   'shelf',
 ] as const
 export type Model = (typeof models)[number]

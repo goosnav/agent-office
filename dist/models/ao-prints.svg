@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="768" viewBox="0 0 1024 768">
+  <title>Engineering studies · Flight, Orbit, Range and Structures</title>
+  <defs>
+    <path id="trial" d="M-140 8l28-7-11-38 18 2 31 29 63-6 69-53 16-1-36 53 42 1 15 3 18 3 38 7-42 7-36 4-77 1-59 41-22-1 24-43-57-1-22 7-12-1 12-8z"/>
+    <path id="frame" fill="none" stroke="#39343a" stroke-width="22" d="M0 0h512v384H0z"/>
+    <pattern id="grid" width="23" height="23" patternUnits="userSpaceOnUse">
+      <path d="M23 0H0v23" fill="none" stroke="#80b4d3" stroke-width="1.5"/>
+    </pattern>
+    <g id="panel" fill="#162445" stroke="#e2c4a2" stroke-width="4">
+      <rect width="120" height="66"/>
+      <path d="M0 33H120M30 0v66m30-66v66m30-66v66" stroke-width="2"/>
+    </g>
+    <clipPath id="mat"><rect x="28" y="28" width="456" height="278"/></clipPath>
+  </defs>
+  <path fill="#fdf1d0" d="M0 0h1024v768H0z"/>
+  <g fill="#22273c" font-family="sans-serif" font-weight="bold" font-size="27" letter-spacing="4">
+    <g clip-path="url(#mat)">
+      <path fill="#233854" d="M0 0h512v310H0z"/>
+      <circle cx="338" cy="143" r="90" fill="#f8aa50"/>
+      <path fill="#cb563d" d="M0 182h512v128H0z"/>
+      <path fill="#ffc076" d="M0 195h512v4H0zm0 14h512v2H0z"/>
+      <path fill="#752d3a" d="M0 211l79-8 35 12 59-15 129 41 60-9 83-31 67 7v96H0z"/>
+      <path fill="#242339" d="M0 224l78 2 67 26 56-10 60 19 54-7 82 3 115-30v88H0z"/>
+      <g transform="translate(272 146) rotate(-19)">
+        <path fill="#f78050" d="M-350 19l245-23v8l-245 23z"/>
+        <path fill="#fff2ca" d="M-350 5l245-7v4l-245 10z"/>
+        <use href="#trial" fill="#fff5dc"/>
+        <path d="M-100 6L151 1 96 10l-96 3-59 40-20-1 22-43z"/>
+        <path d="M53-9l17-10 16 1 15 9z"/>
+      </g>
+    </g>
+    <text x="30" y="348">FLIGHT TEST</text>
+    <g transform="translate(512)">
+      <g clip-path="url(#mat)">
+        <path fill="#19203c" d="M0 0h512v320H0z"/>
+        <circle cx="323" cy="524" r="349" stroke="#e9dfbc" stroke-width="6" fill="#3576a7"/>
+        <circle cx="323" cy="582" r="386" fill="#1f496b"/>
+        <path stroke="#ffd69b" stroke-width="5" d="M0 326Q190 19 559 93" fill="none"/>
+        <circle cx="418" cy="82" r="39" fill="#ff834a"/>
+        <g transform="translate(224 149) rotate(-24)">
+          <path stroke="#e4b276" stroke-width="16" d="M-150 0h300"/>
+          <use href="#panel" x="-175" y="-33"/><use href="#panel" x="55" y="-33"/>
+          <path fill="#d28332" d="M-41-53h82v106h-82z"/>
+          <path fill="#f4c55e" d="M-41-53h51v106h-51z"/>
+          <path fill="#fff5d6" d="M-52-49Q0-3 52-49zM-5-57H5V-89H-5zM-20 55h40l6 17h-52z"/>
+        </g>
+      </g>
+      <text x="30" y="348">ORBITAL SYSTEMS</text>
+    </g>
+    <g transform="translate(0 384)">
+      <g clip-path="url(#mat)">
+        <path fill="#8cb7c9" d="M0 0h512v315H0z"/>
+        <circle cx="131" cy="127" r="64" fill="#f9df93"/>
+        <path fill="#d97147" d="M0 184l95-15 30-18 102 22 73-29 90 23 122-17v175H0z"/>
+        <path fill="#903f3b" d="M0 216l86-13 64 8 131-11 42 16 189-30v130H0z"/>
+        <path d="M0 258l85-7 125 14 146-19 156 3v71H0zM260 268l41-84 24 2 34 72z"/>
+        <g transform="translate(288 139) rotate(-24)">
+          <path d="M-108-9Q0 137 108-9z" fill="#fcefd3"/>
+          <path d="M-108-9Q0 93 108-9z" fill="#344563"/>
+          <path d="M-85-2L0-72 85-2M0-72V0" stroke="#253345" stroke-width="5" fill="none"/>
+          <path d="M-12-79h24v15h-24z"/>
+        </g>
+      </g>
+      <text x="30" y="348">RANGE OPERATIONS</text>
+    </g>
+    <g transform="translate(512 384)">
+      <g clip-path="url(#mat)">
+        <path fill="#193d65" d="M0 0h512v310H0z"/>
+        <path fill="url(#grid)" d="M0 0h512v310H0z"/>
+        <g stroke="#f7ebc4" fill="none">
+          <use href="#trial" transform="translate(251 161) scale(1.32)" stroke-width="3"/>
+          <path d="M65 68v204m390-204v204M72 250h375M66 161h388M240 62v171" stroke-width="2"/>
+          <circle cx="237" cy="162" r="73" stroke-dasharray="11 7" stroke-width="3"/>
+        </g>
+      </g>
+      <text x="30" y="348">STRUCTURES</text>
+    </g>
+    <use href="#frame"/><use href="#frame" x="512"/><use href="#frame" y="384"/><use href="#frame" x="512" y="384"/>
+  </g>
+</svg>

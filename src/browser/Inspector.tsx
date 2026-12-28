@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
+import { decorNotice } from '../core/decor'
 import { seats } from '../core/seats'
 import { isHosted } from '../core/source'
 import { offline } from '../core/team'
@@ -105,6 +106,8 @@ function Notices() {
   const kind = section === 'meetings' ? 'address' : section === 'board' ? 'board' : 'library'
   const [value, edit] = useDraft(`${section}/${e.id}`)
   const notes = c.memos.filter((m) => m.kind === kind)
+  const configuring = kind === 'board' && /^@decor(\s|$)/i.test(value.trim())
+  const invalid = configuring && !decorNotice(value)
   return (
     <>
       {section === 'library' && desktop && !c.example && !c.reviewOnly && (
@@ -128,14 +131,20 @@ function Notices() {
             )}
           </>
         )}
-        {kind === 'board' && <p>Creative time is off. Posting notices requires no model calls.</p>}
+        {kind === 'board' && (
+          <p>
+            {configuring
+              ? 'Use @decor default or choose plants=off|classic|lush, cubicles=open|mixed|walled or prints=on|off. Separate choices with spaces.'
+              : 'Post a notice or type @decor to change furnishings. No model call.'}
+          </p>
+        )}
         {kind === 'library' && (
           <p>Post a company principle. The poster always shows the latest entry first.</p>
         )}
         <form
           onSubmit={async (ev) => {
             ev.preventDefault()
-            if (await send({ type: 'memo', kind, body: value })) edit('')
+            if (!invalid && (await send({ type: 'memo', kind, body: value }))) edit('')
           }}
         >
           <label>
@@ -148,7 +157,7 @@ function Notices() {
               onChange={(ev) => edit(ev.target.value)}
             />
           </label>
-          <button type="submit" className="primary" disabled={!value.trim()}>
+          <button type="submit" className="primary" disabled={invalid || !value.trim()}>
             {kind === 'address' && !c.allHands ? 'Start all hands' : 'Post'}
           </button>
         </form>

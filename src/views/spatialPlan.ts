@@ -1,3 +1,4 @@
+import { type Decor, defaultDecor } from '../core/decor.ts'
 import type { Company } from '../core/types'
 
 export interface ViewProps {
@@ -15,8 +16,8 @@ export interface ViewProps {
 
 export type Point = { x: number; z: number }
 export type Rect = Point & { w: number; d: number }
-export type Station = Point & { id: string; yaw: number; island?: string }
-type Kit = 'rack' | 'table' | 'board' | 'shelf' | 'plant'
+export type Station = Point & { id: string; yaw: number; island?: string; partition?: 'open' | 'walled' }
+type Kit = 'rack' | 'table' | 'board' | 'shelf' | 'plant' | 'planter'
 export type Fixture = Rect & { kit: Kit; yaw: number; name: string; section: string }
 export type Room = Rect & { name: string; section: string; yaw: number; doorway: number }
 
@@ -24,7 +25,7 @@ const turn = Math.PI / 2
 const rect = (x: number, z: number, w: number, d: number) => ({ x, z, w, d })
 
 /** One metre grid. +Z points south. Yaw zero faces south, positive turns east. */
-export function plan(capacity: 16 | 32 | 64) {
+export function plan(capacity: 16 | 32 | 64, decor: Decor = defaultDecor) {
   const half = capacity === 16 ? 14 : capacity === 32 ? 16 : 20
   const inner = half - 4
   const walls: Rect[] = []
@@ -33,12 +34,14 @@ export function plan(capacity: 16 | 32 | 64) {
   const rooms: Room[] = []
   const islands: (Rect & { name: string })[] = []
   function fixture(kit: Kit, name: string, section: string, x: number, z: number, yaw = 0) {
+    if (kit === 'plant' && decor.plants === 'off') return
     const [w, d] = {
       rack: [1, 0.6],
       table: [2.6, 1.8],
       shelf: [1.5, 0.45],
       board: [1.5, 0.3],
       plant: [0.6, 0.6],
+      planter: [0.7, 0.7],
     }[kit]
     fixtures.push({
       ...(Math.abs(yaw) === turn ? rect(x, z, d, w) : rect(x, z, w, d)),
@@ -133,6 +136,14 @@ export function plan(capacity: 16 | 32 | 64) {
   const rows = capacity / 16
   const pitch = capacity === 16 ? 2.5 : capacity === 32 ? 2.75 : 2.8
   const offset = capacity === 16 ? 2.4 : capacity === 32 ? 2.8 : 3.0
+  // Pots sit beside desks, outside the cross aisles and the meeting approaches.
+  if (decor.plants === 'lush') {
+    fixture('planter', '', '', -1.21, half - 2.3)
+    for (const side of [-1, 1])
+      for (const end of [-1, 1])
+        for (const depth of new Set([2.5, 2.5 + 3 * (rows - 1)]))
+          fixture('planter', '', '', side * (offset - 1.17), end * depth + 0.2, side * turn)
+  }
   for (const [index, name] of [...'ABCD'].entries()) {
     const eastward = index % 2 ? 1 : -1
     const center = eastward * (offset + pitch)
@@ -144,12 +155,14 @@ export function plan(capacity: 16 | 32 | 64) {
         z: z + (Math.floor(i / 3) - (rows - 1) / 2) * 3,
         yaw: 0,
         island: name,
+        partition:
+          decor.cubicles === 'mixed' ? (name === 'A' || name === 'D' ? 'walled' : 'open') : decor.cubicles,
         id: `C${String(1 + index * rows * 3 + i).padStart(2, '0')}`,
       })
     }
   }
   const obstacles: Rect[] = [...walls, ...fixtures, ...stations.map(({ x, z }) => rect(x, z, 1.5, 1.5))]
-  return { half, inner, walls, rooms, stations, fixtures, islands, obstacles }
+  return { half, inner, walls, rooms, stations, fixtures, islands, obstacles, decor }
 }
 export type Plan = ReturnType<typeof plan>
 
@@ -172,11 +185,11 @@ export function approach(desk: Station, distance = 1.38) {
 /** Stand slightly back from the desk so the face and nameplate fit together. */
 export function visitDesk(p: Plan, desk: Station) {
   const base = approach(desk, 1.58)
-  const offset = 0.81
+  const offset = 0.39
   const x = base.x + Math.cos(desk.yaw) * offset
   const z = base.z - Math.sin(desk.yaw) * offset
   const free = canStand(p, x, z)
-  return { ...(free ? { x, z } : base), yaw: desk.yaw + (free ? 0.42 : 0), pitch: -0.46 }
+  return { ...(free ? { x, z } : base), yaw: desk.yaw + (free ? 0.2 : 0), pitch: -0.46 }
 }
 
 export function readCamera<T extends Record<string, number>>(key: string, defaults: T): T {

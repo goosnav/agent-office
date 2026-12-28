@@ -3,6 +3,7 @@ import { seats } from '../core/seats'
 import { character, disposeScene, loadModel, type Model, personalModel } from './spatialModels'
 import { type Actor, movement, positions } from './spatialMovement'
 import type { Plan, Rect, ViewProps } from './spatialPlan'
+import { wallPrints } from './spatialPrints'
 
 // A texture atlas per surface keeps the draw count independent of the number of desks.
 function paint(size: number, fill: (c: CanvasRenderingContext2D) => void) {
@@ -46,13 +47,18 @@ function surfaces(scene: T.Scene, plan: Plan) {
       c.fillStyle = color
       c.fillRect(r.x - r.w / 2, r.z - r.d / 2, r.w, r.d)
     }
-    fill({ x: 0, z: 0, w: side, d: side }, '#babaa7')
+    fill({ x: 0, z: 0, w: side, d: side }, '#c5b9a6')
     for (const room of plan.rooms)
-      fill(room, !room.section ? '#788e86' : room.section === 'meetings' ? '#8498a4' : '#bc9169')
-    for (const island of plan.islands) fill(island, '#607b7a')
+      fill(room, !room.section ? '#8e7980' : room.section === 'meetings' ? '#5c718e' : '#b98761')
+    // Bound the low-pile carpet with a narrow seam and a woven border.
+    for (const r of plan.islands) {
+      fill(r, '#454453')
+      fill({ ...r, w: r.w - 0.13, d: r.d - 0.13 }, '#988e81')
+      fill({ ...r, w: r.w - 0.25, d: r.d - 0.25 }, r.name === 'A' || r.name === 'D' ? '#646a80' : '#63788d')
+    }
     for (let i = -h; i < h; i++) {
-      fill({ x: i, z: 0, w: 0.027, d: side }, '#38413932')
-      fill({ x: 0, z: i, w: side, d: 0.027 }, '#38413932')
+      fill({ x: i, z: 0, w: 0.027, d: side }, '#52443730')
+      fill({ x: 0, z: i, w: side, d: 0.027 }, '#52443730')
       for (let j = -h; j < h; j++) {
         if ((i + j) % 2 === 0) fill({ x: i + 0.5, z: j + 0.5, w: 1, d: 1 }, '#fffae511')
       }
@@ -61,8 +67,8 @@ function surfaces(scene: T.Scene, plan: Plan) {
     for (let i = -h + 2; i < h; i += 4)
       for (let j = -h + 2; j < h; j += 4) {
         const gradient = c.createRadialGradient(i, j, 0, i, j, 3)
-        gradient.addColorStop(0, '#fff8cc38')
-        gradient.addColorStop(1, '#fff8cc00')
+        gradient.addColorStop(0, '#fff7d94d')
+        gradient.addColorStop(1, '#fff7d900')
         c.fillStyle = gradient
         c.fillRect(i - 3, j - 3, 6, 6)
       }
@@ -71,36 +77,58 @@ function surfaces(scene: T.Scene, plan: Plan) {
     c.resetTransform()
     for (let i = 0; i < 88000; i++) {
       state = (state * 16807) % 2147483647
-      c.fillStyle = state & 1 ? '#fcf5da13' : '#29251e13'
+      c.fillStyle = state & 1 ? '#fff4dd1e' : '#2827351b'
       c.fillRect((state >>> 1) % 1024, (state >>> 12) % 1024, 2, 1)
     }
     c.restore()
+    // Soft contact at both sides of internal walls and around the perimeter.
+    for (const r of walls(plan)) {
+      for (const depth of [0.13, 0.29, 0.5, 0.85]) fill({ ...r, w: r.w + depth, d: r.d + depth }, '#361d2015')
+    }
     c.shadowColor = '#0d1e2aa8'
-    c.shadowBlur = unit * 0.42
+    c.shadowBlur = unit * 0.5
     for (const r of walls(plan)) fill(r, '#12211e9c')
-    for (const r of plan.fixtures) fill(r, '#1c2b2966')
+    for (const r of plan.fixtures) {
+      if (r.kit === 'plant' || r.kit === 'planter') {
+        c.fillStyle = '#251d2166'
+        c.beginPath()
+        c.arc(r.x, r.z, r.kit === 'planter' ? 0.26 : 0.2, 0, 2 * Math.PI)
+        c.fill()
+      } else fill(r, '#1c2b2966')
+    }
     for (const s of plan.stations) {
       c.save()
       c.translate(s.x, s.z)
       c.rotate(-s.yaw)
+      fill({ x: 0, z: 0.33, w: 1.49, d: 0.87 }, '#1a1d2840')
+      if (s.partition) {
+        fill({ x: 0, z: -0.7, w: 1.46, d: 0.14 }, '#221a2488')
+        if (s.partition === 'walled') fill({ x: 0.7, z: 0, w: 0.12, d: 1.45 }, '#221a2488')
+      }
       fill({ x: 0, z: 0.4, w: 1.36, d: 0.62 }, '#0a242743')
       fill({ x: 0, z: -0.4, w: 0.42, d: 0.4 }, '#0a242733')
       c.restore()
     }
   })
   horizontal(scene, h, 0, floor)
-  const ceiling = paint(128, (c) => {
-    c.fillStyle = '#c9c8bb'
+  const ceiling = paint(256, (c) => {
+    c.scale(2, 2)
+    c.fillStyle = '#d6cdb9'
     c.fillRect(0, 0, 128, 128)
-    c.strokeStyle = '#928d7f'
+    c.strokeStyle = '#a99e8e'
     for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) c.strokeRect(i * 32, j * 32, 32, 32)
+    // Painted return grille. These repeat with the fluorescent fittings.
+    c.fillStyle = '#746d66'
+    c.fillRect(98, 98, 28, 28)
+    c.fillStyle = '#cbc4b6'
+    for (let i = 0; i < 9; i++) c.fillRect(99, 98 + 3 * i, 26, 2)
     c.fillStyle = '#665e53'
     c.fillRect(32, 32, 64, 32)
     c.fillStyle = '#fffdeb'
     c.shadowColor = '#ffffd5'
-    c.shadowBlur = 18
+    c.shadowBlur = 32
     c.fillRect(34, 34, 60, 28)
-    c.fillStyle = '#e7e4d5'
+    c.fillStyle = '#ece9dd'
     for (let i = 0; i < 10; i++) c.fillRect(36 + i * 6, 35, 1, 26)
   })
   ceiling.wrapS = ceiling.wrapT = T.RepeatWrapping
@@ -153,13 +181,24 @@ function signage(scene: T.Scene, labels: Label[]) {
         c.font = '17px monospace'
         c.fillText(lines[2], left + 12, top + 110, 232)
       } else {
-        c.fillStyle = '#fff9e9'
+        // One enamel stock, narrow colour tab and dark screen-printed lettering.
+        const zone = w / h < 2
+        c.fillStyle = '#fff1ca'
+        c.fillRect(left + 6, top + 4, 244, 64)
+        c.fillStyle = item.ink
         c.textAlign = 'center'
-        c.font = w / h < 2 ? 'bold 58px sans-serif' : 'bold 29px "Fieldwork Screen", sans-serif'
-        c.fillText(text, left + 128, top + 36, 232)
-        c.strokeStyle = '#fcf8dd99'
-        c.lineWidth = 2
-        c.strokeRect(left + 5, top + 5, 246, 62)
+        if (zone) {
+          c.save()
+          c.translate(left + 128, top + 37)
+          c.scale(2.55, 1)
+          c.font = 'bold 55px sans-serif'
+          c.fillText(text, 0, 0)
+          c.restore()
+        } else {
+          c.fillRect(left + 12, top + 10, 8, 52)
+          c.font = 'bold 38px sans-serif'
+          c.fillText(text, left + 133, top + 37, 205)
+        }
       }
       for (const [u, v] of [
         [0, 0],
@@ -178,6 +217,7 @@ function signage(scene: T.Scene, labels: Label[]) {
       }
     }
   })
+  atlas.anisotropy = 4
   const geometry = new T.BufferGeometry()
   geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
   geometry.setAttribute('uv', new T.Float32BufferAttribute(coords, 2))
@@ -186,18 +226,48 @@ function signage(scene: T.Scene, labels: Label[]) {
 
 type Placement = { x: number; z: number; yaw: number; color?: string; seated?: string }
 type Crate = { x: number; y: number; z: number; w: number; h: number; d: number; color: number }
+// The light falloff and paper grain are baked once. Only two draws for all
+// the trim, blinds and wallpaper, regardless of the number of private offices.
+function plaster() {
+  return paint(256, (c) => {
+    const wash = c.createLinearGradient(0, 20, 0, 184)
+    wash.addColorStop(0, '#c6ab7a')
+    wash.addColorStop(0.14, '#f7eab2')
+    wash.addColorStop(0.48, '#fff3bd')
+    wash.addColorStop(0.93, '#ead89d')
+    wash.addColorStop(1, '#cfb888')
+    c.fillStyle = wash
+    c.fillRect(0, 0, 256, 256)
+    const edges = c.createLinearGradient(0, 0, 256, 0)
+    edges.addColorStop(0, '#51271426')
+    edges.addColorStop(0.23, '#51271400')
+    edges.addColorStop(0.77, '#51271400')
+    edges.addColorStop(1, '#51271426')
+    c.fillStyle = edges
+    c.fillRect(0, 0, 256, 256)
+    for (let x = 0; x < 256; x += 8) {
+      c.fillStyle = '#88652514'
+      c.fillRect(x, 0, 1, 256)
+      c.fillStyle = '#fffbdc30'
+      c.fillRect(x + 1, 0, 1, 256)
+    }
+  })
+}
+
 function architecture(scene: T.Scene, plan: Plan, labels: Label[]) {
   const list: Crate[] = []
   function wall(r: Rect, y: number, h: number, color: number, trim = 0) {
     list.push({ x: r.x, y, z: r.z, w: r.w + trim, h, d: r.d + trim, color })
   }
+  const panels: Crate[] = []
   for (const r of walls(plan)) {
-    wall(r, 1.7, 3.4, 0xc8c9b6)
-    wall(r, 0.47, 0.94, 0x527775, 0.015)
-    wall(r, 0.96, 0.07, 0x24403d, 0.04)
-    wall(r, 0.08, 0.16, 0x294341, 0.04)
-    wall(r, 3.22, 0.32, 0x8a9b8e, 0.025)
-    wall(r, 3.04, 0.045, 0x374e50, 0.03)
+    panels.push({ ...r, y: 1.7, h: 3.4, color: 0xffffff })
+    wall(r, 0.47, 0.94, 0xaa927d, 0.015)
+    wall(r, 0.96, 0.07, 0x6b4536, 0.04)
+    wall(r, 0.916, 0.018, 0xd69b5e, 0.035)
+    wall(r, 0.08, 0.16, 0x473638, 0.04)
+    wall(r, 3.22, 0.32, 0xe4d3ab, 0.025)
+    wall(r, 3.04, 0.045, 0x886a51, 0.03)
   }
   for (const room of plan.rooms) {
     const { yaw, doorway } = room
@@ -206,15 +276,15 @@ function architecture(scene: T.Scene, plan: Plan, labels: Label[]) {
     const x = room.x + dx * 2,
       z = room.z + dz * 2
     const span = { x, z, w: Math.abs(dx) > 0.5 ? 0.16 : doorway, d: Math.abs(dx) > 0.5 ? doorway : 0.16 }
-    wall(span, 2.935, 0.93, 0xb8bda9)
-    wall(span, 2.445, 0.08, 0x493f33, 0.05)
+    wall(span, 2.935, 0.93, 0xeddba9)
+    wall(span, 2.445, 0.08, 0x6b4637, 0.05)
     for (const sign of [-1, 1]) {
       const jamb = sign * (doorway / 2 + 0.095)
-      wall({ x: x + dz * jamb, z: z - dx * jamb, w: 0.12, d: 0.12 }, 1.22, 2.44, 0x4c483c, 0.07)
+      wall({ x: x + dz * jamb, z: z - dx * jamb, w: 0.12, d: 0.12 }, 1.22, 2.44, 0x6a4536, 0.07)
     }
     labels.push({
       text: room.name,
-      ink: room.section === 'meetings' ? '#3d6072' : room.section ? '#624133' : '#254644',
+      ink: room.section === 'meetings' ? '#253b5e' : room.section ? '#793923' : '#3c2f35',
       x: x + 0.098 * dx,
       z: z + 0.098 * dz,
       y: 2.77,
@@ -242,7 +312,7 @@ function architecture(scene: T.Scene, plan: Plan, labels: Label[]) {
       },
       1.98,
       1.44,
-      0xb0e4ee,
+      0xaacce3,
     )
     for (const sign of [-1, 1])
       wall(
@@ -257,44 +327,40 @@ function architecture(scene: T.Scene, plan: Plan, labels: Label[]) {
         0x586b6d,
       )
     wall({ ...pane, x: backX + dx * 0.06, z: backZ + dz * 0.06 }, 2.26, 0.065, 0x5f7171)
+    // Partially lowered, painted aluminum venetian blinds.
+    for (let i = 0; i < 5; i++)
+      wall({ ...pane, x: backX + dx * 0.1, z: backZ + dz * 0.1 }, 2.72 - i * 0.094, 0.065, 0xd2cabb)
     wall(pane, 1.13, 0.11, 0xddd2b4, 0.21)
-  }
-  for (const desk of plan.stations) {
-    if (!desk.island) continue
-    const { x, z } = desk
-    const panel = { x, z: z - 0.72, w: 1.52, d: 0.06 }
-    wall(panel, 0.59, 1.18, 0x79928e)
-    wall(panel, 1.19, 0.04, 0x3b5152, 0.025)
-    for (const side of [-1, 1]) {
-      const partition = { x: x + 0.735 * side, z: z - 0.32, w: 0.05, d: 0.77 }
-      wall(partition, 0.5, 1, 0x718886)
-      wall(partition, 1.01, 0.045, 0x394b4a, 0.018)
-    }
   }
   for (const island of plan.islands) {
     const { x, z, name } = island
     const side = Math.sign(x)
     const point = { x: x - side * (island.w / 2 - 0.7), z: z + island.d / 2 - 0.8, w: 0.85, d: 0.055 }
-    wall(point, 2.65, 0.68, 0x243536)
-    for (const i of [-1, 1]) wall({ ...point, x: point.x + 0.31 * i, w: 0.02, d: 0.02 }, 3.18, 0.44, 0x394744)
-    labels.push({
-      text: name,
-      ink: '#24413d',
-      x: point.x,
-      y: 2.65,
-      z: point.z + 0.033,
-      w: 0.78,
-      h: 0.59,
-      yaw: 0,
-    })
+    wall(point, 2.65, 0.68, 0x37303a)
+    for (const i of [-1, 1]) wall({ ...point, x: point.x + 0.31 * i, w: 0.02, d: 0.02 }, 3.18, 0.44, 0x3a3640)
+    const inks = { A: '#82322b', B: '#233857', C: '#674127', D: '#4d3651' }
+    for (const face of [-1, 1])
+      labels.push({
+        text: name,
+        ink: inks[name as keyof typeof inks],
+        x: point.x,
+        y: 2.65,
+        z: point.z + 0.033 * face,
+        w: 0.81,
+        h: 0.64,
+        yaw: face > 0 ? 0 : Math.PI,
+      })
   }
-  const mesh = new T.InstancedMesh(new T.BoxGeometry(), new T.MeshLambertMaterial(), list.length)
   const transform = new T.Matrix4()
-  list.forEach((r, i) => {
-    mesh.setMatrixAt(i, transform.makeScale(r.w, r.h, r.d).setPosition(r.x, r.y, r.z))
-    mesh.setColorAt(i, new T.Color(r.color))
-  })
-  scene.add(mesh)
+  for (const batch of [list, panels]) {
+    const material = new T.MeshLambertMaterial({ map: batch === panels ? plaster() : null })
+    const mesh = new T.InstancedMesh(new T.BoxGeometry(), material, batch.length)
+    batch.forEach((r, i) => {
+      mesh.setMatrixAt(i, transform.makeScale(r.w, r.h, r.d).setPosition(r.x, r.y, r.z))
+      mesh.setColorAt(i, new T.Color(r.color))
+    })
+    scene.add(mesh)
+  }
 }
 
 /** Cluster the far mesh in local space once. Paired faces share the same snapped
@@ -358,7 +424,13 @@ function batchGeometry(scene: T.Scene, model: T.Group, places: Placement[], batc
     // Desk grid boundaries at 0.5075 m and 0.6525 m keep the monitor's two
     // faces apart and preserve the legs when simplifying distant furniture.
     const spacing = part.name === 'Desk' || part.name === 'Standing' ? 0.145 : 0.12
-    const far = new T.InstancedMesh(distant(part.geometry, spacing), mesh.material, places.length)
+    // Clustering paper onto fabric or flattening a leaf breaks the silhouette.
+    const furniture = ['Open', 'Walled', 'Planter', 'Plant'].includes(part.name)
+    const far = new T.InstancedMesh(
+      furniture ? part.geometry : distant(part.geometry, spacing),
+      mesh.material,
+      places.length,
+    )
     far.frustumCulled = mesh.frustumCulled = false
     const items = places.map((p) => {
       const matrix = new T.Matrix4().makeRotationY(p.yaw).setPosition(p.x, 0, p.z).multiply(part.matrixWorld)
@@ -495,6 +567,7 @@ export function world(scene: T.Scene, plan: Plan, props: ViewProps, refresh: () 
     const person = roster.find((e) => e.station === desk.id)
     const current = person && props.task?.(person.id)
     place(person?.avatar ? 'standing' : 'desk', desk)
+    if (desk.partition) place(desk.partition, desk)
     if (person?.avatar) personal.set(person.id, { uri: person.avatar, station: desk })
     // A private standing import has no reliable walk or seated pose. Use the staff
     // member's standard outfit for their trip and restore the import on return.
@@ -507,7 +580,7 @@ export function world(scene: T.Scene, plan: Plan, props: ViewProps, refresh: () 
     const name = person ? `${label} · ${person.name}` : String(label)
     labels.push({
       text: name,
-      ink: person ? '#203933' : '#466663',
+      ink: person ? '#192b46' : '#514748',
       x: desk.x + 0.732 * dx,
       y: 0.55 + rise,
       z: desk.z + 0.732 * dz,
@@ -563,9 +636,23 @@ export function world(scene: T.Scene, plan: Plan, props: ViewProps, refresh: () 
     refresh()
   }
   async function setup() {
+    if (plan.decor.prints === 'on') {
+      // Optional wall art loads independently of the working room.
+      new T.TextureLoader().load(`${import.meta.env.BASE_URL}models/ao-prints.svg`, (atlas) => {
+        if (!active) return atlas.dispose()
+        scene.add(wallPrints(plan, atlas))
+        refresh()
+      })
+    }
     await Promise.all(
       [...places.entries()].map(async ([name, entries]) => {
-        const root = await loadModel(name)
+        // Optional furnishings must never prevent the working office from loading.
+        const root = await loadModel(name).catch((error) => {
+          if (name === 'planter') return loadModel('plant')
+          if (name === 'open' || name === 'walled') return
+          throw error
+        })
+        if (!root) return
         if (!active) {
           disposeScene(root)
           return

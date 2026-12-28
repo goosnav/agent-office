@@ -1,5 +1,6 @@
 import { taskFeedback } from './checklist'
 import { bytes, excerpt } from './context'
+import { decorChoices, decorPrompt, isDecorRequest } from './decor'
 import { check, file, reportHeader } from './inventory'
 import { profilePrompt, renderProfile } from './profile'
 import { budgetBrief, hireAllowance } from './staffingBudget'
@@ -103,7 +104,7 @@ export function startQuestion(c: Company, id: string, lease: string, at: number)
   }
   m.state = 'running'
   const assigned = c.jobs.findLast((j) => [j.owner, j.reviewer].includes(e.id))
-  if (!m.profile && !m.mail && !m.review) m.evidence = assigned?.report
+  if (!m.profile && !m.mail && !m.review && !isDecorRequest(m)) m.evidence = assigned?.report
   c.turns.push({ lease, employee: e.id, model: e.model, started: at, status: 'running', work: id })
   return `Answering ${id} · ${e.name}`
 }
@@ -192,6 +193,8 @@ export function questionPrompt(c: Company, id: string, desk = '', tools: string[
   if (question.mail) return emailPrompt(c, question, desk)
   if (question.profile) return profilePrompt(c, question.recipient, desk)
   const e = person(c, question.recipient)
+  const opening = `You are ${excerpt(e.name, 60)}, ${excerpt(e.roles[0], 60)}. ${excerpt(e.personality, 96)}`
+  if (isDecorRequest(question)) return `${opening}\n${decorPrompt(c, question.body)}`
   const last = c.jobs.findLast((j) => [j.owner, j.reviewer].includes(e.id))
   const recent = dialogue(c, e.id)
     .filter(
@@ -235,7 +238,6 @@ export function questionPrompt(c: Company, id: string, desk = '', tools: string[
   const sent = c.responses
     ?.filter((r) => c.dispatches?.some((d) => d.id === r.dispatch && d.employee === e.id))
     .at(-1)
-  const opening = `You are ${excerpt(e.name, 60)}, ${excerpt(e.roles[0], 60)}. ${excerpt(e.personality, 96)}`
   const allowance = /\b(budget|tokens?|spend(?:ing)?|costs?|usage|allowance|quota)\b/i.test(question.body)
     ? budgetBrief(c, e.id, at)
     : ''
@@ -289,6 +291,8 @@ export function finishQuestion(
     'Question access changed.',
   )
   t.ended = at
+  if (isDecorRequest(m) && output && !error && !decorChoices(output.trim()))
+    error = 'The reply did not specify valid office decor. The office is unchanged.'
   if (m.profile && output && !error) {
     output = renderProfile(output)
     if (!output) error = 'Incomplete role brief. Your original profile is unchanged.'

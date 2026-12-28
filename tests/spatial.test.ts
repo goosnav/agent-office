@@ -71,21 +71,29 @@ for (const positions of [16, 32, 64] as const) {
   })
 }
 
-// Exact kit from goosnav/goosnav-3D-assets@b4b7f28, docs/agent-office.json.
+// Exact kit from goosnav/goosnav-3D-assets@bc7e02a, docs/agent-office.json.
 test('The shipped kit uses self-contained Goosnav GLBs with independently tintable clothing', () => {
   const hashes = {
+    walk: '625cb26e4c2850be0463f945e6d7d80ae790f31ff39202994efd80963be0928c',
     employee: '94724c752c60be664cc408176c1d3791ee407570ee431181cd7589fd38041529',
     glasses: '3543dca4e141dfd520bd75d13e67b3d602ac71b529b9d2ddc1128d9ccc444163',
     beady: 'f1fd0beaf55d12d5c2d4462d1694d6efb7c0c40cdd05408289d500cbadf17196',
-    desk: '0fcbd99667ce402b012aa983f2c75918236e1091544cc550d1ad826fe7787cc0',
-    plant: '5ecf381dcfb62f4ec31a38c5dceff32beb7146065cf2c532010f37fd037f1125',
-    rack: '93e70d7824b32c0cfc98595a03c00ef8496f0886658889d725fedb1b94aa9bb1',
-    shelf: '08920dce16724d85052135b775f2f50814f8cd9f082818b03471b44278b0bd86',
-    board: '9ae3858c4711190713616d9a89828c84ed27ce55e9ce4ebe49535348f1577cf8',
-    table: 'fbf577f27c58c744d6ec3f57a45ebf17a1488d9c2d94494cbcd897070ae0fb1e',
-    walk: '625cb26e4c2850be0463f945e6d7d80ae790f31ff39202994efd80963be0928c',
-    standing: '505aa4f0ff16e7a6823a8c0e652b9178bfa488c5a1ef1a4eeeb406830387fb9a',
+    desk: '5de283603211782d95eca7d71024c076d39632220a6adb7bf8a2124ee22ea467',
+    plant: '43e80b28b4670ccee5db0c55ff2f173181e20bd5152c6e31fe50f9d6f43f3acd',
+    rack: '06c340f45ed4e1cae9282bd7e0824dffb4db8df81b1a57b9c1248b27a2429e89',
+    shelf: 'd6f5a9aacd35197b80b7d2da4e34f016001509cf97feeaf96aaaa630aaa9dd29',
+    board: 'f30f4c44c71db89b21bad0a61c71329dd8790cf7c8dd184eb0bfef2e0200686e',
+    table: '943452c052a922808c21189be4b591b3e731f3b7d267f26afeb30be55f800fde',
+    standing: 'c75ad969261f8e6ff6c8ebfb1f83b67017ace9453d8546cfa7c7b3a95630a969',
+    open: '9bb1f5cddef4f7975f09020d529984e1c5188d01a6a8dd0bda0c48490bbbd984',
+    walled: 'd1a1865ad76ffd48b949151526238277e6e53a5fe8ad1f9dfb06401d2161d9cc',
+    planter: 'ded42e4f672ab7a4d47ef6b8982b0fda8adae9ecafce22f8efdd20757389f9f3',
   }
+  const art = readFileSync(new URL('../public/models/ao-prints.svg', import.meta.url))
+  assert.equal(
+    createHash('sha256').update(art).digest('hex'),
+    '0e553c978a0531fb35b043202192aa5e13bb93b8a319e4a55633999aa6f364e5',
+  )
   for (const [key, digest] of Object.entries(hashes)) {
     const glb = readFileSync(new URL(`../public/models/ao-${key}.glb`, import.meta.url))
     assert.equal(createHash('sha256').update(glb).digest('hex'), digest)
@@ -262,3 +270,37 @@ test('A move, mode change and mid-journey adjournment preserve identity without 
   assert.equal(positions(leaving, 14001).actors.size, 0)
   assert.deepEqual(c, original)
 })
+
+for (const size of [16, 32, 64] as const) {
+  test(`Furnishing the ${size}-seat office preserves every interaction and station identity`, () => {
+    const furnished = plan(size)
+    const ids = (p: ReturnType<typeof plan>) => p.stations.map(({ id, x, z }) => ({ id, x, z }))
+    const split = (p: ReturnType<typeof plan>, kind: string) =>
+      p.stations.filter((s) => s.partition === kind).length
+    const cubicles = (size * 3) / 4
+    assert.equal(split(furnished, 'open'), cubicles / 2)
+    assert.equal(split(furnished, 'walled'), cubicles / 2)
+    assert.equal(furnished.fixtures.filter((f) => f.kit === 'planter').length, size === 16 ? 5 : 9)
+    for (const plants of ['off', 'classic', 'lush'] as const) {
+      const p = plan(size, { plants, cubicles: 'walled', prints: 'off' })
+      assert.equal(split(p, 'walled'), cubicles)
+      assert.equal(split(plan(size, { plants, cubicles: 'open', prints: 'on' }), 'open'), cubicles)
+      assert.deepEqual(ids(p), ids(furnished))
+      assert.deepEqual(p.rooms, furnished.rooms)
+      assert.equal(
+        p.fixtures.some((f) => f.kit === 'plant'),
+        plants !== 'off',
+      )
+      assert.equal(
+        p.fixtures.some((f) => f.kit === 'planter'),
+        plants === 'lush',
+      )
+      for (const desk of p.stations) {
+        assert.ok(route(p, entrance(p), visitDesk(p, desk)).length, desk.id)
+      }
+      for (const item of p.fixtures.filter((f) => f.section)) {
+        assert.ok(route(p, entrance(p), visitFixture(item)).length, item.name)
+      }
+    }
+  })
+}

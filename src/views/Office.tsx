@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { CommandDesk } from '../browser/CommandDesk'
 import { Glyph } from '../browser/Glyph'
 import { Icon } from '../browser/shared'
 import { meetingRevision } from './spatialMovement'
-import { plan, type ViewProps } from './spatialPlan'
+import type { ViewProps } from './spatialPlan'
 import { type Controls, type Keys, lookKeys, walk } from './spatialWalk'
+import { useOfficePlan } from './useOfficePlan'
 import './spatial.css'
 
 const empty = { label: '', ready: false, walking: false }
@@ -32,7 +33,7 @@ function readKeys(): Keys {
 
 function Room(props: OfficeProps) {
   const { company, selected } = props
-  const map = useMemo(() => plan(company.positions), [company.positions])
+  const map = useOfficePlan(company)
   const staff = company.employees.filter((e) => !e.archived)
   const [hud, setHud] = useState(empty)
   const [error, setError] = useState('')

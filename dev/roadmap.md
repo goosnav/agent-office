@@ -117,3 +117,9 @@ Package and test clean install, update, rollback, offline inspection, one-file t
 - **Parallel work has a boundary.** After M1 freezes the command and event format, rendering can proceed against recorded cases while runtime work continues. Connector teams can build isolated test services. Merge live behavior only through the corresponding gate.
 - **Every change leaves a way back.** Disable new starts for a failing capability, retain evidence and reconcile in-flight work. Revert workflow versions for future work. For storage upgrades, test migration on a copy and restore the last verified state under the [recovery rules](company-file.md). Never roll a live database back over later external effects.
 - **Cut scope in this order.** Defer decorative motion, additional asset packs, extra connectors and additional deployment modes before compromising evidence checks, role boundaries, stop, recoverability or basic usability. Publish the reduced scope. Keep the full requirements open until demonstrated.
+
+## M3 follow-up · Office furnishings
+
+- [x] Restore visible greenery, build open and walled cubicles and improve the late-20th-century engineering office. Verify the 16, 32 and 64 seat routes and matching floor plans.
+- [x] Allow one delegated decoration decision through Talk and a direct owner override. Verify isolation, malformed replies, restart and a real model turn.
+- [ ] Verify and publish the updated shared asset kit and runnable app. Check the packaged Linux entry point, browser controls, preview and rendering cost.
