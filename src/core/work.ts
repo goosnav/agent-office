@@ -170,7 +170,7 @@ function verifyResponse(f: ReturnType<typeof readEvidence>, result?: string) {
 }
 export function advance(
   c: Company,
-  x: Exclude<WorkerCommand, { type: 'due' | 'refreshStock' | 'dueTask' }>,
+  x: Exclude<WorkerCommand, { type: 'due' | 'refreshStock' | 'dueTask' | 'planWait' }>,
   at: number,
 ) {
   if (x.type === 'claim' || x.type === 'answer' || x.type === 'dispatch')

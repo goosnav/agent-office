@@ -17,6 +17,7 @@ import { cancelMeetings, endMeeting, interject, meetingReceipt, startMeeting } f
 import { checkOrganization, configureSupervision, retireReporting, transferReporting } from './organization'
 import { assignedRank, rankOf } from './ranks'
 import { recordFollowUp } from './performance'
+import { clearPlanWaits, recordPlanWait } from './planWait'
 import { validatePortable } from './portable'
 import { validateSnapshot } from './restore'
 import { controlSchedule, scheduleDescription, scheduleRun, schedules } from './schedule'
@@ -166,6 +167,7 @@ function op(
       return `Background work ${x.value ? 'enabled' : 'disabled'}`
     case 'bind':
       check(!c.example, 'Northstar is offline.')
+      clearPlanWaits(c, [x.model])
       if (x.enabled) c.models = [...new Set([...c.models, x.model])]
       else {
         c.models = c.models.filter((m) => m !== x.model)
@@ -565,6 +567,7 @@ export function commit(
       c.paused = true
       c.background = false
       c.models = []
+      delete c.planWaits
       if (!c.reviewOnly) {
         c.staffing = []
         for (const w of c.workflows) if (w.library) w.detached = true
@@ -593,6 +596,10 @@ export function commit(
     check(previous.id === id && !previous.reviewOnly, 'Backups open in review mode.')
     c = structuredClone(previous)
     switch (x.type) {
+      case 'planWait':
+        actor = 'runner'
+        description = recordPlanWait(c, x, at)
+        break
       case 'requestApproval':
       case 'vote':
       case 'advanceApproval':

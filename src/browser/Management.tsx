@@ -256,6 +256,8 @@ export default function Management() {
       {!decisions.length && <section>No management decisions yet.</section>}
       {decisions.map((d) => {
         const job = c.jobs.find((j) => j.id === d.work)
+        const status =
+          d.stage === 'blocked' ? 'Blocked' : job?.kind === 'task' ? 'Result returned' : 'Completed'
         const policy = c.management?.find((p) => p.revision === d.policy)
         const response = responses.get(d.id)
         const answer = c.responses?.find((r) => r.dispatch === d.id)
@@ -265,7 +267,7 @@ export default function Management() {
               {d.work} · {job?.title}
             </strong>
             <small>
-              {d.stage === 'blocked' ? 'Blocked' : 'Completed'} · {when(d.observed)}
+              {status} · {when(d.observed)}
             </small>
             <Message entry={d} />
             {response && <Message entry={response} />}

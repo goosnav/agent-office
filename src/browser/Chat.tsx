@@ -7,7 +7,7 @@ import { callType } from '../core/source'
 import { human } from '../core/team'
 import { download } from './backup'
 import { desktop, replyDraft } from './client'
-import { Heading, useDraft, useOffice, workFor } from './shared'
+import { Heading, useDraft, useOffice, when, workFor } from './shared'
 import './chat.css'
 
 const clock = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' })
@@ -71,8 +71,8 @@ function Waiting({ message }: { message: Message }) {
   if (!limit.ok)
     return (
       <>
-        Token budget · {limit.reason}
-        {limit.eligibleAt ? ` Check again at ${clock.format(limit.eligibleAt)}.` : ''}
+        {limit.reason}
+        {limit.eligibleAt !== undefined && ` Next check ${when(limit.eligibleAt)}.`}
       </>
     )
   if (c.turns.some((t) => t.status === 'running')) return <>Waiting for the current turn to finish.</>

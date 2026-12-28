@@ -22,6 +22,10 @@ The runner may move laterally to an explicitly approved equivalent when a route 
 
 ## Diagnose before retrying
 
+**Implemented for signed-in Codex before dispatch.** The [account check](../src/runner/codexAccount.ts) reads account and allowance metadata before the runner claims the turn. A [saved wait](../src/core/planWait.ts) keeps the work queued with no prompt sent, lease or token hold. A confirmed quota applies to matching model aliases for the same account and CLI installation across active companies. Stopped companies stay unchanged and check when work resumes. The latest valid reset among exhausted windows permits another check. A missing reset, ambiguous restriction or changed login requires manual review in Server Rack. A metadata timeout gets one delayed check after 2–4 seconds, even across restart. A second timeout requires reconnecting. Import drops waits with the disconnected models.
+
+The [scheduler checks](../tests/plan-scheduler.test.ts) cover restart, stop during inspection, alias matching and unrelated work. This path never retries a generation that might already have run. The table below also covers design targets for later provider and mid-turn recovery.
+
 Track health at the narrowest reliable scope, such as a shared billing pool, workspace, endpoint, model or credential. Link aliases drawing from the same balance. A zero balance on one connection cannot take down unrelated work. Use documented status events, error details, reset time and remaining capacity where available. Store the source, observation time and confidence. **Unknown** is a valid balance display. Never invent a numeric balance or infer exhaustion from HTTP status alone.
 
 | Observation | Runner response |

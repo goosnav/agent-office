@@ -16,6 +16,13 @@ type Status = {
 type Installation = { path: string; prefix: string; label: string }
 type Result = { code: number; stdout: string; stderr: string }
 
+// Only native metadata probes can signal a transient failure to the scheduler.
+export class CLIProbeTimeout extends Error {
+  constructor() {
+    super('The CLI status check timed out. No generation request sent.')
+  }
+}
+
 const nativeTarget = {
   codex: /^\.codex\/packages\/standalone\/(?:current|releases\/[\w.-]+)\/bin\/codex$/,
   claude: /^\.local\/share\/claude\/versions\/\d+\.\d+\.\d+$/,
@@ -104,7 +111,14 @@ export function cliExecutable(source: Source): Installation | undefined {
   }
 }
 
-function execute(file: string, args: string[], cwd: string, env: NodeJS.ProcessEnv): Promise<Result> {
+function execute(
+  file: string,
+  args: string[],
+  cwd: string,
+  env: NodeJS.ProcessEnv,
+  signal?: AbortSignal,
+): Promise<Result> {
+  signal?.throwIfAborted()
   return new Promise((resolve, reject) => {
     const child = execFile(
       file,
@@ -113,6 +127,7 @@ function execute(file: string, args: string[], cwd: string, env: NodeJS.ProcessE
         cwd,
         env,
         shell: false,
+        signal,
         windowsHide: true,
         timeout: 3500,
         killSignal: 'SIGKILL',
@@ -121,7 +136,15 @@ function execute(file: string, args: string[], cwd: string, env: NodeJS.ProcessE
       },
       (error, stdout, stderr) => {
         const code = error?.code ?? (error ? -1 : 0)
-        if (code !== 0 && code !== 1) reject(Error())
+        // execFile's own timeout kills with the configured signal. A signal
+        // from outside the runner, a full output buffer or cancellation is different.
+        if (
+          code === 'ETIMEDOUT' ||
+          code === 'EAGAIN' ||
+          (error?.killed && error.signal === 'SIGKILL' && error.code == null)
+        )
+          reject(new CLIProbeTimeout())
+        else if (code !== 0 && code !== 1) reject(Error())
         else resolve({ code, stdout: stdout.trim(), stderr: stderr.trim() })
       },
     )
@@ -129,7 +152,7 @@ function execute(file: string, args: string[], cwd: string, env: NodeJS.ProcessE
   })
 }
 
-async function run(source: Source, app: Installation, args: string[]): Promise<Result> {
+async function run(source: Source, app: Installation, args: string[], signal?: AbortSignal): Promise<Result> {
   const home = userInfo().homedir
   const os = platform()
   const windows = os === 'win32'
@@ -174,6 +197,7 @@ async function run(source: Source, app: Installation, args: string[]): Promise<R
       ],
       '/',
       env,
+      signal,
     )
   }
 
@@ -193,13 +217,17 @@ async function run(source: Source, app: Installation, args: string[]): Promise<R
         APPDATA: p.join(home, 'AppData/Roaming'),
         LOCALAPPDATA: p.join(home, 'AppData/Local'),
       })
-    return await execute(app.path, args, cwd, env)
+    return await execute(app.path, args, cwd, env, signal)
   } finally {
     rmSync(cwd, { recursive: true, force: true })
   }
 }
 
-export async function probeCLI(source: Source, identify?: (account: string) => void): Promise<Status> {
+export async function probeCLI(
+  source: Source,
+  identify?: (account: string) => void,
+  signal?: AbortSignal,
+): Promise<Status> {
   const unknown = {
     installed: false,
     signedIn: null,
@@ -210,7 +238,7 @@ export async function probeCLI(source: Source, identify?: (account: string) => v
   try {
     app = cliExecutable(source)
     if (!app) return unknown
-    const v = await run(source, app, ['--version'])
+    const v = await run(source, app, ['--version'], signal)
     const pattern =
       source === 'codex'
         ? /^codex-cli (\d{1,5}\.\d{1,5}\.\d{1,5})$/
@@ -225,12 +253,12 @@ export async function probeCLI(source: Source, identify?: (account: string) => v
       detail: `${app?.label} · ${detail}`,
     })
     if (source === 'codex') {
-      const { code, stdout, stderr } = await run(source, app, [
-        '-c',
-        'features.hooks=false',
-        'login',
-        'status',
-      ])
+      const { code, stdout, stderr } = await run(
+        source,
+        app,
+        ['-c', 'features.hooks=false', 'login', 'status'],
+        signal,
+      )
       const lines = [stdout, stderr]
         .join('\n')
         .split(/\r?\n/)
@@ -243,15 +271,12 @@ export async function probeCLI(source: Source, identify?: (account: string) => v
       if (code === 1 && status === 'Not logged in')
         return report(false, false, 'Run codex login and choose ChatGPT.')
     } else {
-      const { code, stdout } = await run(source, app, [
-        '--setting-sources',
-        '',
-        '--settings',
-        '{"disableAllHooks":true}',
-        'auth',
-        'status',
-        '--json',
-      ])
+      const { code, stdout } = await run(
+        source,
+        app,
+        ['--setting-sources', '', '--settings', '{"disableAllHooks":true}', 'auth', 'status', '--json'],
+        signal,
+      )
       const {
         loggedIn,
         authMethod,
@@ -285,7 +310,8 @@ export async function probeCLI(source: Source, identify?: (account: string) => v
       }
       return report(true, false, `Claude.ai subscription unverified. ${hint}`)
     }
-  } catch {
+  } catch (error) {
+    if (signal && !signal.aborted && error instanceof CLIProbeTimeout) throw error
     /* Native output, paths from errors and account details stay private. */
   }
   const check = source === 'codex' ? 'codex login status' : 'claude auth status'

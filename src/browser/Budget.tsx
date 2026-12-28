@@ -10,6 +10,7 @@ import {
 } from '../core/budget'
 import { meetingQueue } from '../core/meetings'
 import { estimate, hireAllowance } from '../core/staffingBudget'
+import { assignee } from '../core/work'
 import { offline } from '../core/team'
 import { Heading, useOffice, when } from './shared'
 
@@ -38,8 +39,8 @@ export default function Budget() {
   for (const j of c.jobs) {
     if (j.lease || (j.stage !== 'prepare' && j.stage !== 'review')) continue
     const review = j.stage === 'review'
-    const e = c.employees.find((e) => e.id === (review ? j.reviewer : j.owner))
-    if (!e || e.model === offline || e.paused) continue
+    const e = c.employees.find((e) => e.id === assignee(j))
+    if (e?.kind !== 'ai' || e.model === offline || e.paused) continue
     const result = admission(state, sizeOf(j, e.model), review, e.model)
     if (!result.ok) waiting.push({ id: j.id, ...result })
   }
@@ -103,7 +104,7 @@ export default function Budget() {
         )}
         {waiting.length > 0 && (
           <details open>
-            <summary>Waiting for tokens · {waiting.length}</summary>
+            <summary>Waiting for capacity · {waiting.length}</summary>
             {waiting.map((t) => (
               <p key={t.id}>
                 <strong>{t.id}</strong> · {t.reason}{' '}

@@ -1,20 +1,39 @@
-import { spawn } from 'node:child_process'
+import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir, userInfo } from 'node:os'
 import { join } from 'node:path'
 import { check } from '../core/records'
-import type { PlanSource } from '../core/source'
+import { type PlanSource, planModel } from '../core/source'
 import { taskLimits } from '../core/task'
 import { writingLimits } from '../core/writing'
 import { claudeArgs, claudeResult } from './claudePlan'
-import { cliExecutable, probeCLI } from './cliSources'
+import { CLIProbeTimeout, cliExecutable, probeCLI } from './cliSources'
 import { format } from './cloud'
-import { planIdentity, readAccount } from './codexAccount'
+import { type CodexLimit, planAccount, readAccount } from './codexAccount'
 
 const invalid = 'The CLI did not finish a single text turn with a valid usage receipt.'
 const unavailable = 'Check the CLI sign-in, model and remaining plan usage. No API fallback.'
+const changed =
+  'CLI account or installation changed. Test it again in Server Rack and update the employee profile.'
 type Result = { inputTokens: number; outputTokens: number; output?: string; error?: string }
+export type CodexCheck =
+  | {
+      ready: true
+      infer: (
+        prompt: string,
+        signal: AbortSignal,
+        begin: () => void,
+        limit: number,
+        fields?: Record<string, unknown>,
+      ) => Promise<Result>
+    }
+  | {
+      ready: false
+      reason: 'quota' | 'timeout' | 'connection' | 'restricted'
+      until?: number
+      matches: (fullModelId: string) => boolean
+    }
 
 // A connection follows one account and installation. Only an opaque digest
 // leaves this module. Identity checks never request the CLI's credentials.
@@ -25,9 +44,14 @@ async function installation(source: PlanSource, model: string, dir: string, sign
   )
   const before = cliExecutable(source)
   let identity: string | undefined
-  const status = await probeCLI(source, (value) => {
-    identity = value
-  })
+  let limit: CodexLimit | undefined
+  const status = await probeCLI(
+    source,
+    (value) => {
+      identity = value
+    },
+    signal,
+  )
   const app = cliExecutable(source)
   check(
     status.installed && status.signedIn && status.plan && status.version && app && before?.path === app.path,
@@ -51,17 +75,60 @@ async function installation(source: PlanSource, model: string, dir: string, sign
       environment(source, app.prefix, dir, 0),
       dir,
       undefined,
-      AbortSignal.any([signal, AbortSignal.timeout(12000)]),
+      signal,
       () => {},
     )
-    identity = planIdentity(stdout)
+    const account = planAccount(stdout)
+    identity = account.identity
+    limit = account.limit
   }
   check(identity, 'Sign in to the CLI with a verifiable plan account.')
-  const name = `${source}+plan/${model}`
-  const binding = createHash('sha256')
-    .update(JSON.stringify(['office-cli-v1', name, app.path, status.version, identity]))
-    .digest('hex')
-  return { ...app, id: `${name}@${binding}` }
+  const idFor = (alias: string) => {
+    const name = `${source}+plan/${alias}`
+    const binding = createHash('sha256')
+      .update(JSON.stringify(['office-cli-v1', name, app.path, status.version, identity]))
+      .digest('hex')
+    return `${name}@${binding}`
+  }
+  const matches = (id: string) => {
+    const alias = planModel(id)
+    return alias?.source === source && idFor(alias.name) === id
+  }
+  return { ...app, id: idFor(model), limit, matches }
+}
+
+type App = Awaited<ReturnType<typeof installation>>
+
+// No prompt, company, or employee data enters the metadata probe. The returned
+// capability is single-use and never bypasses the normal generation fences.
+export async function prepareCodex(
+  modelName: string,
+  expectedFullId: string,
+  signal: AbortSignal,
+): Promise<CodexCheck> {
+  const matches = (id: string) => id === expectedFullId
+  try {
+    const expected = planModel(expectedFullId)
+    check(!signal.aborted && expected?.source === 'codex' && expected.name === modelName, changed)
+    const app = await inDirectory((dir) => installation('codex', modelName, dir, signal))
+    check(!signal.aborted && app.id === expectedFullId && cliExecutable('codex')?.path === app.path, changed)
+    if (app.limit) return { ready: false, ...app.limit, matches: app.matches }
+    let used = false
+    return {
+      ready: true,
+      async infer(prompt, turnSignal, begin, limit, fields) {
+        check(!used, 'This CLI check was already used.')
+        used = true
+        check(!signal.aborted, 'CLI request canceled.')
+        return (
+          await executePlan('codex', modelName, prompt, turnSignal, begin, limit, fields, expectedFullId, app)
+        ).result
+      },
+    }
+  } catch (error) {
+    const timeout = !signal.aborted && error instanceof CLIProbeTimeout
+    return { ready: false, reason: timeout ? 'timeout' : 'connection', matches }
+  }
 }
 
 export function codexResult(stdout: string): Result {
@@ -209,26 +276,39 @@ function run(
   env: NodeJS.ProcessEnv,
   cwd: string,
   prompt: string | undefined,
-  signal: AbortSignal,
+  caller: AbortSignal,
   begin: () => void,
 ): Promise<{ stdout: string; failed: boolean }> {
-  check(!signal.aborted, 'CLI request canceled.')
+  check(!caller.aborted, 'CLI request canceled.')
+  const metadata = prompt === undefined
+  const deadline = AbortSignal.timeout(metadata ? 12000 : 90000)
+  const signal = AbortSignal.any([caller, deadline])
   return new Promise((resolve, reject) => {
     const group = process.platform !== 'win32'
-    const child = spawn(path, args, {
-      cwd,
-      env,
-      windowsHide: true,
-      shell: false,
-      detached: group,
-      stdio: 'pipe',
-    })
+    const spawnError = (error: unknown) =>
+      metadata && (error as NodeJS.ErrnoException)?.code === 'EAGAIN'
+        ? new CLIProbeTimeout()
+        : Error(unavailable)
+    let child: ChildProcessWithoutNullStreams
+    try {
+      child = spawn(path, args, {
+        cwd,
+        env,
+        windowsHide: true,
+        shell: false,
+        detached: group,
+        stdio: 'pipe',
+      })
+    } catch (error) {
+      return reject(spawnError(error))
+    }
     let bytes = 0,
-      stopped = false
+      spawned = false
+    let stopped: Error | undefined
     const chunks: Buffer[] = []
-    function abort() {
+    function abort(reason = Error(unavailable)) {
       if (stopped) return
-      stopped = true
+      stopped = reason
       try {
         if (group && child.pid) process.kill(-child.pid, 'SIGKILL')
         else child.kill('SIGKILL')
@@ -236,9 +316,15 @@ function run(
         child.kill('SIGKILL')
       }
     }
-    signal.addEventListener('abort', abort, { once: true })
-    child.on('error', abort)
-    child.stdin.on('error', abort)
+    const cancel = () =>
+      abort(
+        metadata && deadline.aborted && !caller.aborted
+          ? new CLIProbeTimeout()
+          : Error('CLI request canceled or timed out.'),
+      )
+    signal.addEventListener('abort', cancel, { once: true })
+    child.on('error', (error) => abort(spawned ? undefined : spawnError(error)))
+    child.stdin.on('error', () => abort())
     child.stdout.on('data', (chunk: Buffer) => {
       bytes += chunk.length
       if (bytes > 128 * 1024) abort()
@@ -249,7 +335,7 @@ function run(
       if (bytes > 128 * 1024) abort()
     })
     child.once('close', (code) => {
-      signal.removeEventListener('abort', abort)
+      signal.removeEventListener('abort', cancel)
       // A completed CLI invocation can exit nonzero with an intact, billable
       // failure envelope. Never trust partial output or failed account probes.
       if (
@@ -258,11 +344,12 @@ function run(
         signal.aborted ||
         (code !== 0 && (prompt === undefined || !chunks.length))
       )
-        reject(Error(signal.aborted ? 'CLI request canceled or timed out.' : unavailable))
+        reject(stopped ?? Error(unavailable))
       else resolve({ stdout: Buffer.concat(chunks).toString('utf8'), failed: code !== 0 })
     })
     child.once('spawn', () => {
-      if (signal.aborted) return abort()
+      spawned = true
+      if (signal.aborted) return cancel()
       if (prompt === undefined) return readAccount(child, abort)
       begin()
       child.stdin.end(`${prompt}\n`)
@@ -280,6 +367,29 @@ export async function planInfer(
   fields?: Record<string, unknown>,
   expected?: string,
 ) {
+  return executePlan(source, model, prompt, signal, begin, limit, fields, expected)
+}
+
+async function inDirectory<T>(run: (dir: string) => Promise<T>) {
+  const dir = mkdtempSync(join(tmpdir(), 'agent-office-turn-'))
+  try {
+    return await run(dir)
+  } finally {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 3 })
+  }
+}
+
+async function executePlan(
+  source: PlanSource,
+  model: string,
+  prompt: string,
+  signal: AbortSignal,
+  begin: () => void,
+  limit: number,
+  fields?: Record<string, unknown>,
+  expected?: string,
+  prepared?: App,
+) {
   check(
     prompt.trim() &&
       Buffer.byteLength(prompt) <= writingLimits.context &&
@@ -289,12 +399,13 @@ export async function planInfer(
     'Check CLI task size.',
   )
   const structured = fields && format(fields)
-  const dir = mkdtempSync(join(tmpdir(), 'agent-office-turn-'))
-  try {
-    const app = await installation(source, model, dir, signal)
+  return inDirectory(async (dir) => {
+    const app = prepared ?? (await installation(source, model, dir, signal))
+    check(app.limit?.reason !== 'quota', 'Codex reports a plan limit. Wait for the allowance to reset.')
+    check(!app.limit, 'Codex could not confirm plan access. Check usage and reconnect.')
     check(
-      !expected || expected === app.id,
-      'CLI account or installation changed. Test it again in Server Rack and update the employee profile.',
+      (expected === undefined || expected === app.id) && cliExecutable(source)?.path === app.path,
+      changed,
     )
     const args =
       source === 'codex'
@@ -310,7 +421,7 @@ export async function planInfer(
       environment(source, app.prefix, dir, limit),
       dir,
       body,
-      AbortSignal.any([signal, AbortSignal.timeout(90000)]),
+      signal,
       begin,
     )
     const maxCharacters = limit > writingLimits.output ? taskLimits.characters : 6000
@@ -340,7 +451,5 @@ export async function planInfer(
             error: result.error ?? 'CLI reply exceeded the turn limit or failed the requested format.',
           },
     }
-  } finally {
-    rmSync(dir, { recursive: true, force: true, maxRetries: 3 })
-  }
+  })
 }

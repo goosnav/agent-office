@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import cp, { spawn } from 'node:child_process'
 import { EventEmitter, once } from 'node:events'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { syncBuiltinESMExports } from 'node:module'
 import os, { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -29,19 +29,16 @@ const plans = [
   { source: 'codex', mode: 'plan', model: 'default' },
   { source: 'claude', mode: 'plan', model: 'sonnet' },
 ]
+const question = 'Suggest a two-word title for our newsletter.'
+const answer = 'Cedar Lane'
 
-function preflight(child) {
+function preflight(child, readLimits) {
   const replies = {
     initialize: {},
     'account/read': {
       account: { type: 'chatgpt', email: 'fixture@example.invalid', planType: 'plus', workspaceName: null },
     },
-    'account/rateLimits/read': {
-      rateLimits: {
-        primary: { usedPercent: 27, windowDurationMins: 10080 },
-        secondary: null, spendControlReached: false,
-      },
-    },
+    get 'account/rateLimits/read'() { return readLimits() },
   }
   const lines = createInterface({ input: child.stdin, crlfDelay: Infinity })
   lines.on('line', (line) => {
@@ -68,6 +65,29 @@ function nativeFixture() {
   mkdirSync(bin, { recursive: true })
   const executables = plans.map(({ source }) => join(bin, source + (process.platform === 'win32' ? '.exe' : '')))
   for (const path of executables) writeFileSync(path, '', { mode: 0o755 })
+  let resetsAt, rechecked = false
+  function readLimits() {
+    // Start the clock on the first metadata read after the chat is sent.
+    if (!resetsAt && existsSync(join(home, 'codex-limit'))) {
+      resetsAt = Math.ceil(Date.now() / 1000) + 3
+      process.send('codex:limited')
+    }
+    const full = !!resetsAt && Date.now() < resetsAt * 1000
+    if (resetsAt && !full && !rechecked) {
+      rechecked = true
+      process.send('codex:restored')
+    }
+    return {
+      ordinaryUsageAllowed: !full,
+      rateLimits: {
+        primary: {
+          usedPercent: full ? 100 : 27, windowDurationMins: 300,
+          resetsAt: full ? resetsAt : Math.ceil(Date.now() / 1000) + 18000,
+        },
+        secondary: null, spendControlReached: false,
+      },
+    }
+  }
   cp.execFile = (file, args, options, done) => {
     const index = executables.findIndex(path => file === path || (file === '/usr/bin/bwrap' && args.includes(path)))
     assert(index >= 0 && !options.shell)
@@ -98,10 +118,14 @@ function nativeFixture() {
       stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(),
     })
     queueMicrotask(() => child.emit('spawn'))
-    if (codex && args.includes('app-server')) return preflight(child)
+    if (codex && args.includes('app-server')) return preflight(child, readLimits)
+    const chat = codex && !args.includes('--output-schema')
     if (codex) {
       assert(args.includes('--ephemeral') && !args.includes('--model'))
-      assert.deepEqual(JSON.parse(readFileSync(join(options.cwd, 'output.json'), 'utf8')).properties, {
+      if (chat) {
+        process.send('codex:chat')
+        assert(rechecked && Date.now() >= resetsAt * 1000, 'Generation before a post-reset allowance check')
+      } else assert.deepEqual(JSON.parse(readFileSync(join(options.cwd, 'output.json'), 'utf8')).properties, {
         status: { type: 'string', enum: ['ready'] },
       })
     } else {
@@ -111,9 +135,12 @@ function nativeFixture() {
     let input = ''
     child.stdin.on('data', chunk => { input += chunk })
     child.stdin.on('end', () => {
-      assert(input.includes('status') && input.includes('ready') && !input.includes('Marco'))
-      process.send(trial.source + ':test')
-      const text = JSON.stringify({ status: 'ready' })
+      if (chat) assert(input.includes(question))
+      else {
+        assert(input.includes('status') && input.includes('ready') && !input.includes('Marco'))
+        process.send(trial.source + ':test')
+      }
+      const text = chat ? answer : JSON.stringify({ status: 'ready' })
       const usage = { input_tokens: 18, output_tokens: 7 }
       const output = codex ? [
         { type: 'thread.started' }, { type: 'turn.started' },
@@ -217,6 +244,24 @@ async function backup(page, unlock, model) {
   assert.equal(employees.length, 2)
   assert(employees.every((e) => e.model === model))
   assert.equal(c.turns.length, 0, 'Synthetic connection checks must not trigger employee work.')
+}
+
+async function checkPlanReset(page, home, calls) {
+  await page.getByRole('navigation').getByRole('button', { name: /Marco/ }).click()
+  const panel = page.getByRole('complementary')
+  await click(panel, 'Talk')
+  await label(panel, 'Message').fill(question)
+  writeFileSync(join(home, 'codex-limit'), '')
+  await click(panel, 'Send')
+  const waiting = panel.getByRole('status').filter({ hasText: /Codex plan/ })
+  const replies = panel.getByRole('log').locator('.chatLine:not([data-own]) p')
+  await waiting.waitFor()
+  assert.deepEqual(calls, ['codex:test', 'codex:limited'])
+  assert.equal(await replies.count(), 0)
+  await replies.first().waitFor()
+  assert.deepEqual(await replies.allTextContents(), [answer])
+  assert.deepEqual(calls, ['codex:test', 'codex:limited', 'codex:restored', 'codex:chat'])
+  await waiting.waitFor({ state: 'hidden' })
 }
 
 async function selectAPI(page, form, trial) {
@@ -343,11 +388,15 @@ async function run() {
       if (trial !== plans[0]) await fileMenu(page, 'New company…')
       const model = await create(page, trial, calls)
       await backup(page, unlock, model)
+      if (trial.source === 'codex') await checkPlanReset(page, home, calls)
       await checkStorage(page)
       assert.deepEqual(errors, [])
       console.log('Verified', trial.source, trial.model, trial.mode, 'CLI status, model test, employees and backup')
     }
-    assert.deepEqual(calls, ['codex:test', 'claude:test', 'openai:list', 'openai:test', 'anthropic:list', 'anthropic:test'])
+    assert.deepEqual(calls, [
+      'codex:test', 'codex:limited', 'codex:restored', 'codex:chat',
+      'claude:test', 'openai:list', 'openai:test', 'anthropic:list', 'anthropic:test',
+    ])
     console.log('PASS', browser.version(), 'local runner with offline provider fixtures')
   } finally {
     await browser?.close()

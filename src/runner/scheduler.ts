@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { randomInt, randomUUID } from 'node:crypto'
 import { reviewFieldsPRL } from '../core/approvalTypes'
 import { artChoice, artRequest, canRedraw, pinned, type Pin } from '../core/art'
 import { preflightFailure } from '../core/budget'
@@ -17,6 +17,7 @@ import {
 } from '../core/meetings'
 import { profileFields } from '../core/profile'
 import { nextSchedule } from '../core/schedule'
+import { planWaitFor } from '../core/planWait'
 import { planModel } from '../core/source'
 import { taskLimits } from '../core/task'
 import { offline, person } from '../core/team'
@@ -27,7 +28,7 @@ import { Approvals } from './approvals'
 import { cloudInfer } from './cloud'
 import { infer } from './ollama'
 import { stockPrompt, stockFields } from './stockPrompt'
-import { planInfer } from './plan'
+import { type CodexCheck, planInfer, prepareCodex } from './plan'
 import { sources } from './sources'
 import type { Store } from './store'
 import { consultation, taskContext } from './task'
@@ -47,6 +48,7 @@ function companyContext(purpose: string | undefined, room: number) {
 
 export class Scheduler {
   private closing = false
+  private checking?: { company: Company; controller: AbortController }
   private active = new Map<string, { lease: string; controller: AbortController; text: string }>()
   private seen = new Map<string, number>()
   private profilesAfter = 0
@@ -59,7 +61,10 @@ export class Scheduler {
   // calendar while idle, then recheck the selected occurrence in commit.
   private alarms = new WeakMap<Company, ReturnType<typeof nextSchedule>>()
   readonly approvals: Approvals
-  constructor(private store: Store) {
+  constructor(
+    private store: Store,
+    private inspectCodex = prepareCodex,
+  ) {
     this.approvals = new Approvals(store)
   }
   visit(id: string, developing = false) {
@@ -68,7 +73,7 @@ export class Scheduler {
     if (developing) this.profilesAfter = now + 8000
   }
   isBusy(id: string) {
-    return this.active.has(id) || this.approvals.isBusy(id)
+    return this.checking?.company.id === id || this.active.has(id) || this.approvals.isBusy(id)
   }
   draft(id: string, message: string) {
     const active = this.active.get(id)
@@ -78,6 +83,12 @@ export class Scheduler {
     return turn?.status === 'running' && turn.work === message ? active.text : ''
   }
   fence() {
+    const pending = this.checking
+    if (
+      pending &&
+      (this.store.stopPending(pending.company.id) || !this.store.all().includes(pending.company))
+    )
+      pending.controller.abort()
     for (const [id, { lease, controller }] of this.active)
       if (
         this.store.stopPending(id) ||
@@ -92,11 +103,33 @@ export class Scheduler {
       this.fence()
     }
   }
+  // Serialize account checks with the runner's metered lane, before a
+  // lease, prompt, tool or token hold exists. Only an exact binding can
+  // share a wait. No account identifier or other company's work is copied.
+  private deferPlan(c: Company, model: string, issue: Extract<CodexCheck, { ready: false }>, at: number) {
+    const repeated = planWaitFor(c, model)?.reason === 'timeout'
+    const reason = issue.reason === 'timeout' && repeated ? 'connection' : issue.reason
+    const until =
+      reason === 'timeout'
+        ? at + randomInt(2000, 4001)
+        : reason === 'quota' && issue.until && issue.until > at
+          ? issue.until
+          : undefined
+    for (const company of [c, ...this.store.all().filter((other) => other.id !== c.id)]) {
+      if (company.example || company.reviewOnly || company.paused) continue
+      const models = company.models.filter((id) => {
+        if (!issue.matches(id)) return false
+        const previous = planWaitFor(company, id)
+        return !previous || (previous.until !== undefined && previous.until <= at)
+      })
+      if (models.length) this.store.step(company.id, { type: 'planWait', models, reason, until }, at)
+    }
+  }
   async tick(now = Date.now()) {
     if (this.closing) return
     this.fence()
     const companies = this.store.all()
-    const localOnly = this.active.size > 0
+    const localOnly = this.active.size > 0 || !!this.checking
     const lane = localOnly ? 'local' : 'ordinary'
     const rotate = (start: number) => companies.map((_, i) => (start + i) % companies.length)
     // Give live conversations the next free slot, without interrupting a
@@ -128,6 +161,7 @@ export class Scheduler {
         c.paused ||
         c.allHands ||
         this.active.has(c.id) ||
+        this.checking?.company.id === c.id ||
         (!c.background && now - (this.seen.get(c.id) ?? 0) > 8000)
       )
         continue
@@ -169,6 +203,30 @@ export class Scheduler {
         : (question?.model ?? dispatch?.model ?? meeting?.model)
       if (!model) continue
       if (model !== offline && localOnly) continue
+      const plan = planModel(model)
+      let prepared: Extract<CodexCheck, { ready: true }> | undefined
+      if (plan?.source === 'codex' && c.models.includes(model)) {
+        const controller = new AbortController()
+        const start = Date.now()
+        this.checking = { company: c, controller }
+        try {
+          const result = await this.inspectCodex(plan.name, model, controller.signal)
+          if (this.closing || controller.signal.aborted || !this.store.all().includes(c)) return
+          // Re-evaluate deadlines and admission after the asynchronous check.
+          now += Math.max(0, Date.now() - start)
+          if (!result.ready) return this.deferPlan(c, model, result, now)
+          if (
+            (meeting && nextMeeting(c, now)?.id !== meeting.id) ||
+            (work && ready(c, now)?.id !== work.id) ||
+            (dispatch && nextDispatch(c, now)?.id !== dispatch.id) ||
+            (question && nextQuestion(c, now)?.id !== question.id)
+          )
+            return
+          prepared = result
+        } finally {
+          this.checking = undefined
+        }
+      }
       const lease = randomUUID()
       const claimed = this.store.step(
         c.id,
@@ -207,7 +265,6 @@ export class Scheduler {
                 ? 'manager'
                 : (kind ?? 'talk')
         const account = sources.credentials(c.id, model)
-        const plan = planModel(model)
         const remote = plan || account
         const art = question && artRequest(question)
         const decor = art || (question && isDecorRequest(question))
@@ -338,30 +395,32 @@ export class Scheduler {
                 active.text = bounded.aborted ? '' : text
               }
             : undefined
-        const result = plan
-          ? (await planInfer(plan.source, plan.name, input, bounded, started, limit, fields, model)).result
-          : account
-            ? await cloudInfer(
-                account.source,
-                account.key,
-                account.model,
-                input,
-                bounded,
-                started,
-                limit,
-                fields,
-                directTask,
-              )
-            : await infer(model, assignment?.prompt ?? input, bounded, started, {
-                system: assignment?.system,
-                fields,
-                drafting: job?.kind === 'writing' && job.stage === 'prepare',
-                window:
-                  directTask && Buffer.byteLength(input) + taskLimits.output + 192 <= 4096
-                    ? { ...taskLimits, context: 4096 }
-                    : (window ?? (fullTurn ? writingLimits : { context: 2048, output: 200 })),
-                preview,
-              })
+        const result = prepared
+          ? await prepared.infer(input, bounded, started, limit, fields)
+          : plan
+            ? (await planInfer(plan.source, plan.name, input, bounded, started, limit, fields, model)).result
+            : account
+              ? await cloudInfer(
+                  account.source,
+                  account.key,
+                  account.model,
+                  input,
+                  bounded,
+                  started,
+                  limit,
+                  fields,
+                  directTask,
+                )
+              : await infer(model, assignment?.prompt ?? input, bounded, started, {
+                  system: assignment?.system,
+                  fields,
+                  drafting: job?.kind === 'writing' && job.stage === 'prepare',
+                  window:
+                    directTask && Buffer.byteLength(input) + taskLimits.output + 192 <= 4096
+                      ? { ...taskLimits, context: 4096 }
+                      : (window ?? (fullTurn ? writingLimits : { context: 2048, output: 200 })),
+                  preview,
+                })
         if (this.closing || this.store.stopPending(c.id)) return
         let observation: string | undefined
         let contact: ReturnType<typeof resolveQuestion>['contact']
@@ -448,6 +507,7 @@ export class Scheduler {
   }
   shutdown() {
     this.closing = true
+    this.checking?.controller.abort()
     let failed = false
     for (const [id, { lease, controller }] of this.active) {
       controller.abort()

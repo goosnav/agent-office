@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
+import { jobStatus, turnLabel } from '../src/browser/shared'
 import { commit } from '../src/core/company'
 import { type Trial, traceWorkflow, trialFor, validateGraph, workflowGraph } from '../src/core/graph'
 import { file, inventory, report, sample } from '../src/core/inventory'
@@ -167,6 +168,9 @@ test('a single employee task traces a result, retry or veto without inventory or
   const complete = turn(send(blocked, { type: 'retryTask', id: task.id }), 'The Silent Atlas')
   assert.equal(stage(complete).id, 'done')
   assert.match(stage(complete).reason, /result.md/)
+  assert.equal(jobStatus(complete.jobs[0]), 'Result returned')
+  assert.equal(graph.nodes.find((n) => n.id === 'done')?.label, 'Result returned')
+  assert.deepEqual(complete.turns.map(turnLabel), ['failed', 'response received'])
   file(complete, complete.jobs[0].report).author = 'E-01'
   assert.throws(() => stage(complete), /unrelated result/)
 })

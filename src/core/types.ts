@@ -7,6 +7,7 @@ import { ApprovalSchema } from './approvalTypes'
 import { ChecklistAttachment, ChecklistCommand, ChecklistRecord } from './checklist'
 import { managementCommands, managementFields } from './managementTypes'
 import { meetingCommands, meetingFields } from './meetingTypes'
+import { PlanWait, type PlanWaitStep, validPlanWaits } from './planWait'
 import { inventoryPath, portableFiles } from './portable'
 import { handbook, objective, starterFields } from './starter'
 
@@ -212,7 +213,7 @@ const memo = z.strictObject({
   body: note,
   at: count,
 })
-export const CompanySchema = z.strictObject({
+const company = z.strictObject({
   schema: z.literal(1),
   ...managementFields,
   ...meetingFields,
@@ -260,7 +261,9 @@ export const CompanySchema = z.strictObject({
   incoming: count,
   spent: count,
   models: z.array(text),
+  planWaits: z.array(PlanWait).optional(),
 })
+export const CompanySchema = company.refine(validPlanWaits, 'Invalid Codex plan wait.')
 const assignFields = { owner: id, reviewer: id, title: text, target: count.optional(), csv: source }
 export const CreateSchema = z.strictObject({
   type: z.literal('create'),
@@ -355,6 +358,7 @@ export type Command = z.infer<typeof CommandSchema>
 export type Envelope = z.infer<typeof EnvelopeSchema>
 export type Profile = Omit<Employee, 'id' | 'station' | 'kind' | 'paused' | 'archived' | 'revision'>
 export type WorkerCommand =
+  | PlanWaitStep
   | { type: 'speak'; id: string; lease: string; index: number }
   | { type: 'expireMeeting'; id: string }
   | { type: 'dispatch'; id: string; lease: string }

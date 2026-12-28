@@ -1,5 +1,6 @@
 import { taskLimits } from './task'
 import { chatWindow } from './context'
+import { activePlanWaits, clearPlanWaits, planWaitFor, planWaitMessage } from './planWait'
 import { check } from './records'
 import { isHosted, isPlan } from './source'
 import { offline, person } from './team'
@@ -139,6 +140,7 @@ export function budgetState(c: Company, at: number, employee?: string) {
   const available = Math.min(remaining - reserve, burst)
   return {
     now,
+    planWaits: activePlanWaits(c, at),
     usage,
     reset: start + day,
     limits,
@@ -171,6 +173,8 @@ export function admission(
   model?: string,
 ): Decision {
   check(Number.isSafeInteger(tokens) && tokens > 0, 'A bounded token reservation is required.')
+  const wait = model && planWaitFor(s, model)
+  if (wait) return { ok: false, protected: 0, reason: planWaitMessage(wait), eligibleAt: wait.until }
   const { limits } = s
   if (s.limits.apiOnly && model && !isHosted(model))
     return { ok: true, protected: 0, reason: 'Usage tracked' }
@@ -266,5 +270,6 @@ export function applyBudget(c: Company, x: WorkerCommand, at: number) {
   const state = budgetState({ ...c, turns: c.turns.slice(0, -1) }, at)
   const result = admission(state, tokens, j?.stage === 'review', t.model)
   check(result.ok, result.reason)
+  clearPlanWaits(c, [t.model])
   t.hold = { tokens, protected: result.protected, at: state.now }
 }

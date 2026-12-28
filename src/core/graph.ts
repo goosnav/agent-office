@@ -115,7 +115,7 @@ export function workflowGraph(c: Company, assignment: Assignment): Graph {
           employee: job.owner,
           value: 'Work on task',
         },
-        outcome('done', 'Complete', 'result.md'),
+        outcome('done', 'Result returned', 'result.md'),
         outcome('blocked', 'Blocked', 'Inspect the last attempt'),
         outcome('veto', 'Vetoed', 'No further work'),
       ],

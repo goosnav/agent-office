@@ -25513,21 +25513,21 @@ function visit(schema, fnOrHandlers) {
       case "object": {
         const oldShape = def.shape;
         const keys = Object.keys(oldShape);
-        let changed2 = false;
+        let changed3 = false;
         const newShape = {};
         for (const k of keys) {
           const mapped = run3(oldShape[k]);
           if (mapped !== oldShape[k])
-            changed2 = true;
+            changed3 = true;
           newShape[k] = mapped;
         }
         let newCatchall = def.catchall;
         if (def.catchall) {
           newCatchall = run3(def.catchall);
           if (newCatchall !== def.catchall)
-            changed2 = true;
+            changed3 = true;
         }
-        return changed2 ? clone(s, { ...def, shape: newShape, catchall: newCatchall }) : s;
+        return changed3 ? clone(s, { ...def, shape: newShape, catchall: newCatchall }) : s;
       }
       case "array": {
         const mapped = run3(def.element);
@@ -25535,21 +25535,21 @@ function visit(schema, fnOrHandlers) {
       }
       case "tuple": {
         const oldItems = def.items;
-        let changed2 = false;
+        let changed3 = false;
         const newItems = [];
         for (const item2 of oldItems) {
           const mapped = run3(item2);
           if (mapped !== item2)
-            changed2 = true;
+            changed3 = true;
           newItems.push(mapped);
         }
         let newRest = def.rest;
         if (def.rest) {
           newRest = run3(def.rest);
           if (newRest !== def.rest)
-            changed2 = true;
+            changed3 = true;
         }
-        return changed2 ? clone(s, { ...def, items: newItems, rest: newRest }) : s;
+        return changed3 ? clone(s, { ...def, items: newItems, rest: newRest }) : s;
       }
       case "record":
       case "map": {
@@ -25563,15 +25563,15 @@ function visit(schema, fnOrHandlers) {
       }
       case "union": {
         const oldOptions = def.options;
-        let changed2 = false;
+        let changed3 = false;
         const newOptions = [];
         for (const opt of oldOptions) {
           const mapped = run3(opt);
           if (mapped !== opt)
-            changed2 = true;
+            changed3 = true;
           newOptions.push(mapped);
         }
-        return changed2 ? clone(s, { ...def, options: newOptions }) : s;
+        return changed3 ? clone(s, { ...def, options: newOptions }) : s;
       }
       case "intersection": {
         const newLeft = run3(def.left);
@@ -26882,6 +26882,58 @@ var meeting = meetingRequest.extend({
 });
 var meetingFields = { meetings: external_exports.array(meeting).optional() };
 
+// src/core/planWait.ts
+var time3 = external_exports.int().nonnegative().refine((at) => Number.isFinite(new Date(at).getTime()));
+var codex = external_exports.string().refine((id6) => planModel(id6)?.source === "codex");
+var PlanWait = external_exports.strictObject({
+  models: external_exports.array(codex).min(1).refine((models3) => new Set(models3).size === models3.length),
+  at: time3,
+  reason: external_exports.enum(["timeout", "connection", "quota", "restricted"]),
+  until: time3.optional()
+}).refine(
+  ({ reason, at, until }) => until === void 0 ? reason !== "timeout" : until > at && (reason === "timeout" || reason === "quota")
+);
+function validPlanWaits(c) {
+  if (!c.planWaits) return true;
+  const available2 = new Set(c.models);
+  return c.planWaits.every((wait) => wait.models.every((model) => available2.delete(model)));
+}
+function planWaitFor(c, model) {
+  return c.planWaits?.find((wait) => wait.models.includes(model));
+}
+function activePlanWaits(c, at) {
+  return c.planWaits?.filter((wait) => wait.until === void 0 || at < wait.until);
+}
+function planWaitMessage(wait) {
+  const reason = {
+    timeout: "check timed out.",
+    connection: "connection failed.",
+    quota: "usage limit reached.",
+    restricted: "access is restricted."
+  }[wait.reason];
+  return `Codex plan ${reason}${wait.until === void 0 ? " Test and reconnect in Server Rack." : ""}`;
+}
+function clearPlanWaits(c, models3) {
+  if (!c.planWaits) return;
+  for (const wait of c.planWaits) wait.models = wait.models.filter((model) => !models3.includes(model));
+  c.planWaits = c.planWaits.filter((wait) => wait.models.length);
+  if (!c.planWaits.length) delete c.planWaits;
+}
+function recordPlanWait(c, { type: _type, ...fields2 }, at) {
+  const parsed = PlanWait.safeParse({ ...fields2, at });
+  const active = activePlanWaits(c, at) ?? [];
+  check(
+    parsed.success && validPlanWaits({ models: c.models, planWaits: [...active, parsed.data] }),
+    "Invalid Codex plan wait."
+  );
+  const wait = parsed.data;
+  if (wait.until === void 0) delete wait.until;
+  clearPlanWaits(c, wait.models);
+  c.planWaits ??= [];
+  c.planWaits.push(wait);
+  return planWaitMessage(wait);
+}
+
 // src/core/starter.ts
 var bytes2 = new TextEncoder();
 var station = external_exports.string().regex(/^[OCR]\d{2}$/);
@@ -27109,7 +27161,7 @@ var memo2 = external_exports.strictObject({
   body: note,
   at: count3
 });
-var CompanySchema = external_exports.strictObject({
+var company = external_exports.strictObject({
   schema: external_exports.literal(1),
   ...managementFields,
   ...meetingFields,
@@ -27154,8 +27206,10 @@ var CompanySchema = external_exports.strictObject({
   allHands: external_exports.boolean(),
   incoming: count3,
   spent: count3,
-  models: external_exports.array(text)
+  models: external_exports.array(text),
+  planWaits: external_exports.array(PlanWait).optional()
 });
+var CompanySchema = company.refine(validPlanWaits, "Invalid Codex plan wait.");
 var assignFields = { owner: id5, reviewer: id5, title: text, target: count3.optional(), csv: source };
 var CreateSchema = external_exports.strictObject({
   type: external_exports.literal("create"),
@@ -27300,11 +27354,11 @@ async function receiveEvent(req, store2, now) {
   if (!raw) return { status: 413, body: {} };
   const receivedAt = now ?? Date.now();
   if (req.rawTrailers.length || !fresh(receivedAt)) return denied;
-  const [, company, source2] = path3;
+  const [, company2, source2] = path3;
   let config3;
   try {
-    config3 = store2.eventSource(company, source2);
-    if (!config3 || config3.company !== company || config3.source !== source2) return denied;
+    config3 = store2.eventSource(company2, source2);
+    if (!config3 || config3.company !== company2 || config3.source !== source2) return denied;
     const key4 = (0, import_node_crypto.createPublicKey)({ key: Buffer.from(config3.publicKey, "base64"), type: "spki", format: "der" });
     if (key4.asymmetricKeyType !== "ed25519" || key4.export({ type: "spki", format: "der" }).toString("base64") !== config3.publicKey)
       return denied;
@@ -27337,6 +27391,11 @@ var import_node_crypto2 = require("node:crypto");
 var import_node_fs = require("node:fs");
 var import_node_os = require("node:os");
 var import_node_path = require("node:path");
+var CLIProbeTimeout = class extends Error {
+  constructor() {
+    super("The CLI status check timed out. No generation request sent.");
+  }
+};
 var nativeTarget = {
   codex: /^\.codex\/packages\/standalone\/(?:current|releases\/[\w.-]+)\/bin\/codex$/,
   claude: /^\.local\/share\/claude\/versions\/\d+\.\d+\.\d+$/
@@ -27408,7 +27467,8 @@ function cliExecutable(source2) {
     }
   }
 }
-function execute(file3, args, cwd, env) {
+function execute(file3, args, cwd, env, signal) {
+  signal?.throwIfAborted();
   return new Promise((resolve3, reject) => {
     const child = (0, import_node_child_process.execFile)(
       file3,
@@ -27417,6 +27477,7 @@ function execute(file3, args, cwd, env) {
         cwd,
         env,
         shell: false,
+        signal,
         windowsHide: true,
         timeout: 3500,
         killSignal: "SIGKILL",
@@ -27425,14 +27486,16 @@ function execute(file3, args, cwd, env) {
       },
       (error63, stdout, stderr) => {
         const code = error63?.code ?? (error63 ? -1 : 0);
-        if (code !== 0 && code !== 1) reject(Error());
+        if (code === "ETIMEDOUT" || code === "EAGAIN" || error63?.killed && error63.signal === "SIGKILL" && error63.code == null)
+          reject(new CLIProbeTimeout());
+        else if (code !== 0 && code !== 1) reject(Error());
         else resolve3({ code, stdout: stdout.trim(), stderr: stderr.trim() });
       }
     );
     child.stdin?.end();
   });
 }
-async function run(source2, app, args) {
+async function run(source2, app, args, signal) {
   const home2 = (0, import_node_os.userInfo)().homedir;
   const os3 = (0, import_node_os.platform)();
   const windows = os3 === "win32";
@@ -27475,7 +27538,8 @@ async function run(source2, app, args) {
         ...args
       ],
       "/",
-      env
+      env,
+      signal
     );
   }
   const tmp = windows ? p.join(home2, "AppData/Local/Temp") : os3 === "darwin" ? "/private/tmp" : "/tmp";
@@ -27493,12 +27557,12 @@ async function run(source2, app, args) {
         APPDATA: p.join(home2, "AppData/Roaming"),
         LOCALAPPDATA: p.join(home2, "AppData/Local")
       });
-    return await execute(app.path, args, cwd, env);
+    return await execute(app.path, args, cwd, env, signal);
   } finally {
     (0, import_node_fs.rmSync)(cwd, { recursive: true, force: true });
   }
 }
-async function probeCLI(source2, identify) {
+async function probeCLI(source2, identify, signal) {
   const unknown2 = {
     installed: false,
     signedIn: null,
@@ -27509,7 +27573,7 @@ async function probeCLI(source2, identify) {
   try {
     app = cliExecutable(source2);
     if (!app) return unknown2;
-    const v = await run(source2, app, ["--version"]);
+    const v = await run(source2, app, ["--version"], signal);
     const pattern = source2 === "codex" ? /^codex-cli (\d{1,5}\.\d{1,5}\.\d{1,5})$/ : /^(\d{1,5}\.\d{1,5}\.\d{1,5}) \(Claude Code\)$/;
     version4 = pattern.exec(v.stdout)?.[1];
     if (v.code || !version4) throw Error();
@@ -27521,12 +27585,12 @@ async function probeCLI(source2, identify) {
       detail: `${app?.label} \xB7 ${detail}`
     });
     if (source2 === "codex") {
-      const { code, stdout, stderr } = await run(source2, app, [
-        "-c",
-        "features.hooks=false",
-        "login",
-        "status"
-      ]);
+      const { code, stdout, stderr } = await run(
+        source2,
+        app,
+        ["-c", "features.hooks=false", "login", "status"],
+        signal
+      );
       const lines = [stdout, stderr].join("\n").split(/\r?\n/).filter((s) => /^(Logged in|Not logged in)/.test(s));
       if (lines.length !== 1) throw Error();
       const status = lines[0];
@@ -27536,15 +27600,12 @@ async function probeCLI(source2, identify) {
       if (code === 1 && status === "Not logged in")
         return report2(false, false, "Run codex login and choose ChatGPT.");
     } else {
-      const { code, stdout } = await run(source2, app, [
-        "--setting-sources",
-        "",
-        "--settings",
-        '{"disableAllHooks":true}',
-        "auth",
-        "status",
-        "--json"
-      ]);
+      const { code, stdout } = await run(
+        source2,
+        app,
+        ["--setting-sources", "", "--settings", '{"disableAllHooks":true}', "auth", "status", "--json"],
+        signal
+      );
       const {
         loggedIn,
         authMethod,
@@ -27570,7 +27631,8 @@ async function probeCLI(source2, identify) {
       }
       return report2(true, false, `Claude.ai subscription unverified. ${hint2}`);
     }
-  } catch {
+  } catch (error63) {
+    if (signal && !signal.aborted && error63 instanceof CLIProbeTimeout) throw error63;
   }
   const check3 = source2 === "codex" ? "codex login status" : "claude auth status";
   return app ? {
@@ -27837,7 +27899,7 @@ async function infer(model, prompt, signal, beginGeneration, {
   fields: fields2,
   system,
   drafting,
-  window: window2 = writingLimits,
+  window: window3 = writingLimits,
   preview
 } = {}) {
   check(
@@ -27857,8 +27919,8 @@ async function infer(model, prompt, signal, beginGeneration, {
     } : void 0,
     options: {
       temperature: 0,
-      num_predict: window2.output,
-      num_ctx: window2.context
+      num_predict: window3.output,
+      num_ctx: window3.context
     },
     prompt
   };
@@ -27874,7 +27936,7 @@ async function infer(model, prompt, signal, beginGeneration, {
   check(parsed.success, "Invalid local model response or usage receipt. Check Ollama and retry.");
   const res = parsed.data;
   const receipt3 = { inputTokens: res.prompt_eval_count, outputTokens: res.eval_count };
-  if (res.response.length > (window2.characters ?? 6e3) || res.done_reason === "length")
+  if (res.response.length > (window3.characters ?? 6e3) || res.done_reason === "length")
     return {
       ...receipt3,
       error: "Model output exceeded the turn limit. Shorten the brief or select another model."
@@ -27929,10 +27991,10 @@ function folderCommand(folder, platform2, source2) {
     if (source2[key4]) env[key4] = source2[key4];
   return { file: "/usr/bin/gio", args: ["open", folder], cwd: "/", env };
 }
-async function openLibraryFolder(store2, company, input2, launch = import_node_child_process2.spawn) {
+async function openLibraryFolder(store2, company2, input2, launch = import_node_child_process2.spawn) {
   const parsed = request.safeParse(input2);
   check(parsed.success, "Choose a folder in the current Library.");
-  const folder = store2.libraryFolder(company, parsed.data.path);
+  const folder = store2.libraryFolder(company2, parsed.data.path);
   const { file: file3, args, cwd, env } = folderCommand(folder, process.platform, process.env);
   const explorer = process.platform === "win32";
   await new Promise((resolve3, reject) => {
@@ -28060,8 +28122,8 @@ var taskTokens = taskLimits.context + taskLimits.output;
 var stockTokens = 2048 + 200;
 var writingTokens = writingLimits.context + writingLimits.output;
 function replyTokens(m) {
-  const window2 = chatWindow(m);
-  return window2 ? window2.context + window2.output : writingTokens;
+  const window3 = chatWindow(m);
+  return window3 ? window3.context + window3.output : writingTokens;
 }
 var sizeOf = (j, model = "") => j?.kind === "task" ? taskTokens : !j || j.kind || isPlan(model) ? writingTokens : stockTokens;
 var unsent = /* @__PURE__ */ Symbol("unsent");
@@ -28088,7 +28150,7 @@ function clock2(c, at) {
 function budgetState(c, at, employee2) {
   const now = clock2(c, at);
   const start2 = now - now % day2;
-  const usage2 = {
+  const usage3 = {
     ...emptyReceipts(),
     ownInput: 0,
     ownOutput: 0,
@@ -28097,9 +28159,9 @@ function budgetState(c, at, employee2) {
   let limits = defaults;
   let last = 0, debt = 0, index2 = 0, spent = 0, pending = 0, essential = 0;
   const unresolved = [];
-  function refill(time4) {
-    debt = Math.max(0, debt - Math.max(0, time4 - last) * ordinary(limits));
-    last = Math.max(last, time4);
+  function refill(time5) {
+    debt = Math.max(0, debt - Math.max(0, time5 - last) * ordinary(limits));
+    last = Math.max(last, time5);
   }
   const changes2 = c.budget ?? [];
   const apiOnly = !!(changes2.at(-1) ?? defaults).apiOnly;
@@ -28115,14 +28177,14 @@ function budgetState(c, at, employee2) {
     }
     const t = c.turns[i];
     if (!t || t.model === offline) continue;
-    const time4 = t.hold?.at ?? t.started;
-    refill(time4);
+    const time5 = t.hold?.at ?? t.started;
+    refill(time5);
     const known = t.input !== void 0 && t.output !== void 0;
     const tokens = known ? (t.input ?? 0) + (t.output ?? 0) : bound(c, t);
     const protectedUse = Math.min(tokens, t.hold?.protected ?? 0);
     const limited = !apiOnly || isHosted(t.model);
     if (limited) debt += (tokens - protectedUse) * period(limits);
-    if (known && time4 < start2) continue;
+    if (known && time5 < start2) continue;
     if (limited) {
       essential += protectedUse;
       if (known) charged += tokens;
@@ -28133,13 +28195,13 @@ function budgetState(c, at, employee2) {
     }
     if (known) {
       spent += tokens;
-      addReceipt(usage2, t.model, t.input ?? 0, t.output ?? 0, limits.apiRates);
+      addReceipt(usage3, t.model, t.input ?? 0, t.output ?? 0, limits.apiRates);
       if (employee2 === t.employee) {
-        usage2.ownInput += t.input ?? 0;
-        usage2.ownOutput += t.output ?? 0;
+        usage3.ownInput += t.input ?? 0;
+        usage3.ownOutput += t.output ?? 0;
       }
     } else {
-      if (isHosted(t.model)) usage2.apiHeld += tokens;
+      if (isHosted(t.model)) usage3.apiHeld += tokens;
       pending += tokens;
       unresolved.push({ work: t.work, lease: t.lease, tokens, limited, running: t.status === "running" });
     }
@@ -28152,7 +28214,8 @@ function budgetState(c, at, employee2) {
   const available2 = Math.min(remaining2 - reserve, burst);
   return {
     now,
-    usage: usage2,
+    planWaits: activePlanWaits(c, at),
+    usage: usage3,
     reset: start2 + day2,
     limits,
     spent,
@@ -28170,6 +28233,8 @@ function budgetState(c, at, employee2) {
 }
 function admission(s, tokens, review2 = false, model) {
   check(Number.isSafeInteger(tokens) && tokens > 0, "A bounded token reservation is required.");
+  const wait = model && planWaitFor(s, model);
+  if (wait) return { ok: false, protected: 0, reason: planWaitMessage(wait), eligibleAt: wait.until };
   const { limits } = s;
   if (s.limits.apiOnly && model && !isHosted(model))
     return { ok: true, protected: 0, reason: "Usage tracked" };
@@ -28253,6 +28318,7 @@ function applyBudget(c, x, at) {
   const state = budgetState({ ...c, turns: c.turns.slice(0, -1) }, at);
   const result2 = admission(state, tokens, j?.stage === "review", t.model);
   check(result2.ok, result2.reason);
+  clearPlanWaits(c, [t.model]);
   t.hold = { tokens, protected: result2.protected, at: state.now };
 }
 
@@ -28262,8 +28328,8 @@ var prefix = /^@decor\s+/i;
 function isDecorRequest(m) {
   return m.kind === "message" && !m.mail && !m.profile && !m.review && !m.replyTo && prefix.test(m.body.trim());
 }
-function decorPrompt(company, body2) {
-  const { plants, cubicles, prints } = officeDecor(company);
+function decorPrompt(company2, body2) {
+  const { plants, cubicles, prints } = officeDecor(company2);
   return [
     "Choose the office decor. No tools. Keep unmentioned settings unless asked to decide.",
     `Current: plants=${plants} cubicles=${cubicles} prints=${prints}`,
@@ -28291,12 +28357,12 @@ function decorNotice(body2) {
   const line2 = /^@decor[ \t]+(.+)$/i.exec(body2.trim())?.[1];
   if (line2) return line2.toLowerCase() === "default" ? defaultDecor : decorChoices(line2);
 }
-function officeDecor(company) {
-  const owner = company.employees.find((employee2) => employee2.kind === "human")?.id;
+function officeDecor(company2) {
+  const owner = company2.employees.find((employee2) => employee2.kind === "human")?.id;
   const decor = { ...defaultDecor };
   if (!owner) return decor;
   let latest = -1;
-  for (const [i, m] of company.memos.entries()) {
+  for (const [i, m] of company2.memos.entries()) {
     if (m.kind === "board" && m.author === owner) {
       const patch = decorNotice(m.body);
       if (!patch) continue;
@@ -28305,7 +28371,7 @@ function officeDecor(company) {
     } else if (m.kind === "message" && m.replyTo && !m.mail && !m.review && m.recipient === owner) {
       const index2 = Number(m.replyTo.slice(2)) - 1;
       if (index2 <= latest || index2 >= i) continue;
-      const q = company.memos[index2];
+      const q = company2.memos[index2];
       if (q?.id !== m.replyTo || q.state !== "answered" || q.author !== owner || q.recipient !== m.author || m.author === owner || !isDecorRequest(q))
         continue;
       const patch = decorChoices(m.body.trim());
@@ -28903,8 +28969,8 @@ function policyFor(c, owner) {
     const team = latest.get(boss);
     if (team?.enabled) return team;
   }
-  const company = latest.get("");
-  if (company?.enabled) return company;
+  const company2 = latest.get("");
+  if (company2?.enabled) return company2;
 }
 function currentMandate(c, d) {
   const job2 = c.jobs.find((j) => j.id === d.work);
@@ -39617,11 +39683,11 @@ function httpProxyClient(proxyUrl, destinationPort, destinationHost, tlsOptions,
     if (finished3) {
       return;
     }
-    const window2 = tail + chunk.toString("binary");
-    const windowEnd = window2.indexOf("\r\n\r\n");
+    const window3 = tail + chunk.toString("binary");
+    const windowEnd = window3.indexOf("\r\n\r\n");
     chunks.push(chunk);
     received += chunk.length;
-    tail = window2.slice(-3);
+    tail = window3.slice(-3);
     if (windowEnd < 0) {
       if (received > MAX_RESPONSE_HEADER_BYTES) {
         const err = new Error("Proxy response headers too large");
@@ -39632,7 +39698,7 @@ function httpProxyClient(proxyUrl, destinationPort, destinationHost, tlsOptions,
     }
     socket.removeListener("data", onSocketData);
     socket.pause();
-    const headerEnd = received - window2.length + windowEnd;
+    const headerEnd = received - window3.length + windowEnd;
     const response = Buffer.concat(chunks, received);
     if (response.length > headerEnd + 4) {
       socket.unshift(response.subarray(headerEnd + 4));
@@ -44467,7 +44533,7 @@ var SMTPInput = external_exports.strictObject({
   subject: external_exports.string().min(1).max(180).refine(singleLine).transform((s) => s.trim()),
   body: external_exports.string().min(1).max(4e3).refine((s) => s.isWellFormed() && !!s.trim() && !new RegExp("\\p{Cc}", "u").test(s.replace(/\r\n|[\n\t]/g, "")))
 });
-function account(company) {
+function account(company2) {
   const {
     AO_SMTP_COMPANY: owner,
     AO_SMTP_HOST: host2,
@@ -44476,11 +44542,11 @@ function account(company) {
     AO_SMTP_PASS: pass,
     AO_SMTP_FROM: from
   } = process.env;
-  if (company !== owner || !external_exports.guid().safeParse(company).success || !host2 || !(0, import_node_net6.isIP)(host2) && !external_exports.hostname().safeParse(host2).success || port2 !== "465" && port2 !== "587" || !user || !singleLine(user) || !pass || !singleLine(pass) || !from || !address.safeParse(from).success)
+  if (company2 !== owner || !external_exports.guid().safeParse(company2).success || !host2 || !(0, import_node_net6.isIP)(host2) && !external_exports.hostname().safeParse(host2).success || port2 !== "465" && port2 !== "587" || !user || !singleLine(user) || !pass || !singleLine(pass) || !from || !address.safeParse(from).success)
     return null;
   const login = (0, import_node_crypto10.createHash)("sha256").update(user).digest("hex");
   const service = `${host2}:${port2} / ${login}`;
-  const binding2 = (0, import_node_crypto10.createHmac)("sha256", pass).update(JSON.stringify([company, service, from])).digest("hex");
+  const binding2 = (0, import_node_crypto10.createHmac)("sha256", pass).update(JSON.stringify([company2, service, from])).digest("hex");
   return { host: host2, port: Number(port2), user, pass, from, service, binding: binding2 };
 }
 var invalid3 = "This email approval is unavailable or expired. Review the message again.";
@@ -45068,8 +45134,8 @@ function readAccount(child, abort) {
   lines.on("line", (line2) => {
     try {
       const msg = JSON.parse(line2);
-      if (msg.id === void 0) return;
-      if (msg.id !== next || msg.method || msg.error || !msg.result) return abort();
+      if (msg.id === void 0 && typeof msg.method === "string" && !msg.error) return;
+      if (msg.id !== next || msg.method !== void 0 || msg.error || !msg.result) return abort();
       if (next === 1) {
         send("initialized", {});
         send("account/read", { refreshToken: false }, ++next);
@@ -45083,7 +45149,49 @@ function readAccount(child, abort) {
   });
   send("initialize", { clientInfo: { name: "agent_office", version: "0.1.0" } }, next);
 }
-function planIdentity(transcript) {
+var percent = external_exports.number().min(0);
+var window2 = external_exports.object({
+  usedPercent: percent,
+  windowDurationMins: external_exports.int().positive().nullish(),
+  resetsAt: external_exports.unknown().optional()
+});
+var usage2 = external_exports.object({
+  // Newer clients explicitly report null for unavailable permission. Older
+  // clients omitted this field and only supplied the windows.
+  ordinaryUsageAllowed: external_exports.boolean().optional(),
+  rateLimits: external_exports.object({
+    primary: window2.nullish(),
+    secondary: window2.nullish(),
+    spendControlReached: external_exports.boolean().nullish(),
+    rateLimitReachedType: external_exports.string().nullish(),
+    individualLimit: external_exports.object({
+      remainingPercent: percent.optional(),
+      usedPercent: percent.optional()
+    }).nullish()
+  })
+});
+function limitFor(data, now) {
+  const parsed = usage2.safeParse(data);
+  const restricted = { reason: "restricted" };
+  if (!parsed.success) return restricted;
+  const { ordinaryUsageAllowed, rateLimits } = parsed.data;
+  const { primary, secondary, spendControlReached, rateLimitReachedType, individualLimit } = rateLimits;
+  if (spendControlReached || rateLimitReachedType != null && rateLimitReachedType !== "rate_limit_reached" || individualLimit && (individualLimit.remainingPercent === 0 || (individualLimit.usedPercent ?? 0) >= 100 || individualLimit.remainingPercent === void 0 && individualLimit.usedPercent === void 0))
+    return restricted;
+  const windows = [primary, secondary].filter((w) => w != null);
+  if (!windows.length) return restricted;
+  const full = windows.filter((w) => w.usedPercent >= 100);
+  if (!full.length) return ordinaryUsageAllowed === false || rateLimitReachedType ? restricted : void 0;
+  if (ordinaryUsageAllowed === true) return restricted;
+  let until = 0;
+  for (const { resetsAt } of full) {
+    if (typeof resetsAt !== "number" || !Number.isSafeInteger(resetsAt) || resetsAt * 1e3 <= now || !Number.isFinite(new Date(resetsAt * 1e3).getTime()))
+      return { reason: "quota" };
+    until = Math.max(until, resetsAt * 1e3);
+  }
+  return { reason: "quota", until };
+}
+function planAccount(transcript, now = Date.now()) {
   const invalid8 = "Could not verify the ChatGPT account and allowance. Check Codex and try again.";
   const results = parse4();
   function parse4() {
@@ -45094,25 +45202,20 @@ function planIdentity(transcript) {
     }
   }
   const account2 = results[1]?.result?.account;
-  const limits = results[2]?.result?.rateLimits;
   check(
-    results.length === 3 && results.every((r, i) => r?.id === i + 1 && !r.error && r.result) && account2?.type === "chatgpt" && typeof account2.email === "string" && account2.email.trim() && limits,
+    results.length === 3 && results.every(
+      (r, i) => r?.id === i + 1 && r.method === void 0 && !r.error && r.result && typeof r.result === "object" && !Array.isArray(r.result)
+    ) && account2?.type === "chatgpt" && typeof account2.email === "string" && account2.email.trim() && (account2.workspaceName == null || typeof account2.workspaceName === "string"),
     invalid8
   );
-  const windows = [limits.primary, limits.secondary, limits.individualLimit].filter(
-    (w) => w != null && typeof w === "object" && "usedPercent" in w
-  );
-  check(windows.length && windows.every((w) => Number.isFinite(w.usedPercent) && w.usedPercent >= 0), invalid8);
-  check(
-    !limits.spendControlReached && !limits.rateLimitReachedType && windows.every((w) => w.usedPercent < 100),
-    "Codex reports a plan limit. Wait for the allowance to reset."
-  );
-  return (0, import_node_crypto11.createHash)("sha256").update(JSON.stringify(["chatgpt", account2.email.trim(), account2.workspaceName ?? ""])).digest("hex");
+  const identity = (0, import_node_crypto11.createHash)("sha256").update(JSON.stringify(["chatgpt", account2.email.trim(), account2.workspaceName ?? ""])).digest("hex");
+  return { identity, limit: limitFor(results[2].result, now) };
 }
 
 // src/runner/plan.ts
 var invalid6 = "The CLI did not finish a single text turn with a valid usage receipt.";
 var unavailable = "Check the CLI sign-in, model and remaining plan usage. No API fallback.";
+var changed2 = "CLI account or installation changed. Test it again in Server Rack and update the employee profile.";
 async function installation(source2, model, dir, signal) {
   check(
     (source2 === "codex" || source2 === "claude") && /^[A-Za-z0-9][A-Za-z0-9_.-]{0,89}$/.test(model),
@@ -45120,9 +45223,14 @@ async function installation(source2, model, dir, signal) {
   );
   const before = cliExecutable(source2);
   let identity;
-  const status = await probeCLI(source2, (value) => {
-    identity = value;
-  });
+  let limit4;
+  const status = await probeCLI(
+    source2,
+    (value) => {
+      identity = value;
+    },
+    signal
+  );
   const app = cliExecutable(source2);
   check(
     status.installed && status.signedIn && status.plan && status.version && app && before?.path === app.path,
@@ -45146,16 +45254,48 @@ async function installation(source2, model, dir, signal) {
       environment(source2, app.prefix, dir, 0),
       dir,
       void 0,
-      AbortSignal.any([signal, AbortSignal.timeout(12e3)]),
+      signal,
       () => {
       }
     );
-    identity = planIdentity(stdout);
+    const account2 = planAccount(stdout);
+    identity = account2.identity;
+    limit4 = account2.limit;
   }
   check(identity, "Sign in to the CLI with a verifiable plan account.");
-  const name2 = `${source2}+plan/${model}`;
-  const binding2 = (0, import_node_crypto12.createHash)("sha256").update(JSON.stringify(["office-cli-v1", name2, app.path, status.version, identity])).digest("hex");
-  return { ...app, id: `${name2}@${binding2}` };
+  const idFor = (alias) => {
+    const name2 = `${source2}+plan/${alias}`;
+    const binding2 = (0, import_node_crypto12.createHash)("sha256").update(JSON.stringify(["office-cli-v1", name2, app.path, status.version, identity])).digest("hex");
+    return `${name2}@${binding2}`;
+  };
+  const matches = (id6) => {
+    const alias = planModel(id6);
+    return alias?.source === source2 && idFor(alias.name) === id6;
+  };
+  return { ...app, id: idFor(model), limit: limit4, matches };
+}
+async function prepareCodex(modelName, expectedFullId, signal) {
+  const matches = (id6) => id6 === expectedFullId;
+  try {
+    const expected = planModel(expectedFullId);
+    check(!signal.aborted && expected?.source === "codex" && expected.name === modelName, changed2);
+    const app = await inDirectory((dir) => installation("codex", modelName, dir, signal));
+    check(!signal.aborted && app.id === expectedFullId && cliExecutable("codex")?.path === app.path, changed2);
+    if (app.limit) return { ready: false, ...app.limit, matches: app.matches };
+    let used = false;
+    return {
+      ready: true,
+      async infer(prompt, turnSignal, begin, limit4, fields2) {
+        check(!used, "This CLI check was already used.");
+        used = true;
+        check(!signal.aborted, "CLI request canceled.");
+        return (await executePlan("codex", modelName, prompt, turnSignal, begin, limit4, fields2, expectedFullId, app)).result;
+      }
+    };
+  } catch (error63) {
+    const timeout = !signal.aborted && error63 instanceof CLIProbeTimeout;
+    return { ready: false, reason: timeout ? "timeout" : "connection", matches };
+  }
 }
 function codexResult(stdout) {
   try {
@@ -45277,23 +45417,33 @@ function environment(source2, prefix2, dir, limit4) {
     CLAUDE_CODE_DISABLE_CRON: "1"
   };
 }
-function run2(path3, args, env, cwd, prompt, signal, begin) {
-  check(!signal.aborted, "CLI request canceled.");
+function run2(path3, args, env, cwd, prompt, caller, begin) {
+  check(!caller.aborted, "CLI request canceled.");
+  const metadata = prompt === void 0;
+  const deadline = AbortSignal.timeout(metadata ? 12e3 : 9e4);
+  const signal = AbortSignal.any([caller, deadline]);
   return new Promise((resolve3, reject) => {
     const group = process.platform !== "win32";
-    const child = (0, import_node_child_process4.spawn)(path3, args, {
-      cwd,
-      env,
-      windowsHide: true,
-      shell: false,
-      detached: group,
-      stdio: "pipe"
-    });
-    let bytes3 = 0, stopped = false;
+    const spawnError = (error63) => metadata && error63?.code === "EAGAIN" ? new CLIProbeTimeout() : Error(unavailable);
+    let child;
+    try {
+      child = (0, import_node_child_process4.spawn)(path3, args, {
+        cwd,
+        env,
+        windowsHide: true,
+        shell: false,
+        detached: group,
+        stdio: "pipe"
+      });
+    } catch (error63) {
+      return reject(spawnError(error63));
+    }
+    let bytes3 = 0, spawned = false;
+    let stopped;
     const chunks = [];
-    function abort() {
+    function abort(reason = Error(unavailable)) {
       if (stopped) return;
-      stopped = true;
+      stopped = reason;
       try {
         if (group && child.pid) process.kill(-child.pid, "SIGKILL");
         else child.kill("SIGKILL");
@@ -45301,9 +45451,12 @@ function run2(path3, args, env, cwd, prompt, signal, begin) {
         child.kill("SIGKILL");
       }
     }
-    signal.addEventListener("abort", abort, { once: true });
-    child.on("error", abort);
-    child.stdin.on("error", abort);
+    const cancel2 = () => abort(
+      metadata && deadline.aborted && !caller.aborted ? new CLIProbeTimeout() : Error("CLI request canceled or timed out.")
+    );
+    signal.addEventListener("abort", cancel2, { once: true });
+    child.on("error", (error63) => abort(spawned ? void 0 : spawnError(error63)));
+    child.stdin.on("error", () => abort());
     child.stdout.on("data", (chunk) => {
       bytes3 += chunk.length;
       if (bytes3 > 128 * 1024) abort();
@@ -45314,13 +45467,14 @@ function run2(path3, args, env, cwd, prompt, signal, begin) {
       if (bytes3 > 128 * 1024) abort();
     });
     child.once("close", (code) => {
-      signal.removeEventListener("abort", abort);
+      signal.removeEventListener("abort", cancel2);
       if (code === null || stopped || signal.aborted || code !== 0 && (prompt === void 0 || !chunks.length))
-        reject(Error(signal.aborted ? "CLI request canceled or timed out." : unavailable));
+        reject(stopped ?? Error(unavailable));
       else resolve3({ stdout: Buffer.concat(chunks).toString("utf8"), failed: code !== 0 });
     });
     child.once("spawn", () => {
-      if (signal.aborted) return abort();
+      spawned = true;
+      if (signal.aborted) return cancel2();
       if (prompt === void 0) return readAccount(child, abort);
       begin();
       child.stdin.end(`${prompt}
@@ -45329,17 +45483,29 @@ function run2(path3, args, env, cwd, prompt, signal, begin) {
   });
 }
 async function planInfer(source2, model, prompt, signal, begin, limit4, fields2, expected) {
+  return executePlan(source2, model, prompt, signal, begin, limit4, fields2, expected);
+}
+async function inDirectory(run3) {
+  const dir = (0, import_node_fs5.mkdtempSync)((0, import_node_path6.join)((0, import_node_os4.tmpdir)(), "agent-office-turn-"));
+  try {
+    return await run3(dir);
+  } finally {
+    (0, import_node_fs5.rmSync)(dir, { recursive: true, force: true, maxRetries: 3 });
+  }
+}
+async function executePlan(source2, model, prompt, signal, begin, limit4, fields2, expected, prepared) {
   check(
     prompt.trim() && Buffer.byteLength(prompt) <= writingLimits.context && Number.isInteger(limit4) && limit4 >= 16 && limit4 <= taskLimits.output,
     "Check CLI task size."
   );
   const structured = fields2 && format(fields2);
-  const dir = (0, import_node_fs5.mkdtempSync)((0, import_node_path6.join)((0, import_node_os4.tmpdir)(), "agent-office-turn-"));
-  try {
-    const app = await installation(source2, model, dir, signal);
+  return inDirectory(async (dir) => {
+    const app = prepared ?? await installation(source2, model, dir, signal);
+    check(app.limit?.reason !== "quota", "Codex reports a plan limit. Wait for the allowance to reset.");
+    check(!app.limit, "Codex could not confirm plan access. Check usage and reconnect.");
     check(
-      !expected || expected === app.id,
-      "CLI account or installation changed. Test it again in Server Rack and update the employee profile."
+      (expected === void 0 || expected === app.id) && cliExecutable(source2)?.path === app.path,
+      changed2
     );
     const args = source2 === "codex" ? codexArgs(dir, model, limit4, structured?.schema) : claudeArgs(model, structured?.schema.properties);
     const body2 = source2 === "claude" && structured ? `${prompt}
@@ -45350,7 +45516,7 @@ Return only JSON conforming to this schema: ${JSON.stringify(structured.schema)}
       environment(source2, app.prefix, dir, limit4),
       dir,
       body2,
-      AbortSignal.any([signal, AbortSignal.timeout(9e4)]),
+      signal,
       begin
     );
     const maxCharacters = limit4 > writingLimits.output ? taskLimits.characters : 6e3;
@@ -45373,9 +45539,7 @@ Return only JSON conforming to this schema: ${JSON.stringify(structured.schema)}
         error: result2.error ?? "CLI reply exceeded the turn limit or failed the requested format."
       }
     };
-  } finally {
-    (0, import_node_fs5.rmSync)(dir, { recursive: true, force: true, maxRetries: 3 });
-  }
+  });
 }
 
 // src/runner/sources.ts
@@ -45495,7 +45659,7 @@ var Sources = class {
   }
   // Prepare before the owner command, publish a session key only after
   // the matching company transaction commits. No key is ever in a command.
-  async prepare(session, { company, command }) {
+  async prepare(session, { company: company2, command }) {
     const model = command.type === "create" || command.type === "bind" ? command.model : void 0;
     if (model && isPlan(model)) {
       const grant = `${session}/${model}`;
@@ -45510,7 +45674,7 @@ var Sources = class {
       await validateModelSelection(command);
       return;
     }
-    const link = `${company}/${model}`;
+    const link = `${company2}/${model}`;
     const api3 = hostedModel(model);
     check(api3, "Unknown source.");
     if (command.type === "bind" && !command.enabled)
@@ -45526,13 +45690,13 @@ var Sources = class {
       if (choice.temporary) this.keys.set(link, choice.key);
     };
   }
-  forget(company) {
-    for (const link of this.keys.keys()) if (link.startsWith(`${company}/`)) this.keys.delete(link);
+  forget(company2) {
+    for (const link of this.keys.keys()) if (link.startsWith(`${company2}/`)) this.keys.delete(link);
   }
-  credentials(company, model) {
+  credentials(company2, model) {
     const api3 = hostedModel(model);
     if (!api3) return;
-    const key4 = api3.session ? this.keys.get(`${company}/${model}`) : process.env[environment2[api3.source]];
+    const key4 = api3.session ? this.keys.get(`${company2}/${model}`) : process.env[environment2[api3.source]];
     check(
       key4 && identifier(api3.source, api3.name, key4, api3.session) === model,
       "Reconnect the same API key in Server Rack or choose a new employee model."
@@ -45812,12 +45976,15 @@ function companyContext(purpose, room) {
   throw Error("Shorten the desk instructions or assignment to leave room for the company purpose.");
 }
 var Scheduler = class {
-  constructor(store2) {
+  constructor(store2, inspectCodex = prepareCodex) {
     this.store = store2;
+    this.inspectCodex = inspectCodex;
     this.approvals = new Approvals(store2);
   }
   store;
+  inspectCodex;
   closing = false;
+  checking;
   active = /* @__PURE__ */ new Map();
   seen = /* @__PURE__ */ new Map();
   profilesAfter = 0;
@@ -45836,7 +46003,7 @@ var Scheduler = class {
     if (developing) this.profilesAfter = now + 8e3;
   }
   isBusy(id6) {
-    return this.active.has(id6) || this.approvals.isBusy(id6);
+    return this.checking?.company.id === id6 || this.active.has(id6) || this.approvals.isBusy(id6);
   }
   draft(id6, message) {
     const active = this.active.get(id6);
@@ -45846,6 +46013,9 @@ var Scheduler = class {
     return turn2?.status === "running" && turn2.work === message ? active.text : "";
   }
   fence() {
+    const pending = this.checking;
+    if (pending && (this.store.stopPending(pending.company.id) || !this.store.all().includes(pending.company)))
+      pending.controller.abort();
     for (const [id6, { lease, controller }] of this.active)
       if (this.store.stopPending(id6) || !this.store.get(id6).turns.some((t) => t.lease === lease && t.status === "running"))
         controller.abort();
@@ -45857,11 +46027,28 @@ var Scheduler = class {
       this.fence();
     }
   }
+  // Serialize account checks with the runner's metered lane, before a
+  // lease, prompt, tool or token hold exists. Only an exact binding can
+  // share a wait. No account identifier or other company's work is copied.
+  deferPlan(c, model, issue3, at) {
+    const repeated = planWaitFor(c, model)?.reason === "timeout";
+    const reason = issue3.reason === "timeout" && repeated ? "connection" : issue3.reason;
+    const until = reason === "timeout" ? at + (0, import_node_crypto14.randomInt)(2e3, 4001) : reason === "quota" && issue3.until && issue3.until > at ? issue3.until : void 0;
+    for (const company2 of [c, ...this.store.all().filter((other) => other.id !== c.id)]) {
+      if (company2.example || company2.reviewOnly || company2.paused) continue;
+      const models3 = company2.models.filter((id6) => {
+        if (!issue3.matches(id6)) return false;
+        const previous = planWaitFor(company2, id6);
+        return !previous || previous.until !== void 0 && previous.until <= at;
+      });
+      if (models3.length) this.store.step(company2.id, { type: "planWait", models: models3, reason, until }, at);
+    }
+  }
   async tick(now = Date.now()) {
     if (this.closing) return;
     this.fence();
     const companies = this.store.all();
-    const localOnly = this.active.size > 0;
+    const localOnly = this.active.size > 0 || !!this.checking;
     const lane = localOnly ? "local" : "ordinary";
     const rotate = (start2) => companies.map((_, i) => (start2 + i) % companies.length);
     let order = rotate(this.cursor[lane]);
@@ -45886,7 +46073,7 @@ var Scheduler = class {
         this.fence();
         continue;
       }
-      if (c.paused || c.allHands || this.active.has(c.id) || !c.background && now - (this.seen.get(c.id) ?? 0) > 8e3)
+      if (c.paused || c.allHands || this.active.has(c.id) || this.checking?.company.id === c.id || !c.background && now - (this.seen.get(c.id) ?? 0) > 8e3)
         continue;
       c = this.approvals.poll(c);
       c = this.store.receive(c, now);
@@ -45919,6 +46106,24 @@ var Scheduler = class {
       const model = work ? person(c, assignee(work)).model : question?.model ?? dispatch2?.model ?? meeting2?.model;
       if (!model) continue;
       if (model !== offline && localOnly) continue;
+      const plan2 = planModel(model);
+      let prepared;
+      if (plan2?.source === "codex" && c.models.includes(model)) {
+        const controller2 = new AbortController();
+        const start2 = Date.now();
+        this.checking = { company: c, controller: controller2 };
+        try {
+          const result2 = await this.inspectCodex(plan2.name, model, controller2.signal);
+          if (this.closing || controller2.signal.aborted || !this.store.all().includes(c)) return;
+          now += Math.max(0, Date.now() - start2);
+          if (!result2.ready) return this.deferPlan(c, model, result2, now);
+          if (meeting2 && nextMeeting(c, now)?.id !== meeting2.id || work && ready(c, now)?.id !== work.id || dispatch2 && nextDispatch(c, now)?.id !== dispatch2.id || question && nextQuestion(c, now)?.id !== question.id)
+            return;
+          prepared = result2;
+        } finally {
+          this.checking = void 0;
+        }
+      }
       const lease = (0, import_node_crypto14.randomUUID)();
       const claimed = this.store.step(
         c.id,
@@ -45947,7 +46152,6 @@ var Scheduler = class {
         const kind = decision2?.kind;
         const activity = question?.profile ? "profile" : meeting2 ? "meeting" : job2 ? job2.kind ?? "inventory" : kind === "judgment" ? "manager" : kind ?? "talk";
         const account2 = sources.credentials(c.id, model);
-        const plan2 = planModel(model);
         const remote = plan2 || account2;
         const art = question && artRequest(question);
         const decor = art || question && isDecorRequest(question);
@@ -45967,11 +46171,11 @@ var Scheduler = class {
         const signal = question ? AbortSignal.any([controller.signal, AbortSignal.timeout(9e4)]) : controller.signal;
         const local = ordinaryTalk && !remote ? await resources.question(ordinaryTalk.id, ordinaryTalk.body, signal) : void 0;
         controller.signal.throwIfAborted();
-        const window2 = directTask ? taskLimits : chatWindow(question);
+        const window3 = directTask ? taskLimits : chatWindow(question);
         const recall2 = ordinaryTalk ? this.store.recall(c.id, turn2.employee, ordinaryTalk.body) : "";
         const desk = chat ? [local?.notes, refs, recall2, notes2].filter(Boolean).join("\n") : notes2 + refs;
         const fullTurn = !job2 || !!job2.kind;
-        const room = window2 ? window2.context - window2.output - 192 : fullTurn ? writingLimits.context - writingLimits.output - 256 : 2048 - 200 - 160;
+        const room = window3 ? window3.context - window3.output - 192 : fullTurn ? writingLimits.context - writingLimits.output - 256 : 2048 - 200 - 160;
         const taskRoom = room - Buffer.byteLength(desk) - (claimed.purpose ? 100 : 0);
         const assignment2 = directTask ? job2.consult ? consultation(this.store, claimed, job2, room) : taskContext(this.store, claimed, job2, room) : void 0;
         const task = assignment2?.input ?? (meeting2 ? desk + meetingPrompt(claimed, meeting2.id, taskRoom) : job2 ? desk + (job2.kind === "writing" ? writingPrompt(claimed, job2) : stockPrompt(claimed, job2, now)) : dispatch2 ? desk + dispatchPrompt(claimed, dispatch2.id, taskRoom) : questionPrompt(
@@ -46008,7 +46212,7 @@ var Scheduler = class {
         const preview = ordinaryTalk && local && !local.tools.length && !local.notes && !refs && !canRedraw(claimed, turn2.employee) ? (text2) => {
           active.text = bounded.aborted ? "" : text2;
         } : void 0;
-        const result2 = plan2 ? (await planInfer(plan2.source, plan2.name, input2, bounded, started, limit4, fields2, model)).result : account2 ? await cloudInfer(
+        const result2 = prepared ? await prepared.infer(input2, bounded, started, limit4, fields2) : plan2 ? (await planInfer(plan2.source, plan2.name, input2, bounded, started, limit4, fields2, model)).result : account2 ? await cloudInfer(
           account2.source,
           account2.key,
           account2.model,
@@ -46022,7 +46226,7 @@ var Scheduler = class {
           system: assignment2?.system,
           fields: fields2,
           drafting: job2?.kind === "writing" && job2.stage === "prepare",
-          window: directTask && Buffer.byteLength(input2) + taskLimits.output + 192 <= 4096 ? { ...taskLimits, context: 4096 } : window2 ?? (fullTurn ? writingLimits : { context: 2048, output: 200 }),
+          window: directTask && Buffer.byteLength(input2) + taskLimits.output + 192 <= 4096 ? { ...taskLimits, context: 4096 } : window3 ?? (fullTurn ? writingLimits : { context: 2048, output: 200 }),
           preview
         });
         if (this.closing || this.store.stopPending(c.id)) return;
@@ -46087,6 +46291,7 @@ var Scheduler = class {
   }
   shutdown() {
     this.closing = true;
+    this.checking?.controller.abort();
     let failed2 = false;
     for (const [id6, { lease, controller }] of this.active) {
       controller.abort();
@@ -46354,7 +46559,7 @@ function valid2(condition) {
 function unique(ids) {
   valid2(new Set(ids).size === ids.length);
 }
-var time3 = (value) => Number.isFinite(new Date(value).getTime());
+var time4 = (value) => Number.isFinite(new Date(value).getTime());
 function index(c) {
   checkTeam(c);
   checkOrganization(c);
@@ -46376,12 +46581,12 @@ function index(c) {
   valid2(!c.example || !c.models.length);
   unique(c.jobs.map((j) => j.id));
   unique(c.jobs.map((j) => j.occurrence));
-  valid2(c.jobs.every((j) => /^W-\d+$/.test(j.id) && time3(j.created) && time3(j.updated)));
+  valid2(c.jobs.every((j) => /^W-\d+$/.test(j.id) && time4(j.created) && time4(j.updated)));
   const jobs2 = new Map(c.jobs.map((j) => [j.id, j]));
   const memos = new Map(c.memos.map((m) => [m.id, m]));
   const files = new Map(c.files.map((f) => [f.id, f]));
   for (const [i, f] of c.files.entries()) {
-    valid2(f.id === `F-${i + 1}` && time3(f.at) && digest(f.body) === f.digest && (!f.work || jobs2.has(f.work)));
+    valid2(f.id === `F-${i + 1}` && time4(f.at) && digest(f.body) === f.digest && (!f.work || jobs2.has(f.work)));
     if (f.name === "inventory.csv" || f.name === "brief.txt" || f.name === "task.txt") {
       valid2(
         f.author === owner.id && (f.name !== "inventory.csv" ? f.work && jobs2.get(f.work)?.source === f.id : !f.work || !jobs2.get(f.work)?.kind)
@@ -46410,7 +46615,7 @@ function targetHistory(c, { files, owner, jobs: jobs2 }) {
   for (const [i, t] of (c.targets ?? []).entries()) {
     const src = files.get(t.source), job2 = jobs2.get(t.work);
     valid2(
-      t.version === i + 1 && t.author === owner.id && time3(t.at) && job2 && !job2.kind && src?.name === "inventory.csv" && (!src.work || src.work === job2.id) && (src.id === job2.source || files.get(job2.source)?.work === job2.id) && sameItem(t, scope(src))
+      t.version === i + 1 && t.author === owner.id && time4(t.at) && job2 && !job2.kind && src?.name === "inventory.csv" && (!src.work || src.work === job2.id) && (src.id === job2.source || files.get(job2.source)?.work === job2.id) && sameItem(t, scope(src))
     );
     const previous = c.targets?.[(latest.get(key4(t)) ?? 0) - 1];
     if (previous?.units !== void 0)
@@ -46442,7 +46647,7 @@ function ledger(c, { jobs: jobs2, employees, memos, dispatches, meetings }) {
   let from = 0;
   for (const limit4 of c.budget ?? []) {
     valid2(
-      !c.example && limit4.reserve <= limit4.daily && time3(limit4.at) && limit4.from >= from && limit4.from <= c.turns.length
+      !c.example && limit4.reserve <= limit4.daily && time4(limit4.at) && limit4.from >= from && limit4.from <= c.turns.length
     );
     from = limit4.from;
   }
@@ -46453,7 +46658,7 @@ function ledger(c, { jobs: jobs2, employees, memos, dispatches, meetings }) {
       employee2?.kind === "ai" && (j || memos.get(t.work)?.state || dispatches.has(t.work) || meetings.has(t.work))
     );
     valid2(
-      time3(t.started) && (t.status === "running" ? t.ended === void 0 : t.ended !== void 0 && time3(t.ended))
+      time4(t.started) && (t.status === "running" ? t.ended === void 0 : t.ended !== void 0 && time4(t.ended))
     );
     valid2(
       t.input === void 0 === (t.output === void 0) && (!c.example || t.model === offline) && (t.status !== "unknown" || t.input === void 0)
@@ -46470,7 +46675,7 @@ function ledger(c, { jobs: jobs2, employees, memos, dispatches, meetings }) {
     valid2(t.mood === (structured ? reportedMood(t.response) : void 0));
     if (t.hold)
       valid2(
-        t.model !== offline && (t.hold.tokens === sizeOf(j, t.model) || memos.has(t.work) && t.hold.tokens === replyTokens(memos.get(t.work))) && t.hold.protected <= t.hold.tokens && (!t.hold.protected || j?.reviewer === t.employee) && time3(t.hold.at)
+        t.model !== offline && (t.hold.tokens === sizeOf(j, t.model) || memos.has(t.work) && t.hold.tokens === replyTokens(memos.get(t.work))) && t.hold.protected <= t.hold.tokens && (!t.hold.protected || j?.reviewer === t.employee) && time4(t.hold.at)
       );
     if (t.status === "running") {
       valid2(
@@ -46515,7 +46720,7 @@ function management(c, ix) {
     latest.set(slot, i);
     const manager2 = employees.get(p.manager);
     valid2(
-      !c.example && p.revision === i + 1 && p.author === owner.id && !p.guidance?.includes("\0") && time3(p.at) && manager2?.kind === "ai" && p.profile > 0 && p.profile <= manager2.revision
+      !c.example && p.revision === i + 1 && p.author === owner.id && !p.guidance?.includes("\0") && time4(p.at) && manager2?.kind === "ai" && p.profile > 0 && p.profile <= manager2.revision
     );
     if (!p.enabled) {
       const previous = prior === void 0 ? void 0 : c.management?.[prior];
@@ -46530,7 +46735,7 @@ function management(c, ix) {
   for (const [i, d] of (c.dispatches ?? []).entries()) {
     const policy2 = c.management?.[d.policy - 1], job2 = jobs2.get(d.work), actor = employees.get(d.employee);
     valid2(
-      d.id === `D-${i + 1}` && policy2?.enabled && job2 && actor?.kind === "ai" && d.profile > 0 && d.profile <= actor.revision && d.model !== offline && time3(d.created) && time3(d.updated) && time3(d.observed)
+      d.id === `D-${i + 1}` && policy2?.enabled && job2 && actor?.kind === "ai" && d.profile > 0 && d.profile <= actor.revision && d.model !== offline && time4(d.created) && time4(d.updated) && time4(d.observed)
     );
     if (d.kind === "judgment" && policy2.guidance !== void 0) {
       valid2(
@@ -46591,7 +46796,7 @@ function management(c, ix) {
   for (const reply of responses2) {
     const d = dispatches.get(reply.dispatch);
     valid2(
-      d?.state === "complete" && d.action === "escalate" && d.recipient === owner.id && reply.author === owner.id && time3(reply.at) && reply.at >= d.updated && reply.body.trim()
+      d?.state === "complete" && d.action === "escalate" && d.recipient === owner.id && reply.author === owner.id && time4(reply.at) && reply.at >= d.updated && reply.body.trim()
     );
   }
 }
@@ -46626,7 +46831,7 @@ function followUps(c, { jobs: jobs2, employees, owner }) {
 function checkApprovals(c, { employees, memos, turns, owner, dispatches }) {
   const linked = /* @__PURE__ */ new Map();
   for (const [i, a] of (c.approvals ?? []).entries()) {
-    valid2(!c.example && a.id === `A-${i + 1}` && time3(a.at) && time3(a.updated) && a.updated >= a.at);
+    valid2(!c.example && a.id === `A-${i + 1}` && time4(a.at) && time4(a.updated) && a.updated >= a.at);
     unique(a.approvers.map((v) => v.id));
     const sent = a.state === "accepted" || a.state === "unknown";
     valid2(
@@ -46690,7 +46895,7 @@ function messages2(c, { employees, owner, turns, memos, files, jobs: jobs2 }) {
   const pending = /* @__PURE__ */ new Set();
   for (const [i, m] of c.memos.entries()) {
     valid2(
-      m.id === `M-${i + 1}` && time3(m.at) && employees.has(m.author) && (!m.recipient || employees.has(m.recipient))
+      m.id === `M-${i + 1}` && time4(m.at) && employees.has(m.author) && (!m.recipient || employees.has(m.recipient))
     );
     if (m.kind === "message") valid2(m.recipient);
     if (m.pin) {
@@ -46902,7 +47107,7 @@ function assignments(c, ix) {
     const current2 = w === c.workflows.at(-1);
     const src = files.get(w.source);
     valid2(
-      w.revision === i + (c.example ? 5 : 1) && time3(w.published) && ai(w.owner, current2) !== ai(w.reviewer, current2) && src?.name === "inventory.csv" && !src.work
+      w.revision === i + (c.example ? 5 : 1) && time4(w.published) && ai(w.owner, current2) !== ai(w.reviewer, current2) && src?.name === "inventory.csv" && !src.work
     );
     inventory(src.body, w.target ?? 0);
     valid2(!w.detached || w.library);
@@ -46991,7 +47196,7 @@ function validateSnapshot(input2, request4) {
   unique(c.events.map((e) => e.request));
   valid2(
     c.events.every(
-      (e, i) => e.seq === i + 1 && e.request !== request4 && time3(e.at) && (!e.roleBrief || e.actor === "runner" && ix.memos.get(e.roleBrief)?.profile) && (e.actor === ix.owner.id || e.actor === "runner")
+      (e, i) => e.seq === i + 1 && e.request !== request4 && time4(e.at) && (!e.roleBrief || e.actor === "runner" && ix.memos.get(e.roleBrief)?.profile) && (e.actor === ix.owner.id || e.actor === "runner")
     )
   );
   targetHistory(c, ix);
@@ -47187,11 +47392,11 @@ function op(c, x, at, request4, read) {
       return configureBudget(c, x, at);
     case "rename": {
       const purpose = x.purpose === void 0 ? c.purpose : PurposeSchema.parse(x.purpose) || void 0;
-      const changed2 = purpose !== c.purpose;
+      const changed3 = purpose !== c.purpose;
       if (purpose) c.purpose = purpose;
       else delete c.purpose;
       c.name = x.name;
-      return changed2 ? `Updated company and purpose \xB7 ${x.name}` : `Renamed company to ${x.name}`;
+      return changed3 ? `Updated company and purpose \xB7 ${x.name}` : `Renamed company to ${x.name}`;
     }
     case "play":
       check(!c.example, "Examples run only while open.");
@@ -47203,6 +47408,7 @@ function op(c, x, at, request4, read) {
       return `Background work ${x.value ? "enabled" : "disabled"}`;
     case "bind":
       check(!c.example, "Northstar is offline.");
+      clearPlanWaits(c, [x.model]);
       if (x.enabled) c.models = [.../* @__PURE__ */ new Set([...c.models, x.model])];
       else {
         c.models = c.models.filter((m) => m !== x.model);
@@ -47572,6 +47778,7 @@ function commit(previous, id6, x, at, request4, read) {
       c.paused = true;
       c.background = false;
       c.models = [];
+      delete c.planWaits;
       if (!c.reviewOnly) {
         c.staffing = [];
         for (const w of c.workflows) if (w.library) w.detached = true;
@@ -47592,6 +47799,10 @@ function commit(previous, id6, x, at, request4, read) {
     check(previous.id === id6 && !previous.reviewOnly, "Backups open in review mode.");
     c = structuredClone(previous);
     switch (x.type) {
+      case "planWait":
+        actor = "runner";
+        description2 = recordPlanWait(c, x, at);
+        break;
       case "requestApproval":
       case "vote":
       case "advanceApproval":
@@ -47743,7 +47954,7 @@ function binding(c, input2) {
   return `v2:${digest(payload)}`;
 }
 function transact(old, prior, input2, at, attachments = "", read) {
-  const { command, company, expected, request: request4 } = input2;
+  const { command, company: company2, expected, request: request4 } = input2;
   if (prior) {
     const event2 = old?.events[prior.revision - 1];
     check(
@@ -47757,7 +47968,7 @@ function transact(old, prior, input2, at, attachments = "", read) {
   const work = command.type === "write" && attachments ? { ...command, brief: `${command.brief}
 
 ${attachments}` } : command;
-  const snapshot = commit(old, company, work, at, request4, read);
+  const snapshot = commit(old, company2, work, at, request4, read);
   const receipt3 = { binding: binding(old ?? snapshot, input2), revision: snapshot.revision };
   return { snapshot, receipt: receipt3, replay: false };
 }
@@ -48105,12 +48316,12 @@ var toolBytes = 32 * 1024;
 var textFile = /^(?:readme|license|changelog|authors|contributors|notice|copying|makefile|dockerfile|.+\.(?:md|mdx|markdown|txt|rst|adoc|org|csv|tsv|json|jsonc|jsonl|xml|toml|ya?ml|ini|properties|html?|css|scss|less|[cm]?[jt]sx?|svelte|vue|pyi?|rb|rs|go|swift|java|kts?|cs|c|cc|cpp|h|hpp|sql|graphql|lua|php|sh|bash|ps1|bat|r|dart|zig))$/i;
 var unavailable2 = "Choose a regular file or folder in this company. Hidden, private and linked items are excluded.";
 var invalidText = "Choose a UTF-8 text or source file up to 128 KiB without credentials or private keys.";
-function location(company, root2, parts) {
+function location(company2, root2, parts) {
   if (!Array.isArray(parts) || parts.length > 32 || !parts.every(visibleName)) throw Error(unavailable2);
   if (root2 === "desk" && /^E-\d+$/.test(parts[0])) {
-    return [company, "desks", parts[0], "files", ...parts.slice(1)];
+    return [company2, "desks", parts[0], "files", ...parts.slice(1)];
   }
-  if (root2 === "library" || root2 === "tools") return [company, root2, ...parts];
+  if (root2 === "library" || root2 === "tools") return [company2, root2, ...parts];
   throw Error(unavailable2);
 }
 function checkReference(text2) {
@@ -48374,7 +48585,7 @@ Draft ${draft.id} \xB7 SHA-256 ${draft.digest}`
   );
   return { author: job2.owner, work: job2.id };
 }
-function readMetrics(disk, folder, company) {
+function readMetrics(disk, folder, company2) {
   const rows = [];
   const errors2 = [];
   const root2 = [folder, "library", "metrics"];
@@ -48392,7 +48603,7 @@ function readMetrics(disk, folder, company) {
         const { body: body2, modified } = disk.readStamped([...path3, name2], 32 * 1024, true);
         checkReference(body2);
         problem = "This file does not match a reviewed @save/metrics draft for this company.";
-        const verified = agent && provenance(disk, folder, company, name2, body2);
+        const verified = agent && provenance(disk, folder, company2, name2, body2);
         try {
           const batch = metricRows(body2, agent);
           if (rows.length + batch.length > maxRows) throw Error(`Keep up to ${maxRows} rows in total.`);
@@ -48901,11 +49112,11 @@ ${JSON.stringify({ path: path3, text: text2, page: page2, ...partial2 ? { partia
   return format2(source2.slice(start2), page, false);
 }
 var Resources = class {
-  constructor(disk, folder, employee2, company, current2) {
+  constructor(disk, folder, employee2, company2, current2) {
     this.disk = disk;
     this.folder = folder;
     this.employee = employee2;
-    this.company = company;
+    this.company = company2;
     this.current = current2;
     check(/^E-\d+$/.test(employee2), "Unknown employee.");
   }
@@ -50868,20 +51079,20 @@ async function route(req, res) {
     case "/api/workspace":
       return json3(res, store.workspace(q.get("company") ?? ""));
     case "/api/delete": {
-      const { company, expected } = await body(req, 1024);
-      check(typeof company === "string" && Number.isSafeInteger(expected), "Choose a company to delete.");
+      const { company: company2, expected } = await body(req, 1024);
+      check(typeof company2 === "string" && Number.isSafeInteger(expected), "Choose a company to delete.");
       check(
-        !scheduler.isBusy(company),
+        !scheduler.isBusy(company2),
         "The company is paused. Wait for the active turn to stop and try again."
       );
-      const message = store.remove(company, expected);
-      sources.forget(company);
+      const message = store.remove(company2, expected);
+      sources.forget(company2);
       return json3(res, message);
     }
     case "/api/reply-draft": {
-      const { company, message } = await body(req, 1024);
-      check(typeof company === "string" && typeof message === "string", "Choose a message.");
-      return json3(res, scheduler.draft(company, message));
+      const { company: company2, message } = await body(req, 1024);
+      check(typeof company2 === "string" && typeof message === "string", "Choose a message.");
+      return json3(res, scheduler.draft(company2, message));
     }
     case "/api/list":
       return json3(res, store.list());
