@@ -34,11 +34,11 @@ The chair can present evidence, ask a question or frame a decision. Each speaker
 
 The deadline includes ten minutes plus two minutes per possible turn, including waits. Each speaker has up to 90 seconds, an 8,192-token context, 512 output tokens and a 2,000-character contribution limit. The runner reserves 8,704 business tokens for each admitted turn and reconciles reported usage. Assignments and urgent questions can run first. A meeting can run out of time or budget before the chair closes. Older records without a turn limit keep their original roster order and do not accept owner remarks.
 
-Meeting limits count speech, including minutes. On completion, each participant can privately decide whether the discussion creates work. These assessments and any resulting tasks are separate metered turns. A quiet employee can still review the outcome.
+Meeting limits count speech, including minutes. After the meeting, each participant, including anyone who only listened, can privately review a short excerpt and decide whether to take on work. These assessments and any resulting tasks are separate metered turns.
 
-Each participant reviews a bounded excerpt privately and can propose one task for themselves or pass. Local Ollama assessments allow up to 180 seconds for a CPU to process the discussion. Signed-in CLI and API assessments retain the 90-second limit. The extra time leaves the token budget unchanged. A timed-out assessment does not reopen the discussion or silently run a second time.
+Local Ollama assessments allow up to 180 seconds for a CPU to process the discussion. The model returns a structured choice to pass or propose one task for itself. The usual task checks still apply. Signed-in CLI and API assessments retain the 90-second limit. The extra time leaves the token budget unchanged. A timed-out assessment does not reopen the discussion or silently run a second time.
 
-The [live trial](../scripts/live-meetings.mjs) checks the audience, token counts, response evidence, owner interjection, post-meeting assessments and restart independently.
+The [live trial](../scripts/live-meetings.mjs) checks the audience, token counts, response evidence, owner interjection and restart. It compares each local model decision with the actual assignment and its saved brief, and checks that a pass created no work.
 
 ### Audience and record
 

@@ -261,20 +261,28 @@ async function run() {
       }
       assert.deepEqual(decisions.map((m) => m.recipient).sort(), [...participants].sort())
       for (const m of decisions) {
-        assert.equal(m.state, 'answered')
+        assert.equal(m.state, 'answered', m.failure)
         const turns = c.turns.filter((t) => t.work === m.id)
         assert.equal(turns.length, 1)
-        assert.equal(turns[0].employee, m.recipient)
-        assert.equal(turns[0].status, 'verified')
-        assert.equal(turns[0].taskIssue, undefined)
-        console.log(
-          room,
-          m.recipient,
-          'decision',
-          turns[0].taskIssue ?? (c.jobs.some((j) => j.origin?.work === m.id) ? 'assigned' : 'pass'),
-          'ms',
-          turns[0].ended - turns[0].started,
-        )
+        const [turn] = turns
+        assert.equal(turn.employee, m.recipient)
+        assert.equal(turn.status, 'verified')
+        assert.equal(turn.taskIssue, undefined)
+        // A usage receipt alone doesn't prove the model's choice took effect.
+        const raw = JSON.parse(observations[c.turns.indexOf(turn)].response)
+        const jobs = c.jobs.filter((j) => j.origin?.work === m.id)
+        if (raw.action === 'pass') {
+          assert.equal(turn.response, 'PASS')
+          assert.equal(turn.spawned, undefined)
+          assert.equal(jobs.length, 0)
+        } else {
+          assert.equal(raw.action, 'task')
+          assert.equal(jobs.length, 1)
+          assert.equal(turn.spawned, jobs[0].id)
+          assert.equal(jobs[0].origin.lease, turn.lease)
+          assert.equal(c.files.find((f) => f.id === jobs[0].source)?.body, raw.brief.trim())
+        }
+        console.log(room, m.recipient, 'decision', raw.action, 'ms', turn.ended - turn.started)
       }
       for (const j of c.jobs) {
         const source = c.memos.find((m) => m.id === j.origin?.work)

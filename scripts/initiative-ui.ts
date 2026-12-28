@@ -158,6 +158,10 @@ try {
       return route.fulfill({ path })
     }
     if (pathname === '/api/session') return route.fulfill({ json: { session: randomUUID() } })
+    if (pathname === '/api/workspace') {
+      assert.equal(searchParams.get('company'), id)
+      return route.fulfill({ json: { machineAccess: false } })
+    }
     if (pathname === '/api/issues') return route.fulfill({ json: [] })
     if (pathname === '/api/source-status')
       return route.fulfill({ json: { installed: false, signedIn: false, detail: 'Offline fixture' } })

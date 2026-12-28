@@ -33,6 +33,8 @@ Use Management > Organization to set rank, reporting lines and staffing permissi
 
 To sign in, run codex login with ChatGPT or claude auth login with your Claude plan in a terminal. Then choose Check again. Server Rack changes connections for existing companies. Hosted work shares instructions and relevant files with the provider. Plan allowances and any paid extras apply. There is no automatic API fallback.
 
+If Server Rack shows Full computer access, eligible Codex and personal Claude Code employees can run commands as your OS user, including file changes and network activity outside office approvals. Use only on a dedicated, isolated machine. The setting is local to this installation. To turn it off, stop all companies, quit the runner and remove native-access.txt from the directory containing launcher.key.
+
 Closing a tab leaves the local runner active. Use the Agent Office tray menu to reopen, pause every company or quit. Choose File > Quit runner before replacing the application folder. Scheduled work requires a running computer.
 
 For terminal access, run the launcher with --headless. It prints the companies directory. Open the numbered folder for your company and read FOLDERS.md. Use --help for other commands.
