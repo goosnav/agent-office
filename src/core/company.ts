@@ -20,6 +20,7 @@ import { recordFollowUp } from './performance'
 import { clearPlanWaits, recordPlanWait } from './planWait'
 import { validatePortable } from './portable'
 import { validateSnapshot } from './restore'
+import { inspectionDigest } from './reviewEvidence'
 import { controlSchedule, scheduleDescription, scheduleRun, schedules } from './schedule'
 import type { ScheduleCommand, ScheduleEvent } from './scheduleTypes'
 import { available, seats } from './seats'
@@ -708,12 +709,8 @@ export function commit(
           digest: digest(x.body.trim()),
         }
       : undefined
-  const work =
-    x.type === 'answer'
-      ? x.id
-      : x.type === 'finish'
-        ? c.turns.find((t) => t.lease === x.lease)?.work
-        : undefined
+  const finished = x.type === 'finish' ? c.turns.find((t) => t.lease === x.lease) : undefined
+  const work = x.type === 'answer' ? x.id : finished?.work
   const roleBrief = work?.startsWith('M-') && c.memos[Number(work.slice(2)) - 1]?.profile ? work : undefined
   c.events.push({
     seq: ++c.revision,
@@ -723,6 +720,9 @@ export function commit(
     description,
     ...(schedule ? { schedule } : {}),
     ...(incoming ? { incoming } : {}),
+    ...(finished?.work.startsWith('D-') && finished.observation
+      ? { inspection: { lease: finished.lease, digest: inspectionDigest(finished) } }
+      : {}),
     ...(unchanged ? { unchanged } : {}),
     ...(roleBrief ? { roleBrief } : {}),
     ...(followUp ? { followUp } : {}),

@@ -345,7 +345,7 @@ export class Scheduler {
           job?.kind === 'writing' && background
             ? desk + writingPrompt(claimed, job, background)
             : background + role + task
-        const context = chat || directTask ? input : background + role + desk
+        const context = chat || directTask || dispatch ? input : background + role + desk
         if (context || question?.review) {
           check(
             Buffer.byteLength(input) <= room,

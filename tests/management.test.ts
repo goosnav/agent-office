@@ -727,3 +727,109 @@ test('A task review includes only the delivered revisions and pins them during d
   child.digest = dispatchDigest(c, child)
   assert.throws(() => validateSnapshot(c))
 })
+
+const register =
+  'Birmingham, archived, Q2\n'.repeat(55) +
+  'MÉRÍDIAN ✦, settlement (2.8), code LK-91507\n' +
+  'Dublin, closed, Q3\n'.repeat(70) +
+  'Final total: 928 units'
+function submitted(record = register) {
+  let c = send(enabled(), { type: 'task', owner, brief: 'Check two releases for the July meeting.' })
+  c = delivered(c, '@tools/save export.csv\nOld settlement: LK-10284')
+  c = delivered(c, '@tools/save export.csv\n' + record)
+  return delivered(c, 'Revised export saved.')
+}
+
+test('A manager reads more evidence on demand and delegates without forwarding private searches', () => {
+  let c = submitted()
+  const base = dispatchPrompt(c, 'D-1')
+  assert(base.includes('inspect') && base.includes('export.csv'))
+  assert.doesNotMatch(base, /LK-91507|LK-10284|928 units/)
+  const fields = dispatchFields(c, 'D-1')
+  assert(fields && 'action' in fields && fields.action.enum.includes('inspect'))
+  assert(fields.recipient.enum.includes('F-3') && !fields.recipient.enum.includes('F-2'))
+  const read = (query: string, lease: string) => {
+    c = finish(start(c, lease), action('inspect', 'F-3', query), lease)
+    validateSnapshot(c)
+    assert.equal(c.dispatches?.[0].state, 'waiting')
+    assert(!c.dispatches?.[0].body && !c.dispatches?.[0].action)
+    assert.equal(c.turns.at(-1)?.hold?.tokens, writingTokens)
+    assert.equal(c.events.at(-1)?.inspection?.lease, lease)
+    assert.deepEqual(observations(c), [])
+    return dispatchPrompt(c, 'D-1')
+  }
+  const noMatch = read('find settlement (2.9)', 'missing')
+  assert(noMatch.includes('"matched":false'))
+  assert(!noMatch.includes('LK-91507'))
+  const found = read('find MÉRÍDIAN ✦', 'paid')
+  assert.match(found, /LK-91507/)
+  assert(!found.includes('LK-10284'))
+  const checked = read('last', 'total')
+  assert.match(checked, /928 units/)
+  assert.match(checked, /No reads remain/)
+  const closed = dispatchFields(c, 'D-1')
+  assert(closed && 'action' in closed && !closed.action.enum.includes('inspect'))
+  const over = finish(start(c, 'over'), action('inspect', 'F-3', '2'), 'over')
+  assert.equal(over.dispatches?.[0].state, 'failed')
+  assert.equal(over.turns.at(-1)?.status, 'failed')
+  assert(!over.turns.at(-1)?.response)
+  validateSnapshot(over)
+  c = finish(start(c), action('delegate', reviewer, 'Independently check the settlement.'), 'm')
+  const fresh = dispatchPrompt(c, 'D-2')
+  assert.doesNotMatch(fresh, /LK-91507|2\.9|928 units/)
+  assert.match(fresh, /@tools\/evidence/)
+  c = finish(start(c, 'read'), '@tools/evidence F-3 find settlement (2.8)', 'read')
+  assert.equal(c.dispatches?.length, 2)
+  assert.match(dispatchPrompt(c, 'D-2'), /LK-91507/)
+  assert(!c.dispatches?.[1].body)
+  c = finish(start(c, 'report'), 'Verified the settlement in F-3.', 'report')
+  assert.equal(c.dispatches?.length, 3)
+  const follow = dispatchPrompt(c, 'D-3')
+  assert(follow.includes('Verified the settlement in F-3.'))
+  assert.doesNotMatch(follow, /LK-91507|2\.9|928 units/)
+  c = finish(start(c, 'final'), action('hold', '', 'Review complete.'), 'final')
+  assert.equal(c.dispatches?.[2].state, 'complete')
+  assert(!nextDispatch(c, now(c)))
+  validateSnapshot(c)
+})
+
+test('A review cannot open a superseded file, another assignment, a path or an invented ID', () => {
+  const c = delivered(send(submitted(), { type: 'task', owner, brief: 'Unrelated.' }), 'Another result.')
+  for (const id of ['F-2', 'F-6', 'F-400', 'library/brief.md', '../desk']) {
+    const denied = finish(start(c), action('inspect', id, 'last'))
+    assert.equal(denied.dispatches?.[0].state, 'failed', id)
+    assert(!denied.turns.at(-1)?.observation)
+    assert(!denied.turns.at(-1)?.response)
+    validateSnapshot(denied)
+  }
+  for (const query of ['0', 'page 900', 'find', 'find ' + 'x'.repeat(162), 'find bearer abcdefgh123']) {
+    const denied = finish(start(c), action('inspect', 'F-3', query))
+    assert.equal(denied.dispatches?.[0].state, 'failed', query)
+    assert(!denied.turns.at(-1)?.response)
+  }
+  const answer = finish(start(count(enabled())), action('inspect', 'F-1', 'last'))
+  assert.equal(answer.dispatches?.[0].state, 'failed')
+  validateSnapshot(answer)
+})
+
+test('Page offsets preserve exact UTF-8 data and protect the latest passage in a small review window', () => {
+  const data = '©東𠮷bb'.repeat(230) + 'last count 21'
+  let c = submitted(data)
+  for (const page of ['1', 'page 2', 'last']) {
+    const lease = randomUUID()
+    c = finish(start(c, lease), action('inspect', 'F-3', page), lease)
+    const { text, offset } = JSON.parse(c.turns.at(-1)?.observation ?? '{}')
+    assert(!text.includes('\uFFFD') && text.isWellFormed())
+    assert.equal(
+      Buffer.from(data)
+        .subarray(offset, offset + Buffer.byteLength(text))
+        .toString(),
+      text,
+    )
+    const prompt = dispatchPrompt(c, 'D-1', 4050)
+    assert(Buffer.byteLength(prompt) <= 4050)
+    assert(prompt.includes(text) && prompt.includes(policy.objective))
+  }
+  assert.match(dispatchPrompt(c, 'D-1'), /last count 21/)
+  validateSnapshot(c)
+})

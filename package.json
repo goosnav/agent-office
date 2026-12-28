@@ -11,6 +11,7 @@
     "dev": "vite",
     "lint": "biome lint src tests",
     "check": "npm run lint && npm test && npm run build && python3 -B dev/check_spec.py",
+    "test:review-evidence": "tsx scripts/live-review-evidence.ts",
     "test:manager": "tsx scripts/live-management.ts",
     "test:schedule-live": "tsx scripts/live-schedule.ts",
     "test:storage-load": "tsx scripts/storage-load.ts",

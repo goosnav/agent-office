@@ -61,7 +61,7 @@ export function reviewedExamples(c: Company, job: Job, at: number) {
 
 export function observations(c: Company, employee?: string) {
   const turns = new Map(
-    c.turns.filter((t) => t.status === 'verified' && !t.interrupted).map((t) => [t.work, t]),
+    c.turns.filter((t) => t.status === 'verified' && !t.interrupted && !t.observation).map((t) => [t.work, t]),
   )
   return (c.dispatches ?? [])
     .flatMap((d) => {

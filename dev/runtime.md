@@ -76,6 +76,8 @@ The manager can leave the work alone with a note, raise a question with the owne
 
 For a direct task, a fresh analysis, interview answer or owner response to the initial question can return to the same manager for one final decision. Keep the question, respondent, original evidence, objective revision and answer linked. Include the answer in the manager’s context without waiting for unrelated work. Long records can appear as excerpts. Recheck the manager’s authority and budget. Removing a reminder, recording a mood, resuming a company or opening a backup never creates a follow-up.
 
+On completed direct assignments a manager or delegated analyst may inspect an attached file before deciding. Each read is a separate metered turn, limited to three per review, with the exact evidence ID and request recorded. Search is literal. Revoked access, interruptions and an exhausted allowance stop further reads. Interviews do not inherit this access.
+
 The final decision can record a note or send a message. The usual permission checks still apply to meetings and staffing proposals. The manager can raise an employee’s answer with the owner once. An owner answer to that final escalation closes the exchange. The final decision cannot ask for another interview or analysis, or escalate an owner answer back to the owner.
 
 An owner can separately allow the manager to convene a [discussion](meetings.md) in place of delegation or an interview. After the decision, reserve a turn at a time for the opening, one reply per guest and closing minutes. Eligible guests are available AI participants in the reviewed assignment. The manager may choose one or invite that group. Revoking the permission ends any unfinished discussions it authorized. Minutes cannot dispatch work.

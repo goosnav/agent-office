@@ -115,6 +115,7 @@ const event = z.strictObject({
   checklist: ChecklistRecord.optional(),
   schedule: scheduleEvent.optional(),
   incoming: EventReceipt.optional(),
+  inspection: z.strictObject({ lease: id, digest: text }).optional(),
   roleBrief: id.optional(),
   unchanged: z.strictObject({ date: z.iso.date(), source: id, work: id }).optional(),
   followUp: z

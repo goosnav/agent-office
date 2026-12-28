@@ -19,6 +19,7 @@ import type { Dispatch } from './managementTypes'
 import { checkMeetings } from './meetingHistory'
 import { reportedMood } from './mood'
 import { checkOrganization, policySlot } from './organization'
+import { inspection, inspectionDigest, inspectionLimit, readableEvidence } from './reviewEvidence'
 import { seats } from './seats'
 import { sameItem } from './targets'
 import { finishTask, validateConsultAnswer } from './task'
@@ -87,8 +88,15 @@ function index(c: Company) {
   const turns = Map.groupBy(c.turns, (t) => t.work)
   const workflows = new Map(c.workflows.map((w) => [w.revision, w]))
   const dispatches = new Map((c.dispatches ?? []).map((d) => [d.id, d]))
+  const reads = new Map<string, Company['events'][number]>()
+  for (const e of c.events) {
+    if (!e.inspection) continue
+    valid(e.actor === 'runner' && !reads.has(e.inspection.lease))
+    valid(!e.checklist && !e.schedule && !e.incoming && !e.roleBrief && !e.unchanged && !e.followUp)
+    reads.set(e.inspection.lease, e)
+  }
   const meetings = new Set(c.meetings?.map((m) => m.id))
-  return { employees, owner, jobs, files, memos, turns, outputs, workflows, dispatches, meetings }
+  return { employees, owner, jobs, files, memos, turns, outputs, workflows, dispatches, reads, meetings }
 }
 type Index = ReturnType<typeof index>
 function targetHistory(c: Company, { files, owner, jobs }: Index) {
@@ -167,6 +175,7 @@ function ledger(c: Company, { jobs, employees, memos, dispatches, meetings }: In
     from = limit.from
   }
   unique(c.turns.map((t) => t.lease))
+  const delivered = new Set<string>()
   for (const t of c.turns) {
     const j = jobs.get(t.work),
       employee = employees.get(t.employee)
@@ -190,7 +199,15 @@ function ledger(c: Company, { jobs, employees, memos, dispatches, meetings }: In
       if (t.contact || t.replyTo)
         valid(t.hold && (t.taskProfile < employee.revision || t.model === employee.model))
     } else valid(!t.contact && !t.replyTo && t.taskProfile === undefined && (t.response?.length ?? 0) <= 6000)
-    if (t.observation !== undefined) valid(j?.kind === 'task' && t.status === 'verified')
+    if (t.observation !== undefined) {
+      valid(t.status === 'verified')
+      if (j?.kind !== 'task') {
+        // Even when timestamps coincide, a review must follow its task result
+        // and any decision or answer that authorized the next dispatch.
+        const d = dispatches.get(t.work)
+        valid(d && delivered.has(d.work) && (!d.parent || delivered.has(d.parent)))
+      }
+    } else if (t.status === 'verified' && !t.replyTo) delivered.add(t.work)
     const structured =
       j &&
       t.status === 'verified' &&
@@ -223,10 +240,10 @@ function ledger(c: Company, { jobs, employees, memos, dispatches, meetings }: In
   }
 }
 
-function dispatchResult(d: Dispatch, t: Turn | undefined, { owner, employees }: Index) {
+function dispatchResponse(t: Turn) {
   valid(
-    t?.status === 'verified' &&
-      t.ended === d.updated &&
+    t.status === 'verified' &&
+      t.ended !== undefined &&
       t.input &&
       t.output &&
       t.response &&
@@ -237,20 +254,24 @@ function dispatchResult(d: Dispatch, t: Turn | undefined, { owner, employees }: 
       t.ended >= t.started &&
       t.ended - t.started <= writingLimits.seconds * 1000,
   )
+  return t.response
+}
+
+function dispatchResult(d: Dispatch, response: string, { owner, employees }: Index) {
   if (d.kind === 'interview') {
-    valid(!d.action && d.body === readInterview(t.response).body)
+    valid(!d.action && d.body === readInterview(response).body)
     return
   }
   if (d.kind === 'analysis') {
     valid(
       !d.action &&
-        d.body === t.response.trim() &&
+        d.body === response.trim() &&
         /\p{L}/u.test(d.body) &&
         !/^(?:done|finished|completed|ok)[.!\s]*$/i.test(d.body),
     )
     return
   }
-  const proposal = judgment.parse(JSON.parse(t.response))
+  const proposal = judgment.parse(JSON.parse(response))
   valid(d.action === proposal.action && d.body === proposal.body)
   if (d.action === 'hire') valid(d.recipient === proposal.recipient && /^[a-z0-9-]+$/.test(d.recipient))
   else if (d.action === 'meeting' && proposal.recipient === 'team') valid(!d.recipient)
@@ -265,8 +286,79 @@ function dispatchResult(d: Dispatch, t: Turn | undefined, { owner, employees }: 
     )
 }
 
+function dispatchHistory(c: Company, d: Dispatch, job: Job, ix: Index) {
+  const attempts = ix.turns.get(d.id) ?? []
+  const last = attempts.at(-1)
+  const hasReads = attempts.some((t) => t.observation !== undefined)
+  if (hasReads) {
+    // A delivered direct task cannot be reassigned or repaired. Its receipts
+    // remain verifiable even after the mandate changes or a model goes away.
+    const actor = ix.employees.get(d.employee)
+    valid(
+      readableEvidence(d, job) &&
+        actor &&
+        (actor.revision !== d.profile || actor.model === d.model) &&
+        job.updated === d.observed &&
+        job.reason === d.outcome &&
+        job.report &&
+        ix.files.get(job.report)?.at === d.observed &&
+        d.evidence.every((id) => (ix.files.get(id)?.at ?? Infinity) <= d.observed) &&
+        d.created >= d.observed,
+    )
+  }
+  let readCount = 0,
+    failures = 0,
+    sequence = 0,
+    after = d.created
+  let answer: string | undefined
+  for (const t of attempts) {
+    valid(t.employee === d.employee && t.model === d.model && t.hold && failures < 3)
+    if (hasReads) {
+      valid(t.started >= after && t.hold.at >= t.started && (t.ended === undefined || t.ended >= t.started))
+      after = t.ended ?? t.started
+    }
+    if (t.status !== 'verified') {
+      valid(t.response === undefined)
+      if (t.status === 'running') valid(t === last && t.started === d.updated)
+      else failures++
+      continue
+    }
+    const response = dispatchResponse(t)
+    if (t.observation === undefined) {
+      valid(t === last && t.ended === d.updated)
+      // A stripped read command is not a plain-text analyst answer.
+      if (d.kind === 'analysis' && readableEvidence(d, job)) valid(!inspection(c, d, response))
+      answer = response
+      continue
+    }
+    const event = ix.reads.get(t.lease)
+    valid(
+      readCount < inspectionLimit &&
+        event &&
+        event.seq > sequence &&
+        event.at === t.ended &&
+        event.inspection?.digest === inspectionDigest(t) &&
+        t.observation === inspection(c, d, response),
+    )
+    ix.reads.delete(t.lease)
+    sequence = event.seq
+    readCount++
+  }
+  valid(
+    (!hasReads || d.updated >= after) &&
+      (last?.status === 'running') === (d.state === 'running') &&
+      (answer !== undefined) === (d.state === 'complete') &&
+      (d.state !== 'failed' || last?.status === 'failed' || last?.status === 'unknown') &&
+      (d.state !== 'waiting' || failures < 3) &&
+      (d.state === 'failed' || d.state === 'canceled') === Boolean(d.failure) &&
+      (d.state === 'running' ? d.lease === last?.lease : !d.lease),
+  )
+  if (answer !== undefined) dispatchResult(d, answer, ix)
+  else valid(!d.action && !d.body && (d.kind !== 'judgment' || !d.recipient))
+}
+
 function management(c: Company, ix: Index) {
-  const { jobs, owner, employees, files, turns, dispatches } = ix
+  const { jobs, owner, employees, files, dispatches } = ix
   const latest = new Map<string, number>()
   for (const [i, p] of (c.management ?? []).entries()) {
     const slot = policySlot(p)
@@ -393,31 +485,9 @@ function management(c: Company, ix: Index) {
     // policy change. Pending work must still match the live assignment.
     if (d.state === 'waiting' || d.state === 'running') authorized(c, d)
     else valid(d.digest === dispatchDigest(c, d))
-    const attempts = turns.get(d.id) ?? [],
-      last = attempts.at(-1)
-    valid(
-      attempts.length <= 3 &&
-        attempts.every(
-          (t) =>
-            t.employee === d.employee &&
-            t.model === d.model &&
-            t.hold &&
-            (t.status === 'verified' || t.response === undefined) &&
-            (t === last || t.status === 'failed' || t.status === 'unknown'),
-        ),
-    )
-    valid(
-      (last?.status === 'running') === (d.state === 'running') &&
-        (last?.status === 'verified') === (d.state === 'complete') &&
-        (d.state !== 'failed' || last) &&
-        (d.state !== 'waiting' || attempts.length < 3) &&
-        (d.state === 'failed' || d.state === 'canceled') === Boolean(d.failure) &&
-        (d.state === 'running' ? d.lease === last?.lease : !d.lease),
-    )
-    if (d.state === 'complete') dispatchResult(d, last, ix)
-    else valid(!d.action && !d.body && (d.kind !== 'judgment' || !d.recipient))
+    dispatchHistory(c, d, job, ix)
   }
-  valid(!delegated.size)
+  valid(!delegated.size && !ix.reads.size)
   const responses = c.responses ?? []
   unique(responses.map((r) => r.dispatch))
   for (const reply of responses) {
