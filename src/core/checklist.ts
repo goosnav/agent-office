@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { humanQuestion, pendingConsult } from './consult'
+import { closeConsult, humanQuestion, pendingConsult } from './consult'
 import { bytes, excerpt } from './context'
 import { check, digest } from './records'
 import { noteExtension, notePart, portableLimits, privateContent } from './portable'
@@ -165,12 +165,13 @@ export function updateChecklist(c: Company, input: Update, at: number) {
     check(x.action !== 'reopen' && !privateContent(x.body ?? ''), 'Keep credentials out of employee replies.')
     const j = c.jobs.find((job) => job.id === item.work)
     check(j && j.consult?.recipient === human(c).id, 'This question has closed.')
-    delete j.consult
-    j.updated = at
-    j.reason =
+    closeConsult(
+      j,
+      at,
       x.action === 'respond'
         ? 'Human reply received. Continuing the task.'
-        : 'Question closed without an answer.'
+        : 'Question closed without an answer.',
+    )
   }
   const author = human(c).id
   const memo = `M-${c.memos.length + 1}`

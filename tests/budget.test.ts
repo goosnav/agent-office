@@ -60,7 +60,9 @@ function runner(t: TestContext, respond: (path: string) => Response) {
   const root = mkdtempSync(join(tmpdir(), 'office-preflight-'))
   const company = randomUUID()
   let store = new Store(root)
+  let scheduler = new Scheduler(store)
   t.after(() => {
+    scheduler.shutdown()
     store.close()
     rmSync(root, { recursive: true, force: true })
   })
@@ -73,22 +75,25 @@ function runner(t: TestContext, respond: (path: string) => Response) {
       command,
     })
   for (const cmd of [create, bind, hire, { type: 'background', value: true }] as const) apply(cmd)
-  const scheduler = new Scheduler(store)
   function reopen() {
+    scheduler.shutdown()
     store.close()
     store = new Store(root)
+    scheduler = new Scheduler(store)
     const snapshot = current()
     const copy = send(undefined, { type: 'restore', snapshot }, Date.now())
     assert(copy.reviewOnly)
     assert.deepEqual(copy.turns, snapshot.turns)
     return snapshot
   }
-  return { apply, current, paths, scheduler, reopen }
+  return { apply, current, paths, tick: () => scheduler.tick(), fence: () => scheduler.fence(), reopen }
 }
 const installed = () => Response.json({ models: [{ name: 'model', digest: 'local', size: 11_000_000 }] })
 
-test('Prompt construction and model lookup failures release their holds before generation, including after restart', async (t) => {
-  const r = runner(t, () => Response.json({ models: [] }))
+test('A prompt failure settles its hold while a missing model leaves jobs, dispatches and replies queued', async (t) => {
+  let available = true
+  const r = runner(t, () => (available ? installed() : Response.json({ models: [] })))
+  r.apply({ type: 'management', manager: task.owner, objective: 'Identify obstacles.', enabled: true })
   r.apply({
     type: 'write',
     owner: task.owner,
@@ -96,27 +101,31 @@ test('Prompt construction and model lookup failures release their holds before g
     title: 'Long brief',
     brief: '冊'.repeat(3000),
   })
-  await r.scheduler.tick()
-  assert.deepEqual(r.paths, [])
+  await r.tick()
+  assert.deepEqual(r.paths, ['/api/tags'])
   assert.match(r.current().jobs[0].reason, /context limit/)
-  r.apply({ type: 'management', manager: task.owner, objective: 'Identify obstacles.', enabled: true })
+  assert.equal(r.current().dispatches?.[0].state, 'waiting')
+  available = false
   r.apply(task)
-  await r.scheduler.tick()
-  assert.match(r.current().jobs[1].reason, /no longer installed/)
-  await r.scheduler.tick()
-  assert.equal(r.current().dispatches?.[0].state, 'failed')
+  await r.tick()
   r.apply({ type: 'ask', recipient: task.owner, body: 'What happened?' })
-  await r.scheduler.tick()
-  assert.equal(r.current().memos[0].state, 'failed')
-  assert.deepEqual(r.paths, ['/api/tags', '/api/tags', '/api/tags'])
+  await r.tick()
   const c = r.reopen()
-  assert.equal(c.turns.length, 4)
-  for (const turn of c.turns) {
-    assert.equal(turn.status, 'failed')
-    assert.equal(turn.input, 0)
-    assert.equal(turn.output, 0)
-    assert.equal(turn.response, undefined)
-  }
+  await r.tick()
+  assert.deepEqual(r.paths, ['/api/tags', '/api/tags'])
+  assert.equal(r.current().revision, c.revision)
+  assert.equal(c.planWaits?.[0].reason, 'missingModel')
+  assert.equal(c.jobs[1].stage, 'prepare')
+  assert.equal(c.jobs[1].lease, undefined)
+  assert.equal(c.dispatches?.[0].state, 'waiting')
+  assert.equal(c.memos[0].state, 'waiting')
+  assert.equal(c.turns.length, 1)
+  const [turn] = c.turns
+  assert.equal(turn.work, 'W-1')
+  assert.equal(turn.status, 'failed')
+  assert.equal(turn.input, 0)
+  assert.equal(turn.output, 0)
+  assert.equal(turn.response, undefined)
   const state = budgetState(c, Date.now())
   assert.equal(state.spent, 0)
   assert.equal(state.pending, 0)
@@ -124,28 +133,43 @@ test('Prompt construction and model lookup failures release their holds before g
   assert.equal(performanceReport(c, task.owner, Date.now()).activeMs, 0)
 })
 
-test('A pause during a model lookup can settle the unused reservation without reopening the job', async (t) => {
+test('A pause during a model lookup leaves the original job queued without a lease or token hold', async (t) => {
   const r = runner(t, () => {
     r.apply({ type: 'pause', value: true })
-    r.scheduler.fence()
+    r.fence()
     return installed()
   })
   r.apply(task)
-  await r.scheduler.tick()
+  await r.tick()
   assert.deepEqual(r.paths, ['/api/tags'])
   const c = r.reopen()
   assert(c.paused)
-  assert.equal(c.jobs[0].stage, 'blocked')
+  assert.equal(c.jobs[0].stage, 'prepare')
+  assert.equal(c.jobs[0].lease, undefined)
+  assert.equal(c.turns.length, 0)
+  assert.equal(c.planWaits, undefined)
   assert.equal(c.jobs[0].report, undefined)
   assert.equal(budgetState(c, Date.now()).pending, 0)
 })
 
+test('A late preflight receipt releases an interrupted claim without reopening paused work', () => {
+  const claimed = send(send(team(), task), first)
+  const paused = send(claimed, { type: 'pause', value: true })
+  assert.equal(paused.jobs[0].stage, 'blocked')
+  assert.equal(budgetState(paused, at).pending, stockTokens)
+  const settled = send(paused, preflightFailure(first.lease, 'Stopped before generation.'))
+  assert(settled.paused)
+  assert.deepEqual(settled.jobs, paused.jobs)
+  assert.equal(budgetState(settled, at).pending, 0)
+  assert.equal(budgetState(settled, at).spent, 0)
+})
+
 test('A failed lookup before independent review preserves both the checked draft and the protected reserve', async (t) => {
-  let prepared = false
+  let unavailable = false
   const r = runner(t, (path) => {
-    if (prepared) throw Error('Local model registry unavailable.')
+    if (unavailable) throw Error('Local model registry unavailable.')
     if (path === '/api/tags') return installed()
-    prepared = true
+    unavailable = true
     return Response.json({
       done: true,
       response: JSON.stringify({
@@ -161,19 +185,32 @@ test('A failed lookup before independent review preserves both the checked draft
   })
   r.apply(rate) // Explicit all-model limits protect even local independent review.
   r.apply(task)
-  await r.scheduler.tick()
+  await r.tick()
   const report = r.current().jobs[0].report
   assert(report)
-  await r.scheduler.tick()
+  await r.tick()
   assert.deepEqual(r.paths, ['/api/tags', '/api/generate', '/api/tags'])
   const c = r.reopen()
-  assert.equal(c.jobs[0].stage, 'blocked')
+  assert.equal(c.jobs[0].stage, 'review')
   assert.equal(c.jobs[0].report, report)
-  assert.equal(c.turns[1].hold?.protected, stockTokens)
-  const state = budgetState(c, c.turns[1].started)
+  assert.equal(c.jobs[0].lease, undefined)
+  assert.equal(c.turns.length, 1)
+  assert.equal(c.planWaits?.[0].reason, 'ollama')
+  const state = budgetState(c, c.turns[0].started)
   assert.equal(state.pending, 0)
   assert.equal(state.reserve, state.limits.reserve)
   assert.equal(state.spent, 150)
+  unavailable = false
+  r.apply(bind)
+  await r.tick()
+  const done = r.current()
+  assert.equal(done.planWaits, undefined)
+  assert.equal(done.jobs[0].stage, 'complete')
+  assert.equal(done.jobs[0].report, report)
+  assert.equal(done.turns.length, 2)
+  assert.equal(done.turns[1].hold?.protected, stockTokens)
+  assert.equal(done.turns[1].employee, task.reviewer)
+  assert.equal(budgetState(done, done.turns[1].started).reserve, state.limits.reserve - 150)
 })
 
 test('A generation transport error or empty provider receipt cannot claim the preflight exemption', async (t) => {
@@ -190,7 +227,7 @@ test('A generation transport error or empty provider receipt cannot claim the pr
   })
   for (let i = 0; i < 2; i++) {
     r.apply(task)
-    await r.scheduler.tick()
+    await r.tick()
   }
   assert.deepEqual(r.paths, ['/api/tags', '/api/generate', '/api/tags', '/api/generate'])
   const c = r.reopen()

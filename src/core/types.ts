@@ -95,7 +95,7 @@ const job = z.strictObject({
       binding: z.string().regex(/^[a-f0-9]{64}$/),
     })
     .optional(),
-  consult: z.strictObject({ request: id, recipient: id }).optional(),
+  consult: z.strictObject({ request: id, recipient: id, reviewOnClose: z.literal(true).optional() }).optional(),
   kind: z.enum(['task', 'writing']).optional(),
   firstDraft: id.optional(),
   feedback: id.optional(),

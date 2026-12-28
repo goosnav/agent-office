@@ -3,6 +3,26 @@ import { human, person } from './team'
 import { taskFileReceipt } from './taskFiles'
 import type { Company, Job } from './types'
 
+export const isAutomaticTask = (j: Job) =>
+  !!j.origin || j.occurrence.startsWith('schedule/') || j.occurrence.startsWith('event/')
+
+// A copied automatic assignment needs its own retry. Preserve a pending
+// human question and its original timestamp until the owner closes it.
+export function holdImportedTask(j: Job, at: number) {
+  if (j.stage !== 'prepare' || !isAutomaticTask(j)) return
+  if (j.consult) {
+    j.consult.reviewOnClose = true
+    return
+  }
+  j.stage = 'blocked'
+  j.updated = at
+  j.reason = j.origin
+    ? 'Review this employee assignment and retry to run it here.'
+    : j.occurrence.startsWith('event/')
+      ? 'Review this imported event task and retry to run it here.'
+      : 'Review this imported scheduled task and retry to run it here.'
+}
+
 type Boundary = NonNullable<Job['contextBreaks']>[number]
 function stamp(j: Job, mark: Omit<Boundary, 'binding'>, request: string) {
   return digest(JSON.stringify([j.id, j.source, mark.seq, mark.after, mark.files, request]))

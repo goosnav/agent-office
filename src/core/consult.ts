@@ -1,6 +1,7 @@
 import { excerpt } from './context'
 import { askLine, canConsult, resolveQuestion, roleAt } from './coverage'
 import { check } from './records'
+import { holdImportedTask, isAutomaticTask } from './taskHistory'
 import { availableForInternalWork, person } from './team'
 import type { Company, Employee, Job } from './types'
 
@@ -37,6 +38,16 @@ export function contactMatches(a: Contact | undefined, b: Contact) {
   )
 }
 
+// Answering or canceling a question does not authorize a second instance
+// of the work. Only the question present at transfer carries this hold.
+export function closeConsult(j: Job, at: number, reason: string) {
+  const review = j.consult?.reviewOnClose
+  delete j.consult
+  j.updated = at
+  j.reason = reason
+  if (review) holdImportedTask(j, at)
+}
+
 // The link is part of the original work item. No second queue or independent
 // background loop. A stale roster or changed role cannot inherit a question.
 export function pendingConsult(c: Company, j: Job, finishing?: Turn) {
@@ -49,6 +60,7 @@ export function pendingConsult(c: Company, j: Job, finishing?: Turn) {
   check(
     j.kind === 'task' &&
       j.stage === 'prepare' &&
+      (!link.reviewOnClose || (peer.kind === 'human' && isAutomaticTask(j))) &&
       request?.work === j.id &&
       request.status === 'verified' &&
       request.employee === owner.id &&

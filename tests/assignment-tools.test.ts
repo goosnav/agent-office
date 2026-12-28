@@ -5,17 +5,22 @@ import { syncBuiltinESMExports } from 'node:module'
 import os from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
+import { bundleFiles } from '../src/browser/taskBundle'
+import { planObservation, taskWindow } from '../src/core/adaptivePlan'
+import { budgetState, preflightFailure } from '../src/core/budget'
 import { taskToolName } from '../src/core/catalog'
 import { digest } from '../src/core/records'
+import { validateSnapshot } from '../src/core/restore'
 import { analysts } from '../src/core/team'
+import { usageSummary } from '../src/core/usage'
+import { workRead } from '../src/core/workReader'
 import { Store } from '../src/runner/store'
 import { taskContext } from '../src/runner/task'
 
-function office(t: TestContext) {
+function office(t: TestContext, model = `test@${'a'.repeat(64)}`) {
   const root = mkdtempSync(join(os.tmpdir(), 'office-employee-tools-'))
-  const store = new Store(root)
+  let store = new Store(root)
   const id = randomUUID()
-  const model = `test@${'a'.repeat(64)}`
   t.after(() => {
     store.close()
     rmSync(root, { force: true, recursive: true })
@@ -53,7 +58,30 @@ function office(t: TestContext) {
   const finish = (output: string, lease = claim(), observation?: string) =>
     store.step(id, { type: 'finish', lease, output, observation, inputTokens: 140, outputTokens: 40 })
   const path = (relative: string) => join(root, 'company-001', relative)
-  return { store, id, c, path, root, claim, finish }
+  return {
+    get store() {
+      return store
+    },
+    id,
+    c,
+    path,
+    root,
+    claim,
+    finish,
+    context: () => taskContext(store, c(), c().jobs[0], 5952),
+    retry: () => ({
+      company: id,
+      request: randomUUID(),
+      expected: c().revision,
+      command: { type: 'retryTask', id: 'W-1' } as const,
+    }),
+    restart() {
+      store.close()
+      store = new Store(root)
+      assert.deepEqual(store.issues(), [])
+      return validateSnapshot(c())
+    },
+  }
 }
 
 test('Only the owner can copy the latest completed JS artifact, without executing, granting or overwriting', (t) => {
@@ -109,8 +137,7 @@ test('Tools reject oversize artifacts, repository destinations and mismatched wo
   assert(!existsSync(path('tools/valid.js')))
 })
 
-test('Only a pinned desk can request plugin pages, and revocation also stops continuations', async (t) => {
-  const { root, store, id, c, path, claim, finish } = office(t)
+function stylePlugin(t: TestContext, { root, store, id, path }: ReturnType<typeof office>) {
   const user = os.userInfo()
   const home = join(root, 'user')
   const mock = t.mock.method(os, 'userInfo', () => ({ ...user, homedir: home }))
@@ -132,10 +159,16 @@ test('Only a pinned desk can request plugin pages, and revocation also stops con
   const grant = path('desks/E-101/tools.txt')
   const command = `@tools/plugin ${item.id}`
   const permission = `plugin ${item.digest} ${item.id}`
+  return { skill, guide, grant, command, permission, item }
+}
+
+test('Only a pinned desk can request plugin pages, and revocation also stops continuations', async (t) => {
+  const f = office(t)
+  const { store, id, claim, finish, context } = f
+  const { skill, guide, grant, command, permission, item } = stylePlugin(t, f)
   const desk = store.resources(id, 'E-101')
   const peer = store.resources(id, 'E-102')
   const lease = claim()
-  const context = () => taskContext(store, c(), c().jobs[0], 5952)
   const initial = context()
   assert(!initial.tools.names.includes('@tools/plugin'))
   writeFileSync(grant, permission)
@@ -166,4 +199,115 @@ test('Only a pinned desk can request plugin pages, and revocation also stops con
   writeFileSync(skill, 'changed')
   assert.throws(context, /unavailable/)
   await assert.rejects(call(command))
+})
+
+test('T11, T20 · retry after a plugin update fences old plans and drafts through restart', async (t) => {
+  const f = office(t)
+  const { skill, guide, grant, command, permission } = stylePlugin(t, f)
+  writeFileSync(grant, permission)
+  const read = async () => {
+    const lease = f.claim()
+    const desk = f.store.resources(f.id, 'E-101')
+    const observation = await desk.observe(
+      'W-1',
+      lease,
+      command,
+      f.context().tools,
+      new AbortController().signal,
+    )
+    assert(observation)
+    f.finish(command, lease, observation)
+  }
+  await read()
+  const plan = '@tools/plan Apply earlier guidance and prepare notes.'
+  f.finish(plan, f.claim(), planObservation(plan))
+  f.finish('@tools/save notes.md\nOld working copy.')
+  const interrupted = f.claim()
+  const old = f.restart()
+  assert.equal(old.jobs[0].stage, 'blocked')
+  assert.equal(old.turns.at(-1)?.status, 'unknown')
+  const quota = taskWindow(old.turns, 'W-1')
+  const usage = usageSummary(old)
+  const pending = budgetState(old, Date.now()).pending
+  assert(pending)
+  const updated = 'Write with short paragraphs.'
+  writeFileSync(skill, updated)
+  writeFileSync(grant, permission.replace(digest(guide), digest(updated)))
+  const input = f.retry()
+  const { receipt } = f.store.apply(input)
+  const retried = f.restart()
+  assert.match(retried.events.at(-1)?.description ?? '', /access changed/i)
+  assert.deepEqual(retried.turns, old.turns)
+  assert.deepEqual(retried.files, old.files)
+  assert.deepEqual(taskWindow(retried.turns, 'W-1'), quota)
+  assert.deepEqual(usageSummary(retried), usage)
+  assert.equal(budgetState(retried, Date.now()).pending, pending)
+  assert.deepEqual(f.store.apply(input).receipt, receipt)
+  assert.equal(f.c().revision, retried.revision)
+  assert.match(f.context().input, /Access changed/)
+  assert.doesNotMatch(f.context().input, /plain English|earlier guidance|Old working copy/)
+  assert.match(workRead(retried, 'E-101', '@tools/work W-1 F-2'), /^Unavailable/)
+  const denied = f.finish('@tools/append notes.md\nAccidental append.')
+  assert.match(denied.turns.at(-1)?.observation ?? '', /not saved/)
+  await read()
+  assert(f.context().input.includes(updated))
+  f.finish('@tools/save notes.md\nCurrent edition.')
+  f.finish('Late stale answer.', interrupted)
+  assert.equal(f.c().turns[3].response, undefined)
+  f.finish('Ready.')
+  const done = f.restart()
+  assert.equal(done.jobs[0].stage, 'complete')
+  assert.equal(done.files[1].body, 'Old working copy.')
+  assert.deepEqual(
+    bundleFiles(done, done.jobs[0]).map((file) => file.body),
+    ['Current edition.'],
+  )
+})
+
+test('Retry keeps an authorized plugin checkpoint and rechecks it before the next generation', async (t) => {
+  const f = office(t)
+  const { grant, guide, permission, command } = stylePlugin(t, f)
+  writeFileSync(grant, permission)
+  const lease = f.claim()
+  const desk = f.store.resources(f.id, 'E-101')
+  const page = await desk.observe('W-1', lease, command, f.context().tools, new AbortController().signal)
+  assert(page)
+  f.finish(command, lease, page)
+  f.finish('@tools/save notes.md\nRetain this draft.')
+  const next = f.claim()
+  writeFileSync(grant, '')
+  assert.throws(f.context, /Plugin access changed/)
+  f.store.step(f.id, preflightFailure(next, 'Plugin access changed.'))
+  writeFileSync(grant, permission)
+  f.store.apply(f.retry())
+  f.restart()
+  assert.equal(f.c().jobs[0].contextBreaks, undefined)
+  assert(f.context().input.includes(guide))
+  assert.match(f.context().input, /Retain this draft/)
+  writeFileSync(grant, '')
+  assert.throws(f.context, /Plugin access changed/)
+})
+
+test('Revoking Shopify while an employee works permits retry without restoring access or old results', (t) => {
+  const f = office(t, `codex+plan/test@${'b'.repeat(64)}`)
+  const shopify = (enabled: boolean) =>
+    f.store.apply({
+      company: f.id,
+      request: randomUUID(),
+      expected: f.c().revision,
+      command: { type: 'shopify', id: 'E-101', enabled },
+    })
+  shopify(true)
+  f.finish('@tools/shopify counts', f.claim(), 'Shopify · counts · quoted data only\nOld counts.')
+  f.claim()
+  shopify(false)
+  assert.equal(f.c().jobs[0].stage, 'blocked')
+  f.store.apply(f.retry())
+  f.restart()
+  assert(!f.context().tools.names.includes('@tools/shopify'))
+  assert.doesNotMatch(f.context().input, /Old counts/)
+  shopify(true)
+  assert(!f.context().input.includes('Old counts'))
+  f.finish('No counts confirmed.')
+  assert.equal(f.restart().jobs[0].stage, 'complete')
 })

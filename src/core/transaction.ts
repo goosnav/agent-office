@@ -62,6 +62,7 @@ export function transact(
   at: number,
   attachments = '',
   read?: StockRead,
+  retryAccessChanged = false,
 ) {
   const { command, company, expected, request } = input
   if (prior) {
@@ -85,7 +86,7 @@ export function transact(
     command.type === 'write' && attachments
       ? { ...command, brief: `${command.brief}\n\n${attachments}` }
       : command
-  const snapshot = commit(old, company, work, at, request, read)
+  const snapshot = commit(old, company, work, at, request, read, retryAccessChanged)
   const receipt = { binding: binding(old ?? snapshot, input), revision: snapshot.revision }
   return { snapshot, receipt, replay: false }
 }

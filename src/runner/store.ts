@@ -44,6 +44,7 @@ import { Inbox } from './inbox'
 import { deliveryPath, destination } from './library'
 import { readMetrics } from './metrics'
 import { Resources } from './resources'
+import { retryAccessChanged } from './task'
 import { Approval, deliverReview } from './reviewDelivery'
 import { readStock } from './stockSource'
 import { type Purpose, Workspace } from './workspace'
@@ -640,7 +641,13 @@ export class Store {
       !receipt && path && c && !c.example && !c.reviewOnly && c.revision === input.expected
         ? this.stock(c, path)
         : undefined
-    const out = transact(c, receipt, input, at, attachments, read)
+    // Never re-evaluate local permissions for an already committed request.
+    const retry =
+      !receipt && cmd.type === 'retryTask' && c && !c.reviewOnly && c.revision === input.expected
+        ? c.jobs.find((j) => j.id === cmd.id && j.kind === 'task' && j.stage === 'blocked')
+        : undefined
+    const changed = !!(c && retry && retryAccessChanged(this, c, retry))
+    const out = transact(c, receipt, input, at, attachments, read, changed)
     check(out.replay || validNewEvidence(out.snapshot, c), invalidEvidence)
     if (!out.replay && cmd.type === 'importCompany') {
       check(!db && /^[a-f0-9-]{36}$/.test(id), 'Open the ZIP as a new company.')

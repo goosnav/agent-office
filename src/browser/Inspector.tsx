@@ -1,10 +1,11 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { decorNotice } from '../core/decor'
+import { planWaitFor } from '../core/planWait'
 import { seats } from '../core/seats'
 import { isHosted } from '../core/source'
 import { availableForInternalWork, offline } from '../core/team'
 import { Approvals } from './Approvals'
-import Budget from './Budget'
+import Capacity from './Budget'
 import Catalog from './Catalog'
 import Chat from './Chat'
 import { desktop, missingSources } from './client'
@@ -20,11 +21,12 @@ import Targets from './Targets'
 import { Assignment, Files, JobDetail, Progress } from './Work'
 
 const Portrait = lazy(() => import('../views/spatialPreview'))
-function Connections() {
+function ModelControls() {
   const { c, send, open } = useOffice()
   const [model, select] = useState(offline)
   const [checking, setChecking] = useState(false)
-  const [missing, setMissing] = useState<string[]>([])
+  const [unavailable, setMissing] = useState<string[]>([])
+  const missing = unavailable.filter((id) => !planWaitFor(c, id))
   useEffect(() => {
     if (!desktop || c.example || c.reviewOnly || !c.models.some(isHosted)) {
       setMissing([])
@@ -42,44 +44,51 @@ function Connections() {
     }
   }, [c.id, c.models, c.reviewOnly, c.example])
   return (
+    <section>
+      {!desktop || c.example ? (
+        <p>
+          {c.example
+            ? 'Northstar is an isolated example. Create a company to connect models.'
+            : 'Use the desktop edition for model connections and unattended work.'}
+        </p>
+      ) : (
+        <>
+          <ModelSource value={model} onChange={select} onBusy={setChecking} rack />
+          {model !== offline && !checking && (
+            <button type="button" onClick={() => send({ type: 'bind', model, enabled: true })}>
+              {c.models.includes(model) ? 'Reconnect' : 'Connect'}
+            </button>
+          )}
+          {missing.length > 0 && <p role="status">Test the same key and model again to reconnect.</p>}
+          {c.models.map((model) => (
+            <div className="row" key={model}>
+              {modelName(model, c.models)}
+              {missing.includes(model) && ' · Key unavailable'}
+              <button type="button" onClick={() => send({ type: 'bind', model, enabled: false })}>
+                Disconnect
+              </button>
+            </div>
+          ))}
+          <p>Choose the profile when hiring or in Manage. Disconnecting interrupts active work.</p>
+          <button type="button" onClick={() => open('hire')}>
+            <Glyph name="add" /> Hire…
+          </button>
+          <button type="button" onClick={() => open('manage')}>
+            Manage profile…
+          </button>
+        </>
+      )}
+    </section>
+  )
+}
+function Connections() {
+  const { c } = useOffice()
+  return (
     <>
       <Heading>Server Rack</Heading>
-      <section>
-        {!desktop || c.example ? (
-          <p>
-            {c.example
-              ? 'Northstar is an isolated example. Create a company to connect models.'
-              : 'Use the desktop edition for model connections and unattended work.'}
-          </p>
-        ) : (
-          <>
-            <ModelSource value={model} onChange={select} onBusy={setChecking} rack />
-            {model !== offline && !checking && (
-              <button type="button" onClick={() => send({ type: 'bind', model, enabled: true })}>
-                {c.models.includes(model) ? 'Reconnect' : 'Connect'}
-              </button>
-            )}
-            {missing.length > 0 && <p role="status">Test the same key and model again to reconnect.</p>}
-            {c.models.map((model) => (
-              <div className="row" key={model}>
-                {modelName(model, c.models)}
-                {missing.includes(model) && ' · Key unavailable'}
-                <button type="button" onClick={() => send({ type: 'bind', model, enabled: false })}>
-                  Disconnect
-                </button>
-              </div>
-            ))}
-            <p>Choose the profile when hiring or in Manage. Disconnecting interrupts active work.</p>
-            <button type="button" onClick={() => open('hire')}>
-              <Glyph name="add" /> Hire…
-            </button>
-            <button type="button" onClick={() => open('manage')}>
-              Manage profile…
-            </button>
-          </>
-        )}
-      </section>
-      {desktop && !c.example && !c.reviewOnly && <Budget />}
+      <Capacity>
+        <ModelControls />
+      </Capacity>
       <Heading>Usage · {c.turns.filter((t) => t.input !== undefined).length} metered turns</Heading>
       <section>
         {c.turns.reduce((n, t) => n + (t.input ?? 0) + (t.output ?? 0), 0)} confirmed tokens

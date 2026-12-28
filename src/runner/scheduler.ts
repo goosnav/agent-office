@@ -1,4 +1,4 @@
-import { chatRead, chatReadLimit, checkReadCommand } from '../core/chatReads'
+import { chatRead, chatReadLimit, checkReadCommand, requestedRead } from '../core/chatReads'
 import { randomInt, randomUUID } from 'node:crypto'
 import { reviewFieldsPRL } from '../core/approvalTypes'
 import { artChoice, artRequest, canRedraw, pinned, type Pin } from '../core/art'
@@ -18,8 +18,8 @@ import {
 } from '../core/meetings'
 import { profileFields } from '../core/profile'
 import { nextSchedule } from '../core/schedule'
-import { type PlanWait, planWaitFor } from '../core/planWait'
-import { planModel } from '../core/source'
+import { localBinding, type PlanWait, planWaitFor } from '../core/planWait'
+import { isHosted, planModel } from '../core/source'
 import { taskLimits } from '../core/task'
 import { normalizeFileCommand } from '../core/taskFiles'
 import { offline, person } from '../core/team'
@@ -28,7 +28,7 @@ import { assignee, dueDate, ready } from '../core/work'
 import { writingLimits } from '../core/writing'
 import { Approvals } from './approvals'
 import { cloudInfer } from './cloud'
-import { infer } from './ollama'
+import { infer, prepareOllama } from './ollama'
 import { stockPrompt, stockFields } from './stockPrompt'
 import { type CodexCheck, CodexFailure, planInfer, prepareCodex } from './plan'
 import { sources } from './sources'
@@ -119,14 +119,16 @@ export class Scheduler {
     issue: Pick<PlanWait, 'reason' | 'until'> & { matches: (id: string) => boolean },
     at: number,
   ) {
-    const repeated = planWaitFor(c, model)?.reason === 'timeout'
+    const repeated = planWaitFor(c, model)?.reason === issue.reason
     const reason = issue.reason === 'timeout' && repeated ? 'connection' : issue.reason
     const until =
       reason === 'timeout'
         ? at + randomInt(2000, 4001)
-        : reason === 'quota' && issue.until && issue.until > at
-          ? issue.until
-          : undefined
+        : reason === 'ollama' && !repeated
+          ? at + randomInt(8000, 12001)
+          : reason === 'quota' && issue.until && issue.until > at
+            ? issue.until
+            : undefined
     for (const company of [c, ...this.store.all().filter((other) => other.id !== c.id)]) {
       if (company.example || company.reviewOnly || company.paused || this.store.pendingResult(company.id))
         continue
@@ -255,12 +257,25 @@ export class Scheduler {
       if (model !== offline && localOnly) continue
       const plan = planModel(model)
       let prepared: Extract<CodexCheck, { ready: true }> | undefined
-      if (plan?.source === 'codex' && c.models.includes(model)) {
+      let localInfer = infer.bind(null, model)
+      let account: ReturnType<typeof sources.credentials>
+      if (isHosted(model) && c.models.includes(model)) {
+        try {
+          account = sources.credentials(c.id, model)
+        } catch {
+          // Session key availability is specific to this company.
+          this.store.step(c.id, { type: 'planWait', models: [model], reason: 'apiKey' }, now)
+          return
+        }
+      }
+      if ((plan?.source === 'codex' || localBinding(model)) && c.models.includes(model)) {
         const controller = new AbortController()
         const start = Date.now()
         this.checking = { company: c, controller }
         try {
-          const result = await this.inspectCodex(plan.name, model, controller.signal)
+          const result = plan
+            ? await this.inspectCodex(plan.name, model, controller.signal)
+            : await prepareOllama(model, controller.signal)
           if (this.closing || controller.signal.aborted || !this.store.all().includes(c)) return
           // Re-evaluate deadlines and admission after the asynchronous check.
           now += Math.max(0, Date.now() - start)
@@ -272,7 +287,8 @@ export class Scheduler {
             (question && nextQuestion(c, now)?.id !== question.id)
           )
             return
-          prepared = result
+          if ('localInfer' in result) localInfer = result.localInfer
+          else prepared = result
         } finally {
           this.checking = undefined
         }
@@ -316,7 +332,6 @@ export class Scheduler {
               : kind === 'judgment'
                 ? 'manager'
                 : (kind ?? 'talk')
-        const account = sources.credentials(c.id, model)
         const remote = plan || account
         const art = question && artRequest(question)
         const decor = art || (question && isDecorRequest(question))
@@ -490,7 +505,7 @@ export class Scheduler {
                   fields,
                   directTask,
                 )
-              : await infer(model, assignment?.prompt ?? input, bounded, started, {
+              : await localInfer(assignment?.prompt ?? input, bounded, started, {
                   system: assignment?.system,
                   fields,
                   drafting: job?.kind === 'writing' && job.stage === 'prepare',
@@ -520,6 +535,15 @@ export class Scheduler {
         ) {
           try {
             reading?.verifyAccess?.()
+            if (reading || (assignment?.tools.files && !job?.consult)) {
+              const command = requestedRead(result.output)
+              if (command) result.output = command
+              else if (
+                reading &&
+                /^\s*@tools\/(?:files|mail|work|shopify|help|plugin)\b/m.test(result.output)
+              )
+                throw Error('The reply contained conflicting read instructions. No commands ran.')
+            }
             if (ordinaryTalk && reading && chatRead(result.output)) {
               checkReadCommand(result.output.trim())
               observation = await resources.observe(ordinaryTalk.id, lease, result.output, reading, bounded)

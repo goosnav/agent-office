@@ -570,19 +570,56 @@ test('a review copy keeps ordered lines and charges but fences waiting and activ
   }
 })
 
+test('ending a meeting during model discovery cancels the single lookup before a turn is claimed', async (t) => {
+  const f = disk(t)
+  f.send(meet)
+  const scheduler = new Scheduler(f.store)
+  scheduler.visit(f.company)
+  const calls: Request[] = []
+  const { promise, resolve } = Promise.withResolvers<Response>()
+  t.mock.method(globalThis, 'fetch', async (url: string, options: RequestInit) => {
+    calls.push(new Request(url, options))
+    return promise
+  })
+  const pending = scheduler.tick()
+  await scheduler.tick()
+  assert(scheduler.isBusy(f.company))
+  assert.equal(f.c.meetings?.[0].state, 'waiting')
+  assert.equal(f.c.turns.length, 0)
+  f.send({ type: 'endMeeting', id: 'R-1' })
+  scheduler.fence()
+  assert(calls[0].signal.aborted)
+  resolve(Response.json({ models: [local] }))
+  await pending
+  assert.deepEqual(
+    calls.map((r) => [r.method, r.url, r.body, [...r.headers]]),
+    [['GET', 'http://127.0.0.1:11434/api/tags', null, []]],
+  )
+  assert.equal(f.c.meetings?.[0].state, 'canceled')
+  assert.equal(f.c.meetings?.[0].lines.length, 0)
+  assert.equal(f.c.turns.length, 0)
+  assert.equal(f.c.planWaits, undefined)
+  assert.equal(budgetState(f.c, Date.now()).pending, 0)
+})
+
 test('a second scheduler tick and a concurrent question cannot compete with an active meeting turn', async (t) => {
   const f = disk(t)
   f.send(meet)
   const scheduler = new Scheduler(f.store)
   scheduler.visit(f.company)
-  let lookups = 0
-  const { promise, resolve } = Promise.withResolvers<Response>()
-  t.mock.method(globalThis, 'fetch', async (url: string) => {
-    lookups++
-    assert(url.endsWith('/tags'))
-    return promise
+  const calls: string[] = []
+  const started = Promise.withResolvers<AbortSignal>()
+  const done = Promise.withResolvers<Response>()
+  t.mock.method(globalThis, 'fetch', async (url: string, options: RequestInit) => {
+    calls.push(new URL(url).pathname)
+    if (url.endsWith('/tags')) return Response.json({ models: [local] })
+    assert(options.signal)
+    started.resolve(options.signal)
+    return done.promise
   })
   const pending = scheduler.tick()
+  const signal = await Promise.race([started.promise, pending])
+  assert(signal)
   const current = f.send({ type: 'ask', recipient: chair, body: 'Any questions?' })
   assert.equal(current.meetings?.[0].state, 'running')
   assert.throws(() => f.store.step(f.company, { type: 'answer', id: 'M-1', lease: 'rival' }))
@@ -590,12 +627,25 @@ test('a second scheduler tick and a concurrent question cannot compete with an a
   assert.equal(f.c.turns.length, 1)
   f.send({ type: 'endMeeting', id: 'R-1' })
   scheduler.fence()
-  resolve(Response.json({ models: [local] }))
+  assert(signal.aborted)
+  assert.equal(budgetState(f.c, Date.now()).pending, writingTokens)
+  // Cancellation cannot erase paid usage or admit the late contribution.
+  done.resolve(
+    Response.json({
+      done: true,
+      response: speech('Too late.', guest),
+      prompt_eval_count: 100,
+      eval_count: 20,
+    }),
+  )
   await pending
-  assert.equal(lookups, 1)
+  assert.deepEqual(calls, ['/api/tags', '/api/generate'])
+  assert.equal(f.c.memos[0].state, 'waiting')
   assert.equal(f.c.meetings?.[0].state, 'canceled')
-  assert.equal(f.c.turns[0].input, 0)
-  assert.equal(f.c.turns[0].output, 0)
+  assert.equal(f.c.turns[0].input, 100)
+  assert.equal(f.c.turns[0].output, 20)
+  assert.equal(f.c.turns[0].response, undefined)
+  assert.equal(budgetState(f.c, Date.now()).pending, 0)
   assert.equal(f.c.meetings?.[0].lines.length, 0)
 })
 

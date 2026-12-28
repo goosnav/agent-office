@@ -16,6 +16,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { type TestContext, test } from 'node:test'
+import { budgetState } from '../src/core/budget'
 import { digest, file } from '../src/core/inventory'
 import { analysts } from '../src/core/team'
 import type { Command, Envelope } from '../src/core/types'
@@ -347,10 +348,24 @@ test('A changed checkout, existing file or rejected review cannot receive a draf
 
 test('An unauthorized tool fails before generation with a usable receipt on disk', async (t) => {
   const f = setup(t)
+  const calls: Request[] = []
+  t.mock.method(globalThis, 'fetch', async (url: string, options: RequestInit) => {
+    calls.push(new Request(url, options))
+    return Response.json({ models: [{ name: 'local', digest: 'a'.repeat(64), size: 15_000_000 }] })
+  })
   f.send({ type: 'ask', recipient: 'E-101', body: '@tools/secret hello' })
   f.send({ type: 'background', value: true })
   await new Scheduler(f.store).tick()
+  assert.deepEqual(
+    calls.map((r) => [r.method, r.url, r.body, [...r.headers]]),
+    [['GET', 'http://127.0.0.1:11434/api/tags', null, []]],
+  )
+  const state = budgetState(f.get(), Date.now())
+  assert.equal(state.pending, 0)
+  assert.equal(state.spent, 0)
+  assert.equal(f.get().turns.length, 1)
   assert.equal(f.get().turns[0].input, 0)
+  assert.equal(f.get().turns[0].output, 0)
   assert.equal(f.get().memos[0].state, 'failed')
   assert.match(f.read('receipts/M-1.txt'), /approve this version/)
   assert(!existsSync(f.path('receipts/M-1-tool.json')))

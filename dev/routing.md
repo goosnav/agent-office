@@ -80,3 +80,9 @@ Use the same [usage ledger](performance.md) for planning and reporting. Before d
 **Illustrative test.** For a USD 24 eight-hour budget, protect USD 4 for essential work and pace the remaining USD 20 at USD 2.50 per hour with an initial USD 1 burst ceiling. Ten simultaneous requests each reserving USD 0.40 can start at most two ordinary turns immediately, even with 64 staffed desks. Another USD 0.20 refills in 288 seconds. The third turn can then start if no other limits bind. Critical work may use its separate reserve. The USD 24 aggregate ceiling still applies.
 
 [Run the fault and scheduling examples](examples/dispatch.py) for the boundary cases. They use synthetic capacity, a controlled clock and no paid provider.
+
+## Local startup and missing credentials · 28 December
+
+Before reserving a turn the runner checks Ollama's model list. A failed registry check queues the work without sending a prompt. Active companies share one delayed check 8–12 seconds later. If it still fails, start Ollama and reconnect a local model in Server Rack. Each employee's exact tag and digest must match before generation. A changed digest holds only that binding. Choose the replacement in Manage or restore the original and reconnect. A missing API key waits within that company for the same tested key and model. The runner never switches to a different provider on these errors.
+
+Server Rack groups the affected work by connection. A request already sent to a provider still follows the original receipt and interruption rules.

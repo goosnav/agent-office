@@ -222,10 +222,12 @@ test('Native plan failures and untested IDs never fall back to a listed or bound
   assert.equal(s.credentials(company, cloud.model)?.key, key)
 })
 
-test('Scheduler records one metered API reply and stops before transport when the key goes missing', async (t) => {
+test('A lost API key leaves the reply queued and unmetered until the same binding reconnects', async (t) => {
   const { calls, status } = fixture(t)
+  const now = Date.now()
+  t.mock.method(Date, 'now', () => now)
   const root = mkdtempSync(join(os.tmpdir(), 'office-api-'))
-  const store = new Store(root)
+  let store = new Store(root)
   t.after(() => {
     store.close()
     rmSync(root, { recursive: true, force: true })
@@ -249,7 +251,7 @@ test('Scheduler records one metered API reply and stops before transport when th
   const publish = await sources.prepare(session, create)
   store.apply(create)
   publish?.()
-  const scheduler = new Scheduler(store)
+  let scheduler = new Scheduler(store)
   async function ask(body: string) {
     store.apply({
       company,
@@ -266,15 +268,18 @@ test('Scheduler records one metered API reply and stops before transport when th
   await ask('Which file format?')
   const c = store.get(company)
   assert.equal(c.memos[1].body, status.answer)
-  assert.match(c.memos[2].failure ?? '', /Reconnect the same API key/)
+  assert.equal(c.memos[2].state, 'waiting')
+  assert.equal(c.memos[2].failure, undefined)
+  assert.deepEqual(c.planWaits, [{ models: [model], at: now, reason: 'apiKey' }])
+  assert.match(c.events.at(-1)?.description ?? '', /Reconnect the same API key/)
   assert.deepEqual(
-    c.turns.map((t) => [t.employee, t.model, t.status, t.input, t.output]),
-    [
-      ['E-101', model, 'verified', 40, 9],
-      ['E-101', model, 'failed', 0, 0],
-    ],
+    c.turns.map((t) => [t.work, t.employee, t.model, t.status, t.input, t.output]),
+    [[c.memos[0].id, 'E-101', model, 'verified', 40, 9]],
   )
-  assert.equal(budgetState(c, Date.now()).pending, 0)
+  const state = budgetState(c, now)
+  assert.equal(state.pending, 0)
+  assert.equal(state.held, 0)
+  assert.equal(state.spent, 49)
   assert.deepEqual(
     calls.map((req) => req.url),
     [
@@ -288,6 +293,42 @@ test('Scheduler records one metered API reply and stops before transport when th
   assert.equal(request.model, first)
   assert.match(request.input, /What do you need/)
   assert(!JSON.stringify([request, c]).includes(key))
+  scheduler.shutdown()
+  store.close()
+  store = new Store(root)
+  scheduler = new Scheduler(store)
+  scheduler.visit(company)
+  process.env.OPENAI_API_KEY = key
+  await scheduler.tick()
+  assert.equal(store.get(company).revision, c.revision)
+  assert.equal(calls.length, 3)
+
+  // A successful test does not itself release the queue. Commit the matching
+  // company connection once, then let the original question proceed.
+  status.answer = undefined
+  const fresh = await sources.list(session, { source })
+  const tested = await sources.test(session, { source, ticket: fresh.ticket, model: first })
+  assert.equal(tested.model, model)
+  await scheduler.tick()
+  assert.equal(calls.length, 5)
+  const reconnect = { ...bind(tested.model), expected: c.revision }
+  const connected = await sources.prepare(session, reconnect)
+  store.apply(reconnect)
+  connected?.()
+  status.answer = 'Use a CSV file.'
+  await scheduler.tick()
+  await scheduler.tick()
+  const resumed = store.get(company)
+  assert.equal(resumed.planWaits, undefined)
+  assert.equal(resumed.memos[2].state, 'answered')
+  assert.equal(resumed.memos[3].body, status.answer)
+  assert.equal(resumed.turns.length, 2)
+  assert.equal(resumed.turns[1].work, c.memos[2].id)
+  assert.equal(resumed.turns[1].status, 'verified')
+  assert.equal(budgetState(resumed, now).spent, 98)
+  assert.equal(calls.length, 6)
+  assert.match((await calls[5].json()).input, /Which file format/)
+  scheduler.shutdown()
   store.close()
   assert(!readFileSync(join(root, `${company}.sqlite`)).includes(key))
 })

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { type TestContext, test } from 'node:test'
@@ -332,4 +332,57 @@ test('An unfinished read command and the following turn with private results are
   const result = await f.tick(answer)
   assert.equal(f.prompts[1].stream, false)
   assert.equal(result.memos[1].body, answer)
+})
+
+test('An executive who asks to check a named folder after a progress sentence reads it before replying', async (t) => {
+  const f = office(t)
+  const path = 'library/References/Beacon-Brain'
+  mkdirSync(join(f.root, path), { recursive: true })
+  writeFileSync(join(f.root, path, 'README.md'), 'We restore marine clocks. The intake tag is TIDE-761.')
+  f.send({ type: 'supervision', id: worker, rank: 'executive', manager: 'E-01', staffing: true })
+  f.send({
+    type: 'mail',
+    recipient: colleague,
+    cc: [worker],
+    subject: 'Read the company guide',
+    body: 'Use Beacon-Brain under References, and confirm our intake tag.',
+    reply: false,
+  })
+  f.send({ ...ask, body: 'I sent you an email! What kind of work do we do?' })
+  const first = await f.tick("I'll check the library.\n\n@tools/files find Beacon-Brain")
+  assert.match(f.prompts[0].prompt, /Use Beacon-Brain/)
+  assert.equal(first.memos.length, 2)
+  assert.equal(first.memos[1].state, 'waiting')
+  assert.equal(first.turns[0].response, '@tools/files find Beacon-Brain')
+  assert.match(first.turns[0].observation ?? '', /Beacon-Brain\/README.md/)
+  validateSnapshot(f.restart())
+  const next = await f.tick('Found the guide.\n@tools/files "library/References/Beacon-Brain/README.md"')
+  assert.match(next.turns[1].observation ?? '', /TIDE-761/)
+  const done = await f.tick('We restore marine clocks. Our intake tag is TIDE-761.')
+  assert.match(f.prompts[2].prompt, /TIDE-761/)
+  assert.equal(done.memos[2].replyTo, 'M-2')
+  assert.equal(done.memos.length, 3)
+  assert(!done.memos.some((m) => m.body.includes('@tools/')))
+  validateSnapshot(f.restart())
+  f.send({ ...ask, body: 'Which direction did I give you by email?' })
+  const mail = await f.tick('Checking my inbox.\n@tools/mail M-1')
+  assert.match(mail.turns[3].observation ?? '', /Use Beacon-Brain/)
+  await f.tick('Confirm our intake tag using Beacon-Brain.')
+  validateSnapshot(f.restart())
+})
+
+test('Chat cannot turn multiple commands or a quoted batch into an action', async (t) => {
+  for (const text of [
+    '@tools/files list\n@tools/files find plans',
+    'Got it\n@task self Something else\n@tools/files list',
+    'A sample:\n```\n@tools/mail list\n```',
+  ]) {
+    const f = office(t)
+    f.send(ask)
+    const c = await f.tick(text)
+    assert.equal(c.turns[0].status, 'failed')
+    assert(!c.turns[0].observation)
+    assert(!c.jobs.length)
+    validateSnapshot(c)
+  }
 })

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import {
   admission,
   budgetState,
@@ -9,10 +9,12 @@ import {
   writingTokens,
 } from '../core/budget'
 import { meetingQueue } from '../core/meetings'
+import { planWaitMessage } from '../core/planWait'
 import { estimate, hireAllowance } from '../core/staffingBudget'
-import { assignee } from '../core/work'
 import { offline } from '../core/team'
-import { Heading, useOffice, when } from './shared'
+import { assignee } from '../core/work'
+import { desktop } from './client'
+import { Heading, modelName, useOffice, when } from './shared'
 
 const fields = [
   ['daily', 'Daily tokens'],
@@ -21,37 +23,44 @@ const fields = [
   ['hours', 'Hours to refill the daily ordinary allocation'],
 ] as const
 
-export default function Budget() {
+export default function Capacity({ children }: { children: ReactNode }) {
   const { c, send } = useOffice()
+  const enabled = desktop && !c.example && !c.reviewOnly
   const [at, setTime] = useState(() => Date.now())
   const [saving, setSaving] = useState(false)
   const [message, show] = useState('')
   useEffect(() => {
-    if (c.example) return
+    if (!enabled) return
     const timer = setInterval(() => setTime(Date.now()), 1000)
     return () => clearInterval(timer)
-  }, [c.example])
-  if (c.example) return null
+  }, [enabled])
+  if (!enabled) return children
   const state = budgetState(c, at)
   const { limits } = state
   const hires = hireAllowance(c, at)
-  const waiting = []
+  const waiting: (ReturnType<typeof admission> & { id: string })[] = []
+  // A connection can still need repair after the last queued item is canceled.
+  const groups = (state.planWaits ?? []).map((wait) => ({ wait, ids: [] as string[] }))
+  function collect(id: string, model: string | undefined, result: ReturnType<typeof admission>) {
+    if (result.ok) return
+    const group = model && groups.find(({ wait }) => wait.models.includes(model))
+    if (group) group.ids.push(id)
+    else waiting.push({ id, ...result })
+  }
   for (const j of c.jobs) {
     if (j.lease || (j.stage !== 'prepare' && j.stage !== 'review')) continue
     const review = j.stage === 'review'
     const e = c.employees.find((e) => e.id === assignee(j))
     if (e?.kind !== 'ai' || e.model === offline || e.paused) continue
     const result = admission(state, sizeOf(j, e.model), review, e.model)
-    if (!result.ok) waiting.push({ id: j.id, ...result })
+    collect(j.id, e.model, result)
   }
   for (const m of [...c.memos, ...(c.dispatches ?? [])]) {
     if (m.state !== 'waiting') continue
     const result = admission(state, 'author' in m ? replyTokens(m) : writingTokens, false, m.model)
-    if (!result.ok) waiting.push({ id: m.id, ...result })
+    collect(m.id, m.model, result)
   }
-  for (const { id, result } of meetingQueue(c, at, state)) {
-    if (!result.ok) waiting.push({ id, ...result })
-  }
+  for (const { id, model, result } of meetingQueue(c, at, state)) collect(id, model, result)
   const scope = limits.apiOnly ? 'API ' : ''
   const amounts = [
     ['Confirmed today', state.spent],
@@ -63,6 +72,29 @@ export default function Budget() {
   ] as const
   return (
     <>
+      {groups.length > 0 && (
+        <section aria-label="Waiting for connections">
+          {groups.map(({ wait, ids }) => (
+            <div key={wait.models[0]}>
+              <p role="status">
+                <strong>{wait.models.map((model) => modelName(model, c.models)).join(', ')}</strong>
+                <br />
+                {planWaitMessage(wait, true)}
+                {wait.until !== undefined && ` Next check ${when(wait.until)}.`}
+              </p>
+              {ids.length > 4 ? (
+                <details>
+                  <summary>{ids.length} queued</summary>
+                  {ids.join(', ')}
+                </details>
+              ) : ids.length > 0 ? (
+                <small>Queued · {ids.join(', ')}</small>
+              ) : null}
+            </div>
+          ))}
+        </section>
+      )}
+      {children}
       <Heading>Company token budget</Heading>
       <section>
         {!c.reviewOnly && (

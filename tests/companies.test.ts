@@ -167,7 +167,7 @@ test('An existing live DB without the folder mapping upgrades once and keeps all
   f.reopen()
   assert.equal(f.store.workspace(id).path, path)
 })
-test('A linked employee prompt blocks before any provider call or token usage', async (t) => {
+test('A linked employee prompt allows only a local model list check and consumes no tokens', async (t) => {
   const f = fixture(t),
     id = randomUUID(),
     model = 'local@synthetic'
@@ -181,17 +181,23 @@ test('A linked employee prompt blocks before any provider call or token usage', 
   rmSync(path)
   symlinkSync(join(folder, 'desks', 'E-102', 'job.md'), path)
   f.send(id, assignment)
-  let calls = 0
-  t.mock.method(globalThis, 'fetch', () => {
-    calls++
-    throw Error('unexpected model request')
+  const calls: Request[] = []
+  t.mock.method(globalThis, 'fetch', async (url: string, options: RequestInit) => {
+    calls.push(new Request(url, options))
+    return Response.json({ models: [{ name: 'local', digest: 'synthetic', size: 15_000_000 }] })
   })
   await new Scheduler(f.store).tick()
   const c = f.store.get(id)
-  assert.equal(calls, 0)
+  assert.deepEqual(
+    calls.map((r) => [r.method, r.url, r.body, [...r.headers]]),
+    [['GET', 'http://127.0.0.1:11434/api/tags', null, []]],
+  )
   assert.equal(c.jobs[0].stage, 'blocked')
   assert.match(c.jobs[0].reason, /job.md/)
-  assert.equal(budgetState(c, Date.now()).pending, 0)
+  const state = budgetState(c, Date.now())
+  assert.equal(state.pending, 0)
+  assert.equal(state.spent, 0)
+  assert.equal(c.turns.length, 1)
   assert.equal(c.turns[0].input, 0)
   assert.equal(c.turns[0].output, 0)
 })

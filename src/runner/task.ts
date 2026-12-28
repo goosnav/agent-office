@@ -18,7 +18,6 @@ import { admitTask, toolLimit } from '../core/task'
 import { isTaskFileCommand, latestTaskFiles, taskFileReceipt } from '../core/taskFiles'
 import { person, roster } from '../core/team'
 import type { Company, Job } from '../core/types'
-import { retryHistory } from '../core/workReader'
 import { companyFileHint } from './companyFiles'
 import { mentionedFiles, type Resources } from './resources'
 import type { Store } from './store'
@@ -93,6 +92,28 @@ export function consultation(store: Store, c: Company, j: Job, room: number) {
   return { input: `${system}\n${prompt}`, system, prompt, tools }
 }
 
+function taskObservations(c: Company, j: Job, attempts = currentAttempts(c.turns, j)) {
+  const e = person(c, j.owner)
+  return attempts.filter(
+    (t) => t.status === 'verified' && t.observation && !t.replyTo && taskProfileMatches(j, e, t),
+  )
+}
+
+// Only the owner's explicit retry can discard stale context. Check the same
+// observations again when preparing and settling the next generation.
+export function retryAccessChanged(store: Store, c: Company, j: Job) {
+  const used = taskObservations(c, j)
+  if (!used.length) return false
+  const desk = store.resources(c.id, j.owner)
+  const verify = desk.historyAccess(used, !c.paused && !c.allHands && !person(c, j.owner).paused)
+  try {
+    verify?.()
+    return false
+  } catch {
+    return true
+  }
+}
+
 // Task content is supplied by the requester. The harness only supplies identity,
 // relevant context, available capabilities and a channel for their results.
 export function taskContext(store: Store, c: Company, j: Job, room: number) {
@@ -107,10 +128,9 @@ export function taskContext(store: Store, c: Company, j: Job, room: number) {
   const refs = resources.references(j.origin ? notes : `${brief}\n${notes}`)
   const prior = c.turns.filter((t) => t.work === j.id)
   const attempts = currentAttempts(prior, j)
-  const permitted = retryHistory(c, j, attempts)
-  const used = permitted
-    .filter((t) => t.status === 'verified' && t.observation && !t.replyTo && taskProfileMatches(j, e, t))
-    .map((t) => (t.contact ? { ...t, observation: replyEvidence(c, t) } : t))
+  const used = taskObservations(c, j, attempts).map((t) =>
+    t.contact ? { ...t, observation: replyEvidence(c, t) } : t,
+  )
   const role = store.role(c.id, e.id)
   const staff = roster(c)
   const ownerRoles = staff.find(acceptsQuestions)
@@ -155,7 +175,7 @@ export function taskContext(store: Store, c: Company, j: Job, room: number) {
     run &&
       `Scheduled for ${new Intl.DateTimeFormat('en-CA', { timeZone: c.zone, dateStyle: 'full', timeStyle: 'short' }).format(run.latest)} (${c.zone}). Use current evidence for one run.${run.count > 1 ? ` ${run.count - 1} earlier dates skipped.` : ''}`,
     boss && boss !== j.reviewer && `Your supervisor is ${describe(boss)}.`,
-    (permitted !== attempts || attempts.length !== prior.length) &&
+    attempts.length !== prior.length &&
       'Access changed. Recheck current evidence before relying on earlier work.',
     'Work independently. Use supplied facts. Never claim actions you did not take.',
     examples.length &&
@@ -270,6 +290,8 @@ export function taskContext(store: Store, c: Company, j: Job, room: number) {
   if (tools.files && !handoff) {
     if (bytes(workHint) + 1 <= left) add('', workHint, bytes(workHint))
     add('', companyFileHint, 100)
+    if (remote || /\b(?:e-?mail|mail|inbox)\b/i.test(brief))
+      add('', 'Your mail: @tools/mail list, find keywords or M-ID.', 60)
     if (examples.includes('@tools/shopify'))
       add(
         '',

@@ -168,3 +168,9 @@ Confirmed failures before generation use zero tokens and preserve the retry allo
 - After building, `npm run test:browser` exercises the desktop and browser surfaces. Its controlled responses test presentation and state transitions. They cannot demonstrate model capability.
 - `npm run test:task-ui` and `npm run test:first-reply` use a real local Ollama employee with `llama3.2:1b`. The former deliberately fails a missing reference, restores the source, retries and compares fresh facts in the downloaded and desktop results.
 - `npm run test:task` uses a signed-in Codex plan on a compatible Linux tool host. It spends allowance on one connection test and up to four employee calls. A new company reopens without a browser, a producer looks up a random guest code with an approved tool, and a cold restart checks the saved response against the venue, person and code. It fails if the tool is skipped. No invitation is sent.
+
+### Conversation evidence and recovery
+
+In chat, one standalone read command after a progress sentence continues the question instead of posting the command as an answer. The employee can check their own internal mail using `@tools/mail list`, `@tools/mail find keywords` or `@tools/mail M-21`. A direct email question gets a short excerpt from a matching delivery. Membership follows the original recipients and the current role. An ordinary chat does not copy a whole inbox into the prompt.
+
+If a plugin or connected source changes during a task, Retry rechecks the earlier reads. If access no longer holds, the previous work stays in owner history. The employee starts fresh drafts with the remaining allowance. An unchanged grant preserves progress. Importing an automatic task with an open human question keeps the question answerable, but closing it cannot restart the imported work without review.

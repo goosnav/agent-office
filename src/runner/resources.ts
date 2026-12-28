@@ -1,5 +1,6 @@
 import { workRead, workCommand, workPage, verifyWorkReads } from '../core/workReader'
 import { chatRead } from '../core/chatReads'
+import { mailRead } from '../core/mailReader'
 import { excerpt } from '../core/context'
 import { planModel } from '../core/source'
 import { privateContent } from '../core/portable'
@@ -215,6 +216,30 @@ export class Resources {
     }
   }
 
+  // A paused desk cannot read work. Do not treat that temporary condition as
+  // revocation on Retry. Generation and delivery always check every read.
+  historyAccess(history: Company['turns'], checkWork = true) {
+    const pages = history.filter(
+      (t) => t.response?.trim().startsWith('@tools/plugin ') && t.observation?.startsWith('{'),
+    )
+    const workPages = checkWork ? history.filter(workPage) : []
+    const shopify = history.some((t) => t.response?.trim().startsWith('@tools/shopify '))
+    if (!pages.length && !workPages.length && !shopify) return
+    return () => {
+      if (workPages.length) verifyWorkReads(this.current(), this.employee, workPages)
+      if (shopify) check(this.current().shopify?.includes(this.employee), 'Shopify access changed.')
+      if (!pages.length) return
+      const current = this.grants().plugins
+      for (const turn of pages) {
+        const { id, digest, page } = JSON.parse(turn.observation ?? '')
+        check(
+          current.get(id) === digest && nativeSkillPage(id, digest, page) === turn.observation,
+          'Plugin access changed. Review this assignment before continuing.',
+        )
+      }
+    }
+  }
+
   // Take the capability snapshot before generation. Reading an approved
   // reference is portable even when this host cannot sandbox custom scripts.
   taskTools(
@@ -226,30 +251,10 @@ export class Resources {
   ): TaskTools {
     const { grants, plugins, documents, folders } = this.grants()
     const names = enabled ? this.availableTools(grants) : []
-    const pages = history.filter(
-      (t) => t.response?.trim().startsWith('@tools/plugin ') && t.observation?.startsWith('{'),
-    )
-    const workPages = history.filter(workPage)
-    const verifyAccess =
-      pages.length || workPages.length
-        ? () => {
-            if (workPages.length) verifyWorkReads(this.current(), this.employee, workPages)
-            if (!pages.length) return
-            const current = this.grants().plugins
-            for (const turn of pages) {
-              const { id, digest, page } = JSON.parse(turn.observation ?? '')
-              check(
-                current.get(id) === digest && nativeSkillPage(id, digest, page) === turn.observation,
-                'Plugin access changed. Review this assignment before continuing.',
-              )
-            }
-          }
-        : undefined
+    const verifyAccess = this.historyAccess(history)
     verifyAccess?.()
     const account = this.current()
     const shopping = account.shopify?.includes(this.employee)
-    if (history.some((t) => t.response?.trim().startsWith('@tools/shopify ')))
-      check(shopping, 'Shopify access changed.')
     if (enabled && shopping) names.unshift('@tools/shopify')
     if (enabled && plugins.size) names.unshift('@tools/plugin')
     if (enabled && deskSearch) names.unshift('@tools/desk')
@@ -359,7 +364,7 @@ export class Resources {
         !/[\r\n]/.test(line),
       'Use one approved tool on one line.',
     )
-    if (tools.files && workCommand(line)) {
+    if (tools.files && (workCommand(line) || /^@tools\/mail(?: |$)/.test(line))) {
       check(!privateContent(line), 'Remove credentials from the search.')
       const employee = active.employees.find((e) => e.id === this.employee)
       check(
@@ -381,7 +386,7 @@ export class Resources {
           ),
         'This work request is no longer active.',
       )
-      return workRead(active, this.employee, line)
+      return workCommand(line) ? workRead(active, this.employee, line) : mailRead(active, this.employee, line)
     }
     if (tools.files && /^@tools\/files(?: |$)/.test(line)) {
       const verify = () =>

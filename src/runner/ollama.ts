@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { localBinding } from '../core/planWait'
 import { check } from '../core/records'
 import type { Command } from '../core/types'
 import { writingLimits } from '../core/writing'
@@ -108,29 +109,62 @@ export async function validateModelSelection(command: Command) {
     )
 }
 
+type Options = {
+  fields?: Record<string, unknown>
+  system?: string
+  drafting?: boolean
+  window?: { context: number; output: number; characters?: number }
+  preview?: Preview
+}
+
+// Only a metadata lookup runs before the durable claim. Distinguish an
+// unavailable endpoint from a healthy installation with a changed tag.
+export async function prepareOllama(model: string, signal: AbortSignal) {
+  let installed: Awaited<ReturnType<typeof models>>
+  try {
+    installed = await models(AbortSignal.any([signal, AbortSignal.timeout(5000)]))
+  } catch {
+    return { ready: false, reason: 'ollama', matches: localBinding } as const
+  }
+  if (!installed.some((m) => m.model === model))
+    return { ready: false, reason: 'missingModel', matches: (id: string) => id === model } as const
+  let used = false
+  return {
+    ready: true,
+    localInfer: (prompt: string, turn: AbortSignal, begin: () => void, options: Options = {}) => {
+      signal.throwIfAborted()
+      check(!used, 'Model check already used.')
+      used = true
+      return generate(model, prompt, turn, begin, options)
+    },
+  } as const
+}
+
 export async function infer(
   model: string,
   prompt: string,
   signal: AbortSignal,
   beginGeneration: () => void,
-  {
-    fields,
-    system,
-    drafting,
-    window = writingLimits,
-    preview,
-  }: {
-    fields?: Record<string, unknown>
-    system?: string
-    drafting?: boolean
-    window?: { context: number; output: number; characters?: number }
-    preview?: Preview
-  } = {},
+  options: Options = {},
 ) {
-  check(
-    (await models(AbortSignal.any([signal, AbortSignal.timeout(5000)]))).some((m) => m.model === model),
-    'This exact model is no longer installed. Rebind in Server Rack.',
-  )
+  const checkModel = await prepareOllama(model, signal)
+  signal.throwIfAborted()
+  if (!checkModel.ready)
+    throw Error(
+      checkModel.reason === 'missingModel'
+        ? 'This exact model is no longer installed. Rebind in Server Rack.'
+        : 'Local Ollama unavailable. Start Ollama and check the installed model.',
+    )
+  return checkModel.localInfer(prompt, signal, beginGeneration, options)
+}
+
+async function generate(
+  model: string,
+  prompt: string,
+  signal: AbortSignal,
+  beginGeneration: () => void,
+  { fields, system, drafting, window = writingLimits, preview }: Options,
+) {
   const body = {
     model: model.split('@')[0],
     stream: !!preview,

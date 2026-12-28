@@ -7,6 +7,7 @@ import { approvalStep, cancelReview } from './approvals'
 import type { ApprovalStep } from './approvalTypes'
 import { applyBudget, configureBudget } from './budget'
 import { checklistRecord, updateChecklist } from './checklist'
+import { closeConsult } from './consult'
 import { ask, cancelQuestions, developProfile, sendMail } from './conversation'
 import { addFile, check, digest, file, inventory, report, sample } from './inventory'
 import {
@@ -20,10 +21,10 @@ import { cancelMeetings, endMeeting, interject, meetingReceipt, startMeeting } f
 import { checkOrganization, configureSupervision, retireReporting, transferReporting } from './organization'
 import { assignedRank, rankOf } from './ranks'
 import { carryLocalWork, localModelChange } from './localResume'
-import { outdatedAttempts, separateWork } from './taskHistory'
+import { holdImportedTask, isAutomaticTask, outdatedAttempts, separateWork } from './taskHistory'
 import { startHistory } from './profileHistory'
 import { recordFollowUp } from './performance'
-import { clearPlanWaits, recordPlanWait } from './planWait'
+import { clearPlanWaits, connectedModel, recordPlanWait } from './planWait'
 import { validatePortable } from './portable'
 import { validateSnapshot } from './restore'
 import { inspectionDigest } from './reviewEvidence'
@@ -121,9 +122,7 @@ function stop(c: Company, at: number, employee?: string, keepHuman = false) {
     if (j.lease) interrupt(c, j, 'Interrupted. Check the last attempt before retrying.', at)
     else if (j.consult) {
       if (keepHuman && j.consult.recipient === human(c).id) continue
-      delete j.consult
-      j.reason = 'Question canceled without an answer.'
-      j.updated = at
+      closeConsult(j, at, 'Question canceled without an answer.')
     }
   }
 }
@@ -133,6 +132,7 @@ function op(
   at: number,
   request: string,
   read?: StockRead,
+  retryAccessChanged = false,
 ): string {
   const owner = human(c)
   if (
@@ -213,9 +213,11 @@ function op(
       return `Background work ${x.value ? 'enabled' : 'disabled'}`
     case 'bind':
       check(!c.example, 'Northstar is offline.')
-      clearPlanWaits(c, [x.model])
-      if (x.enabled) c.models = [...new Set([...c.models, x.model])]
-      else {
+      if (x.enabled) {
+        connectedModel(c, x.model)
+        c.models = [...new Set([...c.models, x.model])]
+      } else {
+        clearPlanWaits(c, [x.model])
         c.models = c.models.filter((m) => m !== x.model)
         for (const e of roster(c)) if (e.model === x.model) stop(c, at, e.id)
       }
@@ -508,10 +510,12 @@ function op(
             'Only an unfinished, blocked task can be retried.',
           )
           taskEmployee(c, j.owner)
-          if (outdatedAttempts(c, j)) separateWork(c, j, request)
+          if (retryAccessChanged || outdatedAttempts(c, j)) separateWork(c, j, request)
           j.stage = 'prepare'
           j.reason = ''
-          return `Retrying ${j.id}`
+          return retryAccessChanged
+            ? `Retrying ${j.id} · Access changed. Previous drafts remain in history. Starting fresh drafts.`
+            : `Retrying ${j.id}`
         case 'retryWriting':
           check(j.kind === 'writing' && j.stage === 'blocked', 'Only a blocked writing job can be retried.')
           j.stage = j.report ? 'review' : 'prepare'
@@ -549,8 +553,7 @@ function op(
           if (j.kind === 'task') taskEmployee(c, x.owner)
           else pair(c, x.owner, j.reviewer)
           interrupt(c, j, 'Reassigned', at)
-          if (j.consult) j.reason = 'Question canceled after reassignment.'
-          delete j.consult
+          if (j.consult) closeConsult(j, at, 'Question canceled after reassignment.')
           separateWork(c, j, request)
           j.owner = x.owner
           return `Reassigned ${j.id} to ${person(c, j.owner).name}`
@@ -574,9 +577,6 @@ function op(
     }
   }
 }
-const isAutomaticTask = (j: Company['jobs'][number]) =>
-  !!j.origin || j.occurrence.startsWith('schedule/') || j.occurrence.startsWith('event/')
-
 export function commit(
   previous: Company | undefined,
   id: string,
@@ -584,6 +584,7 @@ export function commit(
   at: number,
   request: string,
   read?: StockRead,
+  retryAccessChanged = false,
 ): Company {
   let c: Company, description: string, actor: string
   let schedule: ScheduleEvent | undefined
@@ -649,18 +650,7 @@ export function commit(
       stop(c, at, undefined, true)
       // A dispatch may already exist even if its first turn never started.
       // Reconnecting a model on another machine must not run that copy.
-      if (!c.reviewOnly) {
-        for (const job of c.jobs) {
-          if (job.stage !== 'prepare' || !isAutomaticTask(job) || job.consult) continue
-          job.stage = 'blocked'
-          job.updated = at
-          job.reason = job.origin
-            ? 'Review this employee assignment and retry to run it here.'
-            : job.occurrence.startsWith('event/')
-              ? 'Review this imported event task and retry to run it here.'
-              : 'Review this imported scheduled task and retry to run it here.'
-        }
-      }
+      if (!c.reviewOnly) for (const job of c.jobs) holdImportedTask(job, at)
     } else throw Error('Company not found.')
     actor = human(c).id
     description = c.reviewOnly
@@ -769,7 +759,7 @@ export function commit(
         break
       default:
         actor = human(c).id
-        description = op(c, x, at, request, read)
+        description = op(c, x, at, request, read, retryAccessChanged)
         if (x.type === 'respond' || (x.type === 'checklist' && x.action === 'respond')) {
           const reply = c.responses?.at(previous.responses?.length ?? 0)
           if (reply) {

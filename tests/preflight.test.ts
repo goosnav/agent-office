@@ -100,16 +100,55 @@ function office(t: TestContext, first: typeof write | typeof stock) {
 }
 
 test('A disconnected writer and editor can reconnect and use all four real turns on the same brief', async (t) => {
-  let generations = 0
+  const outputs = [draft, revise, `${draft} Bring a mug.`, accept]
+  const installed = { name: 'fixture:1b', digest: 'c'.repeat(64), size: 15_000_000 }
+  let available = false
+  let checks = 0
   t.mock.method(globalThis, 'fetch', async (url: string) => {
-    if (!url.endsWith('/tags')) generations++
-    return Response.json({ models: [] })
+    if (url.endsWith('/tags')) {
+      checks++
+      return Response.json({ models: available ? [installed] : [] })
+    }
+    assert(url.endsWith('/generate') && available)
+    return Response.json({ done: true, response: outputs.shift(), prompt_eval_count: 120, eval_count: 24 })
   })
   const f = office(t, write)
   for (const stage of ['prepare', 'review']) {
+    const before = f.current()
+    available = false
+    await f.poll()
+    assert.deepEqual(f.current().jobs, before.jobs)
+    assert.deepEqual(f.current().turns, before.turns)
+    const waiting = f.reopen()
+    assert.equal(waiting.planWaits?.[0].reason, 'missingModel')
+    assert.equal(waiting.jobs[0].stage, stage)
+    assert.equal(waiting.jobs[0].lease, undefined)
+    assert(hasWritingTurns(waiting, waiting.jobs[0]))
+    assert.equal(budgetState(waiting, Date.now()).pending, 0)
+    // Restoring the tag alone cannot start work held for an explicit reconnect.
+    available = true
+    await f.poll()
+    assert.equal(f.current().revision, waiting.revision)
+    f.send({ type: 'bind', model, enabled: true })
+    await f.poll()
+    assert.equal(f.current().planWaits, undefined)
+    assert.equal(f.current().turns.length, before.turns.length + 1)
+  }
+  await f.poll()
+  await f.poll()
+  const c = f.reopen()
+  assert.equal(c.jobs[0].stage, 'complete')
+  assert.equal(c.turns.length, 4)
+  assert(c.turns.every((turn) => turn.status === 'verified'))
+  assert.equal(checks, 6)
+  assert.deepEqual(outputs, [])
+})
+
+test('Historical post-claim preflight receipts preserve the writing allowance across retry and restore', (t) => {
+  const f = office(t, write)
+  for (const stage of ['prepare', 'review']) {
     for (let i = 0; i < 3; i++) {
-      await f.poll()
-      const c = f.current()
+      const c = f.unsent()
       assert.equal(c.jobs[0].stage, 'blocked')
       const last = c.turns.at(-1)
       assert(last && confirmedPreflight(last))
@@ -119,7 +158,6 @@ test('A disconnected writer and editor can reconnect and use all four real turns
     }
     f.turn(stage === 'prepare' ? draft : revise)
   }
-  assert.equal(generations, 0)
   assert.equal(f.current().jobs[0].stage, 'prepare')
   f.turn(`${draft} Bring a mug.`)
   f.turn(accept)

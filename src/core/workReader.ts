@@ -156,19 +156,3 @@ export function verifyWorkReads(c: Company, employee: string, reads: Turn[]) {
     if (data.evidence) check(t.observation === workRead(c, employee, t.response ?? ''), changed)
   }
 }
-
-// Keep the accounting history. A retry can proceed without reusing a revoked
-// page or any subsequent plan or tool result that may have depended on it.
-export function retryHistory(c: Company, j: Job, attempts: Turn[]) {
-  const failure = attempts.findLastIndex((t) => t.status === 'unknown' || t.status === 'failed')
-  if (failure < 0) return attempts
-  const pages = attempts.slice(0, failure).filter((t) => t.employee === j.owner && workPage(t))
-  if (!pages.length) return attempts
-  try {
-    verifyWorkReads(c, j.owner, pages)
-    return attempts
-  } catch (error) {
-    if (!(error instanceof Error) || error.message !== changed) throw error
-    return attempts.slice(failure + 1)
-  }
-}
