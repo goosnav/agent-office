@@ -17,7 +17,7 @@ test('Independent Venture imports a four-person team with an optional review obj
   assert.equal(draft.modelHint, undefined)
   assert.equal(positions, 16)
   assert(handbook?.['START.md'] && handbook['viability.md'])
-  assert(people.every((p) => p.model === offline && p.charter.length < 330))
+  assert(people.every((p) => p.model === offline && p.charter.length <= 250))
 
   const setup = { type: 'create', name, purpose, zone, positions, handbook, people, owner: 'Lee' } as const
   const create = (input: typeof setup) =>

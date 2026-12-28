@@ -1,5 +1,6 @@
 import { contactFor, contactMatches, pendingConsult, previousAnswer } from './consult'
 import { privateContent } from './portable'
+import { consultationEvidence } from './reference'
 import { addFile, check, file } from './records'
 import { human, offline, person } from './team'
 import { isTaskFileCommand, saveTaskFile, TaskFileProblem, taskFileReceipt } from './taskFiles'
@@ -51,8 +52,13 @@ function validateTaskAnswer(t: Turn, at: number) {
   )
   return answer
 }
-export function validateConsultAnswer(t: Turn, at: number) {
+export function validateConsultAnswer(t: Turn, at: number, observation?: string, previousObservations = 0) {
   const answer = validateTaskAnswer(t, at)
+  if (observation !== undefined) {
+    check(previousObservations < toolLimit, 'No more tool calls on this assignment.')
+    consultationEvidence(answer, observation)
+    return
+  }
   check(
     !/^@"?tools\//.test(answer) && !privateContent(answer),
     'Expected a plain reply without credentials or tool commands.',
@@ -68,11 +74,16 @@ export function finishTask(
 ) {
   admitTask(c, j)
   if (j.consult) {
-    const { request, peer } = pendingConsult(c, j)
-    check(!observation && !contact && t.replyTo === request.lease && t.employee === peer.id, 'Wrong reply.')
-    validateConsultAnswer(t, at)
-    delete j.consult
+    const { request, peer } = pendingConsult(c, j, t)
+    check(!contact && t.replyTo === request.lease && t.employee === peer.id, 'Wrong reply.')
+    validateConsultAnswer(t, at, observation, c.turns.filter((p) => p.work === j.id && p.observation).length)
     t.status = 'verified'
+    if (observation) {
+      t.observation = observation
+      j.reason = `${peer.name} is checking shared sources.`
+      return `Library lookup by ${peer.id} · ${j.id}`
+    }
+    delete j.consult
     j.reason = `${peer.name} replied. Continuing the task.`
     return `Reply from ${peer.id} to ${j.owner} · ${j.id}`
   }

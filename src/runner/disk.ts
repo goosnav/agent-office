@@ -18,7 +18,8 @@ import {
 } from 'node:fs'
 import { join, resolve } from 'node:path'
 import type { CatalogEntry } from '../core/catalog'
-import { device, privateName } from '../core/portable.ts'
+import { validSegment, visibleName } from '../core/portable.ts'
+export { visibleName }
 
 const big = { bigint: true } as const
 const optional = { bigint: true, throwIfNoEntry: false } as const
@@ -29,16 +30,7 @@ function ensure(ok: unknown, message = 'Company folder or file changed. Check fo
   if (!ok) throw Error(message)
 }
 function segment(name: string) {
-  ensure(
-    typeof name === 'string' &&
-      name &&
-      name.isWellFormed() &&
-      Buffer.byteLength(name) <= 255 &&
-      !/[<>:"/\\|?*\p{Cc}]/u.test(name) &&
-      !/[. ]$/.test(name) &&
-      !device.test(name),
-    'Invalid company path segment.',
-  )
+  ensure(validSegment(name), 'Invalid company path segment.')
 }
 function same(a: BigIntStats, b: BigIntStats) {
   return a.dev === b.dev && a.ino === b.ino && a.birthtimeNs === b.birthtimeNs
@@ -53,17 +45,6 @@ function repository(dir: string) {
 }
 function alreadyExists(error: unknown) {
   if ((error as NodeJS.ErrnoException)?.code !== 'EEXIST') throw error
-}
-
-// Private workspace markers are accessible only by their dedicated runner
-// routines. Filter both names supplied by callers and names returned by disk.
-export function visibleName(name: string) {
-  try {
-    segment(name)
-  } catch {
-    return false
-  }
-  return !/^[. $]|[\p{Cf}\uFFFD]/u.test(name) && !privateName(name)
 }
 
 /** The companies directory is provisioned by the runner. Only its numbered children are addressable. */

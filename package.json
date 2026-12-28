@@ -19,6 +19,7 @@
     "test:coverage": "tsx scripts/live-coverage.ts",
     "test:human-role": "tsx scripts/live-human-role.ts",
     "test:consult": "tsx scripts/live-consult.ts",
+    "test:shared-consult": "tsx scripts/live-shared-consult.ts",
     "test:directory": "tsx scripts/live-directory.ts",
     "test:task": "tsx scripts/live-task.ts",
     "test:team": "tsx scripts/live-team.ts",

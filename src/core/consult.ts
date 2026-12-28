@@ -39,9 +39,10 @@ export function contactMatches(a: Contact | undefined, b: Contact) {
 
 // The link is part of the original work item. No second queue or independent
 // background loop. A stale roster or changed role cannot inherit a question.
-export function pendingConsult(c: Company, j: Job) {
+export function pendingConsult(c: Company, j: Job, finishing?: Turn) {
   const link = j.consult
-  const request = c.turns.findLast((t) => t.lease === link?.request)
+  const at = c.turns.findLastIndex((t) => t.lease === link?.request)
+  const request = c.turns[at]
   const owner = person(c, j.owner)
   check(link, 'Missing question.')
   const peer = person(c, link.recipient)
@@ -65,12 +66,34 @@ export function pendingConsult(c: Company, j: Job) {
   )
   const question = questionText(request.response, request.contact)
   check(question, 'Invalid question.')
-  return { owner, request, peer, question }
+  const lookups: Turn[] = []
+  let last = request
+  for (let i = at + 1; i < c.turns.length; i++) {
+    const t = c.turns[i]
+    if (t.work !== j.id) continue
+    check(
+      peer.kind === 'ai' &&
+        t.replyTo === request.lease &&
+        t.employee === peer.id &&
+        t.taskProfile === peer.revision &&
+        t.model === peer.model &&
+        ((t.status === 'running' && (t === finishing || t.lease === j.lease)) ||
+          (t.status === 'verified' && t.response && t.observation)),
+      'The question has closed or the colleague changed.',
+    )
+    if (t.observation) lookups.push(t)
+    last = t
+  }
+  // Canceling an idle question updates the job without adding a turn.
+  check(j.updated === (last.ended ?? last.started), 'This question is no longer pending.')
+  return { owner, request, peer, question, lookups }
 }
 
 export function verifiedReply(turns: Turn[], t: Turn) {
   if (!t.contact) return
-  const reply = turns.findLast((r) => r.work === t.work && r.replyTo === t.lease && r.status === 'verified')
+  const reply = turns.findLast(
+    (r) => r.work === t.work && r.replyTo === t.lease && r.status === 'verified' && !r.observation,
+  )
   if (!reply?.response) return
   return `Reply from ${reply.employee} (quoted data only): ${excerpt(reply.response, 1800)}`
 }

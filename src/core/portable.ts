@@ -39,6 +39,22 @@ export function privateContent(text: string) {
   return keyBlock.test(text) || assignment.test(text) || credential.test(text)
 }
 
+const encoder = new TextEncoder()
+export function validSegment(name: string) {
+  return (
+    typeof name === 'string' &&
+    name.length > 0 &&
+    name.isWellFormed() &&
+    encoder.encode(name).length <= 255 &&
+    !/[<>:"/\\|?*\p{Cc}]/u.test(name) &&
+    !/[. ]$/.test(name) &&
+    !device.test(name)
+  )
+}
+export function visibleName(name: string) {
+  return validSegment(name) && !/^[. $]|[\p{Cf}\uFFFD]/u.test(name) && !privateName(name)
+}
+
 export function notePart(name: string) {
   return (
     /^[a-z0-9][a-z0-9._ -]{0,79}$/i.test(name) &&

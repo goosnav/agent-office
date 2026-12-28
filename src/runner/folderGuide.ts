@@ -189,7 +189,11 @@ Use a quoted title to ask by role instead of choosing a specific colleague.
 The first AI job after excluding CEO is primary. Later jobs provide backup.
 If you add Designer to your own roles, those questions go to My work.
 Respond or skip there. Neither action grants approval.
-The recipient sees that question and answers from their own desk context.
+The recipient sees the question and their own desk context. They can use
+@tools/reference to check Library material both desks can already read.
+For example, put browse library/brain in both tools.txt files. Only the
+overlap is available. The question and each lookup count toward the same
+six tool results. The colleague cannot use scripts or ask another person.
 The assignment stays with its original employee. Both desks get copies
 under messages/ when the recipient takes the question and when they answer.
 Keep credentials and anything employees should never share out of prompts.

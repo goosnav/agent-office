@@ -47,12 +47,14 @@ function assignment(t: TestContext, question: string) {
 
   const responses = [`@tools/ask E-102 ${question}`, reply, answer]
   const prompts: string[] = []
+  const during: (() => void)[] = []
   t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
     if (url.endsWith('/tags')) return Response.json({ models: [local] })
     assert(url.endsWith('/generate'))
     const { system, prompt } = JSON.parse(String(init.body))
     const i = prompts.length
     prompts.push([system, prompt].join('\n'))
+    during[i]?.()
     return Response.json({
       done: true,
       response: responses[i],
@@ -60,15 +62,15 @@ function assignment(t: TestContext, question: string) {
       eval_count: 12 + i,
     })
   })
-  async function tick() {
+  async function tick(outcome: 'verified' | 'failed' | 'unsent' = 'verified') {
     const before = prompts.length
     await new Scheduler(store).tick()
     store.close()
     store = new Store(root)
     const c = store.get(company)
-    assert.equal(prompts.length, before + 1, c.jobs[0].reason)
-    assert.equal(c.turns.length, prompts.length, c.jobs[0].reason)
-    assert.equal(c.turns[before].status, 'verified', c.jobs[0].reason)
+    assert.equal(prompts.length, before + Number(outcome !== 'unsent'), c.jobs[0].reason)
+    assert.equal(c.turns.length, before + 1, c.jobs[0].reason)
+    assert.equal(c.turns[before].status, outcome === 'unsent' ? 'failed' : outcome, c.jobs[0].reason)
     return { c, input: prompts[before] }
   }
   async function transfer() {
@@ -91,7 +93,7 @@ function assignment(t: TestContext, question: string) {
     assert.equal(restored.turns.length, current.turns.length)
     return { restored, path: join(root, 'company-002', 'desks') }
   }
-  return { desks, tick, responses, transfer }
+  return { desks, tick, responses, transfer, send, during }
 }
 
 test('A direct assignment asks a colleague once and resumes with the reply across restarts', async (t) => {
@@ -169,3 +171,91 @@ test('An encrypted company ZIP restores only delivered exchanges on the new desk
     }
   }
 })
+
+function shared(t: TestContext) {
+  const run = assignment(t, 'Which code for Orion? Verify it against the roster.')
+  const { desks, responses } = run
+  writeFileSync(join(desks, 'E-102/context.md'), 'Confirm all requests against the roster.')
+  writeFileSync(join(desks, 'E-102/tools.txt'), 'browse library/reference\nread desk/routes.txt')
+  writeFileSync(join(desks, 'E-101/tools.txt'), 'browse library/reference')
+  writeFileSync(
+    join(desks, '../library/reference/roster.md'),
+    `${'w'.repeat(1900)} Internal reminder. Orion ${code}.`,
+  )
+  responses.splice(1, 0, '@tools/reference find Orion', '@tools/reference library/reference/roster.md#2')
+  return run
+}
+
+test('Only a finished answer is delivered to both desks and the requester after independent reads', async (t) => {
+  const { desks, tick, transfer } = shared(t)
+  const replyFile = (root: string, id: string) => join(root, id, 'messages/W-1-Q-1-reply.txt')
+  await tick()
+  const first = await tick()
+  assert(first.input.includes('library/reference') && !first.input.includes(code))
+  assert.doesNotMatch(first.input, /desk\/routes|Maple crossing|Conrad|river crew/)
+  const read = await tick()
+  assert(read.input.includes('roster.md') && !read.input.includes(code))
+  for (const id of ['E-101', 'E-102']) assert(!existsSync(replyFile(desks, id)))
+  const verified = await tick()
+  assert(verified.input.includes(code))
+  const final = await tick()
+  assert.equal(final.c.jobs[0].stage, 'complete')
+  assert(final.input.includes(reply))
+  assert.doesNotMatch(final.input, /roster\.md|Library index|Internal reminder/)
+  const restored = await transfer()
+  for (const root of [desks, restored.path]) {
+    for (const id of ['E-101', 'E-102']) {
+      const text = readFileSync(replyFile(root, id), 'utf8')
+      assert(text.includes(reply))
+      assert.doesNotMatch(text, /tools\/reference|Internal reminder/)
+    }
+  }
+})
+
+test('A colleague sees which search missed and can narrow it before reading the evidence', async (t) => {
+  const { tick, responses } = shared(t)
+  const miss = '@tools/reference find Orion unpublished'
+  responses.splice(1, 0, miss)
+  await tick()
+  await tick()
+  const retry = await tick()
+  assert(retry.input.includes(miss))
+  assert.match(retry.input, /"matches":\[\]/)
+  const read = await tick()
+  assert(read.input.includes(miss) && read.input.includes('roster.md'))
+  const verified = await tick()
+  assert(verified.input.includes(code))
+  const final = await tick()
+  assert.doesNotMatch(final.input, /unpublished|Library index|roster\.md/)
+})
+
+test('Reassignment never turns a prior consultation into the assignee’s private research history', async (t) => {
+  const { tick, send, responses, desks } = shared(t)
+  writeFileSync(join(desks, 'E-102/files/booking.txt'), 'Crew contact is Gavin.')
+  await tick()
+  await tick()
+  await tick()
+  send({ type: 'reassign', id: 'W-1', owner: 'E-102' })
+  responses[3] = 'Checking current evidence.'
+  const final = await tick()
+  assert.match(final.input, /Gavin/)
+  assert.doesNotMatch(final.input, /Conrad|roster\.md|Library index|Internal reminder|BAY-840231/)
+  assert(!final.c.jobs[0].consult)
+})
+
+for (const timing of ['before', 'during'] as const)
+  test(`Revocation ${timing} the peer’s final answer prevents delivery and retains accurate usage`, async (t) => {
+    const { tick, desks, during } = shared(t)
+    await tick()
+    await tick()
+    await tick()
+    const revoke = () => writeFileSync(join(desks, timing === 'before' ? 'E-102' : 'E-101', 'tools.txt'), '')
+    if (timing === 'before') revoke()
+    else during[3] = revoke
+    const { c } = await tick(timing === 'before' ? 'unsent' : 'failed')
+    assert.equal(c.jobs[0].stage, 'blocked')
+    assert.match(c.jobs[0].reason, /access changed/)
+    assert(!c.jobs[0].consult && !c.turns[3].response)
+    assert.equal(c.turns[3].input, timing === 'before' ? 0 : 153)
+    for (const id of ['E-101', 'E-102']) assert(!existsSync(join(desks, id, 'messages/W-1-Q-1-reply.txt')))
+  })

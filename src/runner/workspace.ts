@@ -277,7 +277,7 @@ export class Workspace {
         if (question)
           deliver(id, asked.employee, turn.employee, turn.started, question, `Question · ${turn.work}`)
       }
-      if (turn.status === 'verified' && turn.ended !== undefined && turn.response)
+      if (turn.status === 'verified' && !turn.observation && turn.ended !== undefined && turn.response)
         deliver(
           `${id}-reply`,
           turn.employee,

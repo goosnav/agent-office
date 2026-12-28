@@ -799,24 +799,20 @@ function verifyTask(c: Company, j: Job, src: Artifact, attempts: Turn[], outputs
   const history: Turn[] = []
   const saved: Artifact[] = []
   const last = attempts.at(-1)
-  if (j.consult) {
-    const { request } = pendingConsult(c, j)
-    valid(j.lease ? last?.replyTo === request.lease : last === request)
-  }
+  let asked: Turn | undefined
   for (const [index, t] of attempts.entries()) {
     valid(t.model !== offline && (t === last || t.status !== 'running'))
     if (t.replyTo) {
-      // No other turn on this job can intervene, answer twice or turn a
-      // question into the final work. Never launch a replayed consultation.
-      const asked = attempts[index - 1]
+      // Lookups and the final answer all point to the same question. Each
+      // continuation must follow the previous receipt on this job.
+      const previous = attempts[index - 1]
       valid(
         asked?.lease === t.replyTo &&
           asked.contact &&
           asked.contact.route !== 'human' &&
-          asked.ended !== undefined &&
-          asked.ended <= t.started &&
+          previous?.ended !== undefined &&
+          previous.ended <= t.started &&
           !t.contact &&
-          !t.observation &&
           t.employee === asked.contact.recipient &&
           t.taskProfile === asked.contact.profile &&
           t.model === asked.contact.model &&
@@ -824,11 +820,15 @@ function verifyTask(c: Company, j: Job, src: Artifact, attempts: Turn[], outputs
       )
       if (t.status === 'verified') {
         valid(t.ended !== undefined && t.ended >= t.started)
-        validateConsultAnswer(t, t.ended)
+        validateConsultAnswer(t, t.ended, t.observation, history.filter((p) => p.observation).length)
         history.push(t)
-      }
+      } else valid(t.response === undefined)
+      if (!t.observation && t.status !== 'running') asked = undefined
       continue
     }
+    // The owner may resume after cancellation or reassignment. A previous
+    // question cannot receive more replies after another attempt begins.
+    asked = t.contact ? t : undefined
     if (t.contact) {
       const peer = ix.employees.get(t.contact.recipient)
       valid(
@@ -911,6 +911,7 @@ function verifyTask(c: Company, j: Job, src: Artifact, attempts: Turn[], outputs
       )
     }
   }
+  if (j.consult) valid(pendingConsult(c, j).request === asked)
   valid((task.stage === 'complete') === complete && saved.length + Number(complete) === outputs.length)
 }
 

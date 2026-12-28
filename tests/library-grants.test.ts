@@ -223,3 +223,68 @@ test('A stop or revocation during a search discards its results', async (t) => {
   put(deskGrant, '')
   await assert.rejects(pending, /grant changed/)
 })
+
+test('A question gets only common Library paths, with no delegated desk, code, directory or save rights', async (t) => {
+  const { desk, put, create } = office(t)
+  const sender = desk()
+  const peer = desk('E-102')
+  const grant = 'desks/E-102/tools.txt'
+  const unshared = 'library/brain/nested/extra.md'
+  put(note, 'Cedar')
+  put(unshared, 'Other information')
+  put('desks/E-102/files/routes.md', 'local')
+  put('tools/reference.js', 'return "local"')
+  const common = 'read desk/routes.md\nread guide/reference.js'
+  put(deskGrant, `read ${note}\n${common}\nbrowse library/another`)
+  put(grant, `browse library/brain\n${common}\nbrowse library/another-team`)
+  const tools = peer.consultationTools(sender, [], true)
+  assert.deepEqual(tools.documents, [note])
+  assert.deepEqual(tools.folders, [])
+  assert.deepEqual(tools.names, ['@tools/reference'])
+  assert(!tools.grants.size && !tools.files)
+  assert.match(await read(peer, note, tools), /Cedar/)
+  for (const name of [unshared, 'desk/routes.md', 'guide/reference.js', 'find Cedar', 'list library/brain'])
+    await assert.rejects(read(peer, name, tools))
+  for (const command of [
+    '@tools/desk list',
+    '@tools/directory',
+    '@tools/ask E-101 Which file?',
+    '@tools/save log.md\nHello',
+    '@tools/append log.md\nHello',
+    '@tools/reference',
+    '@"tools/reference" hello',
+  ])
+    await assert.rejects(peer.observe('W-1', randomUUID(), command, tools, new AbortController().signal))
+  assert.throws(() => peer.consultationTools(peer, [], true))
+  assert.throws(() => peer.consultationTools(create('company-002').desk(), [], true))
+  const exhausted = peer.consultationTools(sender, [], false)
+  await assert.rejects(read(peer, note, exhausted))
+  put(deskGrant, 'browse library/brain')
+  await assert.rejects(read(peer, unshared, tools))
+  const fresh = peer.consultationTools(sender, [], true)
+  assert.match(await read(peer, unshared, fresh), /Other information/)
+})
+
+test('Overlapping Library trees expose only the shared branch in either direction', async (t) => {
+  const { desk, put } = office(t)
+  put(note, 'Cedar')
+  put('library/brain/nested-old/unshared.md', 'Cedar')
+  put('library/brain/outside.md', 'Cedar')
+  put(deskGrant, 'browse library/brain')
+  put('desks/E-102/tools.txt', 'browse library/brain/nested')
+  const a = desk(),
+    b = desk('E-102')
+  for (const [sender, peer] of [
+    [a, b],
+    [b, a],
+  ]) {
+    const tools = peer.consultationTools(sender, [], true)
+    assert.deepEqual(tools.folders, ['library/brain/nested'])
+    assert.deepEqual(payload(await read(peer, 'find Cedar', tools)).matches, [{ path: note, page: 1 }])
+    await assert.rejects(read(peer, 'list library/brain', tools))
+    await assert.rejects(read(peer, 'library/brain/outside.md', tools))
+  }
+  const inFlight = read(b, 'find Cedar', b.consultationTools(a, [], true))
+  put(deskGrant, '')
+  await assert.rejects(inFlight, /grant changed/)
+})

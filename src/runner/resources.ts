@@ -1,4 +1,5 @@
-import { libraryPath, referencePage, referenceIndex, sourceHeader } from './references'
+import { consultationEvidence, libraryPath, referenceRequest, sourceHeader } from '../core/reference'
+import { referencePage, referenceIndex } from './references'
 import { rankOf } from '../core/ranks'
 import { isTaskFileCommand, validTaskFile } from '../core/taskFiles'
 import type { Company } from '../core/types'
@@ -26,6 +27,37 @@ export function mentionedFiles(instructions: string) {
 const invocation = /^@(?:"tools\/([^"\r\n]+)"|tools\/([^\s"]+))(?:[ \t]+(.*))?$/u
 const denied = 'Review the code and approve this version for the employee or rank first.'
 type ToolResult = { name: string; hash: string; output: string }
+
+type Access = { documents: string[]; folders: string[] }
+type TaskTools = Access & {
+  company: string
+  employee: string
+  names: string[]
+  grants: Map<string, string>
+  files: boolean
+  shared?: () => Access
+}
+
+function under(roots: string[], path: string) {
+  return roots.some((root) => path.startsWith(`${root}/`))
+}
+function canRead(access: Access, path: string) {
+  return access.documents.includes(path) || under(access.folders, path)
+}
+
+// Intersect at path boundaries. Overlapping roots give only the narrower
+// folder. An exact grant on either side can never become a folder grant.
+function sharedLibrary(a: Access, b: Access): Access {
+  const covers = (access: Access, path: string) =>
+    access.folders.includes(path) || under(access.folders, path)
+  const folders = [...new Set([...a.folders, ...b.folders])].filter(
+    (path) => covers(a, path) && covers(b, path),
+  )
+  const documents = [...new Set([...a.documents, ...b.documents])].filter(
+    (path) => libraryPath(path) && canRead(a, path) && canRead(b, path) && !under(folders, path),
+  )
+  return { folders, documents }
+}
 
 export class Resources {
   constructor(
@@ -169,7 +201,7 @@ export class Resources {
 
   // Take the capability snapshot before generation. Reading an approved
   // reference is portable even when this host cannot sandbox custom scripts.
-  taskTools(enabled = true, deskSearch = false, directory = false, consult = false) {
+  taskTools(enabled = true, deskSearch = false, directory = false, consult = false): TaskTools {
     const { grants, documents, folders } = this.grants()
     const names = enabled ? this.availableTools(grants) : []
     if (enabled && deskSearch) names.unshift('@tools/desk')
@@ -186,6 +218,43 @@ export class Resources {
       employee: this.employee,
     }
   }
+  // A question cannot carry grants. Before each generation and again
+  // before delivery check the two current desks against every page used.
+  consultationTools(requester: Resources, lookups: Company['turns'], enabled: boolean): TaskTools {
+    check(
+      requester.company === this.company &&
+        requester.folder === this.folder &&
+        requester.employee !== this.employee,
+      'A shared lookup needs two desks in one company.',
+    )
+    const evidence = lookups.flatMap((t) =>
+      consultationEvidence(t.response?.trim() ?? '', t.observation ?? ''),
+    )
+    const shared = () => {
+      check(
+        this.disk.read([this.folder, '.company-id'], 64).trim() === this.company,
+        'Wrong company workspace.',
+      )
+      const access = sharedLibrary(this.grants(), requester.grants())
+      check(
+        evidence.every((item) => canRead(access, item.path)),
+        'Shared Library access changed. Check both desks and retry.',
+      )
+      return access
+    }
+    const { folders, documents } = shared()
+    return {
+      company: this.company,
+      employee: this.employee,
+      names: enabled && (folders.length || documents.length) ? ['@tools/reference'] : [],
+      documents,
+      folders,
+      files: false,
+      grants: new Map(),
+      shared,
+    }
+  }
+
   private availableTools(grants: Map<string, string>) {
     const tools: string[] = []
     for (const [name, hash] of grants) {
@@ -209,6 +278,13 @@ export class Resources {
     signal: AbortSignal,
   ) {
     const line = text.trim()
+    // A plain answer can depend on earlier reads. Withhold it on revocation.
+    if (tools.shared) {
+      signal.throwIfAborted()
+      tools.shared()
+      if (/^@"?tools\//.test(line))
+        check(line.startsWith('@tools/reference '), 'A colleague can only check shared Library records.')
+    }
     if (!/^@"?tools\//.test(line)) return
     signal.throwIfAborted()
     const active = this.current()
@@ -247,24 +323,16 @@ export class Resources {
       return data
     }
     if (line.startsWith('@tools/reference ')) {
-      const input = line.slice('@tools/reference '.length).trim()
-      // Models use both filename#2 and filename#page2. Parse the number
-      // before checking the grant, never substitute a different filename.
-      const selector = /#(?:page[= ]?)?([1-9]\d{0,4})$/i.exec(input)
-      const page = selector ? Number(selector[1]) : undefined
-      const command = selector ? input.slice(0, selector.index) : input
-      const op = /^(list|find) +(.+)$/.exec(command)
-      const target = op?.[2] ?? command
-      const path = /^"([^"]+)"$/.exec(target)?.[1] ?? target
+      const { path, page, action } = referenceRequest(line)
       const authorize = () => {
         signal.throwIfAborted()
         check(
           this.disk.read([this.folder, '.company-id'], 64).trim() === this.company,
           'Wrong company workspace.',
         )
-        const current = this.grants()
+        const current = tools.shared ? tools.shared() : this.grants()
         const folders = tools.folders.filter((root) => current.folders.includes(root))
-        if (!op)
+        if (action === 'read')
           check(
             (tools.documents.includes(path) && current.documents.includes(path)) ||
               (libraryPath(path) && folders.some((root) => path.startsWith(`${root}/`))),
@@ -273,19 +341,12 @@ export class Resources {
         return folders
       }
       const folders = authorize()
-      const result = op
-        ? await referenceIndex(
-            this.disk,
-            this.folder,
-            folders,
-            op[1] === 'list' ? 'list' : 'find',
-            path,
-            signal,
-            page,
-          )
-        : referencePage(path, this.document(path), page)
+      const result =
+        action !== 'read'
+          ? await referenceIndex(this.disk, this.folder, folders, action, path, signal, page)
+          : referencePage(path, this.document(path), page)
       const after = authorize()
-      if (op)
+      if (action !== 'read')
         check(
           folders.every((root) => after.includes(root)),
           'Library folder grant changed.',

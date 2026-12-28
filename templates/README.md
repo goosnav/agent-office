@@ -38,6 +38,8 @@ In GOOSNAV LLC, Daniel is an executive and the five department directors are man
 
 **Marketing firm.** Start with one account code, `account-controls.md` and `account-plan.md`. Capture a customer decision and what sales will accept. Work through positioning, claims, creative and channels. Follow one lead into the sales handoff and compare acquisition cost with contribution. Keep sensitive clients in separate companies when they need separate access.
 
+**Independent Venture.** Pick a decision that competes for the team's time. Give Ben the options, constraints and what happened last time. Put redacted evidence in a [shared Library folder](../dev/assignments.md#check-a-source-together) so Eli can check sources. Ask who the evidence leaves out, what buyers already do and what would change the decision. Keep the original forecast. Use `viability.md` at the next review to compare promises, receipts and costs and decide who should act.
+
 ## Keep your changes
 
 Each desktop company gets its own `library/templates/` inside its numbered folder. Edit those Markdown files in your usual editor. Restarting leaves your changes and deletions alone. **Save as template** includes the original handbook, suggested objectives and current reporting lines. To reuse revised sheets in another new company, edit the exported JSON's `handbook` before loading it. Review the file before sharing. **Save company** makes an encrypted backup for moving the existing business.
