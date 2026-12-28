@@ -99,15 +99,18 @@ async function exercise(browser, orientation, viewport) {
     await button('Demo').tap()
     await page.getByRole('dialog').waitFor({ state: 'hidden' })
     const company = await page.getByLabel('Company', { exact: true }).inputValue()
-    // Office persists its own pose when switching views. Never set it or inspect React state.
+    // Read the real camera on each view change. Clear just the camera between independent
+    // gesture trials, keeping the selected employee so Office starts at its default doorway.
+    const camera = 'ao/walk/' + company + '/64'
+    async function fromDoorway() {
+      await page.evaluate((key) => localStorage.removeItem(key), camera)
+      await office()
+    }
     async function pose() {
       await button('Floor').tap()
       await canvas.waitFor({ state: 'detached' })
       await page.locator('.ao-plan').waitFor({ state: 'attached' })
-      const saved = await page.evaluate(
-        (id) => JSON.parse(localStorage.getItem('ao/walk/' + id + '/64')),
-        company,
-      )
+      const saved = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)), camera)
       assert(saved && ['x', 'z', 'yaw', 'pitch'].every((key) => Number.isFinite(saved[key])))
       return saved
     }
@@ -143,9 +146,10 @@ async function exercise(browser, orientation, viewport) {
     await lift(aim)
     await inspector.getByText('Message Miles', { exact: true }).first().waitFor()
     await button('Close panel').tap()
-    await button('Office commands').tap()
-    await button('Entrance').tap()
+    await pose()
+    await fromDoorway()
     const initial = await pose()
+    assert.equal(initial.yaw, 0)
 
     const base = { id: 1, ...center(pad) }
     const forward = offset(base, 0, -pad.height * 0.45)
@@ -168,9 +172,7 @@ async function exercise(browser, orientation, viewport) {
     // Lift the second finger first. Walking must continue after looking, and vice versa.
     const look = { id: 2, x: room.x + room.width * 0.67, y: room.y + room.height * 0.37 }
     for (const stickFirst of [true, false]) {
-      await office()
-      await button('Office commands').tap()
-      await button('Entrance').tap()
+      await fromDoorway()
       const sign = stickFirst ? 1 : -1
       const turn = offset(look, sign * 56, -sign * 28)
       await start(stickFirst ? base : look)

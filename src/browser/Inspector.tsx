@@ -253,20 +253,31 @@ function Content() {
       return <Progress />
   }
 }
-export function Inspector({ inOffice = false }: { inOffice?: boolean }) {
+export function Inspector({
+  inOffice = false,
+  embedded = false,
+}: {
+  inOffice?: boolean
+  embedded?: boolean
+}) {
   const { c, e, section, open } = useOffice()
   const seat = seats(c.positions).find((s) => s.id === e.station)
   return (
     <aside className="panel inspector" aria-label="Inspector">
-      <Heading>
-        {inOffice
-          ? Object.hasOwn(labels, section)
-            ? `${e.name} · ${e.roles[0]}`
-            : c.name
-          : `Inspector · ${e.id}`}
-        <ClosePanel inOffice={inOffice} />
-      </Heading>
-      <div className="inspectScroll" key={e.id + section}>
+      {(!embedded || Object.hasOwn(labels, section)) && (
+        <Heading>
+          {inOffice
+            ? Object.hasOwn(labels, section)
+              ? `${e.name} · ${e.roles[0]}`
+              : c.name
+            : `Inspector · ${e.id}`}
+          {!embedded && <ClosePanel inOffice={inOffice} />}
+        </Heading>
+      )}
+      <div
+        className="inspectScroll"
+        key={(embedded && ['mail', 'meetings'].includes(section) ? '' : e.id) + section}
+      >
         {Object.hasOwn(labels, section) && (
           <>
             {section === 'progress' && !inOffice && (

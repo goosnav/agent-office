@@ -243,10 +243,17 @@ async function run() {
       invoice.approvers.map((a) => a.id),
       [owner],
     )
+    await click(rail, 'My work')
+    const reminder = button(panel, invoice.id + ' · ' + invoice.subject)
+    await reminder.click()
+    for (const action of ['Delete', 'Respond', 'Mark complete']) assert.equal(await button(panel, action).count(), 0)
     await click(panel, 'Approve')
     const { c, request } = await waitForDecision(page, company, 'payment')
     assert.equal(request.id, invoice.id)
     assert.equal(request.state, 'approved')
+    await reminder.waitFor({ state: 'detached' })
+    await click(panel, 'Approvals')
+    await click(panel, invoice.id + ' · ' + invoice.subject + ' · Approved')
     await status.filter({ hasText: /^Approved$/ }).waitFor()
     assert.equal(request.approvers[0].decision, 'approve')
     assert.equal(decisions.length, 1)

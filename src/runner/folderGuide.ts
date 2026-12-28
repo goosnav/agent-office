@@ -56,6 +56,15 @@ An invalid row or missing match stops routing. Keep PRL.csv under 128 KiB
 and use at most 512 rules. When moving computers, review these settings
 again. A company imported from ZIP starts with fresh owner-only defaults.
 
+## Find business documents
+
+Use library/templates, library/branding, library/policies and library/reference
+for shared business material. You can add other folders and checkouts.
+Click a folder name in Library to open your desktop file manager, or use
+the adjacent Browse arrow to stay in Agent Office. In My work, a response
+can include a text, CSV or Markdown file up to 128 KiB. The recipient's
+files/ directory gets an M-numbered copy. The original stays in the message.
+
 ## Add reference material
 
 Clone a repository into library/brain, add a folder of notes to library/,

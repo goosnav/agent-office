@@ -234,43 +234,139 @@
 }
 
 .ao-spatial .officeMenu {
-  width: min(366px, 94vw);
+  width: min(794px, 96vw);
+  height: min(536px, 92dvh);
+  max-width: none;
+  max-height: 96dvh;
   text-align: left;
+  padding: 0;
 }
-.ao-spatial .officeMenu .dialogBody {
-  gap: 10px;
-  padding: 12px;
+.officeMenu[open] {
+  display: flex;
+  flex-direction: column;
 }
-.officeMenu .roomDirections,
-.officeMenu .roomActions {
+.officeMenu > .titlebar {
+  flex-shrink: 0;
+}
+.officeMenu .commandDesk {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: 154px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   gap: 6px;
+  padding: 6px;
+  flex: 1;
+  min-height: 0;
 }
-.officeMenu .roomActions {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.officeMenu .workspaceNav,
+.officeMenu .workspacePane {
+  background: var(--fw-rail);
+  border: 1px solid var(--line);
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
 }
-.officeMenu .roomActions button {
-  justify-content: start;
-  overflow-wrap: anywhere;
+.officeMenu .workspaceNav {
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  padding: 3px;
+}
+.shell .workspaceNav button {
+  flex: none;
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  padding: 8px;
+  gap: 9px;
+  min-height: 37px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink);
+  box-shadow: none;
   text-align: left;
 }
-.officeMenu .roomActions :last-child:nth-child(odd) {
-  grid-column: 1 / -1;
+.shell .workspaceNav button:hover {
+  background: #dfece7;
+  border-color: #a7bbb5;
+}
+.shell .workspaceNav button[aria-current] {
+  color: #09392d;
+  background: #cfe4db;
+  border-color: #73998e;
+  box-shadow: inset 3px 0 #21614e;
+}
+.shell .workspaceNav button:last-child {
+  margin-top: auto;
+}
+.officeMenu .workspacePane {
+  display: flex;
+  flex-direction: column;
+}
+.officeMenu .workspacePane > .panel {
+  min-height: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  border: 0;
+}
+html[data-layout] [data-office] .workspacePane .inspector .inspectScroll {
+  max-height: none;
+  flex: 1;
+  min-height: 0;
+  overscroll-behavior: contain;
+}
+.officeMenu .workspacePane .staff {
+  min-height: 60px;
+}
+.officeMenu .workspacePane .entry {
+  justify-content: start;
+  align-items: center;
+  white-space: normal;
+}
+.officeMenu .workspacePane .places {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-height: 40%;
+}
+.officeMenu .roomTravel {
+  padding: 4px 7px 0;
+}
+.officeMenu .roomControls p {
+  margin: 12px;
 }
 .officeMenu .roomKeys {
   display: flex;
-  gap: 5px;
+  gap: 6px;
   flex-wrap: wrap;
-  padding-top: 7px;
+  margin: 12px;
 }
 .officeMenu .roomKeys span {
+  width: 100%;
   color: var(--muted);
 }
-.officeMenu details {
-  border-top: 1px solid var(--line);
-  padding-top: 8px;
-}
-.officeMenu summary {
-  cursor: pointer;
+@media (max-width: 620px) {
+  .ao-spatial .officeMenu {
+    width: 98vw;
+    height: 96dvh;
+  }
+  .officeMenu .commandDesk {
+    grid-template-columns: 44px minmax(0, 1fr);
+    padding: 3px;
+    gap: 3px;
+  }
+  .officeMenu .workspaceNav {
+    padding: 0;
+  }
+  .shell .workspaceNav button {
+    justify-content: center;
+    padding: 0;
+    min-height: 44px;
+  }
+  .workspaceNav button span {
+    display: none;
+  }
+  .officeMenu .workspacePane .places {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

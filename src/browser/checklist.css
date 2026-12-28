@@ -1,0 +1,120 @@
+.inspectScroll:has(> .checklist) {
+  display: flex;
+  flex-direction: column;
+}
+.checklist {
+  min-height: 0;
+  flex: 1 1 auto;
+  container-type: inline-size;
+}
+.checkGrid {
+  border: 0;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  height: min(59dvh, 520px);
+  max-height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+.workspacePane .checkGrid {
+  height: 100%;
+}
+.checkDetails {
+  container: checkPanel / inline-size;
+}
+.checkToggle :is(img, svg) {
+  display: none;
+}
+@container checkPanel (max-width: 314px) {
+  .checkToggle span {
+    display: none;
+  }
+  .checkToggle :is(img, svg) {
+    display: block;
+  }
+}
+@container checkPanel (max-width: 247px) {
+  .checkReply span {
+    display: none;
+  }
+}
+.checkListPane,
+.checkDetails {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--fw-rail);
+}
+.checkRows,
+.checkContent {
+  overflow-y: auto;
+  min-height: 0;
+  overscroll-behavior: contain;
+}
+.checkListTop,
+.checkActions {
+  display: flex;
+  align-items: center;
+  padding: 4px;
+  gap: 4px;
+  background: var(--fw-heading-bg);
+  border-bottom: 1px solid var(--line);
+}
+.checkListTop .fw-heading {
+  flex: 1;
+  border: 0;
+  box-shadow: none;
+}
+.checkActions button {
+  padding-inline: 5px;
+}
+.checkActions .checkBack {
+  margin-right: 3px;
+}
+.checkActions .checkBack img {
+  width: 19px;
+  height: 19px;
+}
+.checkActions [aria-label="Delete"] {
+  margin-left: auto;
+}
+.checkRow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+  padding-left: 8px;
+}
+.checkRow[data-selected="true"] {
+  background: var(--fw-selection);
+}
+.checkRow .entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  padding: 6px 8px;
+}
+.checkRow[data-done="true"] strong {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.checkGrid[data-open="true"] .checkListPane {
+  visibility: hidden;
+}
+@container (min-width: 480px) {
+  .checkGrid[data-open="true"] {
+    grid-template-columns: minmax(175px, 38%) minmax(0, 1fr);
+  }
+  .checkGrid[data-open="true"] .checkListPane {
+    visibility: visible;
+  }
+  .checkDetails {
+    grid-column: 2;
+    border-left: 1px solid var(--line);
+  }
+}

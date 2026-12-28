@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { dialogue, type Message } from '../core/conversation'
 import { callType } from '../core/source'
 import { human } from '../core/team'
+import { download } from './backup'
 import { desktop } from './client'
 import { Heading, useDraft, useOffice, workFor } from './shared'
 import './chat.css'
@@ -50,6 +51,7 @@ function Thread({ messages }: { messages: Message[] }) {
         <div>
           {!messages.length && <small className="chatEmpty">No messages yet</small>}
           {messages.map((m, i) => {
+            const attachment = m.attachment
             const own = m.author === owner
             const date = day.format(m.at)
             return (
@@ -62,6 +64,11 @@ function Thread({ messages }: { messages: Message[] }) {
                     {own && <span>{m.state ? delivery[m.state] : 'Saved'}</span>}
                   </small>
                   <p dir="auto">{m.body}</p>
+                  {attachment && (
+                    <button type="button" onClick={() => download(attachment.name, attachment.text)}>
+                      Download {attachment.name}
+                    </button>
+                  )}
                   {m.failure && <small role="alert">{m.failure}</small>}
                   {m.replyTo && m.evidence && (
                     <details>

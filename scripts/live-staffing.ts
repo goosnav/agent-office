@@ -35,7 +35,7 @@ globalThis.fetch = async (url, opts) => {
   assert.equal(req.model, tag)
   assert(req.options.num_predict <= 512 && !req.tools)
   assert(++calls <= 2)
-  assert.match(req.prompt,/Daily limit 240000/)
+  assert.match(req.prompt,/Company daily token limit: 240000/)
   assert.match(req.prompt,/Company manager hires: 0 used .* of 1 total/)
   assert.match(req.prompt,/API estimate/)
   if (calls === 1) assert(fields.action.enum.includes('hire') && fields.recipient.enum.includes('assistant'))

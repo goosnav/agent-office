@@ -73,6 +73,14 @@ try{
    assert(buckets.some(n=>n>0))
  }
  if(view!=='Floor'){
+   // Start in the clear central aisle and keep the owner selected on entry.
+   // The renderer saves the resulting pose itself when we leave Office.
+   const camera='ao/walk/'+company+'/64'
+   const initial={x:-1.6,z:10,yaw:0,pitch:-0.14}
+   await page.evaluate(({camera,initial,owner})=>{
+     localStorage.setItem(camera,JSON.stringify(initial))
+     localStorage.setItem(camera+'/focus',owner)
+   },{camera,initial,owner:snapshot.employees.find(e=>e.kind==='human').id})
    await click('Office')
    const canvas=page.locator('.ao-spatial canvas')
    await canvas.waitFor()
@@ -85,33 +93,25 @@ try{
    const before=await page.evaluate(()=>window.framesSubmitted.length)
    await page.waitForTimeout(1000)
    assert.equal(await page.evaluate(()=>window.framesSubmitted.length),before,'Rendering while idle')
-   const start=await page.evaluate(seconds=>{
-     const destinations=['Conference S','O01','Library','Conference W','Server Rack','Conference E','File Room','O05','Outbox','Conference N']
-
-     let i=0
-     function walk(){
-       if(!document.querySelector('.officeMenu')) {
-         document.querySelector('[aria-label="Office commands"]').click()
-         return
-       }
-       const select=document.querySelector('select[aria-label="Walk to"]')
-       if(!select||document.querySelector('.ao-spatial[data-walking=true]'))return
-       select.value=destinations[i++%destinations.length]
-       if(!select.value)throw Error('Missing navigation destination')
-       select.dispatchEvent(new Event('change',{bubbles:true}))
-     }
-     walk()
-     const timer=setInterval(()=>{if(!document.querySelector('.ao-spatial[data-walking=true]'))walk()},100)
-     setTimeout(()=>clearInterval(timer),seconds*1000)
-     return performance.now()
-   },seconds)
-   await page.waitForTimeout(seconds*1000+100)
+   // Walk straight, then circle through the aisle. Keep moving for long samples
+   // instead of holding forward against a wall and counting stationary frames.
+   await canvas.focus()
+   const start=await page.evaluate(()=>performance.now())
+   await page.keyboard.down('w')
+   await page.waitForTimeout(2500)
+   await page.keyboard.down('r')
+   await page.waitForTimeout(seconds*1000-2500)
+   await page.keyboard.up('r')
+   await page.keyboard.up('w')
    await stats('Office',30,start)
    assert.equal(await page.getByText('Path blocked.',{exact:false}).count(),0)
    await canvas.evaluate(el=>el.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext())
    await page.getByText('Reload room').waitFor()
    await click('Floor')
    await page.locator('[data-seat=C48]').waitFor()
+   const pose=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),camera)
+   assert(pose.z<initial.z-0.1,'Walking did not advance down the aisle')
+   assert(pose.yaw<initial.yaw-0.05,'Turning while walking had no effect')
  }
  if(view!=='Office'){
    const start=await page.evaluate(seconds=>{

@@ -45,7 +45,7 @@ export function notePart(name: string) {
     !device.test(name) &&
     !privateName(name) &&
     !privateContent(name) &&
-    !/^(?:F-\d+-|agent-office$|tools(?:\.txt)?$)/i.test(name)
+    !/^(?:[FM]-\d+-|agent-office$|tools(?:\.txt)?$)/i.test(name)
   )
 }
 export const noteExtension = /\.(?:txt|md|csv)$/i

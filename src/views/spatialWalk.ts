@@ -19,7 +19,7 @@ import { world } from './spatialWorld'
 
 type Pose = { x: number; z: number; yaw: number; pitch: number }
 type Target = { bounds: T.Box3; name: string; employee?: string; section?: string }
-type Hud = { label: string; ready: boolean; back: boolean; walking: boolean }
+type Hud = { label: string; ready: boolean; walking: boolean }
 export const lookKeys = { left: 'q', right: 'r', up: 'PageUp', down: 'PageDown' }
 export type Keys = typeof lookKeys
 export type Controls = {
@@ -28,9 +28,7 @@ export type Controls = {
   stop: () => void
   capture: () => void
   release: () => void
-  enter: () => void
   visit: (id: string) => void
-  back: () => void
   interact: () => void
   dispose: () => void
 }
@@ -178,7 +176,6 @@ export function walk(
   const key = `ao/walk/${props.company.id}/${props.company.positions}${gathering ? '/all-hands' : ''}`
   const saved = readCamera(key, initial)
   let pose = canStand(plan, saved.x, saved.z) ? saved : initial
-  let prior: Pose | undefined
   let frame = 0
   let previous = performance.now()
   const held = new Set<string>()
@@ -246,7 +243,7 @@ export function walk(
   }
 
   function status() {
-    hud({ label: current?.name ?? '', ready, back: !!prior, walking: path.length > 0 })
+    hud({ label: current?.name ?? '', ready, walking: path.length > 0 })
   }
   function updateTarget() {
     ray.setFromCamera(aim, camera)
@@ -384,7 +381,6 @@ export function walk(
   }
   function location(next: Pose) {
     path = []
-    prior = { ...pose }
     pose = next
     aim.set(0, 0)
     releaseInputs()
@@ -440,21 +436,10 @@ export function walk(
     releaseInputs()
     aim.set(0, 0)
     previous = performance.now()
-    prior = { ...pose }
     path = steps
     pose.pitch = -0.13
     arrivalYaw = arrival?.yaw ?? fixture?.yaw ?? 0
     arrivalPitch = arrival?.pitch ?? -0.31
-    status()
-    refresh()
-  }
-  function back() {
-    releaseInputs()
-    path = []
-    if (!prior) return
-    pose = prior
-    prior = undefined
-    aim.set(0, 0)
     status()
     refresh()
   }
@@ -681,8 +666,6 @@ export function walk(
     stop,
     capture,
     release,
-    enter: () => location({ ...initial }),
-    back,
     visit,
     interact,
     dispose,

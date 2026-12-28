@@ -1,10 +1,10 @@
-import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
+import { test } from 'node:test'
 import { commit } from '../src/core/company'
 import { dialogue, nextQuestion, questionPrompt } from '../src/core/conversation'
 import { analysts } from '../src/core/team'
-import type { Company, Command, WorkerCommand } from '../src/core/types'
+import type { Command, Company, WorkerCommand } from '../src/core/types'
 
 function run(c: Company | undefined, x: Command | WorkerCommand) {
   return commit(c, 'test', x, 1000, randomUUID())
@@ -53,4 +53,16 @@ test('stop, disconnect and cancellation fence replies but count late usage', () 
     assert.equal(c.memos[0].state, 'canceled')
     assert.throws(() => run(c, finish))
   }
+})
+
+test('Budget questions see the employee and company meter without including unrelated work or another model turn', () => {
+  let c = run(run(run(setup(), question), answer), finish)
+  c = run(c, { ...question, recipient: 'E-102', body: 'What is our token budget?' })
+  c = run(c, { type: 'answer', id: 'M-3', lease: 'b' })
+  const prompt = questionPrompt(c, 'M-3')
+  assert.match(prompt, /you 0\/0, company 100\/12/)
+  assert.match(prompt, /Company daily token limit: 240000[\s\S]*Held: 2368/)
+  assert.doesNotMatch(prompt, /No jobs yet/)
+  assert.equal(c.turns.length, 2)
+  assert.equal(c.turns[1].hold?.tokens, 2368)
 })

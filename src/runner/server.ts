@@ -7,6 +7,7 @@ import { check } from '../core/inventory'
 import { EnvelopeSchema } from '../core/types'
 import { probeCLI } from './cliSources'
 import { models } from './ollama'
+import { openLibraryFolder } from './openLibrary'
 import { Scheduler } from './scheduler'
 import { sources } from './sources'
 import { Store } from './store'
@@ -198,6 +199,9 @@ async function route(req: IncomingMessage, res: ServerResponse) {
       return json(res, null)
     case '/api/portable':
       return json(res, store.portable(q.get('company') ?? '', Number(q.get('revision'))))
+    case '/api/open-library':
+      await openLibraryFolder(store, q.get('company') ?? '', await body(req, 16384))
+      return json(res, null)
     case '/api/workspace':
       return json(res, store.workspace(q.get('company') ?? ''))
     case '/api/list':

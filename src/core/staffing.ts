@@ -112,17 +112,20 @@ export function staffingReview(c: Company, d: Dispatch, csv: string, at = Date.n
   })
   // plan() rechecks this manager's grant and eligible direct reports.
   // Unrelated reporting lines cannot invalidate an independent review.
-  const binding = digest(
-    JSON.stringify([
-      c.id,
-      d.id,
-      d.digest,
-      result,
-      digest(csv),
-      approvers,
-      result.action === 'hire' ? c.budget?.at(-1) : undefined,
-    ]),
-  )
+  // Reconstruct the admitted order. Schema validation can reorder the
+  // same settings when loading a company from SQLite.
+  const limit = result.action === 'hire' ? c.budget?.at(-1) : undefined
+  const policyBudget = limit && {
+    daily: limit.daily,
+    reserve: limit.reserve,
+    burst: limit.burst,
+    hours: limit.hours,
+    managerHires: limit.managerHires,
+    apiRates: limit.apiRates && { input: limit.apiRates.input, output: limit.apiRates.output },
+    from: limit.from,
+    at: limit.at,
+  }
+  const binding = digest(JSON.stringify([c.id, d.id, d.digest, result, digest(csv), approvers, policyBudget]))
   return {
     action: 'task',
     staffing: d.id,

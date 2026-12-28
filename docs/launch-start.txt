@@ -13,7 +13,11 @@ File > Save as template saves a plain-text setup file. Review its contents befor
 
 Your only live company opens automatically. If you have several, choose one from Open company. Use File > New company to set up another. View > Open in new tab gives you another view of the same company. Use File > Save company to download an encrypted ZIP. File > Open ZIP or backup opens it as a separate paused company. Reconnect accounts and check PRL.csv before resuming. Back up repositories, tools and other local edits separately.
 
-Click inside Office to look with the mouse. Press E to interact. Escape opens commands and releases your cursor. Use Messages for a conversation or Mail for correspondence. The company keeps working.
+Click inside Office to look with the mouse. Press E to interact. Escape opens commands and releases your cursor. Choose Messages, Mail, My work or Library on the left. The selected workspace opens on the right. Press Escape or the red X to leave. The company keeps working and the last workspace is remembered.
+
+My work opens a checklist. Select a row to respond or attach a text file. The green back arrow returns to the list. Completing or deleting a reminder notifies the employee and keeps the original request and decision history intact.
+
+In Library, click a folder name to open the desktop file manager. The small arrow beside it browses inside the app. Templates, branding, policies and reference folders start empty.
 
 In Management, set reporting lines, team objectives and staffing permissions. Review PRL.csv in the numbered company folder. Owner approval is the default. Server Rack controls the token budget and cumulative manager hire limit, initially one across all teams.
 

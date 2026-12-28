@@ -33,7 +33,7 @@ const reports = (id: string, boss: string, staffing = false) =>
 async function setup(t: TestContext, grant = true) {
   const home = mkdtempSync(join(tmpdir(), 'office-staff-'))
   const company = randomUUID()
-  const store = new Store(home)
+  let store = new Store(home)
   t.after(() => {
     store.close()
     rmSync(home, { recursive: true, force: true })
@@ -62,7 +62,7 @@ async function setup(t: TestContext, grant = true) {
     objective: 'Identify the staffing needed to summarize daily reports.',
   })
   send(inventory)
-  const scheduler = new Scheduler(store)
+  let scheduler = new Scheduler(store)
   // Only local rules run in the scheduler. All model replies below are synthetic.
   await scheduler.tick()
   await scheduler.tick()
@@ -85,6 +85,11 @@ async function setup(t: TestContext, grant = true) {
   }
   return {
     current,
+    restart() {
+      store.close()
+      store = new Store(home)
+      scheduler = new Scheduler(store)
+    },
     send,
     root,
     policy,
@@ -246,4 +251,18 @@ test('Hiring cannot use protected review tokens or exceed ordinary funding, even
   assert.deepEqual(staffChoices(current, manager).dismiss, [clerk])
   assert.equal(f.propose('hire', 'assistant').dispatches?.[0].state, 'failed')
   assert(!f.current().approvals?.length)
+})
+
+test('An owner-set budget and prices still verify after a restart between review and execution', async (t) => {
+  const f = await setup(t)
+  f.send({ ...limits, apiRates: { input: 1.1, output: 4.9 } })
+  f.propose('hire', 'assistant')
+  f.vote('approve')
+  f.restart()
+  const result = f.poll()
+  assert.equal(result.approvals?.[0].state, 'approved', result.approvals?.[0].reason)
+  assert.equal(person(result, 'E-105').name, 'Ben')
+  f.restart()
+  assert.equal(f.poll().revision, result.revision)
+  assert.deepEqual(staffChoices(f.current(), manager).hire, [])
 })

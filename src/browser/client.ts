@@ -162,6 +162,10 @@ export async function stopAll() {
 export const listModels = () => rpc<{ model: string; bytes: number }[]>('models')
 export const workspace = (company: string) =>
   rpc<{ path?: string; error?: string }>(`workspace?company=${encodeURIComponent(company)}`)
+export async function openLibraryFolder(company: string, path: string): Promise<void> {
+  check(desktop && auth, 'Open Agent Office from the desktop launcher to browse local folders.')
+  await rpc<void>(`open-library?company=${encodeURIComponent(company)}`, { path })
+}
 export const catalog = (company: string, root: CatalogRoot, parts: string[]) =>
   rpc<CatalogView>(`catalog?company=${encodeURIComponent(company)}`, { root, parts })
 export const quit = () => rpc('quit')

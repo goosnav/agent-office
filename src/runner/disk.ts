@@ -174,6 +174,13 @@ export class DeskDisk {
     return name
   }
 
+  libraryFolder(name: string, relative: string): string {
+    const parts = relative === '' ? [] : relative.split('/')
+    ensure(parts.length <= 32 && parts.every(visibleName), 'Choose a visible Library folder.')
+    const path = [name, 'library', ...parts]
+    return this.inside(path, false, () => join(this.root, ...path))
+  }
+
   folder(name: string): string {
     return this.inside([name], false, () => join(this.root, name))
   }
@@ -181,6 +188,12 @@ export class DeskDisk {
   mkdir(...parts: string[]): void {
     ensure(parts.length, 'A company folder is required.')
     this.inside(parts, true, () => {})
+  }
+
+  // Check each parent for repository markers before creating a starter directory.
+  seedLibraryFolder(name: string, child: string): void {
+    ensure(visibleName(child))
+    this.inside([name, 'library', child], true, () => {}, true)
   }
 
   stamp(parts: string[]) {

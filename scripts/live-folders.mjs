@@ -126,7 +126,8 @@ async function repository(panel, root, name, file, content) {
   const target = join(company, root, name)
   clone(name, file, content, target)
   await text(repo, 'Repository').waitFor()
-  await repo.click()
+  if (library) await click(panel, 'Browse ' + name)
+  else await repo.click()
   await click(panel, file)
   await text(panel, content.trim()).waitFor()
   if (library) {

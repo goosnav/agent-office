@@ -9,6 +9,22 @@
   max-height: min(34dvh, 19rem);
   overflow: auto;
 }
+.catalog > .row strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.catalogOpen {
+  margin-inline-start: auto;
+}
+.catalogFolder {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.catalogBrowse {
+  font-size: 12px;
+  padding: 2px 5px;
+  margin: 2px;
+}
 .catalogList .entry span {
   flex: 1;
   min-width: 0;

@@ -19,7 +19,12 @@ export function estimate(s: State) {
 export function budgetBrief(c: Company, employee: string, at: number) {
   const s = budgetState(c, at, employee)
   const { input, output, ownInput, ownOutput } = s.usage
-  return `Today UTC, tokens in/out: you ${ownInput}/${ownOutput}, company ${input}/${output}. Daily limit ${s.limits.daily}, held ${s.pending}, review reserve left ${s.reserve}, ordinary left ${s.remaining - s.reserve} (${s.available} now). API estimate ${estimate(s)}.`
+  return [
+    `Company daily token limit: ${s.limits.daily} tokens (UTC).`,
+    `Tokens in/out today: you ${ownInput}/${ownOutput}, company ${input}/${output}.`,
+    `Ordinary tokens left: ${s.remaining - s.reserve} (${s.available} now). Review reserve left: ${s.reserve}. Held: ${s.pending}.`,
+    `API estimate: ${s.usage.estimatedUSD || s.usage.apiHeld || s.usage.unpriced || s.usage.plan ? estimate(s) : 'no metered API cost'}.`,
+  ].join('\n')
 }
 
 // Count across all managers and all UTC days. Firing, changing supervisor or

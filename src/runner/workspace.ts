@@ -112,7 +112,14 @@ export class Workspace {
       disk.seed([name, 'README.md'], readme(c))
       disk.seed([name, 'FOLDERS.md'], folderGuide)
       disk.seed([name, 'PRL.csv'], defaultPRL)
-      for (const dir of ['library', 'tools', 'inbox', 'receipts']) disk.mkdir(name, dir)
+      for (const dir of ['tools', 'inbox', 'receipts']) disk.mkdir(name, dir)
+      for (const folder of ['templates', 'branding', 'policies', 'reference']) {
+        try {
+          disk.seedLibraryFolder(name, folder)
+        } catch {
+          // Optional folders never displace owner files or block startup for a checkout.
+        }
+      }
       for (const key of ['company', ...purposes] as const) {
         const initial = activityDefaults[key]
         const text = initial
@@ -186,6 +193,9 @@ export class Workspace {
         m.replyTo ? `Reply to ${m.replyTo}` : m.kind,
         m.mail,
       )
+      if (m.attachment && m.recipient) {
+        disk.seed([...desk(m.recipient), 'files', `${m.id}-${m.attachment.name}`], m.attachment.text)
+      }
     }
     for (const [i, m] of c.memos.entries()) {
       if (!['failed', 'canceled'].includes(m.state ?? '') || previous?.memos[i]?.state === m.state) continue

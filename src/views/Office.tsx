@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { CommandDesk } from '../browser/CommandDesk'
 import { Glyph } from '../browser/Glyph'
 import { Icon } from '../browser/shared'
 import { meetingRevision } from './spatialMovement'
@@ -6,11 +7,12 @@ import { plan, type ViewProps } from './spatialPlan'
 import { type Controls, type Keys, lookKeys, walk } from './spatialWalk'
 import './spatial.css'
 
-const empty = { label: '', ready: false, back: false, walking: false }
+const empty = { label: '', ready: false, walking: false }
 
 type OfficeProps = ViewProps & {
   covered: boolean
   commands: boolean
+  message: string
   onCommands: (value: boolean) => void
 }
 
@@ -32,7 +34,6 @@ function Room(props: OfficeProps) {
   const { company, selected } = props
   const map = useMemo(() => plan(company.positions), [company.positions])
   const staff = company.employees.filter((e) => !e.archived)
-  const selectedEmployee = staff.find((e) => e.id === selected)
   const [hud, setHud] = useState(empty)
   const [error, setError] = useState('')
   const [retry, setRetry] = useState(0)
@@ -101,7 +102,12 @@ function Room(props: OfficeProps) {
     } catch {
       /* Focus without persistence. */
     }
-    if (selected && selected !== last && (!state.current.meetingVisit || focus.current))
+    if (
+      !state.current.commands &&
+      selected &&
+      selected !== last &&
+      (!state.current.meetingVisit || focus.current)
+    )
       controls.current?.visit(selected)
     focus.current = selected
   }, [selected, company.id, company.positions])
@@ -123,10 +129,6 @@ function Room(props: OfficeProps) {
   function returnToView() {
     close()
     if (matchMedia('(pointer:fine)').matches) controls.current?.capture()
-  }
-  function section(key: string) {
-    close()
-    props.open(key)
   }
 
   function remap(name: keyof Keys, value: string) {
@@ -161,114 +163,34 @@ function Room(props: OfficeProps) {
               ×
             </button>
           </div>
-          <div className="dialogBody">
-            <div className="roomDirections">
-              <select
-                aria-label="Walk to"
-                value=""
-                onChange={(e) => {
-                  const target = e.currentTarget.value
-                  close()
-                  controls.current?.go(target)
-                }}
-              >
-                <option value="" disabled>
-                  Walk to…
-                </option>
-                <optgroup label="Team">
-                  {staff.map((p) => (
-                    <option key={p.id} value={p.station}>
-                      {p.name} · {p.station}
-                    </option>
-                  ))}
-                </optgroup>
-                <optgroup label="Rooms">
-                  <option value="R01">Reception</option>
-                  {map.fixtures
-                    .filter((f) => f.section)
-                    .map((f) => (
-                      <option key={f.name} value={f.name}>
-                        {f.name}
-                      </option>
-                    ))}
-                </optgroup>
-              </select>
+          {props.message && (
+            <div className="notice" role="alert">
+              {props.message}
+              <button type="button" onClick={() => props.onError('')}>
+                Dismiss
+              </button>
+            </div>
+          )}
+          {hud.walking && (
+            <div className="roomTravel">
               <button
                 type="button"
-                title="Return to entrance"
-                aria-label={company.allHands ? 'See all hands' : 'Entrance'}
                 onClick={() => {
+                  controls.current?.stop()
                   close()
-                  controls.current?.enter()
-                  if (company.allHands) props.open('meetings')
                 }}
               >
-                <Glyph name="entrance" />
-                {company.allHands ? 'All hands' : 'Entrance'}
+                <Glyph name="stop" /> Stop walking
               </button>
             </div>
-            <div className="roomActions">
-              {hud.walking ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    controls.current?.stop()
-                    close()
-                  }}
-                >
-                  <Glyph name="stop" />
-                  Stop walking
-                </button>
-              ) : (
-                selectedEmployee && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      close()
-                      controls.current?.visit(selected)
-                    }}
-                  >
-                    <Glyph name="locate" />
-                    Visit {selectedEmployee.name}
-                  </button>
-                )
-              )}
-              {hud.back && (
-                <button
-                  type="button"
-                  title="Return to previous position"
-                  onClick={() => {
-                    close()
-                    controls.current?.back()
-                  }}
-                >
-                  <Glyph name="back" />
-                  Return
-                </button>
-              )}
-              <button type="button" onClick={() => section('directory')}>
-                <Glyph name="list" />
-                Directory
-              </button>
-              <button type="button" onClick={() => section('messages')}>
-                <Glyph name="talk" />
-                Messages
-              </button>
-              <button type="button" onClick={() => section('mail')}>
-                <Glyph name="mail" />
-                Mail
-              </button>
-              <button type="button" onClick={() => section('meetings')}>
-                <Glyph name="meeting" />
-                Organize a meeting
-              </button>
-              <button type="button" onClick={() => section('work')}>
-                <Icon name="check" />
-                My work
-              </button>
-            </div>
-            <details>
-              <summary>Controls and sound</summary>
+          )}
+          <CommandDesk>
+            <div className="roomControls">
+              <h2 className="fw-heading">Controls and sound</h2>
+              <p>
+                Walk with WASD or the arrow keys. Click the room for mouse look. Press E to interact and Esc
+                for commands.
+              </p>
               <div className="roomKeys">
                 <button type="button" aria-pressed={sound} onClick={() => setSound(!sound)}>
                   Sound {sound ? 'on' : 'off'}
@@ -289,8 +211,8 @@ function Room(props: OfficeProps) {
                 ))}
                 <span>Focus a look button and press a new key.</span>
               </div>
-            </details>
-          </div>
+            </div>
+          </CommandDesk>
         </dialog>
       )}
       <div className="ao-map" aria-busy={!hud.ready && !error}>

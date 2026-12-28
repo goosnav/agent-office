@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { ownerReviews } from '../core/approvals'
 import { file, inventory, sample } from '../core/inventory'
 import { citation, item, savedTarget } from '../core/targets'
 import { offline, person, roster } from '../core/team'
@@ -7,22 +6,11 @@ import type { Artifact, Command, Job } from '../core/types'
 import { isOpen } from '../core/work'
 import { download } from './backup'
 import Catalog from './Catalog'
+import Checklist from './Checklist'
 import { desktop, workspace } from './client'
 import { Glyph } from './Glyph'
 import { ReportLink } from './Performance'
-import {
-  attempt,
-  escalations,
-  Heading,
-  Icon,
-  modelName,
-  pending,
-  stages,
-  useDraft,
-  useOffice,
-  when,
-  workFor,
-} from './shared'
+import { attempt, Heading, Icon, modelName, stages, useDraft, useOffice, when, workFor } from './shared'
 
 function Document({ item }: { item: Artifact }) {
   const { c } = useOffice()
@@ -310,9 +298,11 @@ export function JobDetail() {
 }
 export function Progress() {
   const { c, e, section, open, send } = useOffice()
-  const decisions = escalations(c)
-  const personal = section === 'work'
-  const jobs = personal ? pending(c) : section === 'history' ? [...c.jobs].reverse() : workFor(c, e.id)
+  if (section === 'work')
+    return (
+      <Checklist>{(job) => (job.stage === 'approval' ? <Decision j={job} /> : <Report j={job} />)}</Checklist>
+    )
+  const jobs = section === 'history' ? [...c.jobs].reverse() : workFor(c, e.id)
   if (section === 'decision') {
     const j = c.jobs.find((j) => j.stage === 'approval')
     return j ? (
@@ -328,45 +318,7 @@ export function Progress() {
   }
   return (
     <>
-      {personal && <Heading>My work · {jobs.length + decisions.length + ownerReviews(c).length}</Heading>}
-      {personal && ((desktop && !c.example && !c.reviewOnly) || !!c.approvals?.length) && (
-        <section>
-          <button type="button" onClick={() => open('approvals')}>
-            Approvals
-          </button>
-          {ownerReviews(c).length > 0 && <span>{ownerReviews(c).length} awaiting your decision</span>}
-        </section>
-      )}
-      {personal &&
-        decisions.map((d) => (
-          <section key={d.id}>
-            <strong>{c.employees.find((p) => p.id === d.employee)?.name} requests a decision</strong>
-            <p>{d.body}</p>
-            <button type="button" onClick={() => open(`assignment:${d.work}`)}>
-              Inspect {d.work}
-            </button>
-            <button type="button" onClick={() => open('management')}>
-              Management
-            </button>
-            {!c.reviewOnly && (
-              <form
-                onSubmit={(ev) => {
-                  ev.preventDefault()
-                  const body = String(new FormData(ev.currentTarget).get('body'))
-                  void send({ type: 'respond', dispatch: d.id, body })
-                }}
-              >
-                <label>
-                  Your response
-                  <textarea required name="body" maxLength={4000} rows={3} />
-                </label>
-                <small>Internal guidance. This does not authorize a purchase or start a new turn.</small>
-                <button type="submit">Send response</button>
-              </form>
-            )}
-          </section>
-        ))}
-      {!personal && section !== 'history' && (
+      {section !== 'history' && (
         <section>
           <p>{e.charter}</p>
           {e.kind === 'ai' && <ReportLink />}
@@ -388,9 +340,9 @@ export function Progress() {
       )}
       {jobs.length ? (
         jobs.map((j) => <Report key={j.id} j={j} />)
-      ) : personal && decisions.length ? null : (
+      ) : (
         <section>
-          {personal ? 'You’re caught up.' : 'No assignments yet.'}
+          No assignments yet.
           <p>
             <button type="button" onClick={() => open('assign')}>
               Assign work…

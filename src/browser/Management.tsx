@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { writingTokens } from '../core/budget'
+import { checklist } from '../core/checklist'
 import { canRetryDispatch } from '../core/management'
 import type { Dispatch } from '../core/managementTypes'
 import { mandates } from '../core/organization'
@@ -227,6 +228,11 @@ function Message({ entry: d }: { entry: Dispatch }) {
 export default function Management() {
   const { c, open } = useOffice()
   const entries = c.dispatches ?? []
+  const pending = new Set(
+    checklist(c)
+      .filter((item) => item.kind === 'escalation' && !item.done)
+      .map((item) => item.id),
+  )
   const decisions = entries.filter((d) => d.kind === 'judgment').reverse()
   const responses = new Map(entries.filter((d) => d.parent).map((d) => [d.parent, d]))
   return (
@@ -259,7 +265,7 @@ export default function Management() {
                 <small>{when(answer.at)}</small>
               </>
             ) : (
-              d.action === 'escalate' &&
+              pending.has(d.id) &&
               writable(c) && (
                 <button type="button" onClick={() => open('work')}>
                   Respond in My work

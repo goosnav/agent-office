@@ -147,7 +147,7 @@ async function run() {
     await canvas.waitFor()
     await page.locator('.ao-loading').waitFor({ state: 'hidden' })
     await escape()
-    await button('Organize a meeting', menu).click()
+    await button('Meetings', menu).click()
     await inspector.getByLabel('Chair', { exact: true }).selectOption('E-101')
     await inspector.getByLabel('Invite Julian · E-102', { exact: true }).check()
     await inspector.getByLabel('Agenda', { exact: true }).fill(agenda)

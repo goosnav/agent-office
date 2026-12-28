@@ -1,6 +1,7 @@
 import { Component, lazy, type ReactNode, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { download } from './browser/backup'
+import { Rail, savedWorkspace } from './browser/CommandDesk'
 import {
   companies,
   companyIssues,
@@ -19,23 +20,12 @@ import { Glyph } from './browser/Glyph'
 import { Inspector } from './browser/Inspector'
 import { MeetingCaption } from './browser/Meetings'
 import { companyLabel, type OpenCompany, Setup, savedCompany } from './browser/Setup'
-import {
-  attempt,
-  ClosePanel,
-  escalations,
-  Heading,
-  Icon,
-  OfficeContext,
-  pending,
-  status,
-  useOffice,
-  workFor,
-} from './browser/shared'
-import { ownerReviews } from './core/approvals'
+import { attempt, Heading, Icon, OfficeContext, status, workFor } from './browser/shared'
+import { checklist } from './core/checklist'
 import { exportCompanyTemplate } from './core/companyTemplate'
 import { file } from './core/inventory'
 import { isHosted, isPlan } from './core/source'
-import { directory, human, roster } from './core/team'
+import { human, roster } from './core/team'
 import type { Summary } from './core/transaction'
 import type { Command, Company } from './core/types'
 import Floor from './views/Floor'
@@ -46,102 +36,6 @@ import './office.css'
 const Office = lazy(() => import('./views/Office'))
 const Logic = lazy(() => import('./views/Logic'))
 const modes = ['Office', 'Floor', 'Logic']
-const places = [
-  ['work', 'My work', 'check'],
-  ['history', 'Assignments', 'copy'],
-  ['performance', 'Performance', 'grid'],
-  ['management', 'Management', 'tree'],
-  ['files', 'File Room', 'folder'],
-  ['library', 'Library', 'book'],
-  ['mail', 'Mail', 'mail'],
-  ['meetings', 'Meetings', 'monitor'],
-  ['board', 'Corkboard', 'star'],
-  ['connections', 'Server Rack', 'settings'],
-  ['tools', 'Supply Corner', 'grid'],
-  ['cases', 'Reception', 'home'],
-
-  ['activity', 'Activity', 'file'],
-  ['plan', 'Floor plan', 'tree'],
-]
-function Rail({ inOffice }: { inOffice: boolean }) {
-  const { c, e, section, select, open } = useOffice()
-  const [query, Q] = useState('')
-  const shown = directory(c, query)
-  const found = places.filter(([, label]) => label.toLowerCase().includes(query.toLowerCase()))
-  return (
-    <nav className="panel rail" aria-label="Directory">
-      <Heading>
-        Directory · {roster(c).length}/{c.positions}
-        <ClosePanel inOffice={inOffice} />
-      </Heading>
-      <div className="find">
-        <Icon name="search" />
-        <input
-          type="search"
-          id="find"
-          aria-label="Find"
-          placeholder="Name, role or desk"
-          value={query}
-          onChange={(ev) => Q(ev.target.value)}
-          onKeyDown={(ev) => {
-            if (ev.key === 'Enter') {
-              if (shown.length) select(shown[0].id)
-              else if (found.length) open(found[0][0])
-            }
-          }}
-        />
-      </div>
-      <div className="staff">
-        {shown.map((p) => (
-          <button
-            className="entry"
-            type="button"
-            key={p.id}
-            aria-current={p === e}
-            onClick={() => select(p.id)}
-          >
-            <span className="shirt" style={{ backgroundColor: p.color }} />
-            <span>
-              {p.name}
-              {shown.some((other) => other !== p && other.name === p.name) && ` · ${p.id}`}
-              <small>{p.roles.join(', ')}</small>
-            </span>
-            <span>{p.station}</span>
-          </button>
-        ))}
-        {!shown.length && <p>No employee found.</p>}
-      </div>
-      <div className="hire">
-        <button type="button" title="Hire an employee" onClick={() => open('hire')}>
-          <Glyph name="add" /> Hire employee…
-        </button>
-      </div>
-      <Heading>Company</Heading>
-      <div className="places">
-        {found.map(([k, label, icon]) => (
-          <button
-            type="button"
-            className="entry"
-            aria-current={section === k}
-            key={k}
-            onClick={() => open(k)}
-          >
-            {k === 'mail' ? (
-              <Glyph name="mail" />
-            ) : k === 'meetings' ? (
-              <Glyph name="meeting" />
-            ) : k === 'plan' ? (
-              <Glyph name="map" />
-            ) : (
-              <Icon name={icon} />
-            )}
-            {label}
-          </button>
-        ))}
-      </div>
-    </nav>
-  )
-}
 class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false }
   static getDerivedStateFromError() {
@@ -196,7 +90,7 @@ function App({
     active = useRef(c.id),
     selection = useRef(0)
   const e = roster(c).find((p) => p.id === selected) ?? human(c)
-  const count = pending(c).length + escalations(c).length + ownerReviews(c).length
+  const count = checklist(c).filter((x) => !x.done && x.stage !== 'unknown').length
   const locationKey = useRef('')
   locationKey.current = [c.id, e.id, section].join('/')
   const update = useCallback((next: Company) => {
@@ -217,6 +111,23 @@ function App({
     target?.focus({ preventScroll: true })
   }, [mode, panel, dialog, closed])
   function open(key: string) {
+    if (mode === 0 && !dialog && key === 'work') {
+      show('canvas')
+      modal('Office commands')
+      inspect(key)
+      return
+    }
+    if (dialog === 'Office commands') {
+      if (key === 'canvas') modal('')
+      else {
+        if (key === 'assign') {
+          setGroup([])
+          setCopies(false)
+        }
+        inspect(key)
+      }
+      return
+    }
     if (key === 'canvas' || key === 'directory') {
       show(key)
       return
@@ -254,6 +165,7 @@ function App({
   }
   function modal(name: string) {
     selection.current++
+    if (name === 'Office commands') inspect(savedWorkspace(c.id))
     setDialog(name)
   }
   async function switchCompany(id: string) {
@@ -298,6 +210,7 @@ function App({
         if (m) {
           visitMeeting({ room: meetingRoom(next, m), id: m.id, key: Date.now() })
           show('canvas')
+          setDialog('')
         }
       }
       if (command.type === 'rename') setAll(await companies())
@@ -500,6 +413,7 @@ function App({
         select,
         joinMeeting: (room, id) => {
           if (mode === 2) change(0)
+          setDialog('')
           visitMeeting({ room, id, key: Date.now() })
           show('canvas')
         },
@@ -668,7 +582,7 @@ function App({
             </button>
           </div>
         )}
-        {message && (
+        {message && dialog !== 'Office commands' && (
           <div role="alert" className="notice">
             {message}
             <button type="button" onClick={() => error('')}>
@@ -685,7 +599,7 @@ function App({
           </div>
         )}
         <main className="fw-canvas workbench" key={c.id}>
-          <Rail inOffice={mode === 0} />
+          {dialog !== 'Office commands' && <Rail inOffice={mode === 0} />}
           <div className="panel canvas" inert={mode === 0 && panel !== 'canvas'}>
             <Heading>
               <Icon name={['monitor', 'grid', 'tree'][mode]} />
@@ -715,6 +629,7 @@ function App({
                       {...props}
                       covered={panel !== 'canvas' || (!!dialog && dialog !== 'Office commands') || !!menu}
                       commands={dialog === 'Office commands'}
+                      message={message}
                       onCommands={(value) => {
                         if (!value || (!dialog && !menu && panel === 'canvas'))
                           modal(value ? 'Office commands' : '')
@@ -742,7 +657,7 @@ function App({
             />
           )}
           <Boundary key={section}>
-            <Inspector inOffice={mode === 0} />
+            {dialog !== 'Office commands' && <Inspector inOffice={mode === 0} />}
           </Boundary>
         </main>
         <footer className="status">

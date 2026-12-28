@@ -4,6 +4,7 @@ import {
   appendFileSync,
   existsSync,
   linkSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -39,6 +40,40 @@ function setup(t: TestContext) {
   })
   return { c, owner, disk, name, ws, file, read }
 }
+
+test('Library folders are empty on creation, restored at startup and leave existing files alone', (t) => {
+  const { c, ws, file, read } = setup(t)
+  const dirs = ['branding', 'policies', 'reference', 'templates']
+  ws.sync(c)
+  assert.deepEqual(readdirSync(file('library')).sort(), dirs)
+  for (const dir of dirs) assert.deepEqual(readdirSync(file('library', dir)), [])
+  writeFileSync(file('library/templates/brief.md'), 'Owner template')
+  mkdirSync(file('library/branding/.git'))
+  writeFileSync(file('library/branding/colors.md'), 'Owner checkout')
+  rmSync(file('library/policies'), { recursive: true })
+  writeFileSync(file('library/policies'), 'Keep this file')
+  rmSync(file('library/reference'), { recursive: true })
+  ws.sync(c, c)
+  assert(!existsSync(file('library/reference')))
+  ws.sync(c)
+  assert.deepEqual(readdirSync(file('library/reference')), [])
+  assert.equal(read('library/templates/brief.md'), 'Owner template')
+  assert.equal(read('library/policies'), 'Keep this file')
+  assert.deepEqual(readdirSync(file('library/branding')).sort(), ['.git', 'colors.md'])
+  assert.equal(read('library/branding/colors.md'), 'Owner checkout')
+})
+
+test('Starter folders never appear inside a Library checkout or linked worktree', (t) => {
+  const { c, ws, file } = setup(t)
+  mkdirSync(file('library'))
+  writeFileSync(file('library/.git'), 'gitdir: elsewhere')
+  ws.sync(c)
+  assert.deepEqual(readdirSync(file('library')), ['.git'])
+  rmSync(file('library/.git'))
+  mkdirSync(file('library/.git'))
+  ws.sync(c)
+  assert.deepEqual(readdirSync(file('library')), ['.git'])
+})
 
 test('Only four named files reach a turn, with decision advice scoped to managers and analysts', (t) => {
   const { c, ws, disk, file, read } = setup(t)

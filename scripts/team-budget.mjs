@@ -1,0 +1,265 @@
+// Run after the desktop build. Create two independent companies with identical
+// employee IDs, then configure the first exclusively through the GUI.
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
+import { once } from 'node:events'
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+const port = '43977'
+const origin = 'http://127.0.0.1:' + port
+const local = { name: 'team-fixture:1b', size: 15000000, digest: 'b'.repeat(64) }
+const model = local.name + '@' + local.digest
+
+if (process.env.AO_TEAM_FIXTURE === 'yes') {
+  assert(process.send)
+  globalThis.fetch = async (url) => {
+    if (url === 'http://127.0.0.1:11434/api/tags') return Response.json({ models: [local] })
+    process.send('Unexpected network or generation request')
+    throw Error('Only the fixture model list is available.')
+  }
+} else await run()
+
+async function run() {
+  const { chromium } = await import('playwright')
+  const root = mkdtempSync(join(tmpdir(), 'ao-team-budget-'))
+  const home = join(root, 'data')
+  const errors = []
+  let runner, exited, session, browser, page
+
+  async function call(endpoint, body = {}) {
+    const r = await fetch(origin + '/api/' + endpoint, {
+      method: 'POST',
+      headers: { Origin: origin, Authorization: 'Bearer ' + session, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      redirect: 'error',
+      signal: AbortSignal.timeout(10000),
+    })
+    const result = await r.json()
+    assert(r.ok, result.error)
+    return result
+  }
+  async function create(name) {
+    const company = randomUUID()
+    const people = [
+      ['Robert', 'Operations manager', '#22803b'],
+      ['Julian', 'Team lead', '#166ecd'],
+      ['Miles', 'Stock clerk', '#aa422b'],
+    ].map(([name, role, color]) => ({
+      name,
+      roles: [role],
+      color,
+      model,
+      personality: 'Practical and precise.',
+      charter: 'Coordinate pickup orders.',
+    }))
+    await call('command', {
+      company,
+      request: randomUUID(),
+      expected: 0,
+      command: { type: 'create', name, positions: 16, owner: 'Adam', zone: 'UTC', people, model },
+    })
+    return company
+  }
+
+  try {
+    mkdirSync(home)
+    cpSync('dist', join(root, 'web'), { recursive: true })
+    cpSync('build/runner.cjs', join(root, 'runner.cjs'))
+    runner = spawn(process.execPath, ['--import', import.meta.url, join(root, 'runner.cjs')], {
+      env: {
+        AO_HOME: home,
+        AO_WEB: join(root, 'web'),
+        AO_PORT: port,
+        AO_TEAM_FIXTURE: 'yes',
+        HOME: root,
+        PATH: root,
+      },
+      stdio: ['ignore', 'pipe', 'inherit', 'ipc'],
+    })
+    exited = once(runner, 'exit')
+    runner.on('message', (event) => errors.push(event))
+    const [line] = await Promise.race([
+      once(runner.stdout, 'data', { signal: AbortSignal.timeout(10000) }),
+      exited.then(() => {
+        throw Error('Team fixture runner failed to start.')
+      }),
+    ])
+    const url = new URL(String(line).trim().split(' ').at(-1))
+    assert.equal(url.origin, origin)
+    session = (await call('session', { ticket: new URLSearchParams(url.hash.slice(1)).get('ticket') }))
+      .session
+    const id = await create('School supplies')
+    browser = await chromium.launch()
+    page = await browser.newPage({ viewport: { width: 1366, height: 830 }, locale: 'en-US' })
+    page.setDefaultTimeout(8000)
+    page.on('pageerror', (e) => errors.push(e.message))
+    await page.route('**/*', (route) =>
+      new URL(route.request().url()).origin === origin ? route.continue() : route.abort(),
+    )
+    await page.addInitScript((value) => sessionStorage.setItem('office-session', value), session)
+    await page.goto(origin)
+
+    const panel = page.getByRole('complementary')
+    const label = (name) => panel.getByLabel(name, { exact: true })
+    const click = (name, scope = panel) => scope.getByRole('button', { name, exact: true }).click()
+    const open = (name) => click(name, page.getByRole('navigation', { name: 'Directory' }))
+    const seen = (text) => panel.getByText(text, { exact: true }).waitFor()
+    const employee = (id) => label('Employee').selectOption(id)
+    const boss = label('Reports to')
+    const staffing = label('Allow staffing proposals')
+    const save = async () => {
+      await click('Save')
+      await panel
+        .locator('button:disabled')
+        .filter({ hasText: /^Save$/ })
+        .waitFor()
+    }
+    const objective = 'Review packing discrepancies and ask for missing counts.'
+    const limits = {
+      'Daily tokens': '150000',
+      'Reserved for independent reviews': '30000',
+      'Maximum ordinary burst': '22000',
+      'Hours to refill the daily ordinary allocation': '6',
+      'Manager hires across all teams': '3',
+      'Input USD per million': '1.25',
+      'Output USD per million': '4.75',
+    }
+    async function budget() {
+      await open('Server Rack')
+      await panel.getByText('Adjust token limits…', { exact: true }).click()
+      await panel.getByText('API planning rates', { exact: true }).click()
+    }
+
+    await open('Management')
+    await seen('Management · Off')
+    for (const [id, manager] of [
+      ['E-102', 'E-101'],
+      ['E-103', 'E-102'],
+    ]) {
+      await employee(id)
+      assert.equal(await boss.inputValue(), 'E-01')
+      await boss.selectOption(manager)
+      await save()
+    }
+    await employee('E-101')
+    // Neither a direct report nor a grandchild can supervise the manager.
+    assert.deepEqual(await boss.locator('option').evaluateAll((rows) => rows.map((r) => r.value)), ['E-01'])
+    await staffing.check()
+    await save()
+    await label('Scope').selectOption('team')
+    await label('Manager').selectOption('E-101')
+    await label('Standing objective').fill(objective)
+    await click('Enable management')
+    await seen('Team · Robert · E-101')
+    await seen(objective)
+
+    await budget()
+    for (const [name, value] of Object.entries(limits)) {
+      if (name !== 'Output USD per million') await label(name).fill(value)
+    }
+    await click('Save limits')
+    await seen('Enter both API rates or leave both empty.')
+    await label('Output USD per million').fill(limits['Output USD per million'])
+    await click('Save limits')
+    await seen('Limits saved. Existing usage and holds still count.')
+
+    const other = await create('Warehouse supplies')
+    await page.reload()
+    const company = page.getByLabel('Company', { exact: true })
+    assert.equal(await company.inputValue(), id)
+    await open('Management')
+    await seen('Team · Robert · E-101')
+    await seen(objective)
+    for (const [id, manager] of [
+      ['E-101', 'E-01'],
+      ['E-102', 'E-101'],
+      ['E-103', 'E-102'],
+    ]) {
+      await employee(id)
+      assert.equal(await boss.inputValue(), manager)
+      assert.equal(await staffing.isChecked(), id === 'E-101')
+    }
+    await budget()
+    await seen('Manager hires · 0 approved · 0 pending · 3 total allowed')
+    for (const [name, value] of Object.entries(limits))
+      assert.equal(await label(name).inputValue(), value, name)
+    const c = await call('snapshot?company=' + id)
+    assert.equal(c.management.length, 1)
+    assert.equal(c.management[0].scope, 'team')
+    assert.equal(c.management[0].manager, 'E-101')
+    assert.equal(c.budget.length, 1)
+    assert.deepEqual(c.budget[0].apiRates, { input: 1.25, output: 4.75 })
+    assert.equal(c.turns.length, 0)
+
+    await company.selectOption(other)
+    await page.getByText('Warehouse supplies / Floor', { exact: false }).waitFor()
+    await open('Management')
+    await seen('Management · Off')
+    await employee('E-101')
+    assert.equal(await staffing.isChecked(), false)
+    await employee('E-103')
+    assert.equal(await boss.inputValue(), 'E-01')
+    await budget()
+    assert.equal(await label('Manager hires across all teams').inputValue(), '1')
+    assert.equal(await label('Input USD per million').inputValue(), '')
+    assert.equal(await label('Output USD per million').inputValue(), '')
+    // The native opener has separate adapter coverage. Exercise the real
+    // desktop folder catalog and intercept just the final OS handoff here.
+    const launches = []
+    await page.route('**/api/open-library?**', (route) => {
+      const request=route.request()
+      launches.push([request.method(),new URL(request.url()).searchParams.get('company'),request.postDataJSON().path])
+      return route.fulfill({body:'null',contentType:'application/json'})
+    })
+    await click('Office',page)
+    await page.locator('.ao-map canvas').waitFor()
+    await click('Office commands',page)
+    const popup=page.getByRole('dialog',{name:'Office commands'})
+    await click('Library',popup)
+    const names=['branding','policies','reference','templates']
+    for (const name of names) await popup.getByRole('button',{name,exact:true}).waitFor()
+    await click('templates',popup)
+    await popup.getByRole('button',{name:'templates',exact:true,disabled:false}).waitFor()
+    const folder=join(home,'companies','company-002','library','templates')
+    writeFileSync(join(folder,'letter.md'),'Sample letter for the warehouse')
+    await click('Browse templates',popup)
+    await click('letter.md',popup)
+    await popup.getByText('Sample letter for the warehouse',{exact:true}).waitFor()
+    assert.deepEqual(launches,[['POST',other,'templates']])
+    await page.keyboard.press('Escape')
+    await popup.waitFor({state:'hidden'})
+    await page.reload()
+    await page.locator('.ao-map canvas').waitFor()
+    await click('Office commands',page)
+    await popup.getByRole('button',{name:'templates',exact:true}).waitFor()
+    await page.keyboard.press('Escape')
+    await popup.waitFor({state:'hidden'})
+    await company.selectOption(id)
+    await page.getByText('School supplies / Office',{exact:false}).waitFor({ state:'attached' })
+    await click('Office commands',page)
+    await popup.getByRole('searchbox',{name:'Find'}).waitFor()
+    assert.deepEqual(errors, [])
+    console.log(
+      'PASS · supervisor chain, cycle prevention, staffing grant, Team objective, hiring limit, token limits, paired API rates, reload, Library preview, isolated workspace memory and intercepted folder handoff. No inference.',
+    )
+  } catch (e) {
+    if (page)
+      console.error(
+        (
+          await page
+            .locator('body')
+            .innerText({ timeout: 600 })
+            .catch(() => '')
+        ).slice(-1000),
+      )
+    throw e
+  } finally {
+    await browser?.close()
+    runner?.kill()
+    await exited
+    rmSync(root, { recursive: true, force: true })
+  }
+}

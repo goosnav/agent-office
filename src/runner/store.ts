@@ -245,6 +245,20 @@ export class Store {
       this.pendingProjection.add(c.id)
     }
   }
+  libraryFolder(id: string, relative: string) {
+    const c = this.get(id)
+    check(!c.example && !c.reviewOnly, 'Open a working desktop company to browse its Library.')
+    try {
+      const name = this.location(id)
+      const folder = this.disk.libraryFolder(name, relative)
+      check(name === this.location(id), 'Company folder changed.')
+      return folder
+    } catch {
+      throw Error(
+        'Library folder unavailable. Check the company folder, permissions and links, then refresh.',
+      )
+    }
+  }
   workspace(id: string): { path?: string; error?: string } {
     const c = this.get(id)
     if (c.example || c.reviewOnly) return {}

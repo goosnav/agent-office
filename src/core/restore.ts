@@ -5,6 +5,7 @@
  */
 import { DecisionSchema } from './approvalTypes'
 import { replyTokens, sizeOf } from './budget'
+import { validateChecklist } from './checklist'
 import { includesEmployee } from './conversation'
 import { readInterview } from './interview'
 import { check, digest, inventory, report, sample } from './inventory'
@@ -842,6 +843,7 @@ export function validateSnapshot(input: unknown, request?: string) {
   checkMeetings(c)
   followUps(c, ix)
   messages(c, ix)
+  validateChecklist(c)
   checkApprovals(c, ix)
   assignments(c, ix)
   return c

@@ -318,7 +318,7 @@ function Compose({
   )
 }
 
-function Decision({ item, editable }: { item: Entry; editable: boolean }) {
+export function ApprovalDecision({ item, editable }: { item: Entry; editable: boolean }) {
   const { c, error } = useOffice()
   const [pending, wait] = useState<'approve' | 'reject' | 'cancel'>()
   const mine = item.approvers.some((a) => a.id === human(c).id && !a.decision)
@@ -471,7 +471,7 @@ export function Approvals() {
           {page === 'new' && editable ? (
             <Compose info={info} initial={initial} submitted={view} />
           ) : current ? (
-            <Decision key={current.id} item={current} editable={editable} />
+            <ApprovalDecision key={current.id} item={current} editable={editable} />
           ) : (
             <section role="status">Opening request…</section>
           )}

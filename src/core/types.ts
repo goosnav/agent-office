@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { ApprovalSchema } from './approvalTypes'
+import { ChecklistAttachment, ChecklistCommand, ChecklistRecord } from './checklist'
 import { managementCommands, managementFields } from './managementTypes'
 import { meetingCommands, meetingFields } from './meetingTypes'
 import { portableFiles } from './portable'
@@ -92,6 +93,7 @@ const event = z.strictObject({
   actor: text,
   // Older large hires can end mid-list with a space. Preserve the exact journal entry on reload.
   description: z.string().max(4000).regex(/\S/),
+  checklist: ChecklistRecord.optional(),
   roleBrief: id.optional(),
   followUp: z
     .strictObject({
@@ -165,6 +167,7 @@ export const MailCommandSchema = z
   })
   .refine((m) => !m.reply || m.body.length <= 1200)
 const memo = z.strictObject({
+  attachment: ChecklistAttachment.optional(),
   review: id.optional(),
   mail: z.strictObject(mailFields).optional(),
   profile: z.literal(true).optional(),
@@ -248,6 +251,7 @@ export const CommandSchema = z.discriminatedUnion('type', [
     staffing: z.boolean(),
   }),
   ...meetingCommands,
+  ChecklistCommand,
   z.strictObject({ type: z.literal('respond'), dispatch: id, body: note }),
   CreateSchema,
   z.strictObject({ type: z.literal('example') }),

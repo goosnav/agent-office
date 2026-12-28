@@ -1,5 +1,6 @@
 // Explicit live test after building the desktop app. Requires the installed
-// local llama3.2:1b. The two sessions cap model calls at three and five respectively.
+// local llama3:latest or another model chosen via AO_MEETING_MODEL.
+// The sessions cap model calls at three and five respectively.
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
@@ -9,8 +10,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 
-const tag = process.env.AO_MEETING_MODEL ?? 'llama3.2:1b'
-const build = process.env.AO_MEETING_TEST_RUNNER === '1' ? '.work/meeting-test.cjs' : 'build/runner.cjs'
+const tag = process.env.AO_MEETING_MODEL ?? 'llama3:latest'
 const origin = 'http://127.0.0.1:43997'
 const miles = 'E-101',
   julian = 'E-102',
@@ -201,7 +201,7 @@ async function run() {
   const snapshot = () => call('snapshot?company=' + id)
   async function launch(limit) {
     await stop()
-    runner = spawn(process.execPath, ['--import', import.meta.url, build], {
+    runner = spawn(process.execPath, ['--import', import.meta.url, 'build/runner.cjs'], {
       env: { AO_HOME: home, AO_PORT: '43997', AO_MEETING_QUOTA: String(limit), AO_MEETING_MODEL: tag },
       stdio: ['ignore', 'pipe', 'inherit', 'ipc'],
     })

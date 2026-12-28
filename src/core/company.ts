@@ -1,6 +1,7 @@
 import { approvalStep, cancelReview } from './approvals'
 import type { ApprovalStep } from './approvalTypes'
 import { applyBudget, configureBudget } from './budget'
+import { checklistRecord, updateChecklist } from './checklist'
 import { ask, cancelQuestions, developProfile, sendMail } from './conversation'
 import { addFile, check, digest, file, inventory, report, sample } from './inventory'
 import { cancelDispatches, configureManagement, observeOutcome, reconcileManagement } from './management'
@@ -98,6 +99,8 @@ function op(c: Company, x: Command, at: number, request: string): string {
     case 'importCompany':
     case 'restore':
       throw Error('That company already exists.')
+    case 'checklist':
+      return updateChecklist(c, x, at)
     case 'respond': {
       const d = c.dispatches?.find((item) => item.id === x.dispatch)
       check(
@@ -524,6 +527,7 @@ export function commit(
     description,
     ...(roleBrief ? { roleBrief } : {}),
     ...(followUp ? { followUp } : {}),
+    ...(x.type === 'checklist' ? { checklist: checklistRecord(c, x, at, previous) } : {}),
   })
   return c
 }
