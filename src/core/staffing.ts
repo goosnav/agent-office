@@ -38,7 +38,7 @@ function busy(c: Company, id: string) {
     c.jobs.some(
       (j) =>
         !['complete', 'vetoed', 'ordered', 'declined'].includes(j.stage) &&
-        [j.owner, j.reviewer, ...j.collaborators].includes(id),
+        [j.owner, j.reviewer, j.consult?.recipient, ...j.collaborators].includes(id),
     ) ||
     c.workflows.slice(-1).some((w) => [w.owner, w.reviewer].includes(id)) ||
     c.turns.some((t) => t.employee === id && t.status === 'running') ||

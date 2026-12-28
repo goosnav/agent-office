@@ -1,6 +1,7 @@
+import { sameChannel } from '../core/consult'
 import { bytes, excerpt } from '../core/context'
 import { supervisor } from '../core/organization'
-import { availableForInternalWork, directory } from '../core/team'
+import { availableForInternalWork, directory, person } from '../core/team'
 import type { Company, Employee } from '../core/types'
 
 // An observation is a point-in-time lookup. It never assigns work or grants
@@ -15,7 +16,9 @@ function entry(c: Company, e: Employee, caller: string, query: string) {
         : e.kind === 'human'
           ? 'human'
           : availableForInternalWork(c, e)
-            ? 'active AI'
+            ? sameChannel(person(c, caller).model, e.model)
+              ? 'active AI'
+              : 'other connection'
             : 'no connected model'
   return {
     id: e.id,

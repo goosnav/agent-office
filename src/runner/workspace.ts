@@ -1,3 +1,4 @@
+import { questionText } from '../core/consult'
 import { ranks, rankLabel } from '../core/ranks'
 import { check } from '../core/records'
 import { meetingTranscript } from '../core/meetings'
@@ -174,7 +175,7 @@ export class Workspace {
       topic: string,
       mail?: Company['memos'][number]['mail'],
     ) {
-      check(/^(M-\d+|D-\d+(-reply)?)$/.test(id), 'Invalid workspace message ID.')
+      check(/^(M-\d+|D-\d+(-reply)?|W-\d+-Q-\d+(-reply)?)$/.test(id), 'Invalid workspace message ID.')
       const text = [
         new Date(at).toISOString(),
         mail ? 'Internal email' : topic,
@@ -212,6 +213,34 @@ export class Workspace {
       if (!['failed', 'canceled'].includes(m.state ?? '') || previous?.memos[i]?.state === m.state) continue
       check(/^M-\d+$/.test(m.id), 'Invalid message ID.')
       disk.seed([name, 'receipts', `${m.id}.txt`], `${[m.state, m.failure].filter(Boolean).join(' · ')}\n`)
+    }
+    // Only deliver a question when the recipient actually takes it. Canceled
+    // requests must not surface on another desk, even on startup or ZIP import.
+    let indices: Map<string, number> | undefined
+    for (const [i, turn] of c.turns.entries()) {
+      if (!turn.replyTo) continue
+      const prior = previous?.turns[i]
+      if (prior && prior.status === turn.status) continue
+      indices ??= new Map(c.turns.map((item, index) => [item.lease, index]))
+      const at = indices.get(turn.replyTo)
+      if (at === undefined) continue
+      const asked = c.turns[at]
+      if (asked.work !== turn.work || asked.contact?.recipient !== turn.employee) continue
+      const id = `${turn.work}-Q-${at + 1}`
+      if (!prior && asked.response) {
+        const question = questionText(asked.response, turn.employee)
+        if (question)
+          deliver(id, asked.employee, turn.employee, turn.started, question, `Question · ${turn.work}`)
+      }
+      if (turn.status === 'verified' && turn.ended !== undefined && turn.response)
+        deliver(
+          `${id}-reply`,
+          turn.employee,
+          asked.employee,
+          turn.ended,
+          turn.response,
+          `Answer · ${turn.work}`,
+        )
     }
     // Only a new transition may write into a Library checkout. Never replay
     // an old delivery into a different repository after restarting.

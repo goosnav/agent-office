@@ -159,6 +159,13 @@ or @tools/directory E-102. Ask for the next page with @tools/directory #2
 designer on one line. A lookup shows the current roster and reporting
 lines. It gives no access to another desk and commits no work.
 
+An employee can also ask a colleague for input during a task. For example,
+@tools/ask E-102 When can the crew unload on Friday?
+The recipient sees that question and answers from their own desk context.
+The assignment stays with its original employee. Both desks get copies
+under messages/ when the recipient takes the question and when they answer.
+Keep credentials and anything employees should never share out of prompts.
+
 For a document an employee may consult as needed in Assign, put one line
 like read library/branding/voice.md in desks/E-101/tools.txt. The employee
 may request that exact file with @tools/reference library/branding/voice.md.

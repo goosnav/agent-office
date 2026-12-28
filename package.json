@@ -14,6 +14,7 @@
     "test:manager": "tsx scripts/live-management.ts",
     "test:storage-load": "tsx scripts/storage-load.ts",
     "test:desk": "tsx scripts/live-desk.ts",
+    "test:consult": "tsx scripts/live-consult.ts",
     "test:directory": "tsx scripts/live-directory.ts",
     "test:task": "tsx scripts/live-task.ts",
     "test:team": "tsx scripts/live-team.ts",

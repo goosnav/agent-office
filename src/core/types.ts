@@ -50,7 +50,9 @@ const employee = z.strictObject({
   revision: count,
 })
 const source = z.string().max(200000)
+const contact = z.strictObject({ recipient: id, profile: z.int().positive(), model: text })
 const job = z.strictObject({
+  consult: z.strictObject({ request: id, recipient: id }).optional(),
   kind: z.enum(['task', 'writing']).optional(),
   firstDraft: id.optional(),
   feedback: id.optional(),
@@ -133,6 +135,8 @@ const followUp = {
   source: z.enum(['reported', 'blocked']),
 }
 const turn = z.strictObject({
+  contact: contact.optional(),
+  replyTo: id.optional(),
   mood: MoodSchema.optional(),
   contextDigest: z
     .string()
@@ -353,6 +357,7 @@ export type WorkerCommand =
       outputTokens?: number
       contextDigest?: string
       observation?: string
+      contact?: z.infer<typeof contact>
       pin?: Pin
       error?: string
     }

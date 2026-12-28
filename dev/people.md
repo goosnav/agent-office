@@ -27,6 +27,8 @@ An AI employee retains their ordinary rank while acting as CEO. Executive rank a
 
 In **Assign**, an AI employee with peers can use `@tools/directory designer` or `@tools/directory E-102`. The search uses the same current roster as the human Directory. Search by name, role, responsibility or desk. A full employee ID matches only that ID. People with the same name have separate entries. A new lookup reflects pauses, transfers, removed models and departures. Each page shows a company revision, IDs, names, a relevant role, desk, supervisor and status. The model receives no private notes or transcripts. An active AI has a connected model on record. This is a lookup, with no guarantee of immediate capacity, routing or delivery.
 
+For a [task question](assignments.md#ask-a-colleague), an employee can select an active colleague by exact ID. The directory marks people using a different remote connection as **other connection**. Employees keep their own desk access and responsibilities. Asking for help grants no authority over the other person’s assignments or staff.
+
 An organization chart alone schedules no model work. Set [Company and Team objectives](leadership.md#choosing-the-manager) in **Management**. When a reporting change moves a pending decision to a different manager, the old review stops. The new manager receives future outcomes. Work in unrelated teams continues.
 
 ### Staffing proposals

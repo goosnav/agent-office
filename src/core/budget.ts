@@ -209,7 +209,7 @@ export function admission(
 
 export function allowsWork(c: Company, j: Job, budget: () => ReturnType<typeof budgetState>) {
   const review = j.stage === 'review'
-  const employee = person(c, review ? j.reviewer : j.owner)
+  const employee = person(c, j.consult?.recipient ?? (review ? j.reviewer : j.owner))
   return (
     employee.model === offline || admission(budget(), sizeOf(j, employee.model), review, employee.model).ok
   )

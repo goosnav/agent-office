@@ -1,4 +1,6 @@
 import { allowsWork, budgetState } from './budget'
+import { pendingConsult } from './consult'
+import { privateContent } from './portable'
 import { cancelQuestions, finishQuestion, startQuestion } from './conversation'
 import { addFile, check, file, readEvidence, report, stockLifetime } from './inventory'
 import { cancelDispatches, finishDispatch, startDispatch } from './management'
@@ -79,7 +81,7 @@ export function dueDate(c: Company, at: number) {
   )
     return date
 }
-export const assignee = (j: Job) => (j.stage === 'review' ? j.reviewer : j.owner)
+export const assignee = (j: Job) => j.consult?.recipient ?? (j.stage === 'review' ? j.reviewer : j.owner)
 export function ready(c: Company, at = c.events.at(-1)?.at ?? 0) {
   if (c.paused || c.allHands || c.reviewOnly) return
   // One immutable view per queue scan. Local rules need no ledger replay.
@@ -110,6 +112,7 @@ export function interrupt(c: Company, j: Job, reason: string, at: number) {
   t.status = t.model === offline ? 'failed' : 'unknown'
   if (t.status === 'unknown') t.interrupted = true
   j.lease = undefined
+  delete j.consult
   j.reason = reason
   j.updated = at
   if (t.model !== offline || stockAttempts(c, j) >= 3) j.stage = 'blocked'
@@ -168,8 +171,10 @@ export function advance(c: Company, x: Exclude<WorkerCommand, { type: 'due' | 'r
         e.model === offline || (!c.example && c.models.includes(e.model)),
         'Model disconnected. Reconnect or change the employee profile.',
       )
-      if (j.kind === 'task') admitTask(c, j)
-      else if (j.kind === 'writing') admitWriting(c, j)
+      if (j.kind === 'task') {
+        admitTask(c, j)
+        if (j.consult) pendingConsult(c, j)
+      } else if (j.kind === 'writing') admitWriting(c, j)
       else if (expiredBeforeStart(c, j, at)) {
         j.source = addFile(c, 'inventory.csv', '', human(c).id, at, j.id).id
         j.awaitingSource = true
@@ -185,6 +190,7 @@ export function advance(c: Company, x: Exclude<WorkerCommand, { type: 'due' | 'r
         return `${j.id} blocked · ${j.reason}`
       } else readEvidence(c, j, at)
     } catch (err) {
+      delete j.consult
       j.stage = 'blocked'
       j.reason = (err as Error).message
       j.updated = at
@@ -197,6 +203,7 @@ export function advance(c: Company, x: Exclude<WorkerCommand, { type: 'due' | 'r
       lease: x.lease,
       employee: e.id,
       ...(j.kind === 'task' ? { taskProfile: e.revision } : {}),
+      ...(j.consult ? { replyTo: j.consult.request } : {}),
       model: e.model,
       started: at,
       status: 'running',
@@ -255,13 +262,18 @@ export function advance(c: Company, x: Exclude<WorkerCommand, { type: 'due' | 'r
     !c.paused && !c.allHands && !e.paused && e.model === t.model && e.id === assignee(j),
     'Attempt is no longer authorized.',
   )
-  t.response = x.output
+  // Keep token receipts for rejected questions without caching credentials
+  // in history, a retry prompt, the work inspector or the company ZIP.
+  t.response =
+    j.kind === 'task' && x.output && /^@tools\/ask(?:\s|$)/.test(x.output.trim()) && privateContent(x.output)
+      ? '@tools/ask [redacted]'
+      : x.output
   t.ended = at
   j.lease = undefined
   j.updated = at
   try {
     check(!x.error, x.error || 'Execution failed.')
-    if (j.kind === 'task') return finishTask(c, j, t, at, x.observation)
+    if (j.kind === 'task') return finishTask(c, j, t, at, x.observation, x.contact)
     if (j.kind === 'writing') {
       check(t.input && t.output, 'Missing model usage receipt. Inspect the provider.')
       check(
@@ -324,6 +336,8 @@ export function advance(c: Company, x: Exclude<WorkerCommand, { type: 'due' | 'r
   } catch (err) {
     t.status = t.model !== offline && t.input === undefined ? 'unknown' : 'failed'
     if (t.status === 'unknown') t.interrupted = true
+    if (t.replyTo) delete t.response
+    delete j.consult
     j.reason = (err as Error).message
     j.stage = 'blocked'
     return `${e.name} blocked · ${j.reason}`

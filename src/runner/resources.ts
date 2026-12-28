@@ -179,11 +179,12 @@ export class Resources {
 
   // Take the capability snapshot before generation. Reading an approved
   // reference is portable even when this host cannot sandbox custom scripts.
-  taskTools(enabled = true, deskSearch = false, directory = false) {
+  taskTools(enabled = true, deskSearch = false, directory = false, consult = false) {
     const { grants, documents } = this.grants()
     const names = enabled ? this.availableTools(grants) : []
     if (enabled && deskSearch) names.unshift('@tools/desk')
     if (enabled && documents.length) names.unshift('@tools/reference')
+    if (enabled && consult) names.unshift('@tools/ask')
     if (enabled && directory) names.unshift('@tools/directory')
     return { names, grants, documents }
   }
@@ -194,7 +195,7 @@ export class Resources {
       try {
         this.approved(name, hash)
         tools.push(
-          `@${['reference', 'desk', 'directory'].includes(name) || /\s/.test(name) ? JSON.stringify(`tools/${name}`) : `tools/${name}`}`,
+          `@${['reference', 'desk', 'directory', 'ask'].includes(name) || /\s/.test(name) ? JSON.stringify(`tools/${name}`) : `tools/${name}`}`,
         )
       } catch {
         /* An unapproved script is never a capability. */

@@ -3,6 +3,7 @@ import { reviewFieldsPRL } from '../core/approvalTypes'
 import { artChoice, artRequest, canRedraw, pinned, type Pin } from '../core/art'
 import { preflightFailure } from '../core/budget'
 import { chatWindow, excerpt } from '../core/context'
+import { contactFor } from '../core/consult'
 import { isChat, nextQuestion, questionPrompt } from '../core/conversation'
 import { isDecorRequest } from '../core/decor'
 import { check, digest } from '../core/records'
@@ -27,7 +28,7 @@ import { stockPrompt, stockFields } from './stockPrompt'
 import { planInfer } from './plan'
 import { sources } from './sources'
 import type { Store } from './store'
-import { taskContext } from './task'
+import { consultation, taskContext } from './task'
 import { reviewFields, writingPrompt } from './writing'
 
 // Give the assignment and required output rules priority over background.
@@ -238,7 +239,11 @@ export class Scheduler {
             ? writingLimits.context - writingLimits.output - 256
             : 2048 - 200 - 160
         const taskRoom = room - Buffer.byteLength(desk) - (claimed.purpose ? 100 : 0)
-        const assignment = directTask ? taskContext(this.store, claimed, job, room) : undefined
+        const assignment = directTask
+          ? job.consult
+            ? consultation(this.store, claimed, job, room)
+            : taskContext(this.store, claimed, job, room)
+          : undefined
         const task =
           assignment?.input ??
           (meeting
@@ -351,6 +356,7 @@ export class Scheduler {
               })
         if (this.closing || this.store.stopPending(c.id)) return
         let observation: string | undefined
+        let contact: ReturnType<typeof contactFor>
         let pin: Pin | undefined
         if (
           (local || art || assignment) &&
@@ -365,9 +371,18 @@ export class Scheduler {
           this.store.get(c.id).turns.some((t) => t.lease === lease && t.status === 'running')
         ) {
           try {
-            if (assignment && job)
-              observation = await resources.observe(job.id, lease, result.output, assignment.tools, bounded)
-            else if (art) {
+            if (assignment?.tools && job) {
+              if (
+                assignment.tools.names.includes('@tools/ask') &&
+                /^@tools\/ask(?: |$)/.test(result.output.trim())
+              ) {
+                contact = contactFor(claimed, job.owner, result.output)
+                if (!contact)
+                  observation =
+                    'Question not delivered. Use one active colleague on the same connection, an exact employee ID and one short question without credentials.'
+              } else
+                observation = await resources.observe(job.id, lease, result.output, assignment.tools, bounded)
+            } else if (art) {
               const choice = artChoice(result.output)
               check(
                 choice && (art.photos ? 'photo' in choice : !('photo' in choice)),
@@ -402,6 +417,7 @@ export class Scheduler {
           lease,
           ...result,
           ...(observation ? { observation } : {}),
+          ...(contact ? { contact } : {}),
           ...(pin ? { pin } : {}),
           ...(context ? { contextDigest: digest(context) } : {}),
         })

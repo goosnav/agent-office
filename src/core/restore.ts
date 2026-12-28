@@ -7,6 +7,7 @@ import { DecisionSchema } from './approvalTypes'
 import { artRequest, canRedraw } from './art'
 import { replyTokens, sizeOf } from './budget'
 import { validateChecklist } from './checklist'
+import { pendingConsult, questionText, sameChannel, verifiedReply } from './consult'
 import { includesEmployee } from './conversation'
 import { readInterview } from './interview'
 import { check, digest, inventory, report, sameObservation, sample } from './inventory'
@@ -17,7 +18,7 @@ import { reportedMood } from './mood'
 import { checkOrganization, policySlot } from './organization'
 import { seats } from './seats'
 import { sameItem } from './targets'
-import { finishTask } from './task'
+import { finishTask, validateConsultAnswer } from './task'
 import { checkTeam, human, offline, walkingOwner } from './team'
 import { type Artifact, type Company, CompanySchema, type Employee, type Job } from './types'
 import { confirmedPreflight } from './usage'
@@ -181,7 +182,9 @@ function ledger(c: Company, { jobs, employees, memos, dispatches, meetings }: In
     if (j?.kind === 'task') {
       valid(t.taskProfile && t.taskProfile > 0 && t.taskProfile <= employee.revision)
       if (t.status === 'running') valid(t.taskProfile === employee.revision)
-    } else valid(t.taskProfile === undefined && (t.response?.length ?? 0) <= 6000)
+      if (t.contact || t.replyTo)
+        valid(t.hold && (t.taskProfile < employee.revision || t.model === employee.model))
+    } else valid(!t.contact && !t.replyTo && t.taskProfile === undefined && (t.response?.length ?? 0) <= 6000)
     if (t.observation !== undefined) valid(j?.kind === 'task' && t.status === 'verified')
     const structured =
       j &&
@@ -780,11 +783,70 @@ function verifyTask(c: Company, j: Job, src: Artifact, attempts: Turn[], outputs
       !!j.report === complete &&
       outputs.length === Number(complete),
   )
-  const task: Job = { ...j, stage: 'prepare', report: undefined }
+  const task: Job = { ...j, stage: 'prepare', report: undefined, consult: undefined }
   const history: Turn[] = []
   const last = attempts.at(-1)
-  for (const t of attempts) {
+  if (j.consult) {
+    const { request } = pendingConsult(c, j)
+    valid(j.lease ? last?.replyTo === request.lease : last === request)
+  }
+  for (const [index, t] of attempts.entries()) {
     valid(t.model !== offline && (t === last || t.status !== 'running'))
+    if (t.replyTo) {
+      // No other turn on this job can intervene, answer twice or turn a
+      // question into the final work. Never launch a replayed consultation.
+      const asked = attempts[index - 1]
+      valid(
+        asked?.lease === t.replyTo &&
+          asked.contact &&
+          asked.ended !== undefined &&
+          asked.ended <= t.started &&
+          !t.contact &&
+          !t.observation &&
+          t.employee === asked.contact.recipient &&
+          t.taskProfile === asked.contact.profile &&
+          t.model === asked.contact.model &&
+          (t.status !== 'running' || j.consult?.request === asked.lease),
+      )
+      if (t.status === 'verified') {
+        valid(t.ended !== undefined && t.ended >= t.started)
+        validateConsultAnswer(t, t.ended)
+        history.push(t)
+      }
+      continue
+    }
+    if (t.contact) {
+      const peer = ix.employees.get(t.contact.recipient)
+      valid(
+        t.status === 'verified' &&
+          t.response &&
+          questionText(t.response, t.contact.recipient) &&
+          t.observation === `Asked ${t.contact.recipient}.` &&
+          peer?.kind === 'ai' &&
+          peer.id !== t.employee &&
+          peer.revision >= t.contact.profile &&
+          (peer.revision !== t.contact.profile || peer.model === t.contact.model) &&
+          t.contact.model !== offline &&
+          sameChannel(t.model, t.contact.model),
+      )
+    } else if (t.observation && t.response?.trim().startsWith('@tools/ask ')) {
+      // Repeat questions may reuse only the answer actually returned on
+      // this work item. Older custom scripts named ask returned JSON.
+      if (
+        !t.observation.startsWith('{"tool":"ask",') &&
+        !t.observation.startsWith('Question not delivered.')
+      ) {
+        const prior = history.findLast(
+          (p) =>
+            p.contact &&
+            p.employee === t.employee &&
+            p.taskProfile === t.taskProfile &&
+            p.model === t.model &&
+            p.response?.trim() === t.response?.trim(),
+        )
+        valid(t.hold && prior && verifiedReply(history, prior) === t.observation)
+      }
+    }
     if (t.status !== 'verified') continue
     valid(t.ended !== undefined && t.ended >= t.started)
     // Reassignment can change the assignee between calls. Reconstruct each
@@ -885,6 +947,7 @@ function assignments(c: Company, ix: Index) {
       outputs = ix.outputs.get(j.id) ?? []
     valid(src && src.author === owner.id && (!src.work || src.work === j.id))
     valid(!j.lease || attempts.some((t) => t.lease === j.lease && t.status === 'running'))
+    valid(!j.consult || j.kind === 'task')
     if (j.kind === 'task') {
       valid(!c.example && j.reviewer === owner.id && !j.awaitingSource)
       verifyTask(c, j, src, attempts, outputs, ix)

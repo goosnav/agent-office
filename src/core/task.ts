@@ -1,3 +1,5 @@
+import { contactFor, contactMatches, pendingConsult, verifiedReply } from './consult'
+import { privateContent } from './portable'
 import { addFile, check, file } from './records'
 import { human, offline, person } from './team'
 import type { Company, Job } from './types'
@@ -31,14 +33,8 @@ export function admitTask(c: Company, j: Job) {
 }
 
 export const toolLimit = 6
-export function finishTask(
-  c: Company,
-  j: Job,
-  t: Company['turns'][number],
-  at: number,
-  observation?: string,
-) {
-  admitTask(c, j)
+type Turn = Company['turns'][number]
+function validateTaskAnswer(t: Turn, at: number) {
   check(
     t.input &&
       t.output &&
@@ -52,6 +48,56 @@ export function finishTask(
     answer && answer.length <= taskLimits.characters && answer.isWellFormed() && !answer.includes('\0'),
     'The model must return a nonempty result within the task limit.',
   )
+  return answer
+}
+export function validateConsultAnswer(t: Turn, at: number) {
+  const answer = validateTaskAnswer(t, at)
+  check(
+    !/^@"?tools\//.test(answer) && !privateContent(answer),
+    'Expected a plain reply without credentials or tool commands.',
+  )
+}
+export function finishTask(
+  c: Company,
+  j: Job,
+  t: Company['turns'][number],
+  at: number,
+  observation?: string,
+  contact?: Turn['contact'],
+) {
+  admitTask(c, j)
+  if (j.consult) {
+    const { request, peer } = pendingConsult(c, j)
+    check(!observation && !contact && t.replyTo === request.lease && t.employee === peer.id, 'Wrong reply.')
+    validateConsultAnswer(t, at)
+    delete j.consult
+    t.status = 'verified'
+    j.reason = `${peer.name} replied. Continuing the task.`
+    return `Reply from ${peer.id} to ${j.owner} · ${j.id}`
+  }
+  const answer = validateTaskAnswer(t, at)
+  check(!t.replyTo && t.employee === j.owner, 'This employee cannot complete the task.')
+  let pending: Turn['contact']
+  if (contact) {
+    check(!observation, 'Use one tool at a time.')
+    if (!contactMatches(contactFor(c, j.owner, answer), contact))
+      observation = 'Question not delivered. The colleague changed or is unavailable.'
+    else {
+      const prior = c.turns.findLast(
+        (p) =>
+          p.work === j.id &&
+          p.employee === j.owner &&
+          p.taskProfile === t.taskProfile &&
+          contactMatches(p.contact, contact) &&
+          p.response?.trim() === answer,
+      )
+      if (prior) observation = verifiedReply(c.turns, prior)
+      if (!observation) {
+        observation = `Asked ${contact.recipient}.`
+        pending = contact
+      }
+    }
+  }
   if (observation !== undefined) {
     check(
       /^@"?tools\//.test(answer) &&
@@ -64,6 +110,12 @@ export function finishTask(
     )
     t.observation = observation
     t.status = 'verified'
+    if (pending) {
+      t.contact = pending
+      j.consult = { request: t.lease, recipient: pending.recipient }
+      j.reason = `Waiting for ${j.consult.recipient} to answer.`
+      return `${j.owner} asked ${j.consult.recipient} · ${j.id}`
+    }
     j.reason = 'Tool result received. Continuing the task.'
     return `Tool returned · ${j.id}`
   }

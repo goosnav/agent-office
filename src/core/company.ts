@@ -97,9 +97,15 @@ function stop(c: Company, at: number, employee?: string) {
   cancelDispatches(c, at, employee)
   cancelQuestions(c, at, employee)
   cancelMeetings(c, at, employee)
-  for (const j of c.jobs)
-    if (j.lease && (!employee || [j.owner, j.reviewer].includes(employee)))
-      interrupt(c, j, 'Interrupted. Check the last attempt before retrying.', at)
+  for (const j of c.jobs) {
+    if (employee && ![j.owner, j.reviewer, j.consult?.recipient].includes(employee)) continue
+    if (j.lease) interrupt(c, j, 'Interrupted. Check the last attempt before retrying.', at)
+    else if (j.consult) {
+      delete j.consult
+      j.reason = 'Question canceled before delivery.'
+      j.updated = at
+    }
+  }
 }
 function op(c: Company, x: Command, at: number, request: string, read?: StockRead): string {
   const owner = human(c)
@@ -216,8 +222,9 @@ function op(c: Company, x: Command, at: number, request: string, read?: StockRea
       const e = person(c, x.id)
       check(e !== owner && e !== ceo(c), 'Transfer leadership first. Human roles cannot be retired.')
       check(
-        !c.jobs.some((j) => isOpen(j) && [j.owner, j.reviewer, ...j.collaborators].includes(e.id)) &&
-          !c.workflows.slice(-1).some((w) => [w.owner, w.reviewer].includes(e.id)),
+        !c.jobs.some(
+          (j) => isOpen(j) && [j.owner, j.reviewer, j.consult?.recipient, ...j.collaborators].includes(e.id),
+        ) && !c.workflows.slice(-1).some((w) => [w.owner, w.reviewer].includes(e.id)),
         'Reassign pending work and publish a replacement workflow first.',
       )
       cancelDispatches(c, at, e.id)
@@ -422,6 +429,7 @@ function op(c: Company, x: Command, at: number, request: string, read?: StockRea
           return `Set target to ${x.target} · ${j.id}${x.remember ? ' · saved in Library' : ''}`
         case 'veto':
           interrupt(c, j, 'Vetoed', at)
+          delete j.consult
           j.stage = 'vetoed'
           j.reason = x.reason
           return `Vetoed ${j.id}`
@@ -471,6 +479,8 @@ function op(c: Company, x: Command, at: number, request: string, read?: StockRea
           if (j.kind === 'task') taskEmployee(c, x.owner)
           else pair(c, x.owner, j.reviewer)
           interrupt(c, j, 'Reassigned', at)
+          if (j.consult) j.reason = 'Question canceled after reassignment.'
+          delete j.consult
           j.owner = x.owner
           return `Reassigned ${j.id} to ${person(c, j.owner).name}`
         case 'decide':
