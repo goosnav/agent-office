@@ -125,3 +125,9 @@ Package and test clean install, update, rollback, offline inspection, one-file t
 - [x] Replace repeated notes with opt-in employee drawings and curated pictures. Test a real local model, a selected online source, restart, moves and invalid payloads.
 - [x] Use the Goosnav chimera, distinguish the three view buttons, and compare matte ivory walls at desk and aisle distances.
 - [x] Verify and publish the updated shared asset kit and runnable app. Check the packaged Linux entry point, browser controls, preview and rendering cost.
+
+## Company templates · 27 December 2026
+
+- [x] Load four editable companies in the existing wizard, with role-specific duties, teams and safe setup defaults. Retain the five existing choices and older template files.
+- [x] Seed useful working documents, preserve reporting lines through roster edits, export and restore, and validate isolation and authorization.
+- [ ] Exercise every company through the wizard and desktop folders. Verify an actual model handoff, run release checks and publish the runnable build on main.

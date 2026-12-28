@@ -9,7 +9,9 @@ Extract the whole folder. Keep its files together. Open the item for your comput
 
 The first launch opens New company. Choose a template, enter your company and your name, and review the office size and employees. AI source prefers a signed-in Codex or Claude Code plan. Choose Test and use for a short model check. You can also choose local Ollama, Local rules or a separately billed API. Use the employee arrows or list to switch people and Role template to fill a job. Develop profiles with AI uses one call per new employee. Review drafts under Manage. Demo opens an offline example.
 
-File > Save as template saves a plain-text setup file. Review its contents before sharing. Use Load beside Company template when creating a new company. Choose your model again. Templates leave work history and permissions behind.
+Choose GOOSNAV LLC for both brands and shared operations, or start Goosnav Comics, Goosnav Labs or Marketing firm separately. Each comes with a team and working documents. Browse Library > templates > START.md for a first assignment. Enabling team leads during setup allows model calls to review and delegate work. Leave it unchecked to choose individual leads later in Management.
+
+File > Save as template saves a plain-text setup file with the original handbook and current reporting lines. Review its contents before sharing. Use Load beside Company template when creating a new company. Choose your model again. Templates leave local file edits, work history and permissions behind.
 
 Your only live company opens automatically. If you have several, choose one from Open company. Use File > New company to set up another. View > Open in new tab gives you another view of the same company. Use File > Save company to download an encrypted ZIP. File > Open ZIP or backup opens it as a separate paused company. Reconnect accounts and check PRL.csv before resuming. Back up repositories, tools and other local edits separately.
 
@@ -17,7 +19,7 @@ Choose 3D office to walk, 2D office for the floor plan or Logic for workflows. C
 
 My work opens a checklist. Select a row to respond or attach a text file. The green back arrow returns to the list. Completing or deleting a reminder notifies the employee and keeps the original request and decision history intact.
 
-In Library, click a folder name to open the desktop file manager. The small arrow beside it browses inside the app. Templates, branding, art, policies and reference folders start empty.
+In Library, click a folder name to open the desktop file manager. The small arrow beside it browses inside the app. The templates, branding, art, policies and reference folders are yours to edit.
 
 To decorate, send an AI employee "@art desk Draw a sunrise" or "@decor Give everyone more privacy" in Talk. See FOLDERS.md in your company folder for photos and other options.
 

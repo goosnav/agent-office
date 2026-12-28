@@ -43,9 +43,15 @@ See the [folder walkthrough](../README.md#edit-a-company-folder) for inbox reque
 
 On first launch, enter your details and select a template to fill the team and purpose. Choose a name from the employee list or use the arrows to move between people. Use the green plus to add someone. **Role template** supplies a starting role, job description and personality that you can edit. Choose the AI source before creating the company. An offline demo is available only through **Demo** on the first page of an empty installation.
 
+![Choosing GOOSNAV LLC in the New company wizard](screenshots/llc-wizard.png)
+
+**GOOSNAV LLC** includes both brands and shared client services, finance, marketing and operations. **Goosnav Comics**, **Goosnav Labs** and **Marketing firm** each start a separate company. See the [team guide](../templates/README.md) for a first assignment and how to move to real work. Browse **Library → templates → START.md** on desktop. Start with the named writer and reviewer, or substitute someone in the same role if you edited the roster.
+
+If you enable team leads during setup they can review and delegate work using the selected model. Leave the option unchecked to activate individual leads under **Management → Scope → Team** later. Select a lead to edit the proposed objective. Hiring, meetings, external actions and spending retain their separate controls.
+
 **Develop profiles with AI** proposes objectives, responsibilities, limits and working relationships. This uses one budgeted call per new employee. The option starts checked for CLI plans and Ollama. Direct API billing requires a separate opt-in. The company opens while they work. If the model fails, check **Manage** for the reason. Your own entries still apply. View a successful draft in **Manage → AI role brief**. A new hire can use the same option.
 
-**File → Save as template** downloads a reusable `.office-template.json` up to 24 MB. Choose **Load…** beside **Company template** in setup, enter the new owner's name and review the settings. The file is unencrypted. Inspect free text and any embedded characters before sharing. It includes setup details and active AI profiles. Permissions, accounts, activities, files and conversation history remain in the original company. Use an encrypted backup for history.
+**File → Save as template** downloads a reusable `.office-template.json` up to 24 MB. Choose **Load…** beside **Company template** in setup, enter the new owner's name and review the settings. The file is unencrypted. Inspect free text and any embedded characters before sharing. It includes setup details, active AI profiles, the current org chart, proposed objectives and the original handbook. Permissions, accounts, activities, local edits and conversation history remain in the original company. Use an encrypted backup for history.
 
 The app opens the only live company automatically. For several companies it shows a picker. Use **File → New company…** to run setup again or **View → Open in new tab** for a separate view of the current company.
 

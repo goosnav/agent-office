@@ -79,6 +79,13 @@ dialog.setup {
   padding: 10px;
   line-height: 1.65;
 }
+@media (min-width: 640px) and (min-height: 680px) {
+  .setupReview {
+    max-height: 320px;
+    overflow-y: auto;
+    flex: none;
+  }
+}
 .setupReview .shirt {
   margin-right: 7px;
   display: inline-block;
@@ -140,6 +147,9 @@ html[data-layout="mobile"] :is(.setup, .welcome) :is(input:not([type="checkbox"]
 html[data-layout="mobile"] .setup .dialogBody {
   padding: 10px;
   gap: 10px;
+}
+html[data-layout="mobile"] .setup .titlebar {
+  min-height: 50px;
 }
 html[data-layout="mobile"] .setupFooter {
   padding: 7px;

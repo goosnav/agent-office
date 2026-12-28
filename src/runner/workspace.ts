@@ -31,6 +31,7 @@ Company at setup · ${c.name.replace(/[^\p{L}\p{N} .,&_-]/gu, ' ')}
 This folder belongs to company ${c.id}. Its owner is ${c.employees.find((e) => e.kind === 'human')?.id}.
 Keep .company-id unchanged. The app stores the official records separately.
 Read FOLDERS.md for inbox requests, Library references, tools and results.
+${c.handbook?.['START.md'] ? 'Open library/templates/START.md for the first assignment and working documents.\n' : ''}
 
 ## Edit instructions
 

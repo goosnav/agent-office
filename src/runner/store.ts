@@ -137,6 +137,10 @@ class Database {
     if (current) return current
     const name = disk.allocate()
     disk.seed([name, '.company-id'], `${this.id}\n`)
+    // Install the original sheets exactly once, before binding the new folder.
+    // A restart must preserve edits and deletions. ZIP imports supply their own files.
+    for (const [file, body] of Object.entries(this.current?.handbook ?? {}))
+      disk.seed([name, 'library', 'templates', file], body, undefined, true)
     this.db.prepare('INSERT INTO desk_root VALUES (1,?)').run(name)
     return name
   }

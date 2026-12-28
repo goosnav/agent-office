@@ -2,7 +2,8 @@ import { z } from 'zod'
 import { check } from './inventory'
 import { available, seats } from './seats'
 import { human, offline, roster } from './team'
-import { type Company, CompanySchema, type Positions, type Profile, PurposeSchema } from './types'
+import { handbook, type Starter, starterFields, teamLinks } from './starter'
+import { type Company, CompanySchema, type Positions, PurposeSchema } from './types'
 
 // Leave room in the 32 MB create envelope for owner choices and the model.
 export const templateByteLimit = 24_000_000
@@ -22,9 +23,11 @@ const template = z.strictObject({
   positions: CompanySchema.shape.positions,
   zone: CompanySchema.shape.zone.default('UTC'),
   modelHint: modelName.optional(),
+  handbook: handbook.optional(),
   people: z
     .array(
       z.strictObject({
+        ...starterFields,
         name: profile.name,
         roles: z.array(profile.name).min(1).max(12),
         personality: profile.personality,
@@ -135,7 +138,10 @@ function validate(data: unknown) {
   check(value.people.length < value.positions, 'Choose enough positions for every employee and the owner.')
   const open = new Set(seats(value.positions).map((s) => s.id))
   open.delete('O01')
+  for (const body of Object.values(value.handbook ?? {})) checkText(body)
+  teamLinks(value.people)
   for (const p of value.people) {
+    if (p.objective) checkText(p.objective)
     for (const field of [p.name, ...p.roles, p.personality, p.charter]) checkText(field)
     check(
       !p.roles.some((r) => r.toUpperCase() === 'CEO'),
@@ -152,8 +158,9 @@ function validate(data: unknown) {
 
 // Keep valid choices first, even if the wizard changes plan or roster. Try
 // role-appropriate seats for unplaced employees before using spare offices.
-export function planTemplatePeople(people: (Profile & { station?: string })[], positions: Positions) {
+export function planTemplatePeople(people: Starter[], positions: Positions) {
   check(people.length < positions, 'Choose enough positions for every employee and the owner.')
+  const managers = teamLinks(people)
   const free = new Set(seats(positions).map((s) => s.id))
   free.delete('O01')
   const assigned = people.map((p) => (p.station && free.delete(p.station) ? p.station : undefined))
@@ -167,10 +174,13 @@ export function planTemplatePeople(people: (Profile & { station?: string })[], p
     }
   }
   const remaining = free.values()
+  for (let i = 0; i < people.length; i++) assigned[i] ??= remaining.next().value
   return people.map((p, i) => {
-    const station = assigned[i] ?? remaining.next().value
+    const station = assigned[i]
     check(station, 'Choose a larger plan or remove an employee.')
-    return { ...p, roles: [...p.roles], station }
+    const boss = managers[i]
+    const reportsTo = boss === undefined ? undefined : assigned[boss]
+    return { ...p, roles: [...p.roles], station, reportsTo }
   })
 }
 
@@ -180,7 +190,8 @@ export function exportCompanyTemplate(c: Company): string {
   check(staff.reduce((total, e) => total + (e.avatar?.length ?? 0), 0) <= templateByteLimit, sizeError)
   const models = new Set(staff.map((e) => e.model).filter((m) => m !== offline))
   const hint = models.size === 1 ? [...models][0].match(/^([^@]+)@[a-f0-9]{64}$/)?.[1] : undefined
-  const people = staff.map(({ name, roles, charter, personality, color, avatar, station }) => {
+  const desks = new Map(staff.map((e) => [e.id, e.station === 'O01' ? owner.station : e.station]))
+  const people = staff.map(({ id, name, roles, charter, personality, color, avatar }) => {
     const ordinary = roles.filter((role) => role.toUpperCase() !== 'CEO')
     return {
       name,
@@ -189,13 +200,16 @@ export function exportCompanyTemplate(c: Company): string {
       personality,
       color,
       avatar,
-      station: station === 'O01' ? owner.station : station,
+      station: desks.get(id),
+      reportsTo: desks.get(c.reporting?.[id] ?? ''),
+      objective: c.teamBriefs?.[id],
     }
   })
   const value = validate({
     format: 'agent-office-template',
     version: 1,
     name: c.name,
+    handbook: c.handbook,
     purpose: c.purpose,
     positions: c.positions,
     zone: c.zone,
@@ -220,13 +234,14 @@ export function importCompanyTemplate(text: string) {
   } catch {
     throw Error(formatError)
   }
-  const { name, purpose, positions, zone, modelHint, people } = validate(data)
+  const { name, purpose, positions, zone, modelHint, people, handbook } = validate(data)
   return {
     name,
     purpose,
     positions,
     zone,
     modelHint,
+    handbook,
     people: planTemplatePeople(
       people.map((p) => ({ ...p, model: offline })),
       positions,

@@ -15,17 +15,23 @@ export function profilePrompt(c: Company, employee: string, guidance: string) {
   const staff = team.filter((t) => t.kind === 'ai')
   const position = roster(c).indexOf(e)
   const offset = Math.max(0, Math.min(position - 3, staff.length - 5))
-  const peers = staff.slice(offset, offset + 5).map(describe)
+  const lead = c.reporting?.[e.id] && person(c, c.reporting[e.id])
+  const peers = staff
+    .slice(offset, offset + 5)
+    .filter((p) => p !== lead)
+    .map(describe)
+  if (lead) peers.unshift(describe(lead))
   if (owner) peers.push(describe(owner))
   const values: Record<string, string> = {
     employee: short(e.name, 80),
     role: short(e.roles.join(', '), 160),
-    colleague: peers.length <= 2 ? peers[0] : 'a specific colleague on this team',
+    colleague: lead || peers.length <= 2 ? peers[0] : 'a specific colleague on this team',
   }
   const instructions = guidance.replace(/\{(employee|role|colleague)\}/g, (_, key) => values[key]).trim()
   const names = new Intl.ListFormat('en', { style: 'long', type: 'conjunction' }).format(peers)
   return [
     `You are ${JSON.stringify(values.employee)}, the ${values.role} at ${short(c.name, 80)}. Your job is ${JSON.stringify(short(e.charter, 680))} Your style is ${short(e.personality, 300)}`,
+    ...(lead ? [`You report to ${describe(lead)}.`] : []),
     `${(peers.length === 1 ? 'Your colleague is ' : 'Your colleagues are ') + names}.`,
     `Draft a role brief. ${instructions}`,
   ].join('\n')

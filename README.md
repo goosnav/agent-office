@@ -24,15 +24,23 @@ The launcher opens the default browser and keeps a local SQLite runner on this c
 
 The first launch opens **New company**. Select a template and name the company. Edit the purpose, office size, team and AI source before creating it. On **Employees**, use the arrows or select a name to move through the team. **Role template** fills in the primary role, job description and personality. Edit any of them or the shirt color. The same controls are available when hiring and managing staff.
 
+For a team with working documents and an org chart, choose one of the [four business templates](templates/README.md). **GOOSNAV LLC** runs both brands under one owner. Choose a standalone team if you want its own records and budget.
+
 | Template | Initial team |
 | --- | --- |
+| GOOSNAV LLC | 24 employees across Labs, Comics, client services, audience, finance and operations. Daniel coordinates the directors. |
+| Goosnav Comics | 12 employees covering original artwork, editions, merchandise, the shop and reader service |
+| Goosnav Labs | 13 employees covering discovery, engineering, product trials, release and support |
+| Marketing firm | 14 employees covering client strategy, research, creative, acquisition, measurement and retention |
 | Blank company | Just your desk |
 | Inventory team | Analyst and independent reviewer |
 | Writing team | Writer and editor |
 | Small distributor | Inventory analyst, stock reviewer, operations manager and communications writer |
 | Service desk | Support writer, reviewer and service manager |
 
-**File → Save as template** downloads a plain-text `.office-template.json` with company details and active AI profiles. Review descriptions and embedded characters before sharing. Choose **New company → Load…** to use it. The new owner starts as CEO. Select a model again. Existing work, messages, local files and permissions stay with the source company. For a protected copy of the records use **Back up company**.
+On desktop, browse **Library → templates → START.md** for a ready-to-run first assignment. Choose a connected model for writing and review. Team leads can review and delegate when you enable them at setup or individually in **Management**. These calls use your model allowance. Uncheck **Develop profiles with AI** to use the supplied profiles without a startup call per person.
+
+**File → Save as template** downloads a plain-text `.office-template.json` with company details, active AI profiles, reporting lines, suggested objectives and the original handbook. Review descriptions and embedded characters before sharing. Choose **New company → Load…** to use it. The new owner starts as CEO. Select a model again. Existing work, messages, local files and permissions stay with the source company. For a protected copy of the records use **Back up company**.
 
 On desktop, **AI source** prefers **Codex CLI** signed in with ChatGPT, then **Claude Code** signed in with a Claude plan. If neither login is verified it starts on **Local rules & Ollama**. Discovery makes no model call. Sign in through `codex login` or `claude auth login`, then choose **Check again**. Leave **AI model** blank for the CLI default or enter an available model name. **Test and use** sends one short synthetic task before company creation.
 

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { type Job, jobs, newEmployee, options } from '../core/rosterTemplates'
-import type { Positions, Profile } from '../core/types'
+import { removeStarter, type Starter } from '../core/starter'
+import type { Positions } from '../core/types'
 import { EmployeePicker } from './EmployeePicker'
 import { Glyph } from './Glyph'
 
@@ -48,14 +49,14 @@ export function StarterTeam({
   onChange,
   size,
 }: {
-  people: Profile[]
-  onChange: (people: Profile[]) => void
+  people: Starter[]
+  onChange: (people: Starter[]) => void
   size: Positions
 }) {
   const [selected, select] = useState(0)
   const index = Math.min(selected, people.length - 1)
   const person = people[index]
-  function edit(change: Partial<Profile>) {
+  function edit(change: Partial<Starter>) {
     onChange(people.map((p, i) => (i === index ? { ...p, ...change } : p)))
   }
   return (
@@ -79,7 +80,7 @@ export function StarterTeam({
               type="button"
               onClick={() => {
                 select(Math.max(0, Math.min(index, people.length - 2)))
-                onChange(people.filter((_, i) => i !== index))
+                onChange(removeStarter(people, index))
               }}
             >
               <Glyph name="remove" /> Remove
@@ -89,7 +90,14 @@ export function StarterTeam({
       </div>
       {person && (
         <>
-          <RoleTemplate profile={person} apply={edit} />
+          {people.some((p) => p.reportsTo || p.objective) && (
+            <small>
+              Reports to{' '}
+              {people.find((p) => person.reportsTo && p.station === person.reportsTo)?.name ?? 'CEO'} · Edit
+              in Management → Organization
+            </small>
+          )}
+          <RoleTemplate profile={person} apply={(job) => edit({ ...job, objective: undefined })} />
           <div className="employeeFields">
             <label>
               Name
@@ -114,6 +122,18 @@ export function StarterTeam({
               <input type="color" value={person.color} onChange={(ev) => edit({ color: ev.target.value })} />
             </label>
           </div>
+          {person.objective !== undefined && (
+            <label>
+              Team objective
+              <textarea
+                rows={3}
+                maxLength={600}
+                value={person.objective}
+                required
+                onChange={(ev) => edit({ objective: ev.target.value })}
+              />
+            </label>
+          )}
           {person.roles.length > 1 && <small>Also assigned to {person.roles.slice(1).join(', ')}</small>}
           <label>
             Job description

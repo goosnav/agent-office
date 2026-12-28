@@ -21,6 +21,7 @@ function Mandate() {
   const company = latest.get('')
   const [team, chooseTeam] = useState(false)
   const scoped = team || !!company?.enabled
+  const [lead, selectLead] = useState('')
   const managers = roster(c).filter(
     (e) => e.kind === 'ai' && !e.paused && e.model !== offline && c.models.includes(e.model),
   )
@@ -100,7 +101,10 @@ function Mandate() {
                   <select
                     aria-label="Scope"
                     value={scoped ? 'team' : 'company'}
-                    onChange={(ev) => chooseTeam(ev.target.value === 'team')}
+                    onChange={(ev) => {
+                      chooseTeam(ev.target.value === 'team')
+                      selectLead('')
+                    }}
                   >
                     <option value="company" disabled={company?.enabled}>
                       Company
@@ -116,6 +120,7 @@ function Mandate() {
                         key={String(scoped)}
                         aria-label="Manager"
                         name="manager"
+                        onChange={(ev) => selectLead(ev.target.value)}
                         required
                         defaultValue={
                           !scoped && choices.some((e) => e.id === company?.manager) ? company?.manager : ''
@@ -134,12 +139,12 @@ function Mandate() {
                     <label>
                       Standing objective
                       <textarea
-                        key={String(scoped)}
+                        key={scoped ? lead : 'company'}
                         name="objective"
                         rows={3}
                         maxLength={1200}
                         required
-                        defaultValue={scoped ? '' : company?.objective}
+                        defaultValue={scoped ? (c.teamBriefs?.[lead] ?? '') : company?.objective}
                         placeholder="Keep West stocked. Ask a teammate to investigate missing figures."
                       />
                     </label>

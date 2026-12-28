@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
+import { choices as templates } from '../core/businessTemplates'
+import type { Starter } from '../core/starter'
 import { importCompanyTemplate, planTemplatePeople, templateByteLimit } from '../core/companyTemplate'
 import { callType, isHosted } from '../core/source'
 import { offline } from '../core/team'
 import type { Summary } from '../core/transaction'
-import { type Command, CommandSchema, type Company, type Positions, type Profile } from '../core/types'
+import { type Command, type Company, type Positions, StarterSchema } from '../core/types'
 import { openZip, unlock } from './backup'
 import { companies, send, snapshot, uuid } from './client'
 import { Glyph } from './Glyph'
 import { ModelSource } from './ModelSource'
 import { Mini } from './OfficeSize'
-import { StarterTeam, templates } from './StarterTeam'
+import { StarterTeam } from './StarterTeam'
 import { Icon } from './shared'
 import './setup.css'
 
@@ -54,10 +56,11 @@ export function Setup({
   const [template, setTemplate] = useState(0)
   const [teams, setTeams] = useState(templates)
   const templateFile = useRef<HTMLInputElement>(null)
-  const [hint, setHint] = useState<string>()
+  const [manageTeams, setManageTeams] = useState(false)
   const [develop, setDevelop] = useState(true)
-  const { purpose, people } = teams[template]
-  const update = (change: { purpose?: string; people?: Profile[] }) =>
+  const { purpose, people, handbook, modelHint: hint } = teams[template]
+  const leads = people.filter((p) => p.objective)
+  const update = (change: { purpose?: string; people?: Starter[] }) =>
     setTeams((ts) => ts.map((t, i) => (i === template ? { ...t, ...change } : t)))
   const [size, setSize] = useState<Positions>(16)
   const [model, setModel] = useState(offline)
@@ -101,13 +104,13 @@ export function Setup({
       }
       setTeams((current) => [
         ...current.slice(0, fileIndex),
-        { ...data, name: `${data.name} · File`, description: data.notes.join(' ') },
+        { ...data, companyName: data.name, name: `${data.name} · File`, description: data.notes.join(' ') },
       ])
       setTemplate(fileIndex)
       setName(data.name)
       setZone(data.zone)
       setSize(data.positions)
-      setHint(data.modelHint)
+      setManageTeams(false)
       setModel(offline)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not open the template.')
@@ -162,7 +165,7 @@ export function Setup({
     }
     if (step === 2) {
       for (const [index, p] of people.entries()) {
-        const valid = CommandSchema.safeParse({ type: 'hire', people: [p] })
+        const valid = StarterSchema.safeParse(p)
         if (!valid.success || p.roles.some((r) => r.trim().toUpperCase() === 'CEO'))
           return setError(
             'Check employee ' +
@@ -182,6 +185,8 @@ export function Setup({
         positions: size,
         ...(purpose.trim() ? { purpose: purpose.trim() } : {}),
         ...(model === offline ? {} : { model, develop: !!people.length && develop }),
+        ...(handbook ? { handbook } : {}),
+        ...(model !== offline && manageTeams && leads.length ? { manageTeams: true } : {}),
         people: planTemplatePeople(people, size).map((p) => ({ ...p, model })),
       }),
     )
@@ -237,7 +242,10 @@ export function Setup({
           )}
           {mode === 'Open backup' && (
             <>
-              <p>Company ZIPs open as separate, paused companies. Reconnect models before resuming. Examples and .office backups open read-only.</p>
+              <p>
+                Company ZIPs open as separate, paused companies. Reconnect models before resuming. Examples
+                and .office backups open read-only.
+              </p>
               <label>
                 Company file
                 <input
@@ -269,9 +277,21 @@ export function Setup({
                     onChange={(ev) => {
                       const index = Number(ev.target.value)
                       setError('')
+                      const next = teams[index]
+                      const previous = teams[template]
+                      if (!name || name === previous.companyName) setName(next.companyName ?? '')
+                      if (
+                        next.zone &&
+                        (zone === previous.zone || zone === Intl.DateTimeFormat().resolvedOptions().timeZone)
+                      )
+                        setZone(next.zone)
+                      else if (!next.zone && previous.zone && previous.zone === zone)
+                        setZone(Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC')
                       setTemplate(index)
-                      const count = teams[index].people.length
-                      if (count >= size) setSize(count < 32 ? 32 : 64)
+                      setManageTeams(false)
+                      const count = next.people.length
+                      if (next.positions) setSize(next.positions)
+                      else if (count >= size) setSize(count < 32 ? 32 : 64)
                     }}
                   >
                     {teams.map((t, i) => (
@@ -371,11 +391,12 @@ export function Setup({
                 value={model}
                 onChange={(next) => {
                   setModel(next)
+                  if (next !== model) setManageTeams(false)
                   if (next !== offline && next !== model) setDevelop(!isHosted(next))
                 }}
                 onBusy={setFinding}
               />
-              {template === fileIndex && hint && <p className="setupNote">Template model · {hint}</p>}
+              {hint && <p className="setupNote">Template model · {hint}</p>}
               {model !== offline && people.length > 0 && (
                 <label className="row profileChoice">
                   <input
@@ -384,8 +405,24 @@ export function Setup({
                     disabled={busy}
                     onChange={(ev) => setDevelop(ev.target.checked)}
                   />
-                  Develop profiles with AI · One {callType(model)} call per employee
+                  Develop profiles with AI · {people.length} {callType(model)}{' '}
+                  {people.length === 1 ? 'call' : 'calls'}
                 </label>
+              )}
+              {model !== offline && leads.length > 0 && (
+                <label className="row profileChoice">
+                  <input
+                    type="checkbox"
+                    checked={manageTeams}
+                    disabled={busy}
+                    onChange={(ev) => setManageTeams(ev.target.checked)}
+                  />
+                  Enable {leads.length} team {leads.length === 1 ? 'lead' : 'leads'} to review and delegate
+                  work · Uses model calls
+                </label>
+              )}
+              {handbook?.['START.md'] && (
+                <p className="setupNote">First assignment in Library → templates → START.md</p>
               )}
               <div className="setupReview">
                 <strong>{name}</strong>
@@ -399,6 +436,9 @@ export function Setup({
                     <div key={p.id}>
                       <span className="shirt" style={{ backgroundColor: p.color }} />
                       {p.name} · {p.roles.join(', ')}
+                      {p.reportsTo && (
+                        <> → {people.find((other) => other.station === p.reportsTo)?.name ?? owner}</>
+                      )}
                     </div>
                   ))}
               </div>

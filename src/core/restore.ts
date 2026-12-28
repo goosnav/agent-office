@@ -34,6 +34,8 @@ const time = (value: number) => Number.isFinite(new Date(value).getTime())
 function index(c: Company) {
   checkTeam(c)
   checkOrganization(c)
+  for (const id of Object.keys(c.teamBriefs ?? {}))
+    valid(c.employees.some((e) => e.id === id && e.kind === 'ai'))
   new Intl.DateTimeFormat('en', { timeZone: c.zone })
   const owner = human(c)
   valid(

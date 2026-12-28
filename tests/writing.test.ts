@@ -109,6 +109,7 @@ test('the editor reads the exact metered draft and can request one evidenced rev
   const reviewPrompt = prompt(c, c.jobs[0], now)
   assert(reviewPrompt.includes(v1.body) && reviewPrompt.includes(brief))
   assert(!reviewPrompt.includes('Friendly, concise and warm'))
+  assert(reviewPrompt.includes('"Marco" wrote the draft. You are the independent reviewer.'))
   c = turn(c, revise)
   const changes = file(c, c.jobs[0].feedback)
   assert.equal(changes.author, write.reviewer)

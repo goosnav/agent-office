@@ -5,6 +5,7 @@ import { ChecklistAttachment, ChecklistCommand, ChecklistRecord } from './checkl
 import { managementCommands, managementFields } from './managementTypes'
 import { meetingCommands, meetingFields } from './meetingTypes'
 import { portableFiles } from './portable'
+import { handbook, objective, starterFields } from './starter'
 
 const text = z.string().trim().min(1).max(180)
 export const PurposeSchema = z
@@ -34,7 +35,9 @@ const profile = {
     .regex(/^data:model\/gltf-binary;base64,[A-Za-z0-9+/]+=*$/)
     .optional(),
 }
-const hires = z.array(z.strictObject({ ...profile, station: id.optional() })).max(63)
+const hire = z.strictObject({ ...profile, station: id.optional() })
+const hires = z.array(hire).max(63)
+export const StarterSchema = hire.extend(starterFields)
 const employee = z.strictObject({
   ...profile,
   id,
@@ -202,6 +205,8 @@ export const CompanySchema = z.strictObject({
   revision: count,
   employees: z.array(employee),
   reporting: z.record(id, id).optional(),
+  handbook: handbook.optional(),
+  teamBriefs: z.record(id, objective).optional(),
   staffing: z.array(id).max(63).optional(),
   released: z.array(id),
   jobs: z.array(job),
@@ -241,7 +246,9 @@ export const CreateSchema = z.strictObject({
   zone: text,
   purpose: PurposeSchema.optional(),
   model: text.regex(/^[^\s@]+@[a-f0-9]{64}$/).optional(),
-  people: hires.optional(),
+  people: z.array(StarterSchema).max(63).optional(),
+  handbook: handbook.optional(),
+  manageTeams: z.boolean().optional(),
   develop: z.boolean().optional(),
 })
 export const CommandSchema = z.discriminatedUnion('type', [

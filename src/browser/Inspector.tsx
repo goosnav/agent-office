@@ -115,6 +115,17 @@ function Notices() {
           <Catalog root="library" />
         </section>
       )}
+      {kind === 'library' && c.handbook && (!desktop || c.reviewOnly) && (
+        <section>
+          <Heading>Library · templates</Heading>
+          {Object.entries(c.handbook).map(([name, body]) => (
+            <details key={name}>
+              <summary>{name}</summary>
+              <pre>{body}</pre>
+            </details>
+          ))}
+        </section>
+      )}
       {kind === 'library' && <Targets />}
       {kind !== 'address' && <Heading>{kind === 'board' ? 'Corkboard' : 'Library · Principles'}</Heading>}
       <section>

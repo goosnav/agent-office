@@ -18,6 +18,12 @@
 
 Include the company name, purpose, zone, capacity and active AI employees with their job descriptions, roles, personalities, shirts, optional characters and desk preferences. A model name is only a hint. The new owner starts in O01 as CEO. Retain other roles for an outgoing AI CEO or use Advisor when no other role remains. Reassign displaced seats on a smaller plan and prevent an undersized office. Reconfirm the model locally before any generation. Do not copy identities, permissions, work, conversation history, AI role drafts, workflows, connections or workspace contents.
 
+Three optional v1 fields support [business templates](../templates/README.md). Old templates leave them out.
+
+- Employee `reportsTo` references a station in the same roster. Omit it for the owner or use O01. Reject unresolved and cyclic links. Resolve the roster before reseating. Convert links into employee IDs on creation and back to the current roster's desk codes for export. Removing a supervisor during setup moves direct reports to that person's supervisor.
+- Employee `objective` holds a suggested team brief of up to 600 characters. Retain suggestions separately from live policies. With a connected model the owner can enable the team leads during setup or accept or edit an individual suggestion in Management. Never import a live grant.
+- Company `handbook` maps up to 16 distinct, simple Markdown filenames to nonempty text of up to 4,000 UTF-8 bytes per sheet. Reject nested paths, ambiguous case, private content and unsafe filenames. On desktop write the original sheets into `library/templates/` at new company creation only. Preserve edits and deletions on restart. Use the original sheets on template export. The encrypted company ZIP carries the current working files. Bundled sheets fit the 1,800-byte reference limit so employees can request a single sheet in a writing brief.
+
 ## Local desk files
 
 The desktop runner keeps a private directory for each live company under `AO_HOME/companies/`. See [launcher locations](../docs/launch.md#what-runs). The local database binds the company ID to a numbered folder such as `company-001`. Its `.company-id` must match on every access. Do not use display names, seat numbers, imported snapshots or browser-supplied paths to choose a directory. A missing or mismatched identity blocks access to that folder. The example, web edition and review copies have no disk workspace.
@@ -121,7 +127,7 @@ A fresh computer with no developer tools must be able to open the Northstar exam
 
 ### Live folders and terminal work
 
-In a working desktop library, create the optional empty `templates/`, `branding/`, `policies/` and `reference/` directories at setup or upgrade. Preserve existing names and contents. Skip collisions, links and checked-out repository roots. Users can create additional directories without registration. **Library** shows visible files and folders dynamically. Use a folder name to open the OS file manager or the adjacent Browse arrow to navigate within the app. Only the desktop owner session can request this handoff. It accepts a relative directory beneath the selected company's Library. If the file manager is unavailable, keep the folder path available for copying.
+In a working desktop library, create the optional `templates/`, `branding/`, `policies/` and `reference/` directories at setup or upgrade. Preserve existing names and contents. Skip collisions, links and checked-out repository roots. Users can create additional directories without registration. **Library** shows visible files and folders dynamically. Use a folder name to open the OS file manager or the adjacent Browse arrow to navigate within the app. Only the desktop owner session can request this handoff. It accepts a relative directory beneath the selected company's Library. If the file manager is unavailable, keep the folder path available for copying.
 
 An attachment to a My work reply belongs to the internal message. Write a dispatch copy to `desks/<recipient>/files/M-<number>-<name>`. Limit it to one UTF-8 text, CSV or Markdown file up to 128 KiB. The next Talk turn can see brief feedback. Including a filename in an attachment never authorizes a tool or a second read. Keep generated attachment copies out of the extra ZIP note collection. A restored company reconstructs the file from its message.
 

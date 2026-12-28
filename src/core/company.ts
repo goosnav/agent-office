@@ -11,6 +11,7 @@ import { recordFollowUp } from './performance'
 import { validatePortable } from './portable'
 import { validateSnapshot } from './restore'
 import { available, seats } from './seats'
+import { teamLinks } from './starter'
 import { item, recordTarget, reviseTarget, sameItem } from './targets'
 import { analysts, ceo, checkTeam, colors, exampleOwner, hire, human, offline, person, roster } from './team'
 import { type Command, type Company, CreateSchema, PurposeSchema, type WorkerCommand } from './types'
@@ -432,14 +433,32 @@ export function commit(
       c = start(id, setup.name, setup.owner, setup.positions, setup.zone)
       if (setup.purpose) c.purpose = setup.purpose
       if (setup.model) c.models.push(setup.model)
-      for (const employee of setup.people ?? []) {
+      if (setup.handbook) c.handbook = setup.handbook
+      const people = setup.people ?? []
+      const managers = teamLinks(people)
+      for (const { reportsTo: _reportsTo, objective, ...employee } of people) {
         // A chosen seat can preserve an existing office assignment. No
         // ongoing reservation changes carry over to subsequent hires.
         if (employee.station) c.released = [employee.station]
         const e = hire(c, employee, `E-${100 + c.employees.length}`)
-        if (setup.develop) developProfile(c, e.id, at)
+        if (objective) {
+          c.teamBriefs ??= {}
+          c.teamBriefs[e.id] = objective
+        }
         c.released = []
       }
+      const staff = c.employees.slice(1)
+      for (const [i, manager] of managers.entries()) {
+        if (manager === undefined) continue
+        c.reporting ??= {}
+        c.reporting[staff[i].id] = staff[manager].id
+      }
+      if (setup.manageTeams) {
+        check(c.teamBriefs, 'Choose a template with team objectives.')
+        for (const [manager, objective] of Object.entries(c.teamBriefs))
+          configureManagement(c, { type: 'management', scope: 'team', manager, objective, enabled: true }, at)
+      }
+      if (setup.develop) for (const e of staff) developProfile(c, e.id, at)
     } else if (x.type === 'example') c = northstar(id, at)
     else if (x.type === 'restore' || x.type === 'importCompany') {
       c = validateSnapshot(x.snapshot, request)
