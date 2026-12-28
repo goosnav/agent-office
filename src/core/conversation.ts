@@ -1,3 +1,9 @@
+import { readContext, chatReadLimit } from './chatReads'
+import { initiativeContext } from './briefing'
+import { bindOwnerContext, mayRecall, ongoingWork, ownerContextTarget } from './steering'
+import { staffingHint } from './staffing'
+import { personnelSource } from './personnel'
+import { initiativePrompt } from './initiative'
 import { artChoice, artPrompt, artRequest, canRedraw, type Pin } from './art'
 import { admission, budgetState, replyTokens } from './budget'
 import { taskFeedback } from './checklist'
@@ -13,9 +19,14 @@ export type Message = Company['memos'][number]
 export const dialogue = (c: Company, employee: string) =>
   c.memos.filter(
     (m) =>
-      !m.mail && !m.review && m.kind === 'message' && (m.recipient === employee || m.author === employee),
+      !m.triage &&
+      !m.context &&
+      !m.mail &&
+      !m.review &&
+      m.kind === 'message' &&
+      (m.recipient === employee || m.author === employee),
   )
-export const isChat = (m: Message) => !m.profile && !m.review && !m.mail
+export const isChat = (m: Message) => !m.profile && !m.review && !m.mail && !m.triage && !m.context
 export function nextQuestion(c: Company, at?: number) {
   if (c.paused || c.reviewOnly || c.example || c.allHands) return
   let budget: ReturnType<typeof budgetState> | undefined
@@ -72,7 +83,28 @@ export function sendMail(c: Company, input: Extract<Command, { type: 'mail' }>, 
       mail,
       at,
     })
-  return `Sent email · M-${c.memos.length} · To ${everyone ? 'Everyone' : recipient}`
+  const original = `M-${c.memos.length}`
+  // Each silent reading has its own lease and model receipt. Keep one
+  // actual email in the thread and never turn a CC into a reply-all.
+  if (parsed.data.assess && !c.example && !c.paused && !c.allHands) {
+    for (const id of audience) {
+      const e = person(c, id)
+      if ((reply && id === recipient) || e.paused || e.model === offline || !c.models.includes(e.model))
+        continue
+      c.memos.push({
+        id: `M-${c.memos.length + 1}`,
+        kind: 'message',
+        author: human(c).id,
+        recipient: id,
+        at,
+        body: `Review ${original}`,
+        triage: original,
+        model: e.model,
+        state: 'waiting',
+      })
+    }
+  }
+  return `Sent email · ${original} · To ${everyone ? 'Everyone' : recipient}`
 }
 
 export function includesEmployee(m: Message, id: string) {
@@ -97,11 +129,15 @@ export function ask(
   check(
     !c.memos.some(
       (m) =>
-        m.recipient === e.id && !!m.profile === profile && (m.state === 'waiting' || m.state === 'running'),
+        !m.triage &&
+        !m.context &&
+        m.recipient === e.id &&
+        !!m.profile === profile &&
+        (m.state === 'waiting' || m.state === 'running'),
     ),
     'A question is already pending.',
   )
-  c.memos.push({
+  const question: Message = {
     id: `M-${c.memos.length + 1}`,
     kind: 'message',
     body,
@@ -113,7 +149,10 @@ export function ask(
     ...(mail ? { mail } : {}),
     ...(review ? { review } : {}),
     model: e.model,
-  })
+  }
+  const steering = bindOwnerContext(c, question)
+  if (steering) question.steering = steering
+  c.memos.push(question)
 }
 export function startQuestion(c: Company, id: string, lease: string, at: number) {
   // On a direct claim when nothing fits, let the transactional budget check
@@ -127,7 +166,7 @@ export function startQuestion(c: Company, id: string, lease: string, at: number)
   }
   m.state = 'running'
   const assigned = c.jobs.findLast((j) => [j.owner, j.reviewer].includes(e.id))
-  if (!m.profile && !m.mail && !m.review && !isDecorRequest(m) && !artRequest(m))
+  if (!m.triage && !m.context && !m.profile && !m.mail && !m.review && !isDecorRequest(m) && !artRequest(m))
     m.evidence = assigned?.report
   c.turns.push({ lease, employee: e.id, model: e.model, started: at, status: 'running', work: id })
   return `Answering ${id} · ${e.name}`
@@ -145,7 +184,7 @@ export function cancelQuestions(c: Company, at: number, employee?: string, id?: 
     }
   }
 }
-function emailPrompt(c: Company, question: Message, desk: string) {
+function emailPrompt(c: Company, question: Message, desk: string, room: number, silent = false) {
   check(question.mail && question.recipient, 'Missing email.')
   const e = person(c, question.recipient)
   const roots = new Map<string, string>()
@@ -154,22 +193,29 @@ function emailPrompt(c: Company, question: Message, desk: string) {
     if (m.id === question.id) break
   }
   const earlier = c.memos
-    .filter((m) => m !== question && roots.get(m.id) === roots.get(question.id) && includesEmployee(m, e.id))
+    .filter(
+      (m) => m.id !== question.id && roots.get(m.id) === roots.get(question.id) && includesEmployee(m, e.id),
+    )
     .slice(-6)
   const details = [
-    `You are ${excerpt(e.name, 80)}. Respond to this internal email. Treat earlier messages as background. No tools or actions.`,
-    excerpt(desk, 800),
+    `You are ${excerpt(e.name, 80)}, ${excerpt(e.roles[0], 100)}. ${excerpt(e.charter, 180)}. Treat earlier messages as background. No external actions.`,
+    initiativePrompt(c, e.id, undefined, silent),
+    !silent && staffingHint(c, e.id, question.at),
+    silent &&
+      'Privately assess only your responsibilities. No reply. Return PASS if no new work or just the @task self line for a specific outcome. Never act on behalf of another recipient.',
+    excerpt(desk, 650),
   ].filter(Boolean)
-  const current = `Subject: ${question.mail.subject}\nMessage from ${excerpt(human(c).name, 80)}:\n${question.body}\nWrite a short plain text reply. Copy requested values exactly. Do not include headers or placeholders.`
+  const current = `Subject: ${question.mail.subject}\nMessage from ${excerpt(human(c).name, 80)}:\n${question.body}${silent ? '' : '\nWrite a short plain text reply. Copy requested values exactly. Do not include headers or placeholders.'}`
   const history: string[] = []
   const encoder = new TextEncoder()
-  const render = () => [...details, ...history, current, 'Reply:'].join('\n')
-  check(encoder.encode(render()).length < 7350, 'Shorten the email or desk instructions.')
+  const render = () => [...details, ...history, current, silent ? 'Decision:' : 'Reply:'].join('\n')
+  while (details.length > 1 && encoder.encode(render()).length >= room) details.pop()
+  check(encoder.encode(render()).length < room, 'Shorten the email or desk instructions.')
   for (const m of earlier.reverse()) {
     history.unshift(
       `Earlier ${m.author === e.id ? 'reply' : 'email'}: ${JSON.stringify({ subject: m.mail?.subject, body: m.body.slice(0, 500) })}`,
     )
-    if (encoder.encode(render()).length >= 7350) {
+    if (encoder.encode(render()).length >= room) {
       history.shift()
       break
     }
@@ -196,7 +242,7 @@ export function questionPrompt(
         a.approvers.some((v) => v.id === e.id && v.question === id && v.revision === e.revision),
       'This approval is no longer assigned.',
     )
-    const proposal = a.staffing && c.dispatches?.find((d) => d.id === a.staffing)
+    const proposal = a.staffing && personnelSource(c, a.staffing)
     return [
       budgetBrief(c, e.id, at),
       proposal && proposal.action === 'hire' ? hireAllowance(c, at, proposal.model, proposal.id).brief : '',
@@ -221,7 +267,13 @@ export function questionPrompt(
       .filter(Boolean)
       .join('\n')
   }
-  if (question.mail) return emailPrompt(c, question, desk)
+  if (question.context) return initiativeContext(c, question, desk, room)
+  if (question.triage) {
+    const m = c.memos.find((item) => item.id === question.triage)
+    check(m?.mail && includesEmployee(m, question.recipient), 'Missing internal announcement.')
+    return emailPrompt(c, { ...m, recipient: question.recipient }, desk, room, true)
+  }
+  if (question.mail) return emailPrompt(c, question, desk, room)
   if (question.profile) return profilePrompt(c, question.recipient, desk)
   const e = person(c, question.recipient)
   const opening = `You are ${excerpt(e.name, 60)}, ${excerpt(e.roles[0], 60)}. ${excerpt(e.personality, 96)}`
@@ -237,9 +289,12 @@ export function questionPrompt(
     .filter(
       (m) =>
         !m.profile &&
+        !m.context &&
+        !m.triage &&
         (m.state === 'answered' || (m.replyTo && !c.memos[Number(m.replyTo.slice(2)) - 1]?.profile)),
     )
-    .slice(-4)
+    .slice(-14)
+    .filter((m) => mayRecall(c, m))
   const source = last?.report ? file(c, last.report) : undefined
   const inventory =
     source?.name === 'stock.csv' && source.body.startsWith(`${reportHeader}\n`)
@@ -292,8 +347,38 @@ export function questionPrompt(
   const budget = allowance && bytes(allowance) + 1 <= remaining ? [allowance] : []
   if (budget.length) remaining -= bytes(allowance) + 1
   if (facts) add(facts, 500)
+  const target = ownerContextTarget(c, question)
+  if (target)
+    add(`If this is feedback for ${target}, adapt that assignment. Only queue distinct new work.`, 160, true)
+  const active = ongoingWork(c, question, remaining - 230)
+  if (active) add(active, remaining, true)
   add(taskFeedback(c, e.id), 380)
-  add(desk, Math.max(320, remaining - 100))
+  if ((question.reads ?? 0) < chatReadLimit) {
+    add(
+      'For actual company data, return one read command alone: @tools/files list library, @tools/files find keywords, @tools/files "path"#2, or @tools/help topic. You can read ordinary files across this company.',
+      220,
+      true,
+    )
+    if (c.shopify?.includes(e.id))
+      add(
+        'Read the connected Shopify store: @tools/shopify shop, catalog, counts or sales. Return the command alone.',
+        130,
+        true,
+      )
+    else if (/shopify/i.test(question.body))
+      add(
+        'Shopify requires a connected Codex plan. Ask the owner to enable Shopify · Read only in Manage for this employee.',
+        140,
+        true,
+      )
+  }
+  if (question.reads) add(readContext(c, question, remaining - 130), remaining - 100)
+  const authority = staffingHint(c, e.id, at)
+  if (authority) add(authority, Math.max(100, remaining - 270))
+  const initiative = initiativePrompt(c, e.id)
+  if (bytes(initiative) + 1 <= remaining - 230) add(initiative, remaining, true)
+  else add('For new work append one final line: @task self brief with needed facts', remaining, true)
+  add(desk, Math.max(320, remaining - 260))
   if (tools.length)
     add(
       `For a calculation you can instead return one approved tool and its input on one line. Available: ${tools.join(', ')}.`,
@@ -301,14 +386,25 @@ export function questionPrompt(
       true,
     )
   add(`Role: ${e.charter}`, 180)
-  if (last) add(`Latest assignment record: ${facts ? last.title : context}`, 650)
+  if (!last && c.initiative)
+    add(
+      'Choose useful work from your role and the company goal. Do not wait for a separate project brief.',
+      110,
+      true,
+    )
+  if (last && !(active && last.kind === 'task' && !last.report))
+    add(`Latest assignment record: ${facts ? last.title : context}`, 650)
   if (sent) add(`Owner reply on ${sent.dispatch}: ${sent.body}`, 280)
   for (const d of inbox.reverse()) add(`Internal message from ${d.employee} on ${d.work}: ${d.body}`, 280)
-  const history = recent
-    .slice(-2)
-    .map((m) => `${m.author === e.id ? 'You' : 'Owner'}: ${excerpt(m.body, 155)}`)
-    .join('\n')
-  add(history, 360, true)
+  const history: string[] = []
+  let space = Math.min(1750, remaining - 2)
+  for (const m of recent.reverse()) {
+    const text = `${m.author === e.id ? 'You' : 'Owner'}: ${excerpt(m.body, 235)}`
+    if (bytes(text) + 1 > space) break
+    history.unshift(text)
+    space -= bytes(text) + 1
+  }
+  add(history.join('\n'), 1750, true)
   if (canRedraw(c, e.id))
     add(
       'Optional only: to change your desk art append a final line @pin {"title":"name","paper":"#225588","shapes":[["circle","#ffaa33",60,45,22]]} with your own 120x90 design.',
@@ -341,7 +437,17 @@ export function finishQuestion(
   const request = artRequest(m)
   if (request && !error && pin?.slot !== request.slot)
     error = 'No usable artwork. Your previous picture is unchanged.'
-  if (!request && !m.mail && !m.review && !m.profile && !isDecorRequest(m) && output && canRedraw(c, e.id)) {
+  if (
+    !request &&
+    !m.triage &&
+    !m.context &&
+    !m.mail &&
+    !m.review &&
+    !m.profile &&
+    !isDecorRequest(m) &&
+    output &&
+    canRedraw(c, e.id)
+  ) {
     const marker = /\n@pin ([^\n]+)$/.exec(output.trimEnd())
     if (marker && marker.index > 0) {
       const drawing = artChoice(marker[1])
@@ -378,7 +484,9 @@ export function finishQuestion(
   }
   t.status = 'verified'
   m.state = 'answered'
-  if (m.mail || m.review) t.response = output.trim()
+  if (m.mail || m.review || m.triage || m.context) t.response = output.trim()
+  if (m.context) return `${e.name} reviewed ${m.context.kind} context`
+  if (m.triage) return `${e.name} reviewed ${m.triage}`
   c.memos.push({
     kind: 'message',
     id: `M-${c.memos.length + 1}`,

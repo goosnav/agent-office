@@ -1,3 +1,9 @@
+import { validateRead, canReadInChat } from './chatReads'
+import { planModel } from './source'
+import { taskWindow, recordedPlan } from './adaptivePlan'
+import { checkPersonnel, personnelSource } from './personnel'
+import { checkAttention } from './attention'
+import { verifyInitiatives } from './initiative'
 /**
  * Validate an untrusted schema-1 snapshot before it can create a review copy.
  * The copy, indexes and evidence replay are isolated from every live company.
@@ -65,6 +71,7 @@ function index(c: Company) {
   valid(!c.example || !c.models.length)
   unique(c.jobs.map((j) => j.id))
   unique(c.jobs.map((j) => j.occurrence))
+  verifyInitiatives(c)
   valid(c.jobs.every((j) => /^W-\d+$/.test(j.id) && time(j.created) && time(j.updated)))
   const jobs = new Map(c.jobs.map((j) => [j.id, j]))
   const memos = new Map(c.memos.map((m) => [m.id, m]))
@@ -74,7 +81,8 @@ function index(c: Company) {
     if (f.taskFile) valid(f.work && jobs.get(f.work)?.kind === 'task' && f.author !== owner.id)
     if (f.name === 'inventory.csv' || f.name === 'brief.txt' || f.name === 'task.txt') {
       valid(
-        f.author === owner.id &&
+        f.author ===
+          (f.name === 'task.txt' && f.work ? (jobs.get(f.work)?.origin?.by ?? owner.id) : owner.id) &&
           (f.name !== 'inventory.csv'
             ? f.work && jobs.get(f.work)?.source === f.id
             : !f.work || !jobs.get(f.work)?.kind),
@@ -82,7 +90,7 @@ function index(c: Company) {
     } else valid(f.work && employees.get(f.author)?.kind === 'ai')
   }
   const outputs = Map.groupBy(
-    c.files.filter((f) => f.author !== owner.id),
+    c.files.filter((f) => f.author !== owner.id && f.name !== 'task.txt'),
     (f) => f.work,
   )
   const turns = Map.groupBy(c.turns, (t) => t.work)
@@ -162,7 +170,7 @@ function targetHistory(c: Company, { files, owner, jobs }: Index) {
   }
 }
 
-function ledger(c: Company, { jobs, employees, memos, dispatches, meetings }: Index) {
+function ledger(c: Company, { jobs, employees, memos, dispatches, meetings, turns }: Index) {
   let from = 0
   for (const limit of c.budget ?? []) {
     valid(
@@ -199,9 +207,11 @@ function ledger(c: Company, { jobs, employees, memos, dispatches, meetings }: In
       if (t.contact || t.replyTo)
         valid(t.hold && (t.taskProfile < employee.revision || t.model === employee.model))
     } else valid(!t.contact && !t.replyTo && t.taskProfile === undefined && (t.response?.length ?? 0) <= 6000)
+    if (t.readReceipt) valid(t.observation && memos.has(t.work))
     if (t.observation !== undefined) {
       valid(t.status === 'verified')
-      if (j?.kind !== 'task') {
+      if (memos.has(t.work)) validateRead(t)
+      else if (j?.kind !== 'task') {
         // Even when timestamps coincide, a review must follow its task result
         // and any decision or answer that authorized the next dispatch.
         const d = dispatches.get(t.work)
@@ -214,11 +224,19 @@ function ledger(c: Company, { jobs, employees, memos, dispatches, meetings }: In
       t.model !== offline &&
       (!j.kind || (j.kind === 'writing' && j.reviewer === t.employee))
     valid(t.mood === (structured ? reportedMood(t.response) : undefined))
+    // The first chat lookup reserves the original question window. Every
+    // continuation, including the final answer, gets the expanded window.
+    const memo = memos.get(t.work)
+    if (memo?.reads) {
+      const original = turns.get(t.work)?.[0] === t
+      valid(t.hold && t.hold.tokens === replyTokens(original ? { ...memo, reads: undefined } : memo))
+    }
     if (t.hold)
       valid(
         t.model !== offline &&
-          (t.hold.tokens === sizeOf(j, t.model) ||
-            (memos.has(t.work) && t.hold.tokens === replyTokens(memos.get(t.work)))) &&
+          (memo?.reads ||
+            t.hold.tokens === sizeOf(j, t.model) ||
+            (memo && t.hold.tokens === replyTokens(memo))) &&
           t.hold.protected <= t.hold.tokens &&
           (!t.hold.protected || j?.reviewer === t.employee) &&
           time(t.hold.at),
@@ -549,7 +567,7 @@ function followUps(c: Company, { jobs, employees, owner }: Index) {
 
 // A recovered history is inert. Still require every recorded employee decision
 // to agree with its own metered answer and the original named reviewer.
-function checkApprovals(c: Company, { employees, memos, turns, owner, dispatches }: Index) {
+function checkApprovals(c: Company, { employees, memos, turns, owner }: Index) {
   const linked = new Map<string, string>()
   for (const [i, a] of (c.approvals ?? []).entries()) {
     valid(!c.example && a.id === `A-${i + 1}` && time(a.at) && time(a.updated) && a.updated >= a.at)
@@ -566,7 +584,7 @@ function checkApprovals(c: Company, { employees, memos, turns, owner, dispatches
       valid(a.action === 'email' && m?.mail && m.replyTo && !a.approvers.some((v) => v.id === m.author))
     }
     if (a.staffing) {
-      const d = dispatches.get(a.staffing)
+      const d = personnelSource(c, a.staffing)
       valid(
         a.action === 'task' &&
           d?.state === 'complete' &&
@@ -627,6 +645,7 @@ function messages(c: Company, { employees, owner, turns, memos, files, jobs }: I
     c.memos.filter((m) => m.replyTo),
     (m) => m.replyTo,
   )
+  const assessed = new Set<string>()
   const pending = new Set<string>()
   for (const [i, m] of c.memos.entries()) {
     valid(
@@ -635,6 +654,7 @@ function messages(c: Company, { employees, owner, turns, memos, files, jobs }: I
         employees.has(m.author) &&
         (!m.recipient || employees.has(m.recipient)),
     )
+    if (m.reads) valid(canReadInChat(m))
     if (m.kind === 'message') valid(m.recipient)
     if (m.pin) {
       const q = m.replyTo && memos.get(m.replyTo)
@@ -667,6 +687,28 @@ function messages(c: Company, { employees, owner, turns, memos, files, jobs }: I
         const employee = m.replyTo ? m.author : m.recipient
         valid(prior && Number(prior.id.slice(2)) <= i && includesEmployee(prior, employee))
       }
+    }
+    if (m.triage) {
+      const original = memos.get(m.triage)
+      const key = `${m.triage}/${m.recipient}`
+      valid(
+        original?.mail &&
+          !original.replyTo &&
+          original.at === m.at &&
+          Number(original.id.slice(2)) <= i &&
+          m.recipient &&
+          includesEmployee(original, m.recipient) &&
+          !(original.state && original.recipient === m.recipient) &&
+          !assessed.has(key) &&
+          m.state &&
+          !m.profile &&
+          !m.replyTo &&
+          !m.review &&
+          !m.evidence &&
+          !m.mail &&
+          m.body === `Review ${original.id}`,
+      )
+      assessed.add(key)
     }
     if (m.profile) valid(m.state && !m.evidence && !m.replyTo)
     if (m.evidence) {
@@ -713,14 +755,27 @@ function messages(c: Company, { employees, owner, turns, memos, files, jobs }: I
         m.model &&
         m.model !== offline,
     )
-    const attempts = turns.get(m.id) ?? [],
-      t = attempts[0]
-    valid(attempts.length <= 1 && (!t || (t.employee === m.recipient && t.model === m.model)))
+    const attempts = turns.get(m.id) ?? []
+    const count = m.reads ?? 0
+    const t = attempts[count]
+    valid(attempts.length >= count && attempts.length <= count + 1)
+    for (const [index, attempt] of attempts.entries()) {
+      valid(
+        attempt.employee === m.recipient &&
+          attempt.model === m.model &&
+          index < count === !!attempt.readReceipt,
+      )
+      if (index) {
+        const ended = attempts[index - 1].ended
+        valid(ended !== undefined && attempt.started >= ended)
+      }
+    }
     if (m.mail && m.state !== 'answered') valid(!t?.response)
-    valid((replies.get(m.id)?.length ?? 0) === (m.state === 'answered' ? 1 : 0))
+    valid((replies.get(m.id)?.length ?? 0) === (m.state === 'answered' && !m.triage && !m.context ? 1 : 0))
     if (m.state === 'waiting' || m.state === 'running') {
       const employee = employees.get(m.recipient)
-      const key = m.profile ? `profile/${m.recipient}` : m.recipient
+      const key =
+        m.triage || m.context ? `assessment/${m.id}` : m.profile ? `profile/${m.recipient}` : m.recipient
       valid(
         !pending.has(key) &&
           !c.paused &&
@@ -741,7 +796,7 @@ function messages(c: Company, { employees, owner, turns, memos, files, jobs }: I
           t.input <= writingLimits.context &&
           t.output <= writingLimits.output,
       )
-    else if (m.state === 'waiting') valid(!t && !m.evidence)
+    else if (m.state === 'waiting') valid(!t && (!m.evidence || m.reads))
     else if (m.state === 'running') valid(t?.status === 'running')
     else valid((m.state === 'canceled' && !t) || t?.status === 'unknown' || t?.status === 'failed')
   }
@@ -872,6 +927,7 @@ function verifyTask(c: Company, j: Job, src: Artifact, attempts: Turn[], outputs
   const last = attempts.at(-1)
   let asked: Turn | undefined
   for (const [index, t] of attempts.entries()) {
+    if (t.status === 'verified') recordedPlan(t)
     valid(t.model !== offline && (t === last || t.status !== 'running'))
     if (t.replyTo) {
       // Lookups and the final answer all point to the same question. Each
@@ -891,7 +947,7 @@ function verifyTask(c: Company, j: Job, src: Artifact, attempts: Turn[], outputs
       )
       if (t.status === 'verified') {
         valid(t.ended !== undefined && t.ended >= t.started)
-        validateConsultAnswer(t, t.ended, t.observation, history.filter((p) => p.observation).length)
+        validateConsultAnswer(t, t.ended, t.observation, taskWindow(history, j.id).remaining)
         history.push(t)
       } else valid(t.response === undefined)
       if (!t.observation && t.status !== 'running') asked = undefined
@@ -1049,7 +1105,7 @@ function assignments(c: Company, ix: Index) {
     const src = files.get(j.source),
       attempts = ix.turns.get(j.id) ?? [],
       outputs = ix.outputs.get(j.id) ?? []
-    valid(src && src.author === owner.id && (!src.work || src.work === j.id))
+    valid(src && src.author === (j.origin?.by ?? owner.id) && (!src.work || src.work === j.id))
     valid(!j.lease || attempts.some((t) => t.lease === j.lease && t.status === 'running'))
     valid(!j.consult || j.kind === 'task')
     if (j.kind === 'task') {
@@ -1145,6 +1201,19 @@ export function validateSnapshot(input: unknown, request?: string) {
   const c = CompanySchema.parse(input)
   walkingOwner(c)
   const ix = index(c)
+  if (c.shopify) {
+    unique(c.shopify)
+    for (const id of c.shopify) {
+      const e = ix.employees.get(id)
+      valid(
+        e &&
+          e.kind === 'ai' &&
+          !e.archived &&
+          c.models.includes(e.model) &&
+          planModel(e.model)?.source === 'codex',
+      )
+    }
+  }
   valid(c.revision > 0 && c.events.length === c.revision)
   unique(c.events.map((e) => e.request))
   valid(
@@ -1163,10 +1232,12 @@ export function validateSnapshot(input: unknown, request?: string) {
   checkMeetings(c)
   followUps(c, ix)
   messages(c, ix)
+  checkAttention(c)
   validateChecklist(c)
   schedules(c, true)
   verifyEvents(c)
   checkApprovals(c, ix)
+  checkPersonnel(c)
   assignments(c, ix)
   return c
 }

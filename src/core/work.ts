@@ -1,15 +1,20 @@
+import { artRequest } from './art'
 import { allowsWork, budgetState } from './budget'
+import { finishRead } from './chatReads'
 import { pendingConsult } from './consult'
-import { privateContent } from './portable'
-import { isTaskFileCommand } from './taskFiles'
 import { cancelQuestions, finishQuestion, startQuestion } from './conversation'
+import { isDecorRequest } from './decor'
+import { assignments, originDigest, proposal } from './initiative'
 import { addFile, check, file, readEvidence, report, stockLifetime } from './inventory'
 import { cancelDispatches, finishDispatch, startDispatch } from './management'
 import { endMeeting, expireMeeting, finishSpeech, startSpeech } from './meetings'
 import { reportedMood } from './mood'
+import { directRequest, recordStaffing } from './personnel'
+import { privateContent } from './portable'
 import { isPlan } from './source'
-import { admitTask, finishTask, taskEmployee } from './task'
 import { citation, savedTarget } from './targets'
+import { admitTask, finishTask, taskEmployee } from './task'
+import { isTaskFileCommand } from './taskFiles'
 import { human, offline, person } from './team'
 import type { Company, Job, WorkerCommand } from './types'
 import { confirmedPreflight } from './usage'
@@ -72,6 +77,44 @@ export function assignTask(c: Company, owner: string, brief: string, at: number,
   source.work = j.id
   return j
 }
+function followThrough(
+  c: Company,
+  t: Company['turns'][number],
+  request: ReturnType<typeof proposal>,
+  description: string,
+  at: number,
+  parent?: Job,
+) {
+  if (!request || t.status !== 'verified' || t.observation || t.replyTo) return description
+  try {
+    // Validate every recipient before publishing any job. Staging both
+    // append-only collections also keeps an invalid batch out of the files.
+    const batch = assignments(c, t, request, parent)
+    const staged = { ...c, files: [...c.files], jobs: [...c.jobs] }
+    const jobs = batch.map(({ to, brief, occurrence }) => assignTask(staged, to, brief, at, occurrence))
+    t.spawned = jobs[0].id
+    if (jobs.length > 1) t.additional = jobs.slice(1).map((j) => j.id)
+    for (const [index, j] of jobs.entries()) {
+      const { to, brief } = batch[index]
+      file(staged, j.source).author = t.employee
+      j.origin = {
+        work: t.work,
+        by: t.employee,
+        to,
+        lease: t.lease,
+        digest: originDigest(t, j.id, to, brief),
+      }
+      description += ` · ${t.employee} assigned ${j.id} to ${to}`
+    }
+    c.jobs = staged.jobs
+    c.files = staged.files
+    return description
+  } catch (error) {
+    t.taskIssue = error instanceof Error ? error.message.slice(0, 160) : 'Task unavailable.'
+    return `${description} · Task not queued · ${t.taskIssue}`
+  }
+}
+
 export function dueDate(c: Company, at: number) {
   const wf = c.workflows.at(-1)
   if (!wf?.weekdays || wf.detached || c.example || c.paused || c.allHands || c.reviewOnly) return
@@ -171,7 +214,7 @@ function verifyResponse(f: ReturnType<typeof readEvidence>, result?: string) {
 }
 export function advance(
   c: Company,
-  x: Exclude<WorkerCommand, { type: 'due' | 'refreshStock' | 'dueTask' | 'planWait' }>,
+  x: Exclude<WorkerCommand, { type: 'assess' | 'due' | 'refreshStock' | 'dueTask' | 'planWait' }>,
   at: number,
 ) {
   if (x.type === 'claim' || x.type === 'answer' || x.type === 'dispatch')
@@ -266,7 +309,45 @@ export function advance(
       cancelQuestions(c, at, t.employee)
       return `Interrupted ${t.work}`
     }
-    return finishQuestion(c, t, at, x.output, x.error, x.pin)
+    if (x.observation && !x.error && !x.pin) return finishRead(c, t, at, x.output, x.observation)
+    const m = c.memos.find((m) => m.id === t.work)
+    const request =
+      m &&
+      !m.review &&
+      !m.profile &&
+      !artRequest(m) &&
+      !isDecorRequest(m) &&
+      !x.error &&
+      !x.pin &&
+      !/^Local tool · /m.test(x.output ?? '')
+        ? proposal(x.output)
+        : undefined
+    const staffing =
+      m &&
+      !m.review &&
+      !m.profile &&
+      !m.triage &&
+      !m.context &&
+      !artRequest(m) &&
+      !isDecorRequest(m) &&
+      !x.pin
+        ? directRequest(x.output)
+        : undefined
+    const answer = staffing
+      ? 'Staffing request'
+      : request
+        ? request.answer || (m?.triage ? 'Action' : 'I see a follow-up.')
+        : x.output
+    const result = finishQuestion(c, t, at, answer, x.error, x.pin)
+    recordStaffing(c, t, staffing)
+    if (
+      (m?.triage || m?.context) &&
+      t.status === 'verified' &&
+      !request &&
+      !/^PASS[.!]?$/i.test(x.output?.trim() ?? '')
+    )
+      t.taskIssue = 'No valid task decision received.'
+    return followThrough(c, t, request, result, at)
   }
   const j = c.jobs.find((j) => j.id === t.work)
   check(j, 'Missing job.')
@@ -283,15 +364,30 @@ export function advance(
   // Keep token receipts for rejected questions without caching credentials
   // in history, a retry prompt, the work inspector or the company ZIP.
   t.response =
-    j.kind === 'task' && x.output && /^@tools\/ask(?:\s|$)/.test(x.output.trim()) && privateContent(x.output)
-      ? '@tools/ask [redacted]'
+    j.kind === 'task' &&
+    x.output &&
+    /^@tools\/(?:ask|plan)(?:\s|$)/.test(x.output.trim()) &&
+    privateContent(x.output)
+      ? `${x.output.trim().split(/\s+/)[0]} [redacted]`
       : x.output
   t.ended = at
   j.lease = undefined
   j.updated = at
   try {
     check(!x.error, x.error || 'Execution failed.')
-    if (j.kind === 'task') return finishTask(c, j, t, at, x.observation, x.contact)
+    if (j.kind === 'task') {
+      const request = !x.observation && !x.contact && !t.replyTo ? proposal(t.response, true) : undefined
+      const staffing =
+        !j.origin && !/^(event|schedule)\//.test(j.occurrence) && !t.replyTo && !x.observation && !x.contact
+          ? directRequest(t.response)
+          : undefined
+      if (staffing)
+        t.response = `Staffing request · ${staffing.action} · ${staffing.target}\n${staffing.body}`
+      if (request) t.response = request.answer
+      const result = finishTask(c, j, t, at, x.observation, x.contact)
+      recordStaffing(c, t, staffing)
+      return followThrough(c, t, request, result, at, j)
+    }
     if (j.kind === 'writing') {
       check(t.input && t.output, 'Missing model usage receipt. Inspect the provider.')
       check(

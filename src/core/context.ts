@@ -16,7 +16,18 @@ export function excerpt(s: string, n: number) {
 // Select the small Ollama window before reserving usage. Expand for a long message
 // or an explicit reference, never for optional history or an oversized desk.
 export function chatWindow(m?: Message) {
-  if (!m?.model || m.profile || m.review || m.mail || isHosted(m.model) || isPlan(m.model)) return
+  if (
+    !m?.model ||
+    m.profile ||
+    m.review ||
+    m.mail ||
+    m.triage ||
+    m.context ||
+    isHosted(m.model) ||
+    isPlan(m.model)
+  )
+    return
+  if (m.reads) return { context: 8192, output: 320 }
   const length = bytes(m.body)
   return { context: length > 2300 ? 6144 : length > 600 || /@\w|@"/.test(m.body) ? 4096 : 2048, output: 320 }
 }

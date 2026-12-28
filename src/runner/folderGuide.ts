@@ -7,18 +7,37 @@ Manage saves new revisions without replacing earlier copies. Edit job.md
 for instructions, context.md for background and role.md for an AI brief
 if present. Put important points first. Talk uses up to 800 UTF-8 bytes
 from the four instruction files together. Files over 128 KiB are skipped.
-For Assign, put longer text, Markdown or CSV documents in files/. The
-employee can search their desk with @tools/desk keywords or request a page
-such as @tools/desk files/Plan.md#2. Keep each file at or below 128 KiB.
-Only store material that may go to the employee's configured provider.
 In Talk you can ask about @self/profile.md for the current profile,
 @self/job.md for instructions, @self/context.md for background or
 @self/role.md for an existing role brief. The employee gets short
 passages from their own desk. A reference inside a passage stays text.
 
+All desks share this company folder. In ordinary Talk and Assign, employees
+of every rank can search, list and read supported visible UTF-8 files up to
+128 KiB, including other desks' files and messages, source code and the
+Library. Paths and excerpts can go to the employee's model provider and
+remain in history. Keep secrets outside this folder. Use separate companies
+for records that must stay apart. The reader skips hidden files and links.
+
 Keep the runner on. To work without a browser, enable background work
 for this company and start Agent Office with --headless.
 Use --list for company IDs and revisions or --help for other owner commands.
+
+## Independent work
+
+Server Rack → Independent work lets each active, connected employee choose
+a task at startup and review goals hourly when idle. Customize a desk's
+recurring goal in desks/E-101/initiative.md. For example, put these lines
+under the hint, using an interval from 15 to 10,080 minutes.
+
+    every 120 minutes
+    Check the dispatch backlog for unassigned orders.
+
+Write off alone to skip recurring reviews at that desk. Turning off the
+company setting stops startup and idle reviews. A message, meeting, notice
+or new .md or .txt file in desks/E-101/inbox/ can still trigger a check
+and a task. Keep these notes under 3,800 UTF-8 bytes. Each decision and
+follow-up uses model allowance. Stop pauses the company.
 
 ## Review budgets
 
@@ -33,14 +52,20 @@ output. Provider invoices and CLI plan allowances are separate.
 
 ## Rank and permissions
 
-Use Management → Organization to set rank, supervisor and staffing grants.
-Only the owner can dismiss an executive. Managers can propose staffing
-changes for operators and specialists, with up to seven direct AI reports.
-Executives can also staff managers, with up to twelve direct AI reports.
-Paid work still needs a connected model and sufficient budget.
+In Logic → Employees drag a person onto a new supervisor or select a name
+to edit Rank, Reports to and Model. Operators queue only their own work.
+Specialists can also hand tasks to peers and review results under a Company
+objective. Managers and executives can delegate down their reporting line.
+
+Check Allow staffing proposals in Manage. Ask an authorized lead in Talk
+or Assign to propose a hire or dismissal. Open My work → Approvals for the
+decision. Managers can staff operators and specialists, with hiring up to
+seven direct AI reports. Executives can also staff managers, with hiring
+up to twelve. Dismissals require eligible direct reports with no pending
+duties. Only the owner can dismiss an executive.
 
 Use permissions/operator.txt, specialist.txt, manager.txt or executive.txt
-to share a tool pin, document or Library subfolder with that rank. The same
+to share a tool pin, skill or reference grant with that rank. The same
 line formats as desks/E-101/tools.txt apply. A rank file includes future
 hires and has no effect on other ranks. Keep it empty for individual access
 only. Permission files are local and excluded from portable company ZIPs.
@@ -127,6 +152,14 @@ or put a file directly in desks/E-101/files/. Use ordinary, non-secret UTF-8
 text. Ordinary reference files containing paths or URLs are notes. The
 runner does not open those links. Hidden files, links and common secret files are excluded.
 
+Ask an employee to find the shipping policy and cite its path. In Talk
+or Assign they can use these read-only commands without a file grant.
+Search results can be partial. Give an exact path when available.
+
+    @tools/files list library
+    @tools/files find dispatch hours
+    @tools/files "library/brain/West Coast/hours.md"#2
+
 In a question, a writing brief or one of the four instruction files, refer
 to @library/brain/README.md or @desk/notes.txt. A citation starting with
 @desk/ is already inside that employee's files/ folder. Quote paths with spaces
@@ -149,9 +182,9 @@ Save a complete UTF-8 file in inbox/ using one of these example filenames.
   A local save leaves the Git index, history and remote untouched.
 
 Use a connected employee. CLI plans and API profiles send the request and
-relevant instructions and excerpts to the provider. Use local Ollama for
-private offline work and direct tool commands in Talk. In Assign, hosted
-models can request approved tools and receive their results. Save elsewhere then
+relevant instructions and excerpts to the provider. A reply can start a
+task. A manager can split a direct assignment across several direct reports.
+Each follow-up gets a work ID in Progress. Save elsewhere then
 move the complete file into inbox/. Two matching scans submit one request.
 A change of name or trimmed text submits new work. Archive processed files
 outside inbox/ before reaching 256 items. Keep the whole company folder
@@ -177,10 +210,28 @@ The runner never starts a program or publishes a file just because it was saved.
 
 ## Use local tools
 
+See library/reference/Agent Office.md or ask for @tools/help with a topic
+such as files, hiring, code or plugins. Each lookup uses a model turn.
+Talk allows six reads per reply. Assignments start with six tool results.
+On Ollama and CLI plans, a distinct @tools/plan checkpoint after new
+evidence can add six results at a time, up to 30 total.
+
+In Supply Corner → Plugins, review an installed Codex or Claude skill and
+its license. Select Copy grant and paste the whole line in the employee's
+tools.txt or a rank file. To revoke, remove the line. Review changes
+before copying a fresh grant. Requested instructions enter the model prompt
+and history. This reader cannot run scripts, hooks or connected apps.
+
+For ChatGPT's connected Shopify store, save a connected Codex CLI model
+on an employee. Reopen Manage and check Shopify · Read only for this desk.
+The employee can request store name, catalog counts, products, inventory
+and aggregate sales. Unchecking stops active work. A rank or model change
+removes access. This permission stays out of templates and ZIP imports.
+
 In Assign, an employee can find coworkers with @tools/directory designer
 or @tools/directory E-102. Ask for the next page with @tools/directory #2
 designer on one line. A lookup shows the current roster and reporting
-lines. It gives no access to another desk and commits no work.
+lines.
 
 An employee can also ask a colleague for input during a task. For example,
 @tools/ask E-102 When can the crew unload on Friday?
@@ -190,15 +241,16 @@ The first AI job after excluding CEO is primary. Later jobs provide backup.
 If you add Designer to your own roles, those questions go to My work.
 Respond or skip there. Neither action grants approval.
 The recipient sees the question and their own desk context. They can use
-@tools/reference to check Library material both desks can already read.
+@tools/reference to check Library grants shared by both desks.
 For example, put browse library/brain in both tools.txt files. Only the
-overlap is available. The question and each lookup count toward the same
-six tool results. The colleague cannot use scripts or ask another person.
+overlap is available in a consultation. The question and each lookup
+count toward the same tool limit. The colleague cannot use scripts or ask
+another person.
 The assignment stays with its original employee. Both desks get copies
 under messages/ when the recipient takes the question and when they answer.
 Keep credentials and anything employees should never share out of prompts.
 
-For a document an employee may consult as needed in Assign, put one line
+For a specific @tools/reference grant in Assign, put one line
 like read library/branding/voice.md in desks/E-101/tools.txt. The employee
 may request that exact file with @tools/reference library/branding/voice.md.
 If the result says partial, append #2 for the next page, then #3 and so on.
@@ -206,8 +258,8 @@ For a space in the path, use @tools/reference "library/Event plan.md"#2.
 Each page is checked separately. Grant only documents that may be sent to
 the assigned model. Each tool result can start another metered turn.
 
-To let an employee find sources without knowing the filenames, review a
-Library subfolder and add this line to the same tools.txt file.
+To share a Library subfolder through @tools/reference, review its contents
+and add this line to the same tools.txt file.
 
     browse library/brain
 
@@ -219,9 +271,9 @@ During Assign the employee can try these commands, one per turn.
     @tools/reference find "library/brain/West Coast" dispatch
     @tools/reference "library/brain/West Coast/hours.md"#2
 
-A partial search can miss records. Try a smaller folder. Remove the grant
-to stop new lookups. Past answers and recorded excerpts remain. A folder
-grant does not allow edits, code execution, web access or Git operations.
+A partial search can miss records. Try a smaller folder. Removing the grant
+restricts @tools/reference. Ordinary @tools/files access and recorded
+excerpts remain. A folder grant cannot run code or publish changes.
 
 Custom JavaScript requires the sandbox described below.
 
@@ -236,9 +288,10 @@ after checking the code, run this from the company folder on Ubuntu.
 
     (cd tools && sha256sum upcase.js) >> desks/E-101/tools.txt
 
-Use @tools/upcase.js hello on its own line in a question. An employee can
-also choose a listed tool in a reply. The sandbox accepts a single string
-and returns one string. No packages, host files or network. Linux x64 with
+With local Ollama, use @tools/upcase.js hello on its own line in a question.
+In Assign any connected model can request a listed script and receive its
+result. The sandbox accepts a single string and returns one string.
+No packages, host files or network. Linux x64 with
 Bubblewrap, user namespaces and prlimit is required. A clone or code edit
 never approves itself. Delete the approval line to revoke access.
 `

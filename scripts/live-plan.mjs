@@ -50,7 +50,15 @@ try {
   if (source === 'claude') await label('AI source').selectOption('claude')
   await page.getByRole('button', { name: 'Test and use', exact: true }).waitFor({ timeout: 12000 })
   assert.equal(await label('AI source').inputValue(), source, 'Expected verified CLI plan')
-  if (process.argv[3]) await label('AI model').fill(process.argv[3])
+  if (process.argv[3]) {
+    const select = label('AI model')
+    if (await select.locator('option').evaluateAll((items, id) => items.some(item => item.value === id), process.argv[3])) {
+      await select.selectOption(process.argv[3])
+    } else {
+      await select.selectOption('*')
+      await label('Model ID').fill(process.argv[3])
+    }
+  }
   if (process.env.AO_PLAN_SCREEN) await page.screenshot({ path: '.work/cli-wizard.png' })
   const test = page.waitForResponse(origin + '/api/source-test', { timeout: 68000 })
   await click('Test and use')
@@ -60,6 +68,7 @@ try {
   const develop = page.getByRole('checkbox', { name: /Develop profiles with AI/ })
   assert(await develop.isChecked())
   await develop.uncheck()
+  await page.getByRole('checkbox', { name: /Start independent work/ }).uncheck()
   await click('Create company')
   await page.getByRole('dialog', { name: 'New company', exact: true }).waitFor({ state: 'hidden' })
   const company = await label('Company').inputValue()

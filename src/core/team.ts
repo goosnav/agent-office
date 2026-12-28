@@ -1,6 +1,7 @@
 import type { Company, Employee, Profile } from './types'
 import { available, seats } from './seats'
 import { check } from './records'
+import { canStaff } from './ranks'
 
 export const colors = ['#417692', '#b75132', '#438465', '#bd8829', '#785491', '#955074', '#31878d', '#536439']
 export const offline = 'Local rules'
@@ -69,7 +70,12 @@ export function directory(c: Company, query: string) {
     ),
   )
 }
-export function hire(c: Company, p: Profile & { station?: string }, id: string) {
+export function hire(c: Company, candidate: Profile & { station?: string; staffing?: boolean }, id: string) {
+  const { staffing, ...p } = candidate
+  check(
+    !staffing || canStaff(p.rank ?? 'specialist'),
+    'Only managers and executives may propose staffing changes.',
+  )
   check(!p.roles.some((r) => r.toUpperCase() === 'CEO'), 'Transfer leadership from Manage.')
   check(p.model === offline || c.models.includes(p.model), 'Connect this model first.')
   const options = available(c, p.roles)
@@ -89,6 +95,12 @@ export function hire(c: Company, p: Profile & { station?: string }, id: string) 
     revision: 1,
   }
   c.employees.push(e)
+  // Only owner-created hires can explicitly carry a grant. Delegated hires
+  // and older templates do not supply one. Never store it on the profile.
+  if (staffing) {
+    c.staffing ??= []
+    c.staffing.push(id)
+  }
   return e
 }
 // Before the walking view the account owner occupied a physical station.

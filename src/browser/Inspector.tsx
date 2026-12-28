@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import { decorNotice } from '../core/decor'
 import { seats } from '../core/seats'
 import { isHosted } from '../core/source'
-import { offline } from '../core/team'
+import { availableForInternalWork, offline } from '../core/team'
 import { Approvals } from './Approvals'
 import Budget from './Budget'
 import Catalog from './Catalog'
@@ -108,6 +108,10 @@ function Notices() {
   const notes = c.memos.filter((m) => m.kind === kind)
   const configuring = kind === 'board' && /^@decor(\s|$)/i.test(value.trim())
   const invalid = configuring && !decorNotice(value)
+  const readers =
+    desktop && !c.example && !c.paused && (!c.allHands || kind === 'address') && !c.reviewOnly
+      ? c.employees.filter((p) => availableForInternalWork(c, p)).length
+      : 0
   return (
     <>
       {section === 'library' && desktop && !c.example && !c.reviewOnly && (
@@ -146,11 +150,16 @@ function Notices() {
           <p>
             {configuring
               ? 'Use @decor default or choose plants=off|classic|lush, cubicles=open|mixed|walled or prints=on|off. Separate choices with spaces.'
-              : 'Post a notice or type @decor to change furnishings. No model call.'}
+              : 'Post a notice or type @decor to change furnishings.'}
           </p>
         )}
         {kind === 'library' && (
           <p>Post a company principle. The poster always shows the latest entry first.</p>
+        )}
+        {!configuring && readers > 0 && (
+          <small>
+            Up to {readers} model turn{readers === 1 ? '' : 's'} to check for follow-up work.
+          </small>
         )}
         <form
           onSubmit={async (ev) => {

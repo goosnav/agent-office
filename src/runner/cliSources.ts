@@ -3,16 +3,9 @@ import { createHash } from 'node:crypto'
 import { lstatSync, mkdtempSync, readdirSync, realpathSync, rmSync } from 'node:fs'
 import { platform, userInfo } from 'node:os'
 import { posix, win32 } from 'node:path'
+import type { CLIStatus as Status, PlanSource as Source } from '../core/source'
+import { cachedCodexModels, catalogCommands, parseCatalog } from './modelCatalog'
 
-type Source = 'codex' | 'claude'
-type Status = {
-  installed: boolean
-  signedIn: boolean | null
-  plan?: boolean
-  version?: string
-  detail: string
-  models?: string[]
-}
 type Installation = { path: string; prefix: string; label: string }
 type Result = { code: number; stdout: string; stderr: string }
 
@@ -117,6 +110,7 @@ function execute(
   cwd: string,
   env: NodeJS.ProcessEnv,
   signal?: AbortSignal,
+  catalog?: { input?: string },
 ): Promise<Result> {
   signal?.throwIfAborted()
   return new Promise((resolve, reject) => {
@@ -131,7 +125,7 @@ function execute(
         windowsHide: true,
         timeout: 3500,
         killSignal: 'SIGKILL',
-        maxBuffer: 16384,
+        maxBuffer: catalog ? 4 * 1024 * 1024 : 16384,
         encoding: 'utf8',
       },
       (error, stdout, stderr) => {
@@ -148,11 +142,18 @@ function execute(
         else resolve({ code, stdout: stdout.trim(), stderr: stderr.trim() })
       },
     )
-    child.stdin?.end()
+    if (catalog?.input) child.stdin?.on('error', () => reject(Error()))
+    child.stdin?.end(catalog?.input)
   })
 }
 
-async function run(source: Source, app: Installation, args: string[], signal?: AbortSignal): Promise<Result> {
+async function run(
+  source: Source,
+  app: Installation,
+  args: string[],
+  signal?: AbortSignal,
+  catalog?: { input?: string },
+): Promise<Result> {
   const home = userInfo().homedir
   const os = platform()
   const windows = os === 'win32'
@@ -198,6 +199,7 @@ async function run(source: Source, app: Installation, args: string[], signal?: A
       '/',
       env,
       signal,
+      catalog,
     )
   }
 
@@ -217,7 +219,7 @@ async function run(source: Source, app: Installation, args: string[], signal?: A
         APPDATA: p.join(home, 'AppData/Roaming'),
         LOCALAPPDATA: p.join(home, 'AppData/Local'),
       })
-    return await execute(app.path, args, cwd, env, signal)
+    return await execute(app.path, args, cwd, env, signal, catalog)
   } finally {
     rmSync(cwd, { recursive: true, force: true })
   }
@@ -323,4 +325,28 @@ export async function probeCLI(
         detail: `${app.label} · Could not verify sign-in. Run ${check} in your terminal.`,
       }
     : unknown
+}
+
+// Discovery is limited to the picker. Employee dispatch and quota preflights
+// continue to check sign-in without loading a catalog on every turn.
+export async function availableCLI(source: Source): Promise<Status> {
+  const status = await probeCLI(source)
+  if (!status.plan) return status
+  try {
+    const app = cliExecutable(source)
+    if (!app) return status
+    if (source === 'codex' && status.version) {
+      const catalog = await cachedCodexModels().catch(() => undefined)
+      if (catalog) return { ...status, ...catalog, catalog: 'cache' }
+    }
+    const command = catalogCommands[source]
+    const reply = await run(source, app, command.args, undefined, command)
+    if (!reply.code) {
+      const catalog = parseCatalog(source, reply.stdout)
+      if (catalog) return { ...status, ...catalog, catalog: source === 'codex' ? 'bundled' : 'cli' }
+    }
+  } catch {
+    // Older CLIs, malformed catalogs and timeouts still allow the native default.
+  }
+  return status
 }

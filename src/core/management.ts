@@ -1,3 +1,4 @@
+import { personnelSource } from './personnel'
 import { z } from 'zod'
 import { cancelReview } from './approvals'
 import { admission, budgetState, writingTokens } from './budget'
@@ -10,7 +11,7 @@ import { type Dispatch, type ManagementCommand, managementActions, type Policy }
 import { endMeeting, isMeetingOpen, meetingAvailable, startMeeting } from './meetings'
 import { currentMandate, mandates, policyFor, policySlot } from './organization'
 import { staffChoices } from './staffing'
-import { rankOf, rankLabel, teamAllowance } from './ranks'
+import { canHoldObjective, rankOf, rankLabel, teamAllowance } from './ranks'
 import { budgetBrief, hireAllowance } from './staffingBudget'
 import { latestTaskFiles } from './taskFiles'
 import { availableForInternalWork as isAvailable, human, offline, person } from './team'
@@ -341,9 +342,12 @@ export function reconcileManagement(c: Company, at: number) {
   }
   for (const a of c.approvals ?? []) {
     if (!a.staffing || a.state !== 'pending') continue
-    const d = lookup(c, a.staffing)
+    const d = personnelSource(c, a.staffing)
     if (
-      !currentMandate(c, d) ||
+      !d ||
+      (d.kind === 'direct'
+        ? c.employees.find((e) => e.id === d.employee && !e.archived)?.revision !== d.profile
+        : !currentMandate(c, d)) ||
       !c.staffing?.includes(d.employee) ||
       ((d.action === 'dismiss' || d.action === 'hire') &&
         !staffChoices(c, d.employee, at, d.id)[d.action].includes(d.recipient ?? ''))
@@ -365,6 +369,13 @@ export function configureManagement(c: Company, x: ManagementCommand, at: number
     )
     check(objective && objective.length <= 1200, 'Enter an internal objective of up to 1,200 characters.')
     const profile = x.enabled ? staff(c, x.manager).revision : old?.profile
+    if (x.enabled)
+      check(
+        canHoldObjective(rankOf(c, x.manager), x.scope),
+        x.scope === 'team'
+          ? 'A team objective requires a manager or executive.'
+          : 'A company objective requires a specialist, manager or executive.',
+      )
     check(
       profile && (x.enabled || (old?.enabled && old.manager === x.manager && old.objective === objective)),
       'Review the current manager before disabling this policy.',

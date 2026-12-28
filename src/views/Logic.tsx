@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { preference } from '../browser/client'
 import OrgChart from '../browser/OrgChart'
-import { Icon, jobStatus, turnLabel, when } from '../browser/shared'
+import { Icon, jobStatus, turnLabel, useOffice, when } from '../browser/shared'
 import {
   type Assignment,
   type Block,
@@ -595,7 +595,8 @@ export default function Logic(props: Props) {
   return <LogicView key={props.company.id} {...props} />
 }
 function LogicView(props: Props) {
-  const { company: c, selected, select, open } = props
+  const { company: c, selected, open } = props
+  const { switchEmployee } = useOffice()
   const options = useMemo(() => assignmentList(c), [c])
   const key = `logic/${c.id}/selection`
   const [choice, choose] = useState(() => preference(key) ?? '')
@@ -648,7 +649,7 @@ function LogicView(props: Props) {
               Assign work…
             </button>
           </div>
-          <OrgChart company={c} selected={selected} select={select} />
+          <OrgChart company={c} selected={selected} select={switchEmployee} move={props.send} />
         </div>
       ) : (
         <WorkflowView key={keyFor(a)} assignment={a} showLatest={() => chooseView('')} {...props} />

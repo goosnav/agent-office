@@ -4,6 +4,7 @@ import { checklist } from '../core/checklist'
 import { canRetryDispatch } from '../core/management'
 import type { Dispatch } from '../core/managementTypes'
 import { mandates } from '../core/organization'
+import { canHoldObjective, rankLabel, rankOf } from '../core/ranks'
 import { offline, roster } from '../core/team'
 import type { Company } from '../core/types'
 import { desktop } from './client'
@@ -25,7 +26,11 @@ function Mandate() {
   const managers = roster(c).filter(
     (e) => e.kind === 'ai' && !e.paused && e.model !== offline && c.models.includes(e.model),
   )
-  const choices = managers.filter((e) => !scoped || !latest.get(e.id)?.enabled)
+  const choices = managers.filter(
+    (e) =>
+      canHoldObjective(rankOf(c, e.id), scoped ? 'team' : 'company') &&
+      (!scoped || !latest.get(e.id)?.enabled),
+  )
   const selectedLead = scoped && choices.some((e) => e.id === lead) ? lead : ''
   return (
     <>
@@ -136,7 +141,8 @@ function Mandate() {
                         </option>
                         {choices.map((p) => (
                           <option key={p.id} value={p.id}>
-                            {p.name} · {p.id} · {p.roles[0]} · {modelName(p.model)}
+                            {p.name} · {p.id} · {rankLabel[rankOf(c, p.id)]} · {p.roles[0]} ·{' '}
+                            {modelName(p.model)}
                           </option>
                         ))}
                       </select>
@@ -161,7 +167,11 @@ function Mandate() {
                     <button type="submit">Enable management</button>
                   </>
                 ) : (
-                  <small>All available managers have a Team objective. Disable one to replace it.</small>
+                  <small>
+                    {scoped
+                      ? 'Choose an active manager or executive without a Team objective. Change rank in Organization above.'
+                      : 'A Company objective needs an active specialist, manager or executive.'}
+                  </small>
                 )}
               </form>
             ) : (

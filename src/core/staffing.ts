@@ -1,6 +1,7 @@
 import type { Review } from './approvalTypes'
 import { check, digest } from './records'
-import type { Dispatch } from './managementTypes'
+import { type PersonnelRequest, personnelSource } from './personnel'
+import { excerpt } from './context'
 import { currentMandate, retireReporting, supervisor } from './organization'
 import { routePRL } from './prl'
 import { canStaff, canAppoint, teamAllowance, teamSize, rankOf, rankLabel } from './ranks'
@@ -54,20 +55,24 @@ function busy(c: Company, id: string) {
     c.approvals?.some((a) => a.state === 'pending' && a.approvers.some((v) => v.id === id))
   )
 }
-function plan(c: Company, d: Dispatch, at: number) {
+function plan(c: Company, d: PersonnelRequest, at: number) {
   const lead = person(c, d.employee)
-  const policy = currentMandate(c, d)
+  const policy = d.kind === 'direct' ? undefined : currentMandate(c, d)
   const target = d.recipient
   check(
-    d.kind === 'judgment' &&
+    (d.kind === 'judgment' || d.kind === 'direct') &&
       d.state === 'complete' &&
       (d.action === 'hire' || d.action === 'dismiss') &&
       target &&
       d.body &&
-      policy?.enabled &&
-      policy.revision === d.policy &&
-      policy.manager === lead.id &&
-      policy.profile === lead.revision &&
+      (d.kind === 'direct'
+        ? personnelSource(c, d.id)?.digest === d.digest &&
+          d.profile === lead.revision &&
+          d.model === lead.model
+        : policy?.enabled &&
+          policy.revision === d.policy &&
+          policy.manager === lead.id &&
+          policy.profile === lead.revision) &&
       !lead.paused &&
       c.models.includes(lead.model),
     'Review the manager and standing objective again.',
@@ -84,6 +89,17 @@ function plan(c: Company, d: Dispatch, at: number) {
   )
   const head = `${lead.name} (${lead.id}) · ${rankLabel[team.rank]} · ${d.work}\n${d.body}`
   if (d.action === 'dismiss') {
+    check(
+      !c.approvals?.some(
+        (a) =>
+          a.state === 'pending' &&
+          a.target === 'dismiss' &&
+          a.staffing &&
+          a.staffing !== d.id &&
+          personnelSource(c, a.staffing)?.recipient === target,
+      ),
+      'Already awaiting dismissal review.',
+    )
     const e = person(c, target)
     check(
       e.kind === 'ai' && canAppoint(team.rank, rankOf(c, e.id)),
@@ -116,7 +132,7 @@ function plan(c: Company, d: Dispatch, at: number) {
     candidate,
   }
 }
-export function staffingReview(c: Company, d: Dispatch, csv: string, at = Date.now()): Review {
+export function staffingReview(c: Company, d: PersonnelRequest, csv: string, at = Date.now()): Review {
   const result = plan(c, d, at)
   const ids = routePRL(c, csv, result)
   check(
@@ -159,7 +175,7 @@ export function staffingReview(c: Company, d: Dispatch, csv: string, at = Date.n
   }
 }
 export function enactStaffing(c: Company, a: Review, at: number) {
-  const d = c.dispatches?.find((d) => d.id === a.staffing)
+  const d = a.staffing && personnelSource(c, a.staffing)
   check(d, 'Unknown staffing decision.')
   const result = plan(c, d, at)
   check(
@@ -177,4 +193,36 @@ export function enactStaffing(c: Company, a: Review, at: number) {
     c.reporting[employee.id] = d.employee
   }
   return `Hired ${employee.name} · ${employee.id}`
+}
+
+export function staffingHint(c: Company, id: string, at: number) {
+  const rank = rankOf(c, id)
+  if (!canStaff(rank)) return ''
+  if (!c.staffing?.includes(id)) return 'Staffing is off. The owner can enable staffing in Manage.'
+  const choices = staffChoices(c, id, at)
+  const reports = roster(c).filter((e) => e.kind === 'ai' && supervisor(c, e.id) === id)
+  return [
+    'You can submit staffing proposals for approval. On a clear staffing request choose the employee or role yourself. Return one command alone. Never claim completion.',
+    choices.dismiss.length && '@dismiss E-ID short reason',
+    reports.length
+      ? 'Reports: ' +
+        reports
+          .map(
+            (e) =>
+              e.id +
+              ' ' +
+              excerpt(e.name, 26) +
+              ' ' +
+              excerpt(e.roles[0], 24) +
+              (choices.dismiss.includes(e.id) ? '' : ' (unavailable)'),
+          )
+          .join(', ')
+      : 'No direct reports to dismiss.',
+    choices.hire.length
+      ? `@hire ROLE short reason. ROLE: ${choices.hire.join(', ')}`
+      : 'No hire slot available.',
+    'Executives are owner-only. Unavailable reports have protected rank, pending duties or team limits.',
+  ]
+    .filter(Boolean)
+    .join('\n')
 }

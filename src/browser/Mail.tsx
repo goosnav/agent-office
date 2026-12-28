@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { dialogue, type Message } from '../core/conversation'
 import { callType } from '../core/source'
-import { human, roster } from '../core/team'
+import { availableForInternalWork, human, roster } from '../core/team'
 import { desktop } from './client'
 import { Glyph } from './Glyph'
 import { Heading, useOffice, when } from './shared'
+import { TaskOutcome } from './TaskOutcome'
 import './mail.css'
 
 export function Messages() {
@@ -43,7 +44,10 @@ export function Messages() {
   )
 }
 
-type Letter = Pick<Message, 'id' | 'at' | 'recipient' | 'author' | 'body' | 'state' | 'failure' | 'mail'> & {
+type Letter = Pick<
+  Message,
+  'id' | 'at' | 'replyTo' | 'recipient' | 'author' | 'body' | 'state' | 'failure' | 'mail'
+> & {
   decision?: boolean
 }
 type View = { folder: 'Inbox' | 'Sent'; id?: string; compose?: boolean }
@@ -65,18 +69,37 @@ function Compose({ parent, sent }: { parent?: Letter; sent: (id: string) => void
   const [subject, title] = useState(parent?.mail?.subject ?? '')
   const [body, write] = useState('')
   const [reply, ask] = useState(false)
+  const [assess, allow] = useState(true)
   const [busy, submitting] = useState(false)
   const everyone = recipient === 'everyone'
   const to = everyone ? staff[0] : staff.find((p) => p.id === recipient)
   const canSend = !!to && (!everyone || staff.length > 1)
   const available = !everyone && desktop && !c.example && to && c.models.includes(to.model)
+  // A requested reply already includes the primary recipient's decision.
+  // Only silent recipients need a separate model turn.
+  const readers =
+    desktop && !c.example && !c.paused && !c.allHands
+      ? staff.filter(
+          (p) => availableForInternalWork(c, p) && (everyone || cc.includes(p.id) || (!reply && p === to)),
+        )
+      : []
+  const costs = new Map<string, number>()
+  for (const reader of readers) {
+    const type = callType(reader.model)
+    costs.set(type, (costs.get(type) ?? 0) + 1)
+  }
   const blocked =
     !available ||
     c.paused ||
     c.allHands ||
     to?.paused ||
     c.memos.some(
-      (m) => !m.profile && m.recipient === recipient && (m.state === 'running' || m.state === 'waiting'),
+      (m) =>
+        !m.profile &&
+        !m.triage &&
+        !m.context &&
+        m.recipient === recipient &&
+        (m.state === 'running' || m.state === 'waiting'),
     )
   const tooLong = reply && body.length > 1200
   return (
@@ -93,6 +116,7 @@ function Compose({ parent, sent }: { parent?: Letter; sent: (id: string) => void
           subject,
           body,
           reply,
+          ...(assess && readers.length ? { assess: true } : {}),
           ...(parent ? { parent: parent.id } : {}),
         })
         if (ok) sent(`M-${c.memos.length + 1}`)
@@ -177,6 +201,20 @@ function Compose({ parent, sent }: { parent?: Letter; sent: (id: string) => void
           Request a reply {to && `· 1 ${callType(to.model)} turn from ${to.name}`}
         </label>
       )}
+      {readers.length > 0 && (
+        <label>
+          <input type="checkbox" checked={assess} onChange={(ev) => allow(ev.target.checked)} />{' '}
+          {reply ? 'Let copied recipients check for work' : 'Let recipients check for work'} ·{' '}
+          {[...costs].map(([type, count]) => `${count} ${type} turn${count === 1 ? '' : 's'}`).join(', ')}
+        </label>
+      )}
+      {(reply || (assess && readers.length > 0)) && (
+        <small>
+          {reply && 'The reply can start a task. '}
+          {assess && readers.length > 0 && 'Each active recipient checks once and may start their own task. '}
+          Follow-up work uses additional turns.
+        </small>
+      )}
       {tooLong && <small>Shorten the message to 1,200 characters to request a reply.</small>}
       {available && blocked && (
         <small>Replies are available when work resumes and the previous reply finishes.</small>
@@ -189,6 +227,35 @@ function Compose({ parent, sent }: { parent?: Letter; sent: (id: string) => void
         Send
       </button>
     </form>
+  )
+}
+
+function MailActivity({ letter, name }: { letter: Letter; name: (id?: string) => string | undefined }) {
+  const { c } = useOffice()
+  if (letter.decision) return null
+  if (letter.replyTo) return <TaskOutcome work={letter.replyTo} />
+  const readers = c.memos.filter((m) => m.triage === letter.id || (m.id === letter.id && m.state))
+  const hasSilent = readers.some((m) => m.triage)
+  const pending = readers.filter((m) => m.state === 'waiting' || m.state === 'running').length
+  const reviewed = readers.filter((m) => m.state === 'answered').length
+  return (
+    <>
+      {hasSilent && (
+        <small role="status">
+          {reviewed} of {readers.length} checked for work{pending > 0 && ` · ${pending} pending`}
+        </small>
+      )}
+      {readers.map((m) => (
+        <div key={m.id} className="mailOutcome">
+          {m.triage && (m.failure || m.state === 'canceled') && (
+            <small role="alert">
+              {name(m.recipient)} · {m.failure || 'Check canceled'}
+            </small>
+          )}
+          <TaskOutcome work={m.id} recipient={name(m.recipient)} />
+        </div>
+      ))}
+    </>
   )
 }
 
@@ -207,7 +274,9 @@ export function Mail() {
           ? `${e.name} · ${e.id}`
           : e.name
   }
-  const items: Letter[] = c.memos.filter((m) => m.mail && (m.recipient === owner || m.author === owner))
+  const items: Letter[] = c.memos.filter(
+    (m) => !m.triage && !m.context && m.mail && (m.recipient === owner || m.author === owner),
+  )
   for (const d of c.dispatches ?? []) {
     if (d.state === 'complete' && d.recipient === owner && d.action === 'escalate' && d.body)
       items.push({
@@ -276,6 +345,7 @@ export function Mail() {
           </div>
           <small>{when(current.at)}</small>
           <pre>{current.body}</pre>
+          <MailActivity letter={current} name={name} />
           {current.failure && <p role="alert">{current.failure}</p>}
           {current.state === 'canceled' && <small>Reply canceled</small>}
           {(current.state === 'waiting' || current.state === 'running') && (

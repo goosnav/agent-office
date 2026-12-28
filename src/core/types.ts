@@ -39,7 +39,12 @@ const profile = {
     .regex(/^data:model\/gltf-binary;base64,[A-Za-z0-9+/]+=*$/)
     .optional(),
 }
-const hire = z.strictObject({ ...profile, rank: rankSchema.optional(), station: id.optional() })
+const hire = z.strictObject({
+  ...profile,
+  staffing: z.boolean().optional(),
+  rank: rankSchema.optional(),
+  station: id.optional(),
+})
 const hires = z.array(hire).max(64)
 export const StarterSchema = hire.extend(starterFields)
 const employee = z.strictObject({
@@ -91,6 +96,7 @@ const job = z.strictObject({
   lease: id.optional(),
   attempts: count,
   occurrence: text,
+  origin: z.strictObject({ by: id, to: id, work: id, lease: id, digest: text }).optional(),
   workflow: count,
   awaitingSource: z.literal(true).optional(),
   collaborators: z.array(id),
@@ -167,7 +173,23 @@ const turn = z.strictObject({
   output: count.optional(),
   response: z.string().max(16000).optional(),
   observation: note.optional(),
+  readReceipt: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional(),
   taskProfile: count.optional(),
+  staffing: z
+    .strictObject({
+      action: z.enum(['hire', 'dismiss']),
+      target: id,
+      body: z.string().trim().min(1).max(900),
+      profile: count,
+      error: z.string().max(400).optional(),
+    })
+    .optional(),
+  spawned: id.optional(),
+  additional: z.array(id).min(1).max(62).optional(),
+  taskIssue: text.optional(),
   status: z.enum(['running', 'verified', 'failed', 'unknown']),
 })
 const workflow = z.strictObject({
@@ -196,6 +218,7 @@ export const MailCommandSchema = z
     ...mailFields,
     body: note.refine((s) => s.isWellFormed() && !s.includes('\0')),
     reply: z.boolean(),
+    assess: z.boolean().optional(),
   })
   .refine((m) => !m.reply || m.body.length <= 1200)
 const memo = z.strictObject({
@@ -203,6 +226,16 @@ const memo = z.strictObject({
   attachment: ChecklistAttachment.optional(),
   review: id.optional(),
   mail: z.strictObject(mailFields).optional(),
+  reads: z.int().min(1).max(6).optional(),
+  steering: z.strictObject({ work: id, profile: count, seq: count, binding: id }).optional(),
+  triage: id.optional(),
+  context: z
+    .strictObject({
+      kind: z.enum(['desk', 'message', 'decision', 'meeting', 'reflection', 'briefing']),
+      source: id,
+      name: text.optional(),
+    })
+    .optional(),
   profile: z.literal(true).optional(),
   state: z.enum(['waiting', 'running', 'canceled', 'failed', 'answered']).optional(),
   model: text.optional(),
@@ -218,6 +251,10 @@ const memo = z.strictObject({
 })
 const company = z.strictObject({
   schema: z.literal(1),
+  initiative: z.boolean().optional(),
+  attention: z
+    .array(z.strictObject({ kind: z.enum(['message', 'decision', 'meeting']), source: id, recipient: id }))
+    .optional(),
   ...managementFields,
   ...meetingFields,
   responses: z.array(z.strictObject({ dispatch: id, author: id, body: note, at: count })).optional(),
@@ -236,6 +273,7 @@ const company = z.strictObject({
   handbook: handbook.optional(),
   teamBriefs: z.record(id, objective).optional(),
   staffing: z.array(id).max(64).optional(),
+  shopify: z.array(id).max(64).optional(),
   released: z.array(id),
   jobs: z.array(job),
   targets: z
@@ -279,17 +317,22 @@ export const CreateSchema = z.strictObject({
   people: z.array(StarterSchema).max(64).optional(),
   handbook: handbook.optional(),
   manageTeams: z.boolean().optional(),
+  initiative: z.boolean().optional(),
   develop: z.boolean().optional(),
+})
+const supervision = z.strictObject({
+  rank: rankSchema.optional(),
+  manager: z.union([id, z.literal('')]),
+  staffing: z.boolean(),
 })
 export const CommandSchema = z.discriminatedUnion('type', [
   ...managementCommands,
   ...scheduleCommands,
   z.strictObject({
     type: z.literal('supervision'),
-    rank: rankSchema.optional(),
     id,
-    manager: z.union([id, z.literal('')]),
-    staffing: z.boolean(),
+    ...supervision.shape,
+    model: text.optional(),
   }),
   ...meetingCommands,
   ChecklistCommand,
@@ -302,14 +345,21 @@ export const CommandSchema = z.discriminatedUnion('type', [
     people: hires.min(1),
     develop: z.boolean().optional(),
   }),
-  z.strictObject({ type: z.literal('edit'), id, ...profile }),
+  z.strictObject({ type: z.literal('edit'), id, ...profile, supervision: supervision.optional() }),
   z.strictObject({ type: z.literal('transfer'), id, swap: z.boolean() }),
   z.strictObject({ type: z.literal('move'), id, station: id }),
   z.strictObject({ type: z.literal('release'), station: id }),
   z.strictObject({ type: z.literal('retire'), id }),
   z.strictObject({ type: z.literal('resize'), positions, mapping: z.record(id, id) }),
-  z.strictObject({ type: z.literal('pause'), id: id.optional(), value: z.boolean() }),
-  z.strictObject({ type: z.literal('play') }),
+  z.strictObject({
+    type: z.literal('pause'),
+    id: id.optional(),
+    value: z.boolean(),
+    bootstrap: z.boolean().optional(),
+  }),
+  z.strictObject({ type: z.literal('shopify'), id, enabled: z.boolean() }),
+  z.strictObject({ type: z.literal('play'), bootstrap: z.boolean().optional() }),
+  z.strictObject({ type: z.literal('initiative'), enabled: z.boolean() }),
   z.strictObject({ type: z.literal('background'), value: z.boolean() }),
   z.strictObject({
     type: z.literal('assign'),
@@ -361,6 +411,11 @@ export type Command = z.infer<typeof CommandSchema>
 export type Envelope = z.infer<typeof EnvelopeSchema>
 export type Profile = Omit<Employee, 'id' | 'station' | 'kind' | 'paused' | 'archived' | 'revision'>
 export type WorkerCommand =
+  | {
+      type: 'assess'
+      withdraw?: string
+      input?: { kind?: 'reflection'; recipient: string; name: string; body: string; digest: string }
+    }
   | PlanWaitStep
   | { type: 'speak'; id: string; lease: string; index: number }
   | { type: 'expireMeeting'; id: string }

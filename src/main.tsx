@@ -124,6 +124,7 @@ function App({
   }, [initial.id])
   const e = roster(c).find((p) => p.id === selected) ?? human(c)
   const count = checklist(c).filter((x) => !x.done && x.stage !== 'unknown').length
+  const briefings = c.memos.filter((m) => m.context?.kind === 'briefing' && m.state === 'waiting').length
   const locationKey = useRef('')
   locationKey.current = [c.id, e.id, section].join('/')
   const update = useCallback((next: Company) => {
@@ -524,7 +525,13 @@ function App({
               className={c.paused ? 'companyRun' : 'companyRun danger'}
               disabled={!connected || !!switching}
               title={`${c.paused ? 'Activate' : 'Stop'} ${c.name}`}
-              onClick={() => issue({ type: 'pause', value: !c.paused })}
+              onClick={() =>
+                issue({
+                  type: 'pause',
+                  value: !c.paused,
+                  ...(desktop && c.paused && !c.example ? { bootstrap: true } : {}),
+                })
+              }
             >
               <Glyph name={c.paused ? 'resume' : 'stop'} />
               {c.paused ? 'Activate' : 'Stop'}
@@ -720,7 +727,10 @@ function App({
                     : 'While open'
                   : 'Browser only'}
           </span>
-          <span>{c.turns.filter((t) => t.status === 'running').length} working</span>
+          <span>
+            {c.turns.filter((t) => t.status === 'running').length} working
+            {briefings > 0 && ` · ${briefings} briefing${briefings === 1 ? '' : 's'} queued`}
+          </span>
           <span className="space" />
           <UsageButton />
           <span className="wide">

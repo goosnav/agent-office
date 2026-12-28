@@ -104,7 +104,21 @@ test('Reporting survives resizing, removing a manager and changing a display nam
   assert.equal(team[2].reportsTo, 'O08')
 })
 
-test('Incomplete or circular reporting, active grants, hidden files and paths fail before setup', () => {
+test('Only the owner can grant staffing during setup. A company template cannot carry the grant.', () => {
+  const x = setup(templates[0])
+  const staff = x.people
+  assert(staff)
+  const company = validateSnapshot(
+    create({ ...x, people: [{ ...staff[0], staffing: true }, ...staff.slice(1)] }),
+  )
+  assert.deepEqual(company.staffing, [company.employees[1].id])
+  const plain = JSON.parse(exportCompanyTemplate(company))
+  assert(!Object.hasOwn(plain.people[0], 'staffing'))
+  plain.people[0].staffing = true
+  assert.throws(() => importCompanyTemplate(JSON.stringify(plain)))
+})
+
+test('Incomplete or circular reporting, hidden files and paths fail before setup', () => {
   const t = templates[0]
   const x = setup(t)
   const staff = x.people
@@ -115,7 +129,6 @@ test('Incomplete or circular reporting, active grants, hidden files and paths fa
     { reportsTo: 'O02' },
     { reportsTo: 'O04' },
     { objective: ' ' },
-    { staffing: true },
   ]) {
     const data = structuredClone(plain)
     Object.assign(data.people[0], patch)

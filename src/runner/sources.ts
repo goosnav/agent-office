@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { check } from '../core/records'
 import { hostedModel, isHosted, isPlan } from '../core/source'
 import type { Envelope } from '../core/types'
-import { cloudInfer, cloudModels } from './cloud'
+import { cloudCatalog, cloudInfer } from './cloud'
 import { infer, validateModelSelection } from './ollama'
 import { planInfer } from './plan'
 
@@ -64,14 +64,12 @@ export class Sources {
     if (this.pending.size >= 32) this.pending.delete(this.pending.keys().next().value ?? '')
     this.pending.set(ticket, choice)
     try {
-      const models = (await cloudModels(source, key, AbortSignal.timeout(12000))).filter(
-        (m) => m.length <= 90,
-      )
+      const { models, recommendations } = await cloudCatalog(source, key, AbortSignal.timeout(12000))
       check(this.pending.get(ticket) === choice && current(choice), 'Connection changed. List models again.')
       check(models.length, 'No supported text models found for this account.')
       choice.models = models
       setTimeout(() => this.pending.delete(ticket), 600000).unref()
-      return { ticket, models }
+      return { ticket, models, recommendations }
     } catch (error) {
       this.pending.delete(ticket)
       throw error

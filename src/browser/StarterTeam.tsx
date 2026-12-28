@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { canLead, type Rank, rankLabel, ranks, rankSchema } from '../core/ranks'
+import { canLead, canStaff, type Rank, rankLabel, ranks, rankSchema } from '../core/ranks'
 import { type Job, jobs, newEmployee, options } from '../core/rosterTemplates'
 import { removeStarter, type Starter } from '../core/starter'
 import type { Positions } from '../core/types'
@@ -27,6 +27,15 @@ export function RankPicker({
           </option>
         ))}
       </select>
+    </label>
+  )
+}
+
+export function StaffingChoice({ enabled, change }: { enabled: boolean; change: (grant: boolean) => void }) {
+  return (
+    <label className="row profileChoice">
+      <input type="checkbox" checked={enabled} onChange={(ev) => change(ev.target.checked)} />
+      Allow staffing proposals
     </label>
   )
 }
@@ -82,6 +91,7 @@ export function StarterTeam({
   const person = people[index]
   const lead = people.find((p) => person?.reportsTo && p.station === person.reportsTo)
   const reports = people.filter((p) => person?.station && p.reportsTo === person.station)
+  const rank = person?.rank ?? (reports.length ? 'manager' : 'specialist')
   function edit(change: Partial<Starter>) {
     onChange(people.map((p, i) => (i === index ? { ...p, ...change } : p)))
   }
@@ -96,7 +106,8 @@ export function StarterTeam({
             disabled={people.length >= size}
             onClick={() => {
               select(people.length)
-              onChange([...people, newEmployee(people)])
+              const addition = newEmployee(people)
+              onChange([...people, { ...addition, staffing: canStaff(addition.rank ?? 'specialist') }])
             }}
           >
             <Glyph name="add" /> Add employee
@@ -122,14 +133,17 @@ export function StarterTeam({
           <div className="row">
             <RoleTemplate profile={person} apply={(job) => edit({ ...job, objective: undefined })} />
             <RankPicker
-              value={person.rank ?? (reports.length ? 'manager' : 'specialist')}
-              change={(rank) => edit({ rank })}
+              value={rank}
+              change={(next) => edit({ rank: next, staffing: canStaff(next) })}
               allowed={(rank) =>
                 (!lead || canLead(lead.rank ?? 'manager', rank)) &&
                 reports.every((p) => canLead(rank, p.rank ?? 'specialist'))
               }
             />
           </div>
+          {canStaff(rank) && (
+            <StaffingChoice enabled={!!person.staffing} change={(staffing) => edit({ staffing })} />
+          )}
           <div className="employeeFields">
             <label>
               Name

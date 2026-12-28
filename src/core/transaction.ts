@@ -25,6 +25,8 @@ function binding(c: Company, input: Envelope) {
       'bind',
       'background',
       'play',
+      'initiative',
+      'shopify',
       'budget',
       'transfer',
       'supervision',

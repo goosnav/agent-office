@@ -1,15 +1,58 @@
 import { lazy, Suspense, useState } from 'react'
+import { canStaff } from '../core/ranks'
 import { available, seats } from '../core/seats'
-import { callType, isHosted, isPlan } from '../core/source'
+import { callType, isHosted, isPlan, planModel } from '../core/source'
 import { ceo, colors, offline, roster } from '../core/team'
 import type { Positions, Profile } from '../core/types'
 import { desktop } from './client'
 import { EmployeePicker } from './EmployeePicker'
 import { Glyph } from './Glyph'
-import { newEmployee, RankPicker, RoleTemplate } from './StarterTeam'
-import { attempt, Heading, modelName, useOffice } from './shared'
+import { EmployeeModel, SupervisionFields, useSupervision } from './Organization'
+import { newEmployee, RankPicker, RoleTemplate, StaffingChoice } from './StarterTeam'
+import { attempt, Heading, useOffice } from './shared'
 
 const Preview = lazy(() => import('../views/spatialPreview'))
+
+function ShopifyAccess({ model, rankChanged }: { model: string; rankChanged: boolean }) {
+  const { c, e, send } = useOffice()
+  const [saving, setSaving] = useState(false)
+  const granted = !!c.shopify?.includes(e.id)
+  const codex = planModel(model)?.source === 'codex' && c.models.includes(model)
+  const changing = model !== e.model || rankChanged
+  if (!desktop || c.example || c.reviewOnly || (!granted && !codex)) return null
+  return (
+    <>
+      <label>
+        <input
+          type="checkbox"
+          checked={granted}
+          disabled={saving || (!granted && changing)}
+          onChange={async (ev) => {
+            setSaving(true)
+            try {
+              await send({ type: 'shopify', id: e.id, enabled: ev.target.checked })
+            } finally {
+              setSaving(false)
+            }
+          }}
+        />{' '}
+        Shopify · Read only
+      </label>
+      <small>
+        Codex can read your store name, product titles, inventory, catalog counts and aggregate sales through
+        ChatGPT’s Shopify connection.{' '}
+        {changing
+          ? granted
+            ? 'Saving this rank or model removes access.'
+            : 'Save the profile before enabling access.'
+          : granted
+            ? 'Removing access stops active work.'
+            : 'Access starts immediately.'}
+      </small>
+    </>
+  )
+}
+
 function avatarURI(file: File) {
   return new Promise<string>((resolve, reject) => {
     const reader = new FileReader()
@@ -40,10 +83,12 @@ export function People({ hire }: { hire: boolean }) {
     [avatar, A] = useState(initial.avatar)
   const [station, S] = useState(initialStation)
   const [rank, setRank] = useState(initial.rank ?? 'specialist')
+  const [staffing, grant] = useState(canStaff(rank))
   const [develop, setDevelop] = useState(true)
   const [swap, setSwap] = useState(false)
   const [busy, setBusy] = useState(false)
   const [revision] = useState(e.revision)
+  const draft = useSupervision(c, e)
   const roleList = roles
     .split(',')
     .map((s) => s.trim())
@@ -63,15 +108,17 @@ export function People({ hire }: { hire: boolean }) {
     c.models.includes(model)
   const request = !hire && c.memos.find((m) => m.profile && m.recipient === e.id)
   const brief = request && c.memos.find((m) => m.replyTo === request.id)
-  const edited =
-    (hire && rank !== (initial.rank ?? 'specialist')) ||
+  const profileEdited =
     name !== initial.name ||
     roles !== initial.roles.join(', ') ||
     charter !== initial.charter ||
     personality !== initial.personality ||
     color !== initial.color ||
-    model !== initial.model ||
     avatar !== initial.avatar
+  const edited =
+    profileEdited ||
+    model !== initial.model ||
+    (hire ? rank !== (initial.rank ?? 'specialist') || staffing !== canStaff(rank) : draft.changed)
   function leave() {
     return (
       !busy &&
@@ -79,7 +126,7 @@ export function People({ hire }: { hire: boolean }) {
         confirm(`Discard the unsaved changes to ${name.trim() || initial.name}?`))
     )
   }
-  async function add(people: (Profile & { station?: string })[]) {
+  async function add(people: (Profile & { station?: string; staffing?: boolean })[]) {
     if (await send({ type: 'hire', people, ...(canDevelop && develop ? { develop: true } : {}) }))
       select(`E-${100 + c.employees.length}`)
   }
@@ -90,12 +137,28 @@ export function People({ hire }: { hire: boolean }) {
         aria-busy={busy}
         onSubmit={async (ev) => {
           ev.preventDefault()
-          if (hire) await add([{ ...field, rank, station: station || undefined }])
-          else if (e.revision !== revision)
+          if (hire)
+            await add([{ ...field, rank, ...(staffing ? { staffing } : {}), station: station || undefined }])
+          else if (e.revision !== revision || draft.stale)
             error(
               'The employee profile changed in another view. Return to Progress and reopen Manage to compare.',
             )
-          else if (await send({ type: 'edit', id: e.id, ...field })) open('progress')
+          else if (!draft.blocked && edited) {
+            const saved = profileEdited
+              ? await send({
+                  type: 'edit',
+                  id: e.id,
+                  ...field,
+                  ...(draft.changed ? { supervision: draft.fields } : {}),
+                })
+              : await send({
+                  type: 'supervision',
+                  id: e.id,
+                  ...draft.fields,
+                  ...(model !== initial.model ? { model } : {}),
+                })
+            if (saved) open('progress')
+          }
         }}
       >
         <EmployeePicker
@@ -109,6 +172,40 @@ export function People({ hire }: { hire: boolean }) {
             else switchEmployee(people[index].id)
           }}
         />
+        {!hire && <SupervisionFields employee={e} draft={draft} model={model} />}
+        {(hire || e.kind === 'ai') && (
+          <>
+            <EmployeeModel
+              value={model}
+              change={(next) => {
+                M(next)
+                setDevelop(!isHosted(next))
+              }}
+            />
+            {!hire && <ShopifyAccess model={model} rankChanged={draft.rank !== draft.initial.rank} />}
+            {canDevelop && (
+              <>
+                <label>
+                  <input type="checkbox" checked={develop} onChange={(ev) => setDevelop(ev.target.checked)} />{' '}
+                  Develop profile with AI
+                </label>
+                <small>One {callType(model)} call per new employee drafts an editable role brief.</small>
+              </>
+            )}
+          </>
+        )}
+        <div className="row profileActions">
+          {!hire && (
+            <button className="primary" type="submit" disabled={busy || draft.blocked || !edited}>
+              Save profile
+            </button>
+          )}
+          {desktop && !c.example && (hire || e.kind === 'ai') && (
+            <button type="button" onClick={() => leave() && open('connections')}>
+              Server Rack…
+            </button>
+          )}
+        </div>
         <div className="row">
           <RoleTemplate
             profile={field}
@@ -119,8 +216,17 @@ export function People({ hire }: { hire: boolean }) {
               P(job.personality)
             }}
           />
-          {hire && <RankPicker value={rank} change={setRank} />}
+          {hire && (
+            <RankPicker
+              value={rank}
+              change={(next) => {
+                setRank(next)
+                grant(canStaff(next))
+              }}
+            />
+          )}
         </div>
+        {hire && canStaff(rank) && <StaffingChoice enabled={staffing} change={grant} />}
         {request && !brief && <small role="status">AI role brief · {request.failure || request.state}</small>}
         {brief && (
           <details>
@@ -217,51 +323,6 @@ export function People({ hire }: { hire: boolean }) {
                 Use office character
               </button>
             )}
-            <label>
-              Execution profile
-              <select
-                value={model}
-                onChange={(ev) => {
-                  M(ev.target.value)
-                  setDevelop(!isHosted(ev.target.value))
-                }}
-              >
-                {model !== offline && !c.models.includes(model) && (
-                  <option disabled value={model}>
-                    {modelName(model)} · Disconnected
-                  </option>
-                )}
-                {[offline, ...c.models].map((m) => (
-                  <option key={m} value={m}>
-                    {modelName(m, c.models)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {canDevelop ? (
-              <>
-                <label>
-                  <input type="checkbox" checked={develop} onChange={(ev) => setDevelop(ev.target.checked)} />{' '}
-                  Develop profile with AI
-                </label>
-                <small>One {callType(model)} call per new employee drafts an editable role brief.</small>
-              </>
-            ) : (
-              <p>
-                {model === offline
-                  ? 'Local rules use no AI.'
-                  : isPlan(model)
-                    ? 'CLI plan · Task context goes to the provider.'
-                    : isHosted(model)
-                      ? 'Billed API · Task context goes to the provider.'
-                      : 'Local Ollama · no external actions'}
-              </p>
-            )}
-            {desktop && !c.example && (
-              <button type="button" onClick={() => leave() && open('connections')}>
-                Server Rack…
-              </button>
-            )}
           </>
         )}
         {hire && (
@@ -283,10 +344,11 @@ export function People({ hire }: { hire: boolean }) {
           </label>
         )}
         {unavailable && <small>Choose another station or a role eligible for {station}.</small>}
-        <button className="primary" type="submit" disabled={busy || unavailable}>
-          {hire && !busy && <Glyph name="add" />}{' '}
-          {busy ? 'Checking GLB…' : hire ? 'Hire employee' : 'Save profile'}
-        </button>
+        {hire && (
+          <button className="primary" type="submit" disabled={busy || unavailable || c.reviewOnly}>
+            {!busy && <Glyph name="add" />} {busy ? 'Checking GLB…' : 'Hire employee'}
+          </button>
+        )}
       </form>
       {!hire && (e.kind === 'ai' || manager !== e) && (
         <>
@@ -304,7 +366,7 @@ export function People({ hire }: { hire: boolean }) {
                 </label>
                 <button
                   type="button"
-                  disabled={station === e.station}
+                  disabled={c.reviewOnly || station === e.station}
                   onClick={() => send({ type: 'move', id: e.id, station })}
                 >
                   Move to {station}
@@ -320,15 +382,24 @@ export function People({ hire }: { hire: boolean }) {
                     Swap {manager.station} and {e.station}
                   </label>
                 )}
-                <button type="button" onClick={() => send({ type: 'transfer', id: e.id, swap })}>
+                <button
+                  type="button"
+                  disabled={c.reviewOnly || e.paused}
+                  onClick={async () => {
+                    if (await send({ type: 'transfer', id: e.id, swap })) open('progress')
+                  }}
+                >
                   Transfer CEO to {e.name}
                 </button>
                 {e.kind === 'ai' && (
                   <button
                     type="button"
+                    disabled={c.reviewOnly}
                     onClick={async () => {
                       if (
-                        confirm('Archive this role and release the desk?') &&
+                        confirm(
+                          `Archive ${e.name} and release the desk? Direct reports move to the next supervisor.`,
+                        ) &&
                         (await send({ type: 'retire', id: e.id }))
                       )
                         select(manager.id)

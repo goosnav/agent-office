@@ -1,3 +1,5 @@
+import type { Recommendations } from './modelRecommendations'
+
 // Keep the Ollama name@digest format intact. The plus sign reserves a
 // separate namespace for hosted connections and avoids name collisions.
 export function hostedModel(value: string) {
@@ -19,3 +21,14 @@ export function planModel(value: string) {
 export const isPlan = (value: string) => !!planModel(value)
 export const callType = (value: string) =>
   isPlan(value) ? 'CLI plan' : isHosted(value) ? 'billed API' : 'local'
+
+export type CLIStatus = {
+  installed: boolean
+  signedIn: boolean | null
+  plan?: boolean
+  version?: string
+  detail: string
+  models?: string[]
+  catalog?: 'cache' | 'bundled' | 'cli'
+  recommendations?: Recommendations
+}

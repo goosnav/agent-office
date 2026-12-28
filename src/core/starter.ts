@@ -13,7 +13,12 @@ export const objective = z
   .max(600)
   .refine((s) => s.isWellFormed() && !s.includes('\0'))
 export const starterFields = { reportsTo: station.optional(), objective: objective.optional() }
-export type Starter = Profile & { station?: string; reportsTo?: string; objective?: string }
+export type Starter = Profile & {
+  station?: string
+  reportsTo?: string
+  objective?: string
+  staffing?: boolean
+}
 
 // A template offers plain reference sheets only. Never accept nested paths,
 // workspace prompt files, tool manifests, repositories or case aliases.

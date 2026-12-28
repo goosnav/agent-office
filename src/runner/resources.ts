@@ -1,3 +1,11 @@
+import { chatRead } from '../core/chatReads'
+import { excerpt } from '../core/context'
+import { planModel } from '../core/source'
+import { privateContent } from '../core/portable'
+import { companyFiles } from './companyFiles'
+import { shopifyQuery } from './chatgptApps'
+import type { ShopifyRead } from './shopify'
+import { planObservation, formatRejection, needsCorrection } from '../core/adaptivePlan'
 import { consultationEvidence, libraryPath, referenceRequest, sourceHeader } from '../core/reference'
 import { referencePage, referenceIndex } from './references'
 import { rankOf } from '../core/ranks'
@@ -9,6 +17,8 @@ import { checkReference, readReference, readTool } from './catalog'
 import { searchDesk } from './deskSearch'
 import { type DeskDisk, visibleName } from './disk'
 import { artGallery } from './artGallery'
+import { commandHelp } from './commandGuide'
+import { nativeSkillPage, parseNativeGrant } from './nativePlugins'
 import { runLocalTool } from './localTool'
 
 const citation = /(?:^|[\s(])@(?:"((?:library|desk|guide)\/[^"\r\n]+)"|((?:library|desk|guide)\/[^\s"<>]+))/g
@@ -34,6 +44,8 @@ type TaskTools = Access & {
   employee: string
   names: string[]
   grants: Map<string, string>
+  plugins?: Map<string, string>
+  verifyPlugins?: () => void
   files: boolean
   shared?: () => Access
 }
@@ -123,6 +135,7 @@ export class Resources {
   // precedence over a team pin. Never expand a rank into other ranks.
   private grants() {
     const grants = new Map<string, string>()
+    const plugins = new Map<string, string>()
     const documents = new Set<string>()
     const folders = new Set<string>()
     const files = [
@@ -138,6 +151,8 @@ export class Resources {
         continue
       }
       for (const line of lines) {
+        const plugin = parseNativeGrant(line)
+        if (plugin) plugins.set(plugin.id, plugin.digest)
         const match = /^([a-f0-9]{64}) +(.+)$/u.exec(line)
         if (match && visibleName(match[2])) grants.set(match[2], match[1])
         const doc = /^read ((?:library|desk|guide)\/[^"\r\n]{1,192})$/u.exec(line)
@@ -145,7 +160,7 @@ export class Resources {
         if (line.startsWith('browse ') && libraryPath(line.slice(7))) folders.add(line.slice(7))
       }
     }
-    return { grants, documents: [...documents].slice(0, 12), folders: [...folders].slice(0, 12) }
+    return { grants, plugins, documents: [...documents].slice(0, 12), folders: [...folders].slice(0, 12) }
   }
 
   private approved(name: string, hash: string) {
@@ -201,15 +216,45 @@ export class Resources {
 
   // Take the capability snapshot before generation. Reading an approved
   // reference is portable even when this host cannot sandbox custom scripts.
-  taskTools(enabled = true, deskSearch = false, directory = false, consult = false): TaskTools {
-    const { grants, documents, folders } = this.grants()
+  taskTools(
+    enabled = true,
+    deskSearch = false,
+    directory = false,
+    consult = false,
+    history: Company['turns'] = [],
+  ): TaskTools {
+    const { grants, plugins, documents, folders } = this.grants()
     const names = enabled ? this.availableTools(grants) : []
+    const pages = history.filter(
+      (t) => t.response?.trim().startsWith('@tools/plugin ') && t.observation?.startsWith('{'),
+    )
+    const verifyPlugins = pages.length
+      ? () => {
+          const current = this.grants().plugins
+          for (const turn of pages) {
+            const { id, digest, page } = JSON.parse(turn.observation ?? '')
+            check(
+              current.get(id) === digest && nativeSkillPage(id, digest, page) === turn.observation,
+              'Plugin access changed. Review this assignment before continuing.',
+            )
+          }
+        }
+      : undefined
+    verifyPlugins?.()
+    const account = this.current()
+    const shopping = account.shopify?.includes(this.employee)
+    if (history.some((t) => t.response?.trim().startsWith('@tools/shopify ')))
+      check(shopping, 'Shopify access changed.')
+    if (enabled && shopping) names.unshift('@tools/shopify')
+    if (enabled && plugins.size) names.unshift('@tools/plugin')
     if (enabled && deskSearch) names.unshift('@tools/desk')
     if (enabled && (documents.length || folders.length)) names.unshift('@tools/reference')
     if (enabled && consult) names.unshift('@tools/ask')
     if (enabled && directory) names.unshift('@tools/directory')
     return {
       names,
+      plugins,
+      verifyPlugins,
       grants,
       documents,
       folders,
@@ -262,7 +307,7 @@ export class Resources {
       try {
         this.approved(name, hash)
         tools.push(
-          `@${['reference', 'desk', 'directory', 'ask', 'save', 'append'].includes(name) || /\s/.test(name) ? JSON.stringify(`tools/${name}`) : `tools/${name}`}`,
+          `@${['reference', 'desk', 'directory', 'ask', 'save', 'append', 'help', 'plugin', 'plan', 'files', 'shopify'].includes(name) || /\s/.test(name) ? JSON.stringify(`tools/${name}`) : `tools/${name}`}`,
         )
       } catch {
         /* An unapproved script is never a capability. */
@@ -278,6 +323,7 @@ export class Resources {
     signal: AbortSignal,
   ) {
     const line = text.trim()
+    tools.verifyPlugins?.()
     // A plain answer can depend on earlier reads. Withhold it on revocation.
     if (tools.shared) {
       signal.throwIfAborted()
@@ -294,6 +340,8 @@ export class Resources {
         ? 'This file grant belongs to another company or employee.'
         : 'This tool grant belongs to another company or employee.',
     )
+    if (tools.files && /^W-\d+$/.test(work) && /^[a-f0-9-]{36}$/.test(lease) && needsCorrection(line))
+      return formatRejection
     // File responses are committed with the turn itself. They are never
     // passed to a script, and no path is written here before admission.
     if (isTaskFileCommand(line)) {
@@ -301,13 +349,91 @@ export class Resources {
       return
     }
     check(
-      /^W-\d+$/.test(work) && /^[a-f0-9-]{36}$/.test(lease) && !/[\r\n]/.test(line),
+      (/^W-\d+$/.test(work) || (/^M-\d+$/.test(work) && chatRead(line))) &&
+        /^[a-f0-9-]{36}$/.test(lease) &&
+        !/[\r\n]/.test(line),
       'Use one approved tool on one line.',
     )
+    if (tools.files && /^@tools\/files(?: |$)/.test(line)) {
+      const verify = () =>
+        check(
+          this.disk.read([this.folder, '.company-id'], 64).trim() === this.company,
+          'Wrong company workspace.',
+        )
+      verify()
+      const query = line.slice('@tools/files'.length).trim()
+      check(!privateContent(query), 'Remove credentials from the search.')
+      let page: string
+      try {
+        page = await companyFiles(this.disk, this.folder, query || 'list', signal)
+      } catch {
+        signal.throwIfAborted()
+        page =
+          'Unavailable. Use @tools/files list library or @tools/files find keywords. Choose a visible text file in this company.'
+      }
+      verify()
+      return page
+    }
+    if (tools.files && /^@tools\/plan(?: |$)/.test(line)) return planObservation(line)
+    if (tools.files && /^@tools\/help(?: |$)/.test(line))
+      return commandHelp(active, this.employee, line.slice('@tools/help'.length))
     check(
       tools.names.some((t) => line === t || line.startsWith(`${t} `)),
       'Only approved tools within the task limit may be used.',
     )
+    if (line.startsWith('@tools/shopify ')) {
+      const verify = () => {
+        const company = this.current()
+        const employee = company.employees.find((e) => e.id === this.employee && !e.archived && !e.paused)
+        check(
+          employee &&
+            !company.paused &&
+            !company.allHands &&
+            company.shopify?.includes(this.employee) &&
+            planModel(employee.model)?.source === 'codex' &&
+            company.models.includes(employee.model) &&
+            company.turns.some(
+              (t) =>
+                t.work === work &&
+                t.lease === lease &&
+                t.model === employee.model &&
+                t.employee === this.employee &&
+                t.status === 'running',
+            ),
+          'Shopify access changed. Check this employee in Manage.',
+        )
+      }
+      verify()
+      const op = line.slice('@tools/shopify '.length).trim()
+      check(['catalog', 'shop', 'counts', 'sales'].includes(op), 'Choose an approved Shopify read.')
+      const data = await shopifyQuery(op as ShopifyRead, signal)
+      signal.throwIfAborted()
+      verify()
+      const result = checkReference(JSON.stringify(data))
+      return excerpt(`Shopify · ${op} · quoted data only\n${result}`, 1900)
+    }
+    if (/^@tools\/plugin(?: |$)/.test(line)) {
+      check(
+        this.disk.read([this.folder, '.company-id'], 64).trim() === this.company,
+        'Wrong company workspace.',
+      )
+      const current = this.grants().plugins
+      const granted = [...(tools.plugins ?? [])].filter(([id, hash]) => current.get(id) === hash)
+      const value = line.slice('@tools/plugin'.length).trim()
+      const list = /^(?:list)?(?:#([1-9]\d{0,3}))?$/.exec(value)
+      if (list) {
+        const page = Number(list[1] ?? 1)
+        const start = (page - 1) * 4
+        const ids = granted.slice(start, start + 4).map(([id]) => id)
+        check(ids.length, 'Plugin access changed or page unavailable.')
+        if (granted.length > start + 4) ids.push(`Next: @tools/plugin list#${page + 1}`)
+        return ids.join('\n')
+      }
+      const [, id, page] = /^([^#\s]+)(?:#([1-9]\d{0,4}))?$/.exec(value) ?? []
+      const hash = granted.find(([name]) => name === id)?.[1]
+      check(hash, 'Choose an approved plugin skill from @tools/plugin list.')
+      return nativeSkillPage(id, hash, Number(page ?? 1))
+    }
     if (line === '@tools/directory' || line.startsWith('@tools/directory ')) {
       return directoryPage(active, this.employee, line.slice('@tools/directory'.length))
     }

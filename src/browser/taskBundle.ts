@@ -1,6 +1,6 @@
 import { zipSync } from 'fflate'
 import { check, digest } from '../core/records'
-import { toolLimit } from '../core/task'
+import { maximumSteps } from '../core/adaptivePlan'
 import { latestTaskFiles, taskFileName, validTaskBody, validTaskFile } from '../core/taskFiles'
 import type { Company, Job } from '../core/types'
 
@@ -13,7 +13,7 @@ export function bundleFiles(c: Records, j: Job) {
 
 export function taskBundle(c: Records, j: Job) {
   const files = bundleFiles(c, j)
-  check(files.length > 0 && files.length <= toolLimit, 'No completed set of task files to download.')
+  check(files.length > 0 && files.length <= maximumSteps, 'No completed set of task files to download.')
   const report = c.files.find((f) => f.id === j.report)
   check(
     report?.name === 'result.md' &&

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { choices as templates } from '../core/businessTemplates'
 import type { Starter } from '../core/starter'
+import { canStaff } from '../core/ranks'
 import { importCompanyTemplate, planTemplatePeople, templateByteLimit } from '../core/companyTemplate'
 import { callType, isHosted } from '../core/source'
 import { offline } from '../core/team'
@@ -52,16 +53,26 @@ export function Setup({
   const [owner, setOwner] = useState('')
   const [zone, setZone] = useState(() => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC')
   const [template, setTemplate] = useState(0)
-  const [teams, setTeams] = useState(templates)
+  // Only new offices using bundled teams start with proposed grants.
+  // File templates never carry or restore authority.
+  const [teams, setTeams] = useState<typeof templates>(() =>
+    templates.map((team) => ({
+      ...team,
+      people: team.people.map((p) => (canStaff(p.rank ?? 'specialist') ? { ...p, staffing: true } : p)),
+    })),
+  )
   const templateFile = useRef<HTMLInputElement>(null)
   const [manageTeams, setManageTeams] = useState(false)
+  const [independent, setIndependent] = useState<boolean>()
   const [develop, setDevelop] = useState(true)
   const { purpose, people, handbook, modelHint: hint } = teams[template]
   const leads = people.filter((p) => p.objective)
+  const staffing = people.filter((p) => p.staffing)
   const update = (change: { purpose?: string; people?: Starter[] }) =>
     setTeams((ts) => ts.map((t, i) => (i === template ? { ...t, ...change } : t)))
   const [size, setSize] = useState<Positions>(16)
   const [model, setModel] = useState(offline)
+  const initiative = independent ?? !isHosted(model)
   const [zip, setZip] = useState(false)
   const [finding, setFinding] = useState(false)
   const [error, setError] = useState('')
@@ -179,7 +190,7 @@ export function Setup({
         zone: zone.trim(),
         positions: size,
         ...(purpose.trim() ? { purpose: purpose.trim() } : {}),
-        ...(model === offline ? {} : { model, develop: !!people.length && develop }),
+        ...(model === offline ? {} : { model, initiative, develop: !!people.length && develop }),
         ...(handbook ? { handbook } : {}),
         ...(model !== offline && manageTeams && leads.length ? { manageTeams: true } : {}),
         people: planTemplatePeople(people, size).map((p) => ({ ...p, model })),
@@ -369,6 +380,8 @@ export function Setup({
                   setModel(next)
                   if (next !== model) setManageTeams(false)
                   if (next !== offline && next !== model) setDevelop(!isHosted(next))
+                  // A previous opt-in cannot authorize a different billed model.
+                  if (isHosted(next) && next !== model && independent) setIndependent(undefined)
                 }}
                 onBusy={setFinding}
               />
@@ -385,6 +398,18 @@ export function Setup({
                   {people.length === 1 ? 'call' : 'calls'}
                 </label>
               )}
+              {model !== offline && (
+                <label className="row profileChoice">
+                  <input
+                    type="checkbox"
+                    checked={initiative}
+                    disabled={busy}
+                    onChange={(ev) => setIndependent(ev.target.checked)}
+                  />
+                  Start independent work · Employees choose tasks on startup and review goals hourly when
+                  idle. Uses {callType(model)} calls.
+                </label>
+              )}
               {model !== offline && leads.length > 0 && (
                 <label className="row profileChoice">
                   <input
@@ -396,6 +421,12 @@ export function Setup({
                   Enable {leads.length} team {leads.length === 1 ? 'lead' : 'leads'} to review and delegate
                   work · Uses model calls
                 </label>
+              )}
+              {!!staffing.length && (
+                <p className="setupNote">
+                  {staffing.length} {staffing.length === 1 ? 'employee' : 'employees'} can propose hires and
+                  dismissals. Approval rules apply. Change permissions in Employees.
+                </p>
               )}
               {handbook?.['START.md'] && (
                 <p className="setupNote">First assignment in Library → templates → START.md</p>
@@ -412,6 +443,7 @@ export function Setup({
                     <div key={p.id}>
                       <span className="shirt" style={{ backgroundColor: p.color }} />
                       {p.name} · {p.roles.join(', ')}
+                      {p.staffing && ' · Staffing enabled'}
                       {p.reportsTo && (
                         <> → {people.find((other) => other.station === p.reportsTo)?.name ?? owner}</>
                       )}

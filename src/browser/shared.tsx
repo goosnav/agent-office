@@ -86,9 +86,17 @@ export function escalations(c: Company) {
 export function pending(c: Company) {
   return c.jobs.filter((j) => ['target', 'approval', 'blocked'].includes(j.stage))
 }
+export function briefingStatus(c: Company, e: Employee) {
+  if (!c.initiative || c.paused || c.allHands || e.paused) return
+  const briefing = c.memos.findLast((m) => m.recipient === e.id && m.context?.kind === 'briefing')
+  if (briefing?.state === 'waiting') return 'Briefing queued'
+  if (briefing?.state === 'running') return 'Planning work'
+}
 export function status(c: Company, e: Employee) {
   if (c.paused || e.paused) return 'Paused'
   if (c.allHands) return 'All hands'
+  const briefing = briefingStatus(c, e)
+  if (briefing) return briefing
   const handling = c.dispatches?.find((d) => d.employee === e.id && d.state === 'running')
   if (handling?.kind === 'interview') return 'Answering interview'
   if (handling) return handling.kind === 'analysis' ? 'Preparing analysis' : 'Reviewing team work'

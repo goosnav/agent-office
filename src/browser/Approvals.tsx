@@ -352,7 +352,8 @@ export function ApprovalDecision({ item, editable }: { item: Entry; editable: bo
       )}
       {item.staffing && (
         <p>
-          Management decision {item.staffing} · Approval changes the team. {item.reason}
+          {item.staffing.startsWith('S-') ? 'Employee request' : `Management decision ${item.staffing}`} ·
+          Approval changes the team.
         </p>
       )}
       {!item.staffing && (item.action !== 'email' || (item.state === 'pending' && editable)) && (
@@ -395,7 +396,9 @@ export function Approvals() {
   const { c, section } = useOffice()
   const editable = desktop && !c.reviewOnly && !c.example
   const [initial, preset] = useState(section.split(':')[1] ?? '')
-  const [page, view] = useState(initial && editable ? 'new' : 'list')
+  const [page, view] = useState(() =>
+    c.approvals?.some((a) => a.id === initial) ? initial : initial && editable ? 'new' : 'list',
+  )
   const [info, settings] = useState<Info>()
   const [issue, report] = useState('')
   const navigate = (next: string) => {

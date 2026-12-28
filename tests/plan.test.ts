@@ -46,7 +46,47 @@ test('Codex counts cached and reasoning tokens once and rejects tool or duplicat
     response(message).replace('3370', String(Number.MAX_SAFE_INTEGER)),
     '{"secret":4}',
   ])
-    assert.throws(() => codexResult(broken), /single text turn/)
+    assert.throws(
+      () => codexResult(broken),
+      /Codex (?:returned no events|stopped before|completed without valid token counts)/,
+    )
+})
+
+test('Codex uses the verified last message and never dispatches progress text', () => {
+  const progress = {
+    type: 'item.completed',
+    item: { type: 'agent_message', text: '@dismiss E-101 never execute progress' },
+  }
+  const items = [
+    progress,
+    { type: 'item.started', item: { type: 'todo_list' } },
+    { type: 'item.updated', item: { type: 'todo_list' } },
+    { type: 'item.completed', item: { type: 'todo_list' } },
+    message,
+  ]
+  const events = `${JSON.stringify({ type: 'warning', message: 'private' })}\n${response(...items)}`
+  assert.deepEqual(codexResult(events, `${message.item.text}\n`), {
+    inputTokens: 3370,
+    outputTokens: 21,
+    output: message.item.text,
+  })
+  assert.equal(codexResult(events, progress.item.text).output, undefined)
+  assert.equal(
+    codexResult(response({ ...progress, item: { ...progress.item, phase: 'commentary' } }, message)).output,
+    message.item.text,
+  )
+  assert.equal(
+    codexResult(
+      response(progress, { type: 'item.started', item: { type: 'mcp_tool_call' } }, message),
+      message.item.text,
+    ).output,
+    undefined,
+  )
+  assert.throws(
+    () => codexResult('{"type":"turn.failed","error":{"message":"usage limit private"}}'),
+    /usage limit(?! private)/,
+  )
+  assert.throws(() => codexResult('{"type":"turn.completed"}'), /token counts/)
 })
 
 test('CLI is a separate connection type and cannot be authorized by an API or crafted model', async () => {
@@ -164,6 +204,7 @@ if(input.startsWith('billable failure'))process.exitCode=1
   for (const flag of [
     '--ignore-user-config',
     '--ephemeral',
+    '--output-last-message',
     '--sandbox',
     'read-only',
     'forced_login_method="chatgpt"',
@@ -210,7 +251,10 @@ if(input.startsWith('billable failure'))process.exitCode=1
   assert.equal(failed.inputTokens, usage.input_tokens)
   assert.equal(failed.outputTokens, usage.output_tokens)
   assert(failed.error && !('output' in failed))
-  await assert.rejects(processFailure('partial transcript'), /single text turn/)
+  await assert.rejects(
+    processFailure('partial transcript'),
+    /Codex (?:returned no events|stopped before|completed without valid token counts)/,
+  )
   writeFileSync(
     claude,
     `#!${process.execPath}

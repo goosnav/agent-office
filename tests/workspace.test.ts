@@ -18,6 +18,7 @@ import { commit } from '../src/core/company'
 import { addFile, sample } from '../src/core/inventory'
 import { analysts } from '../src/core/team'
 import type { Command, Company, WorkerCommand } from '../src/core/types'
+import { commandGuide } from '../src/runner/commandGuide'
 import { DeskDisk } from '../src/runner/disk'
 import { type Purpose, Workspace } from '../src/runner/workspace'
 
@@ -41,12 +42,16 @@ function setup(t: TestContext) {
   return { c, owner, disk, name, ws, file, read }
 }
 
-test('Library folders are empty on creation, restored at startup and leave existing files alone', (t) => {
+test('Library folders and the command guide are restored at startup without replacing owner files', (t) => {
   const { c, ws, file, read } = setup(t)
   const dirs = ['art', 'branding', 'metrics', 'policies', 'reference', 'templates']
   ws.sync(c)
   assert.deepEqual(readdirSync(file('library')).sort(), dirs)
-  for (const dir of dirs) assert.deepEqual(readdirSync(file('library', dir)), [])
+  for (const dir of dirs)
+    assert.deepEqual(readdirSync(file('library', dir)), dir === 'reference' ? ['Agent Office.md'] : [])
+  const guide = 'library/reference/Agent Office.md'
+  assert.equal(read(guide), commandGuide)
+  assert.equal(ws.portable(c)[guide], undefined)
   writeFileSync(file('library/templates/brief.md'), 'Owner template')
   mkdirSync(file('library/branding/.git'))
   writeFileSync(file('library/branding/colors.md'), 'Owner checkout')
@@ -56,7 +61,11 @@ test('Library folders are empty on creation, restored at startup and leave exist
   ws.sync(c, c)
   assert(!existsSync(file('library/reference')))
   ws.sync(c)
-  assert.deepEqual(readdirSync(file('library/reference')), [])
+  assert.equal(read(guide), commandGuide)
+  writeFileSync(file(guide), 'Our local reference')
+  ws.sync(c)
+  assert.equal(read(guide), 'Our local reference')
+  assert.equal(ws.portable(c)[guide], 'Our local reference')
   assert.equal(read('library/templates/brief.md'), 'Owner template')
   assert.equal(read('library/policies'), 'Keep this file')
   assert.deepEqual(readdirSync(file('library/branding')).sort(), ['.git', 'colors.md'])

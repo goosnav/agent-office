@@ -1,3 +1,5 @@
+import type { Recommendations } from '../core/modelRecommendations'
+import type { CLIStatus } from '../core/source'
 import type { CatalogRoot, CatalogView } from '../core/catalog'
 import { commit } from '../core/company'
 import { check } from '../core/records'
@@ -230,20 +232,18 @@ export async function openLibraryFolder(company: string, path: string): Promise<
 }
 export const catalog = (company: string, root: CatalogRoot, parts: string[]) =>
   rpc<CatalogView>(`catalog?company=${encodeURIComponent(company)}`, { root, parts })
+export const addTool = (company: string, artifact: string, digest: string) =>
+  rpc<void>(`add-tool?company=${encodeURIComponent(company)}`, { artifact, digest })
 export const quit = () => rpc('quit')
 
 export function probeCLI(source: 'codex' | 'claude') {
-  return rpc<{
-    installed: boolean
-    signedIn: boolean | null
-    plan?: boolean
-    version?: string
-    detail: string
-    models?: string[]
-  }>('source-status', { source })
+  return rpc<CLIStatus>('source-status', { source })
 }
 export function listCloud(source: 'openai' | 'anthropic', key?: string) {
-  return rpc<{ models: string[]; ticket: string }>('source-models', { source, key })
+  return rpc<{ models: string[]; ticket: string; recommendations?: Recommendations }>('source-models', {
+    source,
+    key,
+  })
 }
 export function testSource(
   source: 'codex' | 'claude' | 'ollama' | 'openai' | 'anthropic',

@@ -16,6 +16,12 @@ export function canStaff(rank: Rank) {
   return rank === 'executive' || rank === 'manager'
 }
 
+// Specialists may review outcomes across the company. A team objective
+// follows reporting lines, so its owner must also be able to supervise.
+export function canHoldObjective(rank: Rank, scope: 'company' | 'team' = 'company') {
+  return canStaff(rank) || (rank === 'specialist' && scope === 'company')
+}
+
 // Older companies have neither numeric levels nor rank metadata. Preserve an
 // existing supervisory relationship, never infer authority from a job title.
 export function assignedRank(c: Company, e: Employee): Rank {
@@ -67,7 +73,9 @@ export function teamAllowance(c: Company, id: string, reconsider?: string) {
       a.target === 'hire' &&
       a.staffing &&
       a.staffing !== reconsider &&
-      c.dispatches?.some((d) => d.id === a.staffing && d.employee === id),
+      (a.staffing.startsWith('S-')
+        ? c.turns.some((t) => `S-${t.lease}` === a.staffing && t.employee === id)
+        : c.dispatches?.some((d) => d.id === a.staffing && d.employee === id)),
   ).length
   return { rank, limit, used, pending, free: limit - used - pending }
 }

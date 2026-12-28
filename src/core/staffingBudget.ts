@@ -1,3 +1,4 @@
+import { personnelSource } from './personnel'
 import { budgetState, taskTokens } from './budget'
 import { isHosted } from './source'
 import { offline } from './team'
@@ -46,7 +47,7 @@ export function hireAllowance(c: Company, at: number, model = '', reconsider?: s
         (a) =>
           a.state === 'pending' &&
           a.staffing !== reconsider &&
-          isHosted(c.dispatches?.find((d) => d.id === a.staffing)?.model ?? ''),
+          isHosted(personnelSource(c, a.staffing ?? '')?.model ?? ''),
       ).length
     : pending
   const rates = s.limits.apiRates

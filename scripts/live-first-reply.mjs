@@ -70,6 +70,7 @@ async function run() {
     await label(form, 'AI source').selectOption('ollama')
     await label(form, 'AI model').selectOption({ label: model })
     assert(await form.getByRole('checkbox', { name: /Develop profiles with AI/ }).isChecked())
+    await form.getByRole('checkbox', { name: /Start independent work/ }).uncheck()
     await click(form, 'Create company')
     await form.waitFor({ state: 'hidden' })
     const id = await label(page, 'Company').inputValue()

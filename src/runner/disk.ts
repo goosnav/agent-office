@@ -207,7 +207,7 @@ export class DeskDisk {
     mode: 'catalog' | 'portable' | 'reference' = 'catalog',
   ): { entries: CatalogEntry[]; more: boolean } {
     const portable = mode === 'portable'
-    ensure(parts.length >= 2 && parts.length <= 36 && parts.every(visibleName))
+    ensure(parts.length >= (mode === 'reference' ? 1 : 2) && parts.length <= 36 && parts.every(visibleName))
     ensure(
       Number.isInteger(limit) && limit > 0 && limit <= (portable ? 512 : 256),
       'Invalid folder listing limit.',

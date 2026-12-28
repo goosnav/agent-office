@@ -1,3 +1,4 @@
+import { initialSteps, taskWindow } from './adaptivePlan'
 import { contactFor, contactMatches, pendingConsult, previousAnswer } from './consult'
 import { privateContent } from './portable'
 import { consultationEvidence } from './reference'
@@ -26,7 +27,7 @@ export function admitTask(c: Company, j: Job) {
       !j.result &&
       j.stage === 'prepare' &&
       j.reviewer === human(c).id &&
-      source.author === j.reviewer &&
+      source.author === (j.origin?.by ?? j.reviewer) &&
       source.name === 'task.txt' &&
       source.work === j.id,
     'Missing or invalid task request.',
@@ -34,7 +35,7 @@ export function admitTask(c: Company, j: Job) {
   return source.body
 }
 
-export const toolLimit = 6
+export const toolLimit = initialSteps
 type Turn = Company['turns'][number]
 function validateTaskAnswer(t: Turn, at: number) {
   check(
@@ -52,10 +53,10 @@ function validateTaskAnswer(t: Turn, at: number) {
   )
   return answer
 }
-export function validateConsultAnswer(t: Turn, at: number, observation?: string, previousObservations = 0) {
+export function validateConsultAnswer(t: Turn, at: number, observation?: string, remaining = initialSteps) {
   const answer = validateTaskAnswer(t, at)
   if (observation !== undefined) {
-    check(previousObservations < toolLimit, 'No more tool calls on this assignment.')
+    check(remaining > 0, 'No more tool calls on this assignment.')
     consultationEvidence(answer, observation)
     return
   }
@@ -76,7 +77,7 @@ export function finishTask(
   if (j.consult) {
     const { request, peer } = pendingConsult(c, j, t)
     check(!contact && t.replyTo === request.lease && t.employee === peer.id, 'Wrong reply.')
-    validateConsultAnswer(t, at, observation, c.turns.filter((p) => p.work === j.id && p.observation).length)
+    validateConsultAnswer(t, at, observation, taskWindow(c.turns, j.id).remaining)
     t.status = 'verified'
     if (observation) {
       t.observation = observation
@@ -90,10 +91,7 @@ export function finishTask(
   const answer = validateTaskAnswer(t, at)
   check(!t.replyTo && t.employee === j.owner, 'This employee cannot complete the task.')
   if (isTaskFileCommand(answer) && observation === undefined) {
-    check(
-      !contact && c.turns.filter((p) => p.work === j.id && p.observation).length < toolLimit,
-      'No more tool calls on this assignment.',
-    )
+    check(!contact && taskWindow(c.turns, j.id).remaining > 0, 'No more tool calls on this assignment.')
     let saved: Artifact
     try {
       saved = saveTaskFile(c, j, t.response ?? '', at)
@@ -129,7 +127,7 @@ export function finishTask(
         observation.length <= 4000 &&
         observation.isWellFormed() &&
         !observation.includes('\0') &&
-        c.turns.filter((previous) => previous.work === j.id && previous.observation).length < toolLimit,
+        taskWindow(c.turns, j.id).remaining > 0,
       'Invalid tool result or tool limit reached.',
     )
     t.observation = observation

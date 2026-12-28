@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { taskToolName } from '../core/catalog'
 import { privateContent } from '../core/portable'
 import { eventFor } from '../core/eventWork'
 import { schedules } from '../core/schedule'
@@ -13,11 +14,12 @@ import { hasWritingTurns } from '../core/writing'
 import { download } from './backup'
 import Catalog from './Catalog'
 import Checklist from './Checklist'
-import { desktop, workspace } from './client'
+import { addTool, desktop, workspace } from './client'
 import { Glyph } from './Glyph'
 import InventoryAssignment from './InventoryAssignment'
 import { ReportLink } from './Performance'
 import { bundleFiles, taskBundle } from './taskBundle'
+import { TaskOrigin, TaskOutcome } from './TaskOutcome'
 import {
   attempt,
   Heading,
@@ -34,7 +36,9 @@ import {
 const hasContent = (f: Artifact) => f.name !== 'inventory.csv' || !!f.body
 
 function Document({ item, label }: { item: Artifact; label: string }) {
-  const { c } = useOffice()
+  const { c, open, error } = useOffice()
+  const [copy, setCopy] = useState<'ready' | 'adding' | 'added'>('ready')
+  const tool = desktop && taskToolName(c, item)
   const name =
     item.taskFile && (!validTaskFile(item.taskFile) || item.name !== taskFileName(item.taskFile))
       ? 'output.txt'
@@ -49,9 +53,41 @@ function Document({ item, label }: { item: Artifact; label: string }) {
       </p>
       <pre>{item.body}</pre>
       <p className="digest">SHA-256 · {item.digest}</p>
-      <button type="button" onClick={() => download(name, item.body)}>
-        <Icon name="download" /> Download {name}
-      </button>
+      <div className="row">
+        <button type="button" onClick={() => download(name, item.body)}>
+          <Icon name="download" /> Download {name}
+        </button>
+        {tool &&
+          (copy === 'added' ? (
+            <button type="button" onClick={() => open('tools')}>
+              Open Supply Corner
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={copy === 'adding'}
+              onClick={async () => {
+                setCopy('adding')
+                try {
+                  await addTool(c.id, item.id, item.digest)
+                  setCopy('added')
+                } catch (err) {
+                  setCopy('ready')
+                  error(err instanceof Error ? err.message : 'Could not copy this file to Tools.')
+                }
+              }}
+            >
+              <Glyph name="add" /> {copy === 'adding' ? 'Adding…' : 'Add to Tools'}
+            </button>
+          ))}
+      </div>
+      {tool && (
+        <small role="status">
+          {copy === 'added'
+            ? `Copied to tools/${tool}. Open its approval in Supply Corner to grant access.`
+            : `Review the code before copying it to tools/${tool}. Copying grants no permissions.`}
+        </small>
+      )}
     </details>
   )
 }
@@ -174,6 +210,8 @@ function Report({ j }: { j: Job }) {
           <strong>{jobStatus(j)}</strong> · {when(j.updated)}
         </p>
         <RunTime job={j} />
+        {j.origin && <TaskOrigin origin={j.origin} />}
+        {j.kind === 'task' && <TaskOutcome work={j.id} />}
         {incoming && (
           <details>
             <summary>

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { recommendModels } from '../core/modelRecommendations'
 import { check } from '../core/records'
 import { taskLimits } from '../core/task'
 import { writingLimits } from '../core/writing'
@@ -8,10 +9,19 @@ type Result = { inputTokens: number; outputTokens: number; output?: string; erro
 
 // The same allowlist applies to discovery and generation. Avoid chat-only,
 // audio, realtime, search, image, fine-tuned and provider-specific tool models.
-const supported = {
+const textModel = {
   openai:
-    /^(?:gpt-(?:4o|4\.1|[56](?:\.\d+)?)(?:-mini|-nano)?|gpt-6(?:-luna|\.1-terra|\.2-sol|\.3-astra)|gpt-5(?:\.[123])?-codex(?:-mini|-max)?|o[34](?:-mini)?)(?:-\d{4}-\d{2}-\d{2})?$/,
-  anthropic: /^claude-(?:opus|sonnet|haiku|fable)-[45](?:-\d{1,2})?(?:-\d{8})?$/,
+    /^(?:gpt-(?:4o|4\.1|(?:[5-9]|[1-9]\d)(?:\.\d+)?)(?:-[a-z]{2,20})?(?:-mini|-max|-nano)?|o(?:[3-9]|[1-9]\d)(?:-mini)?)(?:-\d{4}-\d{2}-\d{2})?$/,
+  anthropic: /^claude-[a-z]{2,20}-(?:[4-9]|[1-9]\d)(?:-\d{1,2})?(?:-\d{8})?$/,
+}
+function supported(source: Source, id: string) {
+  return (
+    id.length <= 90 &&
+    textModel[source].test(id) &&
+    !/-(?:chat|audio|realtime|search|image|video|vision|embedding|tts|transcribe|tool|cyber|spark|review|moderation|preview|research|computer)/.test(
+      id,
+    )
+  )
 }
 
 async function request(
@@ -81,11 +91,13 @@ async function request(
   }
 }
 
-const models = z.object({
+const listing = z.object({
   data: z
     .array(
       z.object({
         id: z.string(),
+        description: z.string().nullish(),
+        created: z.number().nullish(),
         capabilities: z
           .object({ structured_outputs: z.object({ supported: z.boolean() }).nullish() })
           .nullish(),
@@ -94,19 +106,29 @@ const models = z.object({
     )
     .max(5000),
 })
-export async function cloudModels(source: Source, key: string, signal: AbortSignal): Promise<string[]> {
-  const reply = models.safeParse(await request(source, key, signal))
+export async function cloudCatalog(source: Source, key: string, signal: AbortSignal) {
+  const reply = listing.safeParse(await request(source, key, signal))
   check(reply.success, 'Unable to read the provider model list.')
-  const ids = reply.data.data
-    .filter(
-      (m) =>
-        supported[source].test(m.id) &&
-        !m.id.includes(key) &&
-        m.lifecycle !== 'retired' &&
-        m.capabilities?.structured_outputs?.supported !== false,
-    )
-    .map((m) => m.id)
-  return [...new Set(ids)]
+  const available = reply.data.data.filter(
+    (m) =>
+      supported(source, m.id) &&
+      !m.id.includes(key) &&
+      m.lifecycle !== 'retired' &&
+      m.capabilities?.structured_outputs?.supported !== false,
+  )
+  const models = [...new Set(available.map(({ id }) => id))]
+  const ordered = available.sort(
+    (a, b) => (b.created ?? 0) - (a.created ?? 0) || b.id.localeCompare(a.id, 'en', { numeric: true }),
+  )
+  return {
+    models,
+    recommendations: recommendModels(
+      ordered.map(({ id, description }) => ({ id, description: description ?? undefined })),
+    ),
+  }
+}
+export async function cloudModels(source: Source, key: string, signal: AbortSignal): Promise<string[]> {
+  return (await cloudCatalog(source, key, signal)).models
 }
 
 // Only the flat property maps used by the office cross the API boundary.
@@ -218,7 +240,7 @@ export async function cloudInfer(
   directTask = false,
 ): Promise<Result> {
   check(
-    (source === 'openai' || source === 'anthropic') && supported[source].test(model),
+    (source === 'openai' || source === 'anthropic') && supported(source, model),
     'Choose a supported provider text model.',
   )
   check(

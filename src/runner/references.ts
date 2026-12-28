@@ -83,7 +83,7 @@ function indexPage(entries: Match[], partial: boolean, page: number, validate?: 
 // Require every keyword in the name or validated text. Rank a phrase above
 // scattered hits. Return the exact page a model can request, never raw text
 // or an instruction copied from a working tree.
-function locate(path: string, source: string, terms: RegExp[], phrase: RegExp) {
+export function locate(path: string, source: string, terms: RegExp[], phrase: RegExp) {
   // Search the original string. Unicode case conversion can change offsets.
   const exact = phrase.exec(source)
   const hits = terms.map((term) => term.exec(source))

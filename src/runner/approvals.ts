@@ -1,3 +1,4 @@
+import { personnelSource } from '../core/personnel'
 import { join } from 'node:path'
 import { z } from 'zod'
 import { approved } from '../core/approvals'
@@ -105,7 +106,7 @@ export class Approvals {
     const now = Date.now()
     check(now >= a.at && now - a.at < 86400000, 'Review expired. Start another request.')
     if (a.staffing) {
-      const d = c.dispatches?.find((item) => item.id === a.staffing)
+      const d = personnelSource(c, a.staffing)
       check(d && staffingReview(c, d, this.store.policy(c.id)).binding === a.binding, changed)
     } else check(this.preview(c.id, proposal(a)).binding === a.binding, changed)
   }

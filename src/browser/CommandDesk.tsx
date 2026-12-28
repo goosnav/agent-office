@@ -3,7 +3,7 @@ import { directory, roster } from '../core/team'
 import { preference, tabPreference } from './client'
 import { Glyph } from './Glyph'
 import { Inspector } from './Inspector'
-import { ClosePanel, Heading, Icon, OfficeContext, useOffice } from './shared'
+import { briefingStatus, ClosePanel, Heading, Icon, OfficeContext, useOffice } from './shared'
 
 const tabs = [
   ['directory', 'Directory', <Glyph name="list" key="directory" />],
@@ -144,7 +144,7 @@ export function Rail({ inOffice, embedded = false }: { inOffice: boolean; embedd
             <span>
               {p.name}
               {shown.some((other) => other !== p && other.name === p.name) && ` · ${p.id}`}
-              <small>{p.roles.join(', ')}</small>
+              <small>{briefingStatus(c, p) ?? p.roles.join(', ')}</small>
             </span>
             <span>{p.kind === 'human' ? 'You' : p.station}</span>
           </button>

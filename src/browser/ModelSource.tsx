@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
-import { type PlanSource, planModel } from '../core/source'
+import { type Recommendations, recommendLocal, recommendModels } from '../core/modelRecommendations'
+import { hostedModel, type PlanSource, planModel } from '../core/source'
 import { offline } from '../core/team'
 import { desktop, listCloud, listModels, probeCLI, testSource } from './client'
 import { Glyph } from './Glyph'
@@ -33,9 +34,15 @@ type Props = {
 }
 
 export function ModelSource({ value, onChange, onBusy, rack }: Props) {
-  const [source, choose] = useState<Source | ''>(desktop ? '' : 'ollama')
+  const [source, choose] = useState<Source | ''>(() =>
+    value !== offline
+      ? (planModel(value)?.source ?? hostedModel(value)?.source ?? 'ollama')
+      : desktop
+        ? ''
+        : 'ollama',
+  )
   const [detected, setDetected] = useState<Status>()
-  // Status only. A manual choice while discovery is pending always wins.
+  // Metadata only. A manual choice while discovery is pending always wins.
   useEffect(() => {
     if (source) return
     let active = true
@@ -114,6 +121,49 @@ export function ModelSource({ value, onChange, onBusy, rack }: Props) {
   )
 }
 
+function Suggestions({
+  picks,
+  value,
+  onChange,
+  busy,
+  local,
+}: {
+  picks: Recommendations
+  value: string
+  onChange: (model: string) => void
+  busy: boolean
+  local?: boolean
+}) {
+  if (!Object.keys(picks).length) return null
+  return (
+    <div className="modelPicks">
+      <span>{local ? 'Suggestions by installed size' : 'Suggested model classes'}</span>
+      <div>
+        {(['high', 'regular', 'low'] as const).map((tier) => {
+          const id = picks[tier]
+          if (!id) return null
+          const label = tier === 'high' ? 'High' : tier === 'regular' ? 'Regular' : 'Low'
+          return (
+            <button
+              type="button"
+              key={tier}
+              disabled={busy}
+              aria-pressed={value === id}
+              title={modelName(id)}
+              onClick={() => {
+                if (value !== id) onChange(id)
+              }}
+            >
+              <strong>{label}</strong>
+              <span>{modelName(id)}</span>
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 function CommandLine({
   source,
   value,
@@ -127,7 +177,19 @@ function CommandLine({
 }) {
   const codex = source === 'codex'
   const [result, set] = useState(initial)
-  const [model, select] = useState('')
+  const original = planModel(value)?.name
+  const [model, select] = useState(original === 'default' ? '' : (original ?? ''))
+  const [custom, setCustom] = useState('')
+  const other = model === '*'
+  const choice = other ? custom.trim() : model || 'default'
+  const valid = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,89}$/.test(choice)
+  const models = result?.models ?? []
+  const catalog =
+    result?.catalog === 'cache'
+      ? 'Recent Codex catalog'
+      : result?.catalog === 'bundled'
+        ? 'Installed Codex catalog'
+        : 'CLI catalog'
   const [busy, wait] = useState(false)
   const [status, show] = useState('')
   const live = useRef(false)
@@ -146,12 +208,15 @@ function CommandLine({
     show('')
     onChange(offline)
   }
+  function pick(id: string) {
+    clear()
+    select(id)
+  }
   async function test() {
-    if (busy || !result || !canUsePlan(result)) return
+    if (!valid || busy || !result || !canUsePlan(result)) return
     wait(true)
     show('Testing the CLI with one short prompt…')
     try {
-      const choice = model.trim() || 'default'
       const reply = await testSource(source, choice)
       if (!live.current) return
       const pinned = planModel(reply.model)
@@ -199,19 +264,49 @@ function CommandLine({
           <>
             <label>
               AI model
-              <input
+              <select
                 aria-label="AI model"
                 value={model}
-                autoComplete="off"
-                maxLength={90}
                 disabled={busy}
-                placeholder="Leave blank for CLI default"
-                onChange={(ev) => {
-                  clear()
-                  select(ev.target.value)
-                }}
-              />
+                onChange={(ev) => pick(ev.target.value)}
+              >
+                <option value="">CLI default</option>
+                {models.map((id) => (
+                  <option key={id} value={id}>
+                    {id}
+                  </option>
+                ))}
+                {model && !other && !models.includes(model) && <option value={model}>{model} · Saved</option>}
+                <option value="*">Other model…</option>
+              </select>
             </label>
+            {other && (
+              <label>
+                Model ID
+                <input
+                  aria-label="Model ID"
+                  value={custom}
+                  autoComplete="off"
+                  maxLength={90}
+                  disabled={busy}
+                  onChange={(ev) => {
+                    clear()
+                    setCustom(ev.target.value)
+                  }}
+                />
+              </label>
+            )}
+            <Suggestions
+              picks={result.recommendations ?? recommendModels(models.map((id) => ({ id })))}
+              value={model}
+              onChange={pick}
+              busy={busy}
+            />
+            <p>
+              {models.length
+                ? `${catalog} · Test to confirm access.`
+                : 'Model list unavailable. Use the CLI default or check again.'}
+            </p>
             <p>
               {value === offline && 'Testing sends one synthetic prompt. '}
               {codex ? 'ChatGPT' : 'Claude'} plan limits apply and extra usage may cost more. Employee work
@@ -229,7 +324,7 @@ function CommandLine({
         ))}
       <div className="cliActions">
         {result && canUsePlan(result) && value === offline && (
-          <button type="button" disabled={busy} onClick={test}>
+          <button type="button" disabled={busy || !valid} onClick={test}>
             <Icon name="check" /> Test and use
           </button>
         )}
@@ -237,7 +332,7 @@ function CommandLine({
           type="button"
           disabled={!result || busy}
           onClick={() => {
-            clear()
+            pick('')
             set(undefined)
           }}
         >
@@ -266,7 +361,7 @@ function ChooseModel({ source, value, onChange, onBusy, rack }: Props & { source
   const [installed, setInstalled] = useState<Awaited<ReturnType<typeof listModels>>>([])
   const [cloud, setCloud] = useState<Awaited<ReturnType<typeof listCloud>>>()
   const [choice, select] = useState('')
-  const [session, paste] = useState(false)
+  const [session, paste] = useState(hostedModel(value)?.session ?? false)
   const password = useRef<HTMLInputElement>(null)
   // Keep the unnamed credential out of the surrounding wizard form.
   const detached = useId()
@@ -314,6 +409,14 @@ function ChooseModel({ source, value, onChange, onBusy, rack }: Props & { source
     setCloud(undefined)
     select('')
     show('')
+  }
+  function pick(id: string) {
+    show('')
+    if (local) onChange(id)
+    else {
+      select(id)
+      onChange(offline)
+    }
   }
   async function list() {
     if (local || busy) return
@@ -407,14 +510,7 @@ function ChooseModel({ source, value, onChange, onBusy, rack }: Props & { source
               title={local ? modelName(value) : choice}
               disabled={busy}
               value={local ? value : choice}
-              onChange={(ev) => {
-                show('')
-                if (local) onChange(ev.target.value)
-                else {
-                  select(ev.target.value)
-                  onChange(offline)
-                }
-              }}
+              onChange={(ev) => pick(ev.target.value)}
             >
               {local ? (
                 <>
@@ -463,6 +559,20 @@ function ChooseModel({ source, value, onChange, onBusy, rack }: Props & { source
           )}
         </div>
       )}
+      {(local || cloud) && (
+        <Suggestions
+          picks={
+            local
+              ? recommendLocal(installed)
+              : (cloud?.recommendations ?? recommendModels((cloud?.models ?? []).map((id) => ({ id }))))
+          }
+          value={local ? value : choice}
+          onChange={pick}
+          busy={busy}
+          local={local}
+        />
+      )}
+      {!local && !cloud && value !== offline && <p>Tested · {modelName(value)}</p>}
       {local ? (
         <p>
           {!desktop

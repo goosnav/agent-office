@@ -77,6 +77,7 @@ async function setup() {
   await label(form, 'AI source').selectOption('ollama')
   await label(form, 'AI model').selectOption({ label: tag })
   await form.getByLabel(/Develop profiles with AI/).uncheck()
+  await form.getByRole('checkbox', { name: /Start independent work/ }).uncheck()
   await click(form, 'Create company')
   await form.waitFor({ state: 'hidden' })
   const menus = page.locator('header.menus')

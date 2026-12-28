@@ -65,6 +65,16 @@ export default function Budget() {
     <>
       <Heading>Company token budget</Heading>
       <section>
+        {!c.reviewOnly && (
+          <label className="row">
+            <input
+              type="checkbox"
+              checked={!!c.initiative}
+              onChange={(ev) => send({ type: 'initiative', enabled: ev.target.checked })}
+            />
+            Independent work · Startup briefings and hourly idle reviews use model calls.
+          </label>
+        )}
         {limits.apiOnly && (
           <p>
             Only billed APIs draw from these limits. Local and CLI plan usage is tracked separately. Provider

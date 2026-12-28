@@ -1,3 +1,4 @@
+import { chatRead, chatReadLimit, checkReadCommand } from '../core/chatReads'
 import { randomInt, randomUUID } from 'node:crypto'
 import { reviewFieldsPRL } from '../core/approvalTypes'
 import { artChoice, artRequest, canRedraw, pinned, type Pin } from '../core/art'
@@ -56,7 +57,7 @@ export class Scheduler {
   // Direct chat and local rules running beside an active generation must
   // not keep moving the next ordinary turn back to the same company.
   private cursor = { ordinary: 0, chat: 0, local: 0 }
-  private queues = new Map<string, { checked?: number; managerNext?: boolean }>()
+  private queues = new Map<string, { checked?: number; contextAt?: number; managerNext?: boolean }>()
   // Store replaces the snapshot on every commit. Reuse even an empty
   // calendar while idle, then recheck the selected occurrence in commit.
   private alarms = new WeakMap<Company, ReturnType<typeof nextSchedule>>()
@@ -189,7 +190,8 @@ export class Scheduler {
       // paid call to make room, or let the assignment backlog expire a meeting.
       const direct = priority && queued && isChat(queued)
       const meeting = direct ? undefined : nextMeeting(c, now)
-      const queuedWork = direct || meeting ? undefined : ready(c, now)
+      const briefing = queued?.context?.kind === 'briefing'
+      const queuedWork = direct || meeting || briefing ? undefined : ready(c, now)
       const urgent = queued && !queued.profile && (priority || !isChat(queued))
       const management = localOnly || urgent || meeting ? undefined : nextDispatch(c, now)
       const dispatch = queuedWork && !queue.managerNext ? undefined : management
@@ -197,7 +199,16 @@ export class Scheduler {
       const question = work || meeting || dispatch ? undefined : queued
       if (question?.profile && now < this.profilesAfter) continue
       const candidate = work || question || meeting || dispatch
-      if (!candidate) continue
+      if (!candidate) {
+        // Only scan idle desks periodically. Newly delivered events are
+        // already queued in the journal and need no filesystem scan.
+        const due = queue.contextAt === undefined || now < queue.contextAt || now - queue.contextAt >= 10_000
+        if (!localOnly && (c.attention?.length || due)) {
+          queue.contextAt = now
+          if (this.store.assessIdle(c, now)) return
+        }
+        continue
+      }
       const model = work
         ? person(c, assignee(work)).model
         : (question?.model ?? dispatch?.model ?? meeting?.model)
@@ -227,6 +238,7 @@ export class Scheduler {
           this.checking = undefined
         }
       }
+      if (question?.context?.kind === 'reflection' && this.store.withdrawStaleReview(c, question, now)) return
       const lease = randomUUID()
       const claimed = this.store.step(
         c.id,
@@ -246,6 +258,7 @@ export class Scheduler {
       const chat = question && isChat(question)
       if (!localOnly) this.chatTurns = chat ? (this.chatTurns + 1) % 4 : 0
       let generating = false
+      let usage: { inputTokens: number; outputTokens: number } | undefined
       try {
         if (model === offline) {
           this.store.step(c.id, { type: 'finish', lease }, now)
@@ -277,10 +290,24 @@ export class Scheduler {
           check(pictures.length, 'Add an image to library/art or check the web source list first.')
         const objective =
           decision?.kind === 'judgment' ? claimed.management?.[decision.policy - 1]?.objective : ''
-        if (remote && ordinaryTalk && /^\s*@"?tools\//m.test(ordinaryTalk.body))
+        const reading = ordinaryTalk
+          ? resources.taskTools(
+              (ordinaryTalk.reads ?? 0) < chatReadLimit,
+              false,
+              false,
+              false,
+              claimed.turns.filter((t) => t.work === ordinaryTalk.id && t.observation),
+            )
+          : undefined
+        if (
+          remote &&
+          ordinaryTalk &&
+          !chatRead(ordinaryTalk.body) &&
+          /^\s*@"?tools\//m.test(ordinaryTalk.body)
+        )
           throw Error('Local tools require an Ollama employee.')
         const refs =
-          question?.profile || question?.review || decor
+          question?.profile || question?.review || question?.triage || question?.context || decor
             ? ''
             : resources.references(
                 [notes, objective, remote && !question?.mail ? question?.body : ''].join('\n'),
@@ -289,7 +316,7 @@ export class Scheduler {
           ? AbortSignal.any([controller.signal, AbortSignal.timeout(90000)])
           : controller.signal
         const local =
-          ordinaryTalk && !remote
+          ordinaryTalk && !remote && !chatRead(ordinaryTalk.body)
             ? await resources.question(ordinaryTalk.id, ordinaryTalk.body, signal)
             : undefined
         controller.signal.throwIfAborted()
@@ -322,11 +349,13 @@ export class Scheduler {
                     candidate.id,
                     desk,
                     local?.tools,
-                    Math.min(room - 80, 5200),
+                    question?.mail || question?.triage || question?.context
+                      ? room
+                      : Math.min(room - 80, 5200),
                     pictures.map((p) => p.title),
                   ))
         const background =
-          directTask || question?.mail || question?.review
+          directTask || question?.mail || question?.triage || question?.context || question?.review
             ? ''
             : companyContext(
                 chat ? excerpt(claimed.purpose ?? '', 120) : claimed.purpose,
@@ -337,7 +366,13 @@ export class Scheduler {
         // Keep model-authored suggestions out of factual production and
         // independent review. Use them in conversations and team decisions.
         const draft =
-          job || chat || question?.mail || question?.profile || question?.review
+          job ||
+          chat ||
+          question?.mail ||
+          question?.triage ||
+          question?.context ||
+          question?.profile ||
+          question?.review
             ? ''
             : this.store.role(c.id, turn.employee)
         const role = draft && Buffer.byteLength(background + task + draft) <= room ? draft : ''
@@ -345,7 +380,10 @@ export class Scheduler {
           job?.kind === 'writing' && background
             ? desk + writingPrompt(claimed, job, background)
             : background + role + task
-        const context = chat || directTask || dispatch ? input : background + role + desk
+        const context =
+          chat || question?.triage || question?.mail || question?.context || directTask || dispatch
+            ? input
+            : background + role + desk
         if (context || question?.review) {
           check(
             Buffer.byteLength(input) <= room,
@@ -386,13 +424,14 @@ export class Scheduler {
         // pass every lease, permission, content and usage check.
         const preview =
           ordinaryTalk &&
+          !ordinaryTalk.reads &&
           local &&
           !local.tools.length &&
           !local.notes &&
           !refs &&
           !canRedraw(claimed, turn.employee)
             ? (text: string) => {
-                active.text = bounded.aborted ? '' : text
+                active.text = bounded.aborted || /(?:^|\n)\s*@/.test(text) ? '' : text
               }
             : undefined
         const result = prepared
@@ -422,11 +461,13 @@ export class Scheduler {
                   preview,
                 })
         if (this.closing || this.store.stopPending(c.id)) return
+        // A rejected tool command or receipt still consumed this generation.
+        usage = { inputTokens: result.inputTokens, outputTokens: result.outputTokens }
         let observation: string | undefined
         let contact: ReturnType<typeof resolveQuestion>['contact']
         let pin: Pin | undefined
         if (
-          (local || art || assignment) &&
+          (local || art || assignment || reading) &&
           'output' in result &&
           result.output &&
           !signal.aborted &&
@@ -438,11 +479,16 @@ export class Scheduler {
           this.store.get(c.id).turns.some((t) => t.lease === lease && t.status === 'running')
         ) {
           try {
-            if (assignment?.tools && job) {
+            reading?.verifyPlugins?.()
+            if (ordinaryTalk && reading && chatRead(result.output)) {
+              checkReadCommand(result.output.trim())
+              observation = await resources.observe(ordinaryTalk.id, lease, result.output, reading, bounded)
+            } else if (assignment?.tools && job) {
               if (
                 assignment.tools.names.includes('@tools/ask') &&
                 /^@tools\/ask(?: |$)/.test(result.output.trim())
               ) {
+                assignment.tools.verifyPlugins?.()
                 const route = resolveQuestion(claimed, job.owner, result.output)
                 contact = route.contact
                 observation = route.reason
@@ -495,7 +541,13 @@ export class Scheduler {
         // turn. In that case only the original reservation can be settled.
         if (!generating && turn?.hold && (turn.status === 'running' || turn.status === 'unknown'))
           this.store.step(c.id, preflightFailure(lease, error))
-        else if (turn?.status === 'running') this.store.step(c.id, { type: 'finish', lease, error })
+        else if (turn?.status === 'running')
+          this.store.step(c.id, {
+            type: 'finish',
+            lease,
+            error,
+            ...(usage && (usage.inputTokens || usage.outputTokens) ? usage : {}),
+          })
       } finally {
         if (chat) this.profilesAfter = Date.now() + 8000
         this.active.delete(c.id)

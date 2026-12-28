@@ -3,11 +3,13 @@ import { admission, budgetState, replyTokens } from '../core/budget'
 import type { Art } from '../core/art'
 import { paintArt } from '../views/artCanvas'
 import { dialogue, type Message } from '../core/conversation'
+import { canStaff, rankOf } from '../core/ranks'
 import { callType } from '../core/source'
 import { human } from '../core/team'
 import { download } from './backup'
 import { desktop, replyDraft } from './client'
 import { Heading, useDraft, useOffice, when, workFor } from './shared'
+import { TaskOutcome } from './TaskOutcome'
 import './chat.css'
 
 const clock = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' })
@@ -38,7 +40,7 @@ function Draft({ message }: { message: Message }) {
     async function read() {
       try {
         const text = await replyDraft(c.id, message.id)
-        if (!stale && text) edit(text)
+        if (!stale && text) edit(text.replace(/(?:^|\n)@(?:task|hire|dismiss) [^\n]*$/, ''))
       } catch {
         /* The saved answer or error arrives in the company snapshot. */
       }
@@ -127,6 +129,7 @@ function Thread({ messages, retry }: { messages: Message[]; retry?: (text: strin
                   </small>
                   {m.pin?.work && <Picture work={m.pin.work} />}
                   <p dir="auto">{m.body}</p>
+                  {m.replyTo && <TaskOutcome work={m.replyTo} />}
                   {attachment && (
                     <button type="button" onClick={() => download(attachment.name, attachment.text)}>
                       Download {attachment.name}
@@ -174,6 +177,7 @@ export default function Chat() {
   const last = workFor(c, e.id)[0]
   const available = desktop && !c.example && e.kind === 'ai' && c.models.includes(e.model)
   const paused = c.paused || e.paused || c.allHands
+  const staffing = available && canStaff(rankOf(c, e.id))
   const messages = dialogue(c, e.id).filter(
     (m) =>
       (e.kind === 'ai' || (m.author === e.id && m.recipient === e.id)) &&
@@ -181,7 +185,12 @@ export default function Chat() {
       !(m.replyTo && c.memos[Number(m.replyTo.slice(2)) - 1]?.profile),
   )
   const pending = c.memos.find(
-    (m) => m.recipient === e.id && !m.profile && (m.state === 'waiting' || m.state === 'running'),
+    (m) =>
+      m.recipient === e.id &&
+      !m.triage &&
+      !m.context &&
+      !m.profile &&
+      (m.state === 'waiting' || m.state === 'running'),
   )
   const tooLong = available && body.length > 1200
   const disabled = sending || !body.trim() || tooLong || (available && (paused || !!pending))
@@ -205,10 +214,13 @@ export default function Chat() {
     'Waiting for an email reply.'
   ) : pending?.review ? (
     'Waiting for an approval review.'
-  ) : pending?.state === 'waiting' ? (
-    <Waiting key={pending.id} message={pending} />
+  ) : pending ? (
+    <>
+      {!!pending.reads && `${pending.reads} lookup${pending.reads === 1 ? '' : 's'} complete. `}
+      {pending.state === 'waiting' ? <Waiting key={pending.id} message={pending} /> : 'Preparing a reply…'}
+    </>
   ) : (
-    `One ${callType(e.model)} turn per reply.`
+    `Replies use ${callType(e.model)} turns. Lookups and follow-up tasks use extra turns.`
   )
   async function submit(retry?: string) {
     if (sending || (!retry && disabled)) return
@@ -271,7 +283,15 @@ export default function Chat() {
             {available ? 'Send' : 'Save note'}
           </button>
           <div className="chatHint">
-            <small role="status">{hint}</small>
+            <small role="status">
+              {hint}
+              {staffing &&
+                !paused &&
+                !pending &&
+                (c.staffing?.includes(e.id)
+                  ? ' Staffing requests need approval.'
+                  : ' Staffing is off. Enable proposals in Manage.')}
+            </small>
             {!available && desktop && !c.example && e.kind === 'ai' && (
               <button type="button" onClick={() => open(c.models.length ? 'manage' : 'connections')}>
                 {c.models.length ? 'Manage' : 'Server Rack'}

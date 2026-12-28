@@ -1,3 +1,7 @@
+import { personnelSource } from '../core/personnel'
+import { checkAttention } from '../core/attention'
+import { nextReflection } from './reflection'
+import { nextContext } from './contextInbox'
 import { randomUUID } from 'node:crypto'
 import {
   closeSync,
@@ -20,7 +24,7 @@ import { validateChecklist } from '../core/checklist'
 import { pendingConsult } from '../core/consult'
 import { approvalStep } from '../core/approvals'
 import type { ApprovalStep } from '../core/approvalTypes'
-import type { CatalogRoot, CatalogView } from '../core/catalog'
+import { type CatalogRoot, type CatalogView, taskToolName } from '../core/catalog'
 import { commit } from '../core/company'
 import { check, digest, file } from '../core/records'
 import { sourceProblem } from '../core/stockFlow'
@@ -29,7 +33,7 @@ import { staffingReview } from '../core/staffing'
 import { checkTeam, refreshExampleNames, walkingOwner } from '../core/team'
 import { type Receipt, summary, transact } from '../core/transaction'
 import { type Company, CompanySchema, type Envelope, type WorkerCommand } from '../core/types'
-import { catalog } from './catalog'
+import { catalog, checkReference, readTool } from './catalog'
 import { recall } from './deskRecall'
 import { DeskDisk } from './disk'
 import { Inbox } from './inbox'
@@ -129,6 +133,7 @@ function load(db: DatabaseSync, id: string): Company {
   for (const f of c.files)
     check(digest(f.body) === f.digest && evidence.get(f.digest)?.body === f.body, damaged)
   validateChecklist(c)
+  checkAttention(c)
   schedules(c, true)
   verifyEvents(c)
   for (const job of c.jobs) if (job.consult) pendingConsult(c, job)
@@ -352,6 +357,36 @@ export class Store {
       }
     }
   }
+  assessIdle(c: Company, at: number) {
+    if (c.example || c.paused || c.allHands || c.reviewOnly || this.get(c.id) !== c) return false
+    if (c.turns.some((t) => t.status === 'running')) return false
+    if (c.attention?.length) {
+      this.step(c.id, { type: 'assess' }, at)
+      return true
+    }
+    let folder: string
+    try {
+      folder = this.location(c.id)
+    } catch {
+      // An unavailable desk must not block work for other companies.
+      return false
+    }
+    const input = nextContext(this.disk, folder, c) ?? nextReflection(this.disk, folder, c, at)
+    if (!input) return false
+    this.step(c.id, { type: 'assess', input }, at)
+    return true
+  }
+  withdrawStaleReview(c: Company, m: Company['memos'][number], at: number) {
+    if (m.context?.kind !== 'reflection' || this.get(c.id) !== c) return false
+    try {
+      const input = nextReflection(this.disk, this.location(c.id), c, at, m)
+      if (input && input.digest === m.context.source) return false
+    } catch {
+      // Do not submit a queued review if the desk is missing or invalid.
+    }
+    this.step(c.id, { type: 'assess', withdraw: m.id }, at)
+    return true
+  }
   receive(c: Company, at: number) {
     if (c.example || c.reviewOnly || c.paused || c.allHands || !this.inbox.due(c.id, at)) return c
     try {
@@ -423,7 +458,10 @@ export class Store {
   catalog(id: string, root: CatalogRoot, parts: string[]): CatalogView {
     const c = this.get(id)
     check(!c.reviewOnly && !c.example, 'Open a working company for local files.')
-    check(root === 'library' || root === 'tools' || root === 'desk', 'Choose a workspace folder.')
+    check(
+      root === 'library' || root === 'tools' || root === 'desk' || root === 'plugins',
+      'Choose a workspace folder.',
+    )
     check(
       Array.isArray(parts) &&
         parts.length <= 32 &&
@@ -436,6 +474,27 @@ export class Store {
         'Unknown employee.',
       )
     return catalog(this.disk, this.location(id), root, parts)
+  }
+  // Owner action only. Use verified journal bytes, never a writable desk
+  // projection, filename or source supplied by the browser.
+  addTool(id: string, artifact: string, approved: string) {
+    const c = this.get(id)
+    const item = file(c, artifact)
+    const name = taskToolName(c, item)
+    check(
+      name && item.digest === approved && checkReference(item.body).trim(),
+      'Review the latest completed JavaScript file up to 32 KiB.',
+    )
+    const folder = this.location(id)
+    try {
+      this.disk.seed([folder, 'tools', name], item.body, undefined, true)
+    } catch {
+      throw Error('Cannot add this tool. Check for an existing name, repository or link in the tools folder.')
+    }
+    check(
+      this.location(id) === folder && digest(readTool(this.disk, folder, name)) === approved,
+      'The tool changed during the copy. Review it in Supply Corner.',
+    )
   }
   resources(id: string, employee: string) {
     const c = this.get(id)
@@ -615,7 +674,7 @@ export class Store {
     // request. Never scan historical messages, imported decisions or drafts.
     if (cmd.type === 'finish') {
       const t = next.turns.find((t) => t.lease === cmd.lease && t.status === 'verified')
-      const d = t && next.dispatches?.find((d) => d.id === t.work)
+      const d = t && personnelSource(next, t.staffing ? `S-${t.lease}` : t.work)
       if (
         d &&
         (d.action === 'hire' || d.action === 'dismiss') &&
@@ -629,8 +688,10 @@ export class Store {
           event.description += ` · ${approvalStep(staged, { type: 'requestApproval', review }, at)}`
           next = staged
         } catch (error) {
-          d.staffingError =
+          const issue =
             error instanceof Error && !('code' in error) ? error.message.slice(0, 400) : 'Review PRL.csv.'
+          if (d.kind === 'direct' && t?.staffing) t.staffing.error = issue
+          else if (d.kind !== 'direct') d.staffingError = issue
         }
       }
     }

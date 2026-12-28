@@ -19,6 +19,15 @@ const lines = [
   { body: 'Yes. I can have the boxes ready for the school by eight.', next: 'E-101' },
   { body: 'We agreed to pack by eight and check the labels before pickup.', next: '' },
 ]
+const participants = [
+  ['E-101', 'Miles', 'Stock clerk'],
+  ['E-102', 'Julian', 'Operations reviewer'],
+]
+const discussion = [
+  agenda,
+  ...lines.map(({ body }, i) => `${participants[i % 2][0]}: ${body}`),
+  `Owner: ${note}`,
+].join('\n')
 
 function fixture() {
   assert(process.send)
@@ -31,10 +40,21 @@ function fixture() {
       assert.equal(input.model, local.name)
       assert(input.prompt.includes(agenda))
       const i = turn++
-      assert(i < lines.length)
-      assert.deepEqual(input.format.required, ['body', 'next'])
-      assert.deepEqual(input.format.properties.next.enum, [lines[i].next])
-      assert.equal(input.prompt.includes(note), i === 2)
+      assert(i < lines.length + participants.length, 'Unexpected extra generation')
+      const speaking = i < lines.length
+      if (speaking) {
+        assert.deepEqual(input.format.required, ['body', 'next'])
+        assert.deepEqual(input.format.properties.next.enum, [lines[i].next])
+        assert.equal(input.prompt.includes(note), i === 2)
+      } else {
+        const [, name, role] = participants[i - lines.length]
+        assert.equal(input.format, undefined)
+        assert(input.prompt.includes(`You are ${name}, ${role},`))
+        assert(input.prompt.includes('Return only @task self'))
+        assert(input.prompt.includes('otherwise PASS'))
+        assert(input.prompt.includes('Source: meeting "R-1"'))
+        assert(input.prompt.includes(JSON.stringify(discussion)))
+      }
       // Leave each synthetic turn in flight until the GUI has been exercised.
       const permit = once(process, 'message', { signal: AbortSignal.timeout(70000) })
       process.send(i)
@@ -43,10 +63,10 @@ function fixture() {
         done: true,
         prompt_eval_count: 120,
         eval_count: 19,
-        response: JSON.stringify(lines[i]),
+        response: speaking ? JSON.stringify(lines[i]) : 'PASS',
       })
     } catch (error) {
-      process.send('Unexpected synthetic request')
+      process.send('Unexpected synthetic request: ' + error.message.slice(0, 280))
       throw error
     }
   }
@@ -71,8 +91,12 @@ async function run() {
     assert(r.ok, result.error)
     return result
   }
-  function release(turn) {
+  async function requested(turn) {
+    if (calls.length === turn) await once(runner, 'message', { signal: AbortSignal.timeout(15000) })
     assert.equal(calls[turn], turn)
+  }
+  async function release(turn) {
+    await requested(turn)
     runner.send(turn)
   }
   const button = (name, scope = page) => scope.getByRole('button', { name, exact: true })
@@ -222,7 +246,7 @@ async function run() {
     await inspector.getByText('Message Julian', { exact: true }).first().waitFor()
     await escape()
     await caption.waitFor()
-    release(0)
+    await release(0)
     await caption.filter({ hasText: lines[0].body }).waitFor()
     await shot('full')
     await caption.click()
@@ -233,7 +257,7 @@ async function run() {
     await button('Join at Conference N', inspector).click()
     await caption.filter({ hasText: 'Conference N' }).waitFor()
     await still.waitFor()
-    release(1)
+    await release(1)
     // The transcript retains the owner remark after the in-flight turn even
     // when the live caption follows the most recently received message.
     await caption.filter({ hasText: 'Conference N' }).waitFor()
@@ -249,18 +273,20 @@ async function run() {
     await shot('compact-talk')
     await escape()
     await caption.waitFor()
-    release(2)
+    await release(2)
     await caption.filter({ hasText: 'Meeting ended' }).waitFor()
     await button('Hide conversation').click()
     await caption.waitFor({ state: 'hidden' })
-    // Three local receipts at 120 input and 19 output each. The status bar
-    // and detail use the same ledger, with no estimated API charge.
+    // Freeze the first private assessment so that the three meeting receipts
+    // and the outstanding request are visible in the same ledger snapshot.
+    await requested(3)
     const usage = page.getByRole('dialog', { name: 'Usage and reports' })
-    await page.getByRole('button', { name: /Usage and reports · 417 tokens/ }).click()
+    await button('Usage and reports · 417 confirmed tokens · Pending').click()
     const totals = usage.getByRole('table', { name: 'AI usage' })
     await totals.getByRole('row', { name: 'Confirmed tokens 417 417', exact: true }).waitFor()
     await totals.getByRole('row', { name: 'Input 360 360', exact: true }).waitFor()
     await totals.getByRole('row', { name: 'Output 57 57', exact: true }).waitFor()
+    await totals.getByRole('row', { name: 'Missing receipts 1 1', exact: true }).waitFor()
     await totals.getByRole('row', { name: 'Est. API spend — —', exact: true }).waitFor()
     assert(await usage.evaluate((el) => el.scrollWidth <= el.clientWidth), 'Usage overflow on mobile')
     await escape()
@@ -273,8 +299,22 @@ async function run() {
     assert.equal(await hiddenSeats().count(), 2)
     for (const seat of await hiddenSeats().all()) assert(!(await seat.isVisible()))
     await page.locator('svg [data-seated="E-103"]').waitFor()
+    await release(3)
+    await release(4)
     await page.locator('svg [data-walking="E-101"]').waitFor({ state: 'hidden', timeout: 60000 })
     for (const seat of await hiddenSeats().all()) await seat.waitFor()
+    await button('Usage and reports · 695 tokens').click()
+    for (const name of [
+      'Confirmed tokens 695 695',
+      'Input 600 600',
+      'Output 95 95',
+      'Local models 695 695',
+      'Est. API spend — —',
+    ])
+      await totals.getByRole('row', { name, exact: true }).waitFor()
+    assert.equal(await totals.getByRole('row', { name: /Missing receipts/ }).count(), 0)
+    await escape()
+    await usage.waitFor({ state: 'hidden' })
     const c = await call('snapshot?company=' + id)
     assert.equal(c.meetings.length, 1)
     const [meeting] = c.meetings
@@ -287,10 +327,26 @@ async function run() {
       meeting.notes.map((n) => [n.after, n.body]),
       [[2, note]],
     )
-    assert.deepEqual(calls, [0, 1, 2])
+    assert.equal(c.jobs.length, 0)
+    assert.equal(c.attention.length, 0)
+    assert.equal(c.memos.length, participants.length)
+    for (const [index, [recipient]] of participants.entries()) {
+      const m = c.memos[index]
+      assert.equal(m.recipient, recipient)
+      assert.deepEqual(m.context, { kind: 'meeting', source: meeting.id })
+      assert.equal(m.body, discussion)
+      assert.equal(m.state, 'answered')
+      const turn = c.turns[lines.length + index]
+      assert.equal(turn.employee, recipient)
+      assert.equal(turn.work, m.id)
+      assert.equal(turn.response, 'PASS')
+    }
+    assert.equal(c.turns.length, 5)
+    assert(c.turns.every((t) => t.status === 'verified' && t.input === 120 && t.output === 19))
+    assert.deepEqual(calls, [0, 1, 2, 3, 4])
     assert.deepEqual(errors, [])
     console.log(
-      'PASS · auto-join, Escape, seated attendee clicks and pixels, compact captions, owner remark, return to desks. Three synthetic turns only.',
+      'PASS · auto-join, Escape, seated attendee clicks and pixels, compact captions, owner remark, return to desks. Three meeting turns and two private follow-ups.',
     )
   } catch (e) {
     if (page) {
@@ -310,8 +366,15 @@ async function run() {
     throw e
   } finally {
     await browser?.close()
-    runner?.kill()
-    await exited
+    if (runner) {
+      runner.kill()
+      const force = setTimeout(() => runner.kill('SIGKILL'), 5000)
+      try {
+        await exited
+      } finally {
+        clearTimeout(force)
+      }
+    }
     rmSync(root, { recursive: true, force: true })
   }
 }

@@ -1,16 +1,15 @@
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
-import type { CatalogRoot, CatalogView } from '../core/catalog'
-import { privateContent } from '../core/portable'
+import { type CatalogRoot, type CatalogView, toolBytes } from '../core/catalog'
+import { nativePlugins, readNativeSkill } from './nativePlugins'
+import { checkReference, invalidText, maxBytes } from './referenceText'
 import { type DeskDisk, visibleName } from './disk'
+export { checkReference } from './referenceText'
 
-const maxBytes = 128 * 1024
-const toolBytes = 32 * 1024
 export const textFile =
   /^(?:readme|license|changelog|authors|contributors|notice|copying|makefile|dockerfile|.+\.(?:md|mdx|markdown|txt|rst|adoc|org|csv|tsv|json|jsonc|jsonl|xml|toml|ya?ml|ini|properties|html?|css|scss|less|[cm]?[jt]sx?|svelte|vue|pyi?|rb|rs|go|swift|java|kts?|cs|c|cc|cpp|h|hpp|sql|graphql|lua|php|sh|bash|ps1|bat|r|dart|zig))$/i
 const unavailable =
   'Choose a regular file or folder in this company. Hidden, private and linked items are excluded.'
-const invalidText = 'Choose a UTF-8 text or source file up to 128 KiB without credentials or private keys.'
 
 function location(company: string, root: CatalogRoot, parts: string[]) {
   if (!Array.isArray(parts) || parts.length > 32 || !parts.every(visibleName)) throw Error(unavailable)
@@ -19,18 +18,6 @@ function location(company: string, root: CatalogRoot, parts: string[]) {
   }
   if (root === 'library' || root === 'tools') return [company, root, ...parts]
   throw Error(unavailable)
-}
-
-/** Also check names separately. This rejects recognizable secrets in otherwise ordinary text files. */
-export function checkReference(text: string): string {
-  if (
-    Buffer.byteLength(text) > maxBytes ||
-    !text.isWellFormed() ||
-    /[^\P{Cc}\t\r\n]/u.test(text) ||
-    privateContent(text)
-  )
-    throw Error(invalidText)
-  return text
 }
 
 /** All previews, model references and tool fingerprints use the same complete, unmodified text. */
@@ -72,6 +59,19 @@ export function catalog(
   root: CatalogRoot,
   parts: string[],
 ): CatalogView {
+  if (root === 'plugins') {
+    try {
+      disk.folder(companyFolder)
+      if (Array.isArray(parts)) {
+        if (!parts.length) return { entries: [], plugins: nativePlugins() }
+        if (parts.length === 2 && parts.every((part) => typeof part === 'string'))
+          return { entries: [], text: readNativeSkill(parts[0], parts[1]) }
+      }
+    } catch {
+      // Never expose plugin store paths or native file errors.
+    }
+    return { entries: [], error: 'Skill unavailable or changed. Refresh the plugin list.' }
+  }
   try {
     const path = location(companyFolder, root, parts)
     const absolute = join(disk.folder(companyFolder), ...path.slice(1))

@@ -49,13 +49,23 @@ On first launch, enter your details and select a template to fill the team and p
 
 **GOOSNAV LLC** includes both brands and shared client services, finance, marketing and operations. **Goosnav Comics**, **Goosnav Labs** and **Marketing firm** each start a separate company. See the [team guide](../templates/README.md) for a first assignment and how to move to real work. Browse **Library → templates → START.md** on desktop. Start with the named writer and reviewer, or substitute someone in the same role if you edited the roster.
 
-If you enable team leads during setup they can review and delegate work using the selected model. Leave the option unchecked to activate individual leads under **Management → Scope → Team** later. Select a lead to edit the proposed objective. Hiring, meetings, external actions and spending retain their separate controls.
+Review **Rank** and **Allow staffing proposals** for each lead. Enabling team objectives during setup lets leads review new results. You can also select a lead under **Management → Scope → Team** later. [Staffing and standing objectives](#give-a-manager-responsibility) have separate controls.
 
-**Develop profiles with AI** proposes objectives, responsibilities, limits and working relationships. This uses one budgeted call per new employee. The option starts checked for CLI plans and Ollama. Direct API billing requires a separate opt-in. The company opens while they work. If the model fails, check **Manage** for the reason. Your own entries still apply. View a successful draft in **Manage → AI role brief**. A new hire can use the same option.
+**Develop profiles with AI** drafts responsibilities and goals in one call per employee. Check **Manage → AI role brief** for the draft or a failure. **Start independent work** can start additional calls as soon as the company opens. Both options start checked for CLI plans and Ollama. Billed APIs require a separate opt-in for each. Clear both to skip profile drafts and startup decisions.
 
 **File → Save as template** downloads a reusable `.office-template.json` up to 24 MB. Choose **Load…** beside **Company template** in setup, enter the new owner's name and review the settings. The file is unencrypted. Inspect free text and any embedded characters before sharing. It includes setup details, active AI profiles, the current org chart, proposed objectives and the original handbook. Permissions, accounts, activities, local edits and conversation history remain in the original company. Use an encrypted backup for history.
 
 The app opens the only live company automatically. Click **Agent Office** to open Home, activate or stop a company, start another, open a backup or confirm deletion. See [company storage](../dev/company-file.md#home-and-deletion). With several companies, Home opens directly. **Activate all** enables background work for all listed working companies. The control switches to **Stop all** when any is active or when a stop needs retrying. The red **×** on desktop Home asks to quit the runner. Use **File → New company…** to run setup again or **View → Open in new tab** for a separate view of the current company.
+
+## Control independent work
+
+In **Server Rack**, **Independent work** gives each active, connected employee one decision per profile revision to choose a useful task. Idle employees reconsider their goals hourly by default. Each decision, lookup and follow-up uses model allowance. Check **Progress** for the source of a task and the bottom bar for usage.
+
+In an older company without a saved choice, **Activate** or **Activate all** turns this on if the company has a model connected and no billed API connected or assigned. Opening the company alone leaves the choice unchanged. An explicit off setting stays off. Activation from Home also enables background work. The title-bar button keeps the existing background preference.
+
+To set a desk’s recurring goal, edit `desks/E-101/initiative.md`. For example, put `every 120 minutes` on the first line and “Check the dispatch backlog for unassigned orders” on the next. Use 15–10,080 minutes. Write `off` alone to skip this desk’s recurring reviews. The company switch stops startup and idle reviews across all desks.
+
+Other inputs can still prompt work. Active employees can assess delivered messages, corkboard notices, meetings they attended and new `.md` or `.txt` notes up to 3,800 UTF-8 bytes in their own `desks/E-101/inbox/`. Each check uses a turn and can start a task for that employee. **Stop** pauses the whole company.
 
 ## Choose an AI source
 
@@ -65,14 +75,16 @@ On desktop use **Review company → AI source** or **Server Rack**. The wizard c
 | --- | --- |
 | Codex CLI | Install [Codex](https://developers.openai.com/codex/cli/), run `codex login` and choose ChatGPT. The office checks the account and reported allowance before each request. A reported full window blocks generation. |
 | Claude Code | Install [Claude Code](https://code.claude.com/docs/en/quickstart) and run `claude auth login` using your own Claude plan. Sign in directly in the original client. The office verifies the login before use. |
-| Local rules & Ollama | Select **Local rules** for offline stock checks or choose a downloaded local model. Refresh after installing. Direct tool commands in chat require Ollama. In Assign, any connected model can request tools approved for its desk. Custom JavaScript runs only on a supported Linux host. |
+| Local rules & Ollama | Select **Local rules** for offline stock checks or choose a downloaded local model. Refresh after installing. Ollama supports approved custom JavaScript in chat on a supported Linux host. |
 | OpenAI API or Anthropic API | Select the runner environment (`OPENAI_API_KEY` or `ANTHROPIC_API_KEY`) or enter a session key. Choose **List models**, select one, then **Test and use**. Tests and work use API billing. |
 
-For either CLI, click **Check again** after signing in. Leave the model empty for the native default or enter a model name your account supports. Click **Test and use** to run one short synthetic request. Complete setup within ten minutes. In Server Rack, click **Connect**, then choose the execution profile in each employee’s **Manage** panel. Existing employees keep their current selection. After changing the CLI, account or model, retest and select the new profile. A pasted key stays in runner memory. After quitting, reconnect with the same key and model. Disconnect removes access for that company.
+For either CLI, click **Check again** after signing in. Choose **CLI default**, a detected **AI model** or **Other model…** to enter a model ID. **High**, **Regular** and **Low** are suggestions when available. Ollama suggestions use installed size. A catalog entry alone cannot verify access. **Test and use** sends one short synthetic request. Complete setup within ten minutes.
+
+For an existing company, click **Connect** in **Server Rack**. Select a person in **Logic → Employees**, change **Model** and click **Save profile**. Other employees keep their selection. Retest after changing the CLI, account or model. A pasted API key stays in runner memory. After quitting, reconnect with the same key and model. Disconnect removes access for that company.
 
 Plan work uses the current subscriber’s allowance. Weekly limits, account credits and paid extra usage depend on the provider and account settings. Disable optional paid usage at the provider if needed. The company token ledger records confirmed usage and reserves uncertain turns. It cannot enforce a provider bill. [Codex pricing](https://developers.openai.com/codex/pricing/) and [Claude subscription use](https://support.claude.com/en/articles/15036540-use-the-claude-agent-sdk-with-your-claude-plan) describe those allowances.
 
-Hosted work sends the task, relevant instructions and selected file excerpts to the provider. This includes background work and requests dropped into the company inbox. Use local inference for private material. A missing credential, expired login or failed request stops that turn. The runner never substitutes another provider or switches to API billing.
+CLI plans and hosted APIs send the task, relevant instructions and requested file excerpts to the provider. This includes background work and requests dropped into the company inbox. Review every employee’s model before adding sensitive material. A missing credential, expired login or failed request stops that turn. The runner never substitutes another provider or switches to API billing.
 
 ## Find an employee’s files
 
@@ -86,20 +98,32 @@ When two companies share a name, the switcher shows the folder first, such as **
 |---|---|
 | Instructions for one AI employee | `job.md` inside that desk. **Manage** still controls the employee’s live profile. |
 | Background for that employee | `context.md` inside the desk |
+| Recurring goal and interval | `initiative.md` inside the desk |
+| A note the employee can assess for new work | `inbox/` inside the desk. The company’s top-level `inbox/` submits owner requests. |
 | Shared instructions | `prompts/company.md` inside the company folder |
 | Optional AI role brief | `role.md` in that desk after generation. Keep it under 2,048 UTF-8 bytes. Edit to guide conversations, meetings and management or empty to omit. |
 | One activity | `profile.md`, `task.md`, `inventory.md`, `writing.md`, `talk.md`, `manager.md`, `interview.md`, `analysis.md` or `meeting.md` in `prompts/` |
 | Local copies of authored work and correspondence | `files/` and `messages/` inside the desk. For personal performance reports use **Performance → Download report**. |
 
-Edit the instruction files in a text editor and save as UTF-8 Markdown. For example, add “Check the current house style before drafting public copy” to `prompts/task.md`. The next relevant model turn reads the company and activity instructions plus the employee’s job and context. Keep key instructions first. The runner trims optional text to fit the activity. Short local Talk questions start at 2,048 context tokens with a 320-token output limit. Longer messages and explicit references get more room. Ask about `@self/profile.md`, `@self/job.md`, `@self/context.md` or `@self/role.md` for a short passage. Local rules ignore these files. Saving a file never starts a model call.
+Save instructions as UTF-8 Markdown. For example, add “Check the current house style before drafting public copy” to `prompts/task.md`. The next relevant turn uses an excerpt. Put key instructions first. Ask about `@self/profile.md`, `@self/job.md`, `@self/context.md` or `@self/role.md` for a short passage. Local rules ignore these files.
 
-In **Assign**, a connected employee can look up relevant pages in their own job, role, context and working documents. Place text, Markdown and CSV files under `desks/E-101/files/` for that employee. The selected model receives the excerpts it requests, including when that model runs outside this computer. Shared Library documents still require explicit references or grants. See [search and tool limits](../dev/assignments.md#company-files-and-tools).
+**All desks share one company’s files.** In ordinary desktop **Talk** and **Assign**, every connected employee can search, list and read visible supported UTF-8 files up to 128 KiB anywhere in that numbered company folder. This includes other employees’ files and message copies, the Library, prompts and source files in checkouts. Ask “Find the shipping policy and cite the file.” Give an exact path if a search misses it. The reader skips hidden files, links and some credential-like content. It cannot edit or run files.
 
-Keep secrets out of instructions and shared documents. They cannot grant access to your computer or another company. Editing a desk copy leaves verified work unchanged.
+Keep secrets outside the company. Use separate companies to isolate client records. File paths and excerpts can reach the selected provider and remain in history and backups. Removing a `read` or `browse` grant restricts `@tools/reference`, including shared evidence in a consultation. It leaves ordinary company file access intact. Editing a desk copy leaves verified work unchanged.
+
+Each lookup adds a metered turn. A chat reply can use up to six reads. Assignments start with six tool results. On Ollama or a CLI plan, a new `@tools/plan` checkpoint after fresh evidence can add six more, up to 30 total. In the company folder, open `FOLDERS.md` and `library/reference/Agent Office.md` for examples.
+
+## Grant a skill or Shopify access
+
+**Supply Corner → Plugins** lists locally installed Codex and Claude skills. Choose one, read the instructions and license, then select **Copy grant**. Paste the entire line into `desks/E-101/tools.txt` for one employee or `permissions/manager.txt` for everyone of that rank, including future hires. Use the actual employee ID or rank. Remove the line to revoke it. Review and copy a fresh grant after a skill changes. Requested pages can enter the model prompt and company history. The grant covers instructions only. Apps, hooks and scripts stay disabled.
+
+**Shopify** requires a connected Codex CLI plan and Shopify connected in ChatGPT. Save that model on the employee, reopen **Manage** and check **Shopify · Read only**. Access begins immediately for that employee. Ask “Which store is connected?” or “Summarize sales for the last 30 days through yesterday.” Available reads cover store name, catalog counts, up to ten products with inventory, and aggregate sales and orders, subject to account permissions. Results can reach the model and company history.
+
+Unchecking Shopify stops active work. Changing rank or model, or disconnecting the model, removes access. Templates and ZIP imports carry neither Shopify nor plugin grants.
 
 ## Save and reopen
 
-Use **File → Save company** or **Ctrl+S**. Store the passphrase separately and keep the source until you have opened the ZIP successfully. Use **File → Open ZIP or backup…** on the destination and select the intact ZIP. A live company opens under a new ID, paused. Reconnect model accounts, review staffing permissions and set the new approval rules before resuming. Keep one operating copy to avoid duplicate work. Legacy `.office` files and examples open for inspection.
+Use **File → Save company** or **Ctrl+S**. Store the passphrase separately and keep the source until you have opened the ZIP successfully. Use **File → Open ZIP or backup…** on the destination and select the intact ZIP. A working copy opens paused under a new ID. Reconnect models and review independent work before activating. Restore any needed staffing, Shopify and local grants and check the new owner-only approval rules. Keep one operating copy to avoid duplicate work. Legacy `.office` files and examples open for inspection.
 
 The ZIP includes the operating record and [selected text documents](../dev/company-file.md#copies-and-recovery). Keep a separate copy of local edits, tools, repositories and files outside those limits. Never copy a live SQLite database without its journal. To make a full cold copy, quit the runner first and preserve the private state directory.
 
@@ -108,17 +132,31 @@ The ZIP includes the operating record and [selected text documents](../dev/compa
 Press **Esc** in **3D office**. Choose a workspace on the left. To return to the room use the red **×**. The next time you open commands, the same workspace opens for that company.
 
 - **My work** opens a scrolling checklist. Select a row and choose **Respond** to send a note or attach a text, Markdown or CSV file up to 128 KiB. Use the green back arrow for the list. Checking or deleting a reminder notifies the assigned employee and retains the original request. Review outstanding approvals separately.
+- In **Talk**, ask for work in plain language. A reply can start a task or hand it to a colleague. Open **View task** to follow progress. A direct assignment to a manager can produce separate **Next task** links for several direct reports.
+- In **Mail**, clear **Let recipients check for work** to skip individual assessments. Otherwise each eligible recipient, including CCs, can use one turn to start their own task or pass. A requested primary reply counts once and can start work even when copied recipients’ checks are off.
 - **Library** contains starter folders for templates, branding, art, policies and reference material. See [office furnishings and personal pictures](../README.md#decorate-the-office). Click a folder name to work in the desktop file manager. Select the adjacent Browse arrow to stay in Agent Office. Use the path field to copy the current directory if your file manager cannot open it.
 - **Meetings** opens invitations and transcripts. Attendees walk to the meeting. Select a caption to speak to them. A chair can close the meeting early. Only invited employees receive a transcript in their desks.
 
 ## Give a manager responsibility
 
-1. In **Management → Organization**, choose the lead. Set **Rank** to Manager or Executive and enable **Allow staffing proposals** if appropriate. Choose each direct report and set **Reports to**. Specialists and operators have no staffing authority. Managers can staff those two ranks up to seven direct AI reports. Executives can also staff managers up to twelve direct AI reports. Only the owner can dismiss an executive.
-2. Set a **Team** standing objective for the supervisor and enable it. The nearest active team policy covers new completed or blocked work, with the optional **Company** objective as fallback.
-3. In **Server Rack → Adjust token limits…**, review daily tokens, reserve and the hiring allowance. New companies limit billed APIs and record local and CLI plan usage separately. Existing explicit limits still cover all models until you clear **Also limit local and CLI plan models** and save. Set the hiring allowance to zero to disable manager hires. All managers share a cumulative limit of one by default. Enter both planning rates to enable manager hires on billed APIs. Ask an employee about their token budget in Talk.
-4. Open **My work → Approvals → Approval rules & email setup**. Edit the listed `PRL.csv` in a spreadsheet to name one or more independent reviewers. Each listed person must agree. Current owner-only defaults also cover email, payments and tasks. Payment and task records never execute transfers or launch work. [Approval rules and delivery](../dev/actions.md) cover the separately configured SMTP service.
+In **Logic → Employees**, drag a person onto a highlighted supervisor. Their reports move with them. Press **Esc** to cancel. To use the keyboard, focus a name, press **Enter**, set **Reports to** and select **Save profile**. The chart blocks reporting loops. As owner you can exceed a supervisor’s hiring limit after a warning. That can cancel pending hires.
 
-Share an approved tool pin or a document grant with one rank in `permissions/manager.txt` or the corresponding file for that rank. This includes future hires. Individual grants belong in `desks/E-101/tools.txt`. [See tool permissions](../dev/integrations.md#desktop-folder-tools). Changing rank interrupts affected work, creates a new profile revision and requires reviewing any active objective again.
+Select a name to raise or lower **Rank** in **Manage**. The job title is separate. Reassign incompatible reports before lowering rank. A rank or model change stops active work and requires reviewing any standing objective again. Rank-based tool permissions follow the new rank. **Management → Organization** also provides these controls.
+
+| Rank | Work and oversight | Staffing with permission |
+| --- | --- | --- |
+| Executive | Delegate down the reporting line or to peers. Hold Team or Company objectives. | Managers, specialists and operators. Hiring stops at 12 direct AI reports. |
+| Manager | Delegate down the reporting line or to peers. Hold Team or Company objectives. | Specialists and operators. Hiring stops at 7 direct AI reports. |
+| Specialist | Hand work to peers and review outcomes under a Company objective. | None |
+| Operator | Perform assigned work and queue personal follow-ups. | None |
+
+**Allow staffing proposals** starts checked for managers and executives in built-in teams, owner hires and promotions. Check existing and imported teams individually. Lowering rank clears the selection. Only the owner can dismiss an executive.
+
+1. Ask the lead in **Talk**, a direct **Assign** task or a requested **Mail** reply. Try “Propose hiring an assistant to manage the delivery backlog.” Dismissals require an eligible direct report with no pending duties. A direct request needs no standing objective.
+2. Open **Review** on the response or go to **My work → Approvals**. The owner reviews by default. **Approval rules & email setup** shows where to edit `PRL.csv`. Each named independent reviewer must agree. Check the approval record before assuming a change took effect.
+3. For ongoing oversight, enable a **Team** objective in **Management**. The nearest enabled supervisor reviews newly completed or blocked assignments. A **Company** objective can cover the rest.
+
+In **Server Rack → Adjust token limits…**, all leads share one cumulative hire by default. Pending proposals reserve a slot. Dismissals never refund it. Set zero to stop delegated hires. Enter both planning rates for API hires. New companies limit billed APIs and track local and CLI usage separately. Existing all-model limits stay in force until you clear **Also limit local and CLI plan models** and save. [Approval rules and delivery](../dev/actions.md) cover external email and payment and task authorizations.
 
 ## Recovery
 

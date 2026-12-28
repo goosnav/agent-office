@@ -1,5 +1,5 @@
 import { check } from './records'
-import { assignedRank, canStaff, canSupervise, rankOf, rankLabel } from './ranks'
+import { assignedRank, canStaff, canSupervise, type Rank, rankOf, rankLabel } from './ranks'
 import type { Dispatch, Policy } from './managementTypes'
 import { ceo, person, roster } from './team'
 import type { Command, Company } from './types'
@@ -9,6 +9,22 @@ export function supervisor(c: Company, id: string): string {
   const lead = ceo(c).id
   if (person(c, id).id === lead) return ''
   return c.reporting && Object.hasOwn(c.reporting, id) ? c.reporting[id] : lead
+}
+
+// Both the org chart and the editor check the proposed reporting line.
+// A branch moves as a unit, so none of its descendants can be its new head.
+export function reportingIssue(c: Company, id: string, manager: string, rank: Rank = rankOf(c, id)) {
+  if (id === ceo(c).id) return 'The CEO has no supervisor.'
+  const report = person(c, id).kind === 'human' ? 'specialist' : rank
+  if (!canSupervise(c, manager, report))
+    return report === 'executive'
+      ? 'Executives report to the owner or another executive.'
+      : 'Choose a manager or executive.'
+  const seen = new Set([id])
+  for (let boss = manager; boss; boss = supervisor(c, boss)) {
+    if (seen.has(boss)) return 'An employee cannot report to themselves or one of their reports.'
+    seen.add(boss)
+  }
 }
 
 export function checkOrganization(c: Company): void {
@@ -68,20 +84,29 @@ export function configureSupervision(c: Company, x: Extract<Command, { type: 'su
   const rank = x.rank ?? rankOf(c, id)
   const change = { reporting, staffing: [...allowed] }
   const employees = c.employees.map((p) => (p === employee && p.kind === 'ai' ? { ...p, rank } : p))
-  if (manager)
-    check(
-      canSupervise(c, manager, employee.kind === 'human' ? 'specialist' : rank),
-      'Choose a manager or executive of sufficient rank first.',
-    )
+  if (manager) {
+    const issue = reportingIssue(c, id, manager, rank)
+    if (issue) throw Error(issue)
+  }
   checkOrganization({ ...c, ...change, employees })
+  preserveSupervisor(c, id)
   if (employee.kind === 'ai') {
     // Saving CEO staffing can echo the effective rank. Keep the underlying appointment.
     if (id === lead) employee.rank ??= assignedRank(c, employee)
-    else if (x.rank) employee.rank = rank
+    else employee.rank = rank
   }
   Object.assign(c, change)
   const role = manager ? `reports to ${manager}` : 'CEO'
   return `${employee.name} · ${id} · ${rankLabel[rank]} · ${role} · staffing proposals ${staffing ? 'enabled' : 'off'}`
+}
+
+// In legacy companies the last report may be the sole record of a
+// manager's rank. Moving that report must not silently demote the manager.
+function preserveSupervisor(c: Company, id: string) {
+  const manager = c.reporting?.[id]
+  if (!manager) return
+  const boss = person(c, manager)
+  if (boss.kind === 'ai') boss.rank ??= assignedRank(c, boss)
 }
 
 // After the role change, the former CEO and their direct reports default
@@ -90,6 +115,7 @@ export function transferReporting(c: Company, previousCEO: string, nextCEO: stri
   if (c.staffing && !canStaff(rankOf(c, previousCEO)))
     c.staffing = c.staffing.filter((id) => id !== previousCEO)
   if (!c.reporting) return
+  preserveSupervisor(c, nextCEO)
   delete c.reporting[nextCEO]
   for (const [id, boss] of Object.entries(c.reporting))
     if (boss === previousCEO || boss === nextCEO) delete c.reporting[id]
@@ -98,6 +124,7 @@ export function transferReporting(c: Company, previousCEO: string, nextCEO: stri
 export function retireReporting(c: Company, id: string): void {
   const boss = supervisor(c, id)
   check(boss && person(c, id).kind === 'ai', 'The human owner and CEO cannot be retired.')
+  preserveSupervisor(c, id)
   if (c.staffing) c.staffing = c.staffing.filter((entry) => entry !== id)
   if (!c.reporting) return
   delete c.reporting[id]

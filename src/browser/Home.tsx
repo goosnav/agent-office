@@ -121,7 +121,7 @@ export function Home({
       company: item.id,
       expected: item.revision,
       request: uuid(),
-      command: activate ? { type: 'play' } : { type: 'pause', value: true },
+      command: activate ? { type: 'play', bootstrap: desktop } : { type: 'pause', value: true },
     })
   }
   async function toggleAll() {
@@ -280,6 +280,9 @@ export function Home({
         {working.length > 0 && (
           <div className="homeInfo">
             <strong>All companies · {usageLabel(combineUsage(working.map((c) => c.usage)))}</strong>
+            {desktop && (
+              <small>Activation can start model calls. Manage independent work in Server Rack.</small>
+            )}
           </div>
         )}
       </section>

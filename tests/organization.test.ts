@@ -9,7 +9,7 @@ import {
   retireReporting,
   supervisor,
 } from '../src/core/organization'
-import { rankOf } from '../src/core/ranks'
+import { rankOf, teamAllowance } from '../src/core/ranks'
 import { validateSnapshot } from '../src/core/restore'
 import { analysts, person } from '../src/core/team'
 import { type Command, CommandSchema, type Company } from '../src/core/types'
@@ -193,4 +193,174 @@ test('Opening a working ZIP keeps supervision but requires a fresh staffing gran
   const history = commit(undefined, 'history', { type: 'restore', snapshot }, at, randomUUID())
   assert.deepEqual(history.staffing, snapshot.staffing)
   assert.throws(() => commit(history, history.id, assign(clerk, director, true), at + 1, randomUUID()))
+})
+
+test('Moving, retiring or promoting the last legacy report preserves the supervisor’s rank', () => {
+  const initial = branch()
+  delete person(initial, clerk).rank
+  const original = structuredClone(initial)
+  for (const command of [
+    assign(assistant, owner),
+    { type: 'retire', id: assistant },
+    { type: 'transfer', id: assistant, swap: false },
+  ] as const) {
+    const c = send(initial, command)
+    assert.equal(rankOf(c, clerk), 'manager')
+    assert.equal(person(c, clerk).rank, 'manager')
+    assert(!c.staffing?.includes(clerk))
+    validateSnapshot(c)
+  }
+  assert.deepEqual(initial, original)
+})
+
+test('Moving a whole branch keeps grants and profile revisions, but refuses a cycle', () => {
+  const start = branch()
+  const moved = send(start, assign(lead, owner, true))
+  assert.equal(supervisor(moved, lead), owner)
+  assert.equal(supervisor(moved, clerk), lead)
+  assert.equal(supervisor(moved, assistant), clerk)
+  assert.deepEqual(moved.staffing, start.staffing)
+  assert.deepEqual(moved.employees, start.employees)
+  assert.throws(() => send(moved, assign(lead, clerk, true)), /one of their reports/)
+  validateSnapshot(moved)
+})
+
+const testModel = `local-test@${'a'.repeat(64)}`
+const unavailable = `missing@${'b'.repeat(64)}`
+
+test('Model and supervision changes apply together, advancing the employee profile only once', () => {
+  const start = send(branch(), { type: 'bind', model: testModel, enabled: true })
+  const before = structuredClone(start)
+  const changes = { ...assign(assistant, owner, true), model: testModel, rank: 'executive' } as const
+  assert.throws(() => send(start, { ...changes, model: unavailable }), /Model unavailable/)
+  assert.throws(() => send(start, { ...assign(owner, ''), model: testModel }), /Model unavailable/)
+  assert.throws(() => send(start, { ...changes, manager: clerk }), /Executives report/)
+  assert.deepEqual(start, before)
+  const c = send(start, changes)
+  assert.equal(rankOf(c, assistant), 'executive')
+  assert.equal(person(c, assistant).model, testModel)
+  assert.equal(person(c, assistant).revision, person(start, assistant).revision + 1)
+  assert.equal(supervisor(c, assistant), owner)
+  assert(c.staffing?.includes(assistant))
+  assert.equal(c.turns.length, 0)
+  const reset = send(c, { ...assign(assistant, owner, true), model: 'Local rules' })
+  assert.equal(person(reset, assistant).revision, person(c, assistant).revision + 1)
+  assert.equal(person(reset, assistant).model, 'Local rules')
+  assert.equal(rankOf(reset, assistant), 'executive')
+  validateSnapshot(reset)
+})
+
+test('Manage edits profile, model and delegated authority atomically and rejects hidden grants', () => {
+  const start = send(branch(), { type: 'bind', model: testModel, enabled: true })
+  const before = structuredClone(start)
+  const edit = {
+    type: 'edit',
+    id: assistant,
+    ...analysts[0],
+    name: 'Alice',
+    model: testModel,
+    supervision: { manager: director, rank: 'manager', staffing: true },
+  } as const
+  assert.throws(() => send(start, { ...edit, model: unavailable }), /Model unavailable/)
+  assert.throws(() => send(start, { ...edit, roles: ['CEO'] }), /Transfer CEO/)
+  assert.throws(() => send(start, { ...edit, supervision: { ...edit.supervision, rank: 'operator' } }))
+  assert.throws(() =>
+    send(start, { ...edit, id: director, supervision: { ...edit.supervision, manager: clerk } }),
+  )
+  assert(!CommandSchema.safeParse({ ...edit, supervision: { ...edit.supervision, id: director } }).success)
+  assert.deepEqual(start, before)
+  const c = send(start, edit)
+  const personAfter = person(c, assistant)
+  assert.equal(personAfter.name, 'Alice')
+  assert.equal(personAfter.model, testModel)
+  assert.equal(personAfter.revision, person(start, assistant).revision + 1)
+  assert.equal(supervisor(c, assistant), director)
+  assert.equal(rankOf(c, assistant), 'manager')
+  assert(c.staffing?.includes(assistant))
+  const downgraded = send(c, { ...edit, supervision: { manager: lead, rank: 'specialist', staffing: false } })
+  assert(!downgraded.staffing?.includes(assistant))
+  assert.equal(supervisor(downgraded, assistant), lead)
+  assert.equal(downgraded.turns.length, 0)
+  validateSnapshot(downgraded)
+})
+
+test('A specialist may accept a company objective, while team objectives require supervisors', () => {
+  const start = send(branch(), { type: 'bind', model: testModel, enabled: true })
+  const operator = send(start, { ...assign(assistant, clerk), rank: 'operator', model: testModel })
+  const policy = {
+    type: 'management',
+    enabled: true,
+    objective: 'Review outcomes',
+    manager: assistant,
+  } as const
+  assert.throws(() => send(operator, policy), /specialist, manager or executive/)
+  const specialist = send(operator, { ...assign(assistant, clerk), rank: 'specialist' })
+  assert.throws(() => send(specialist, { ...policy, scope: 'team' }), /manager or executive/)
+  const reviewed = send(specialist, policy)
+  const manager = send(reviewed, { ...assign(assistant, clerk), rank: 'manager' })
+  const team = send(manager, { ...policy, scope: 'team' })
+  assert.equal(team.management?.at(-1)?.scope, 'team')
+  assert(!team.staffing?.includes(assistant))
+  validateSnapshot(team)
+})
+
+test('Explicit owner staffing choices apply only to eligible setup and hire requests', () => {
+  const leadProfile = { ...analysts[0], rank: 'manager' as const }
+  const start = send(undefined, {
+    type: 'create',
+    name: 'Store',
+    owner: 'Adam',
+    positions: 16,
+    zone: 'UTC',
+    people: [{ ...leadProfile, staffing: true }, leadProfile],
+  })
+  assert.deepEqual(start.staffing, [director])
+  const added = send(start, {
+    type: 'hire',
+    people: [
+      { ...leadProfile, rank: 'executive', staffing: true },
+      { ...leadProfile, staffing: false },
+    ],
+  })
+  assert.deepEqual(added.staffing, [director, clerk])
+  assert(!added.employees.some((e) => Object.hasOwn(e, 'staffing')))
+  assert.throws(() => send(start, { type: 'hire', people: [{ ...analysts[0], staffing: true }] }))
+  assert.throws(() =>
+    send(start, { type: 'hire', people: [{ ...leadProfile, rank: 'operator', staffing: true }] }),
+  )
+  assert(!exportCompanyTemplate(added).includes('"staffing"'))
+  validateSnapshot(added)
+})
+
+test('Chat staffing requests reserve a slot only for their manager and only while pending', () => {
+  const c = branch()
+  c.turns.push({
+    work: 'M-1',
+    employee: director,
+    lease: 'a',
+    model: testModel,
+    status: 'verified',
+    started: 1,
+    staffing: { action: 'hire', target: 'assistant', body: 'Help with inventory.', profile: 1 },
+  })
+  c.approvals = [
+    {
+      id: 'A-1',
+      staffing: 'S-a',
+      target: 'hire',
+      action: 'task',
+      subject: 'Hire assistant',
+      body: 'Help with inventory.',
+      binding: 'b'.repeat(64),
+      approvers: [{ id: owner, revision: 1 }],
+      state: 'pending',
+      at: 2,
+      updated: 2,
+    },
+  ]
+  assert.equal(teamAllowance(c, director).pending, 1)
+  assert.equal(teamAllowance(c, director, 'S-a').pending, 0)
+  assert.equal(teamAllowance(c, lead).pending, 0)
+  c.approvals[0].state = 'canceled'
+  assert.equal(teamAllowance(c, director).pending, 0)
 })

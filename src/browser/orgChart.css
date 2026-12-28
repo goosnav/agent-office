@@ -26,8 +26,8 @@
   margin: 0;
 }
 .orgChart > ul {
-  --node-width: clamp(120px, calc(25cqi - 48px), 175px);
-  --mid: calc(1.5lh + 9px);
+  --node-width: clamp(150px, calc(33cqi - 34px), 205px);
+  --mid: calc(2lh + 11px);
   width: max-content;
   min-width: 100%;
   justify-content: center;
@@ -92,6 +92,7 @@
   text-overflow: ellipsis;
 }
 .orgRole,
+.orgModel,
 .orgInfo {
   padding: 2px 5px;
 }
@@ -206,4 +207,71 @@
     width: var(--stem);
     top: calc(var(--mid) + 4px);
   }
+}
+
+.reportingFields {
+  display: flex;
+  gap: 6px;
+}
+.reportingFields label:last-child {
+  min-width: 0;
+  flex: 1;
+}
+.reportingFields select {
+  text-overflow: ellipsis;
+}
+.profileActions:empty {
+  display: none;
+}
+.orgGuide {
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--line);
+  background: var(--fw-rail);
+}
+@media (width < 640px) {
+  .orgGuide {
+    min-height: calc(2lh + 11px);
+  }
+}
+.orgDragName {
+  position: fixed;
+  top: 0;
+  left: 0;
+  transform: translateX(-100%);
+  z-index: 5;
+  padding: 3px 6px;
+  max-width: 180px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: var(--accent);
+  color: white;
+  pointer-events: none;
+  box-shadow: 2px 2px 0 #27342830;
+}
+.orgChart button[data-movable] {
+  user-select: none;
+  touch-action: none;
+  cursor: grab;
+}
+.orgChart button[data-move="moving"] {
+  cursor: grabbing;
+  outline: 2px dashed var(--accent);
+}
+.orgChart button[data-move="eligible"] {
+  outline: 2px solid var(--accent);
+}
+.orgChart button[data-move="target"] {
+  outline: 3px solid var(--deep);
+  background: #d9e9df;
+}
+.orgChart button[data-move="target"] .orgName {
+  background: var(--accent);
+  color: white;
+}
+.orgChart button[data-move="disabled"] {
+  opacity: 0.55;
+}
+.orgChart button[data-move="blocked"] {
+  outline: 2px solid #a33729;
 }

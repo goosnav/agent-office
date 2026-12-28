@@ -1,9 +1,11 @@
-import { useLayoutEffect, useRef } from 'react'
+import { useLayoutEffect } from 'react'
 import { supervisor } from '../core/organization'
+import { rankLabel, rankOf } from '../core/ranks'
 import { ceo, roster } from '../core/team'
 import type { Company, Employee } from '../core/types'
 import { Glyph } from './Glyph'
-import { status } from './shared'
+import { modelName, status } from './shared'
+import { type SaveMove, useReportingDrag } from './useReportingDrag'
 import './orgChart.css'
 
 type ChartProps = {
@@ -11,6 +13,7 @@ type ChartProps = {
   selected: string
   select: (id: string) => void
   compact?: boolean
+  move?: SaveMove
 }
 
 export function hierarchy(c: Company) {
@@ -21,18 +24,19 @@ export function hierarchy(c: Company) {
     reports.push(employee)
     children.set(boss, reports)
   }
-  const rows: { employee: Employee; path: string[] }[] = []
-  function visit(employee: Employee, path: string[]) {
-    rows.push({ employee, path })
-    for (const report of children.get(employee.id) ?? []) visit(report, [...path, employee.id])
+  const rows: Employee[] = []
+  function visit(employee: Employee) {
+    rows.push(employee)
+    for (const report of children.get(employee.id) ?? []) visit(report)
   }
-  visit(ceo(c), [])
+  visit(ceo(c))
   return { children, rows }
 }
 
-export default function OrgChart({ company, selected, select, compact }: ChartProps) {
+export default function OrgChart({ company, selected, select, compact, move }: ChartProps) {
   const { children, rows } = hierarchy(company)
-  const viewport = useRef<HTMLDivElement>(null)
+  const drag = useReportingDrag(company, move)
+  const { viewport } = drag
 
   // Pan only the chart when the employee picker changes, leaving the editor in place.
   useLayoutEffect(() => {
@@ -52,7 +56,7 @@ export default function OrgChart({ company, selected, select, compact }: ChartPr
     resize.observe(frame)
     if (frame.firstElementChild) resize.observe(frame.firstElementChild)
     return () => resize.disconnect()
-  }, [selected])
+  }, [selected, viewport])
 
   function team(people: Employee[], manager?: Employee, adjacent = false) {
     const pair = people.length > (adjacent ? 2 : 3)
@@ -65,19 +69,29 @@ export default function OrgChart({ company, selected, select, compact }: ChartPr
         {people.map((e) => {
           const reports = children.get(e.id)
           const role = e.roles.join(' · ')
-          const label = [e.name, e.id, role, e.paused && 'Paused'].filter(Boolean).join(' · ')
+          const rank = e.kind === 'human' ? 'Owner' : rankLabel[rankOf(company, e.id)]
+          const model = e.kind === 'ai' ? modelName(e.model, company.models) : ''
+          const state = status(company, e)
+          const label = [e.name, e.id, role, rank, model, e.kind === 'ai' && e.station, state]
+            .filter(Boolean)
+            .join(' · ')
           return (
             <li key={e.id}>
               <button
                 type="button"
                 data-employee={e.id}
+                data-move={drag.state(e.id)}
+                {...drag.bind(e.id)}
                 aria-label={label}
                 title={label}
                 aria-pressed={e.id === selected}
-                onClick={() => select(e.id)}
+                onClick={(ev) => {
+                  if (ev.detail === 0 || !drag.suppressClick.current) select(e.id)
+                  drag.suppressClick.current = false
+                }}
                 onContextMenu={(ev) => {
                   ev.preventDefault()
-                  select(e.id)
+                  if (!drag.suppressClick.current) select(e.id)
                 }}
               >
                 <span className="orgName">
@@ -85,16 +99,16 @@ export default function OrgChart({ company, selected, select, compact }: ChartPr
                   <strong>{e.name}</strong>
                   {e.paused && <Glyph name="pause" />}
                 </span>
-                <span className="orgRole">{role}</span>
+                <span className="orgRole">{compact ? rank : `${rank} · ${role}`}</span>
+                {!compact && (
+                  <span className="orgModel">
+                    {model || `${reports?.length ?? 0} direct report${reports?.length === 1 ? '' : 's'}`}
+                  </span>
+                )}
                 <span className="orgInfo">
                   {e.id}
-                  {!compact && (
-                    <>
-                      {' '}
-                      · {e.kind === 'ai' && `${e.station} · `}
-                      {status(company, e)}
-                    </>
-                  )}
+                  {!compact && e.kind === 'ai' && ` · ${e.station}`}
+                  {!compact && state !== rank && ` · ${state}`}
                 </span>
               </button>
               {reports && team(reports, e, people.length > 1)}
@@ -106,8 +120,23 @@ export default function OrgChart({ company, selected, select, compact }: ChartPr
   }
 
   return (
-    <div className={compact ? 'orgChart orgCompact' : 'orgChart'} ref={viewport}>
-      {team([rows[0].employee])}
-    </div>
+    <>
+      {move && (
+        <div role="status" className="orgGuide">
+          {drag.note ||
+            (company.reviewOnly
+              ? 'Select an employee to inspect their profile.'
+              : 'Drag an employee onto a new supervisor. Select a name to edit rank, reporting or model.')}
+        </div>
+      )}
+      {drag.source && (
+        <span className="orgDragName" ref={drag.badge} aria-hidden="true">
+          {drag.source.name}
+        </span>
+      )}
+      <div className={compact ? 'orgChart orgCompact' : 'orgChart'} ref={viewport}>
+        {team([rows[0]])}
+      </div>
+    </>
   )
 }

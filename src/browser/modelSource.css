@@ -28,3 +28,28 @@
 html[data-layout="mobile"] .modelSource .iconButton {
   min-width: 44px;
 }
+.modelPicks {
+  display: grid;
+  gap: 3px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.modelPicks > div {
+  display: grid;
+  gap: 4px;
+  grid-template-columns: repeat(auto-fit, minmax(min(72px, 100%), 1fr));
+}
+.modelPicks button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  min-width: 0;
+  text-align: left;
+  padding: 5px 7px;
+}
+.modelPicks button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+}

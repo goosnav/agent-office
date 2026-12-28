@@ -85,7 +85,7 @@ export function artChoice(raw: string) {
 
 type Memo = Company['memos'][number]
 export function artRequest(m: Memo) {
-  if (m.kind !== 'message' || m.mail || m.profile || m.review || m.replyTo) return
+  if (m.kind !== 'message' || m.context || m.mail || m.profile || m.review || m.replyTo) return
   const match = /^@art\s+(desk|wall)(?:\s+(web|photos))?(?:\s+([\s\S]*))?$/i.exec(m.body.trim())
   if (match)
     return {

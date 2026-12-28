@@ -1,6 +1,6 @@
 import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { lstatSync, readFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir, userInfo } from 'node:os'
 import { join } from 'node:path'
 import { check } from '../core/records'
@@ -12,7 +12,6 @@ import { CLIProbeTimeout, cliExecutable, probeCLI } from './cliSources'
 import { format } from './cloud'
 import { type CodexLimit, planAccount, readAccount } from './codexAccount'
 
-const invalid = 'The CLI did not finish a single text turn with a valid usage receipt.'
 const unavailable = 'Check the CLI sign-in, model and remaining plan usage. No API fallback.'
 const changed =
   'CLI account or installation changed. Test it again in Server Rack and update the employee profile.'
@@ -131,40 +130,80 @@ export async function prepareCodex(
   }
 }
 
-export function codexResult(stdout: string): Result {
-  try {
-    const events = stdout
-      .trim()
-      .split('\n')
-      .map((line) => JSON.parse(line))
-    check(events.shift()?.type === 'thread.started' && events.shift()?.type === 'turn.started', invalid)
-    const last = events.pop()
-    check(last?.type === 'turn.completed', invalid)
-    const { input_tokens: inputTokens, output_tokens: outputTokens } = last.usage
-    check(
-      Number.isSafeInteger(inputTokens) &&
-        inputTokens > 0 &&
-        Number.isSafeInteger(outputTokens) &&
-        outputTokens >= 0 &&
-        Number.isSafeInteger(inputTokens + outputTokens),
-      invalid,
-    )
-    if (!outputTokens) return { inputTokens, outputTokens, error: invalid }
-    let output: string | undefined
-    for (const e of events) {
-      if (e.type === 'item.completed' && e.item?.type === 'reasoning') continue
-      if (
-        e.type !== 'item.completed' ||
-        e.item?.type !== 'agent_message' ||
-        output !== undefined ||
-        typeof e.item.text !== 'string'
-      )
-        return { inputTokens, outputTokens, error: invalid }
-      output = e.item.text
+// Only a completed final answer can submit an office command. Codex can
+// announce progress or update a checklist in the same billable turn.
+export function codexResult(stdout: string, finalText?: string): Result {
+  const events = []
+  for (const line of stdout.split('\n')) {
+    if (!line.trim()) continue
+    try {
+      const event = JSON.parse(line)
+      if (event?.type !== 'warning') events.push(event)
+    } catch {
+      throw Error('Codex returned malformed JSON. Check the CLI version and retry.')
     }
-    return { inputTokens, outputTokens, output }
-  } catch {
-    throw Error(invalid)
+  }
+  if (!events.length) throw Error('Codex returned no events. Check the CLI connection in Server Rack.')
+  const last = events.pop()
+  if (last?.type === 'turn.failed' || last?.type === 'error') {
+    // Never forward raw provider diagnostics, which may include user content.
+    const detail = String(last.error?.message ?? last.message ?? '')
+    if (/usage limit|rate limit|quota|too many requests/i.test(detail))
+      throw Error('Codex reported a usage limit. Wait for the plan allowance to reset before retrying.')
+    if (/unauthorized|authentication|sign in|login required/i.test(detail))
+      throw Error('Codex sign-in failed. Reconnect the CLI in Server Rack.')
+    if (/model.*(not supported|not found|not available|does not exist)/i.test(detail))
+      throw Error('Codex rejected this model. Refresh the model list in Server Rack.')
+    throw Error('Codex reported a failed turn without usage. Test the plan in Server Rack before retrying.')
+  }
+  check(
+    last?.type === 'turn.completed',
+    'Codex stopped before the completion event. Check the CLI connection and retry.',
+  )
+  const { input_tokens: inputTokens, output_tokens: outputTokens } = last.usage ?? {}
+  check(
+    Number.isSafeInteger(inputTokens) &&
+      inputTokens > 0 &&
+      Number.isSafeInteger(outputTokens) &&
+      outputTokens >= 0 &&
+      Number.isSafeInteger(inputTokens + outputTokens),
+    'Codex completed without valid token counts. Update or reconnect the CLI before retrying.',
+  )
+  const reject = (error: string) => ({ inputTokens, outputTokens, error })
+  if (events.shift()?.type !== 'thread.started' || events.shift()?.type !== 'turn.started')
+    return reject('Codex did not identify a single conversation and turn. Retry the assignment.')
+  if (!outputTokens) return reject('Codex completed with zero output tokens. Retry or select another model.')
+  const replies: string[] = []
+  for (const e of events) {
+    if (!['item.started', 'item.updated', 'item.completed'].includes(e?.type))
+      return reject('Codex returned an unexpected turn event. No action was applied.')
+    const item = e.item
+    if (['reasoning', 'todo_list', 'plan_update'].includes(item?.type)) continue
+    if (item?.type !== 'agent_message')
+      return reject('Codex returned an unsupported tool event. Retry using the office commands in Library.')
+    if (e.type !== 'item.completed' || item.phase === 'commentary') continue
+    if (typeof item.text !== 'string' || !item.text.trim())
+      return reject('Codex returned an empty message. Retry the assignment.')
+    replies.push(item.text)
+  }
+  const output = replies.at(-1)
+  if (!output) return reject('Codex completed without a final answer. Retry the assignment.')
+  if (finalText !== undefined && finalText.trim() !== output.trim())
+    return reject('The Codex final answer did not match the recorded turn. No action was applied.')
+  if (replies.length > 1 && finalText === undefined)
+    return reject(
+      'Codex returned several messages without identifying the final answer. Update the CLI and retry.',
+    )
+  return { inputTokens, outputTokens, output }
+}
+
+function lastMessage(dir: string) {
+  const path = join(dir, 'final.txt')
+  try {
+    const info = lstatSync(path)
+    return info.isFile() && info.size <= 512 * 1024 ? readFileSync(path, 'utf8') : ''
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'ENOENT' ? undefined : ''
   }
 }
 
@@ -178,6 +217,8 @@ function codexArgs(dir: string, model: string, limit: number, schema?: object) {
   const args = [
     'exec',
     '--json',
+    '--output-last-message',
+    'final.txt',
     '--ephemeral',
     '--skip-git-repo-check',
     '--sandbox',
@@ -425,7 +466,8 @@ async function executePlan(
       begin,
     )
     const maxCharacters = limit > writingLimits.output ? taskLimits.characters : 6000
-    const result: Result = source === 'codex' ? codexResult(stdout) : claudeResult(stdout, maxCharacters)
+    const result: Result =
+      source === 'codex' ? codexResult(stdout, lastMessage(dir)) : claudeResult(stdout, maxCharacters)
     const { inputTokens, outputTokens, output } = result
     if (failed) return { id: app.id, result: { inputTokens, outputTokens, error: unavailable } }
     let valid =

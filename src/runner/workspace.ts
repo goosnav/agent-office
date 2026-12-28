@@ -15,7 +15,9 @@ import type { Company, Employee } from '../core/types'
 import profile from '../prompts/profile.json'
 import sustainability from '../prompts/sustainability.json'
 import { deskContext } from './deskContext'
+import { initiativeTemplate } from './reflection'
 import type { DeskDisk } from './disk'
+import { commandGuide } from './commandGuide'
 import { folderGuide } from './folderGuide'
 import { recordOutcome } from './library'
 
@@ -132,6 +134,8 @@ export class Workspace {
       for (const folder of ['templates', 'branding', 'metrics', 'policies', 'reference', 'art']) {
         try {
           disk.seedLibraryFolder(name, folder)
+          if (folder === 'reference')
+            disk.seed([name, 'library', folder, 'Agent Office.md'], commandGuide, undefined, true)
         } catch {
           // Optional folders never displace owner files or block startup for a checkout.
         }
@@ -160,11 +164,18 @@ export class Workspace {
       const parts = desk(e.id)
       disk.mkdir(...parts, 'files')
       disk.mkdir(...parts, 'messages')
-      if (e.kind === 'ai')
+      if (e.kind === 'ai') {
+        try {
+          disk.mkdir(...parts, 'inbox')
+          disk.seed([...parts, 'initiative.md'], initiativeTemplate)
+        } catch {
+          // An unavailable optional inbox must not block other desk updates.
+        }
         disk.seed(
           [...parts, 'tools.txt'],
           '# One SHA-256 and tool name per line. See FOLDERS.md for read-only access during assignments.\n# read library/branding/voice.md\n# browse library/brain\n',
         )
+      }
       disk.seed([...parts, 'job.md'], hint(`${e.name} · ${e.roles[0]} at setup. Add job instructions below.`))
       disk.seed([...parts, 'context.md'], hint('Add background for this employee below.'))
     }
@@ -219,6 +230,7 @@ export class Workspace {
       }
     }
     for (const m of c.memos.slice(previous?.memos.length ?? 0)) {
+      if (m.triage || m.context) continue
       if (m.replyTo && c.memos[Number(m.replyTo.slice(2)) - 1]?.profile)
         disk.seed([...desk(m.author), 'role.md'], m.body)
       deliver(
@@ -354,6 +366,7 @@ export class Workspace {
         if (optional && (error as NodeJS.ErrnoException).code === 'ENOENT') return
         throw Error(`Check ${path}. A transfer requires regular UTF-8 files within the size limit.`)
       }
+      if (path === 'library/reference/Agent Office.md' && text === commandGuide) return
       bytes += path.length + Buffer.byteLength(text)
       check(
         ++count <= portableLimits.count && bytes <= portableLimits.bytes,

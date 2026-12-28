@@ -13,7 +13,13 @@ const prefix = /^@decor\s+/i
 
 export function isDecorRequest(m: Memo) {
   return (
-    m.kind === 'message' && !m.mail && !m.profile && !m.review && !m.replyTo && prefix.test(m.body.trim())
+    m.kind === 'message' &&
+    !m.context &&
+    !m.mail &&
+    !m.profile &&
+    !m.review &&
+    !m.replyTo &&
+    prefix.test(m.body.trim())
   )
 }
 
@@ -63,7 +69,14 @@ export function officeDecor(company: Company): Decor {
       if (!patch) continue
       Object.assign(decor, patch)
       latest = i
-    } else if (m.kind === 'message' && m.replyTo && !m.mail && !m.review && m.recipient === owner) {
+    } else if (
+      m.kind === 'message' &&
+      m.replyTo &&
+      !m.context &&
+      !m.mail &&
+      !m.review &&
+      m.recipient === owner
+    ) {
       const index = Number(m.replyTo.slice(2)) - 1
       if (index <= latest || index >= i) continue
       const q = company.memos[index]

@@ -52,3 +52,9 @@
 .mailBar button:nth-child(3) {
   margin-left: auto;
 }
+.mailOutcome:empty {
+  display: none;
+}
+.mailOutcome small[role="alert"] {
+  color: #8b2922;
+}

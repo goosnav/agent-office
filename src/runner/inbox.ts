@@ -72,7 +72,12 @@ export class Inbox {
         !other &&
         !task &&
         c.memos.some(
-          (m) => !m.profile && m.recipient === owner && (m.state === 'waiting' || m.state === 'running'),
+          (m) =>
+            !m.profile &&
+            !m.triage &&
+            !m.context &&
+            m.recipient === owner &&
+            (m.state === 'waiting' || m.state === 'running'),
         )
       )
         continue

@@ -39,3 +39,45 @@
 .catalogList details pre {
   user-select: all;
 }
+.pluginBrowser {
+  padding-block: 5px 8px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.pluginBrowser .row > input {
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+.pluginBrowser .catalogList {
+  max-height: min(27dvh, 14rem);
+}
+.pluginBrowser .entry {
+  border-bottom-color: var(--line);
+  padding-block: 4px;
+}
+.pluginBrowser .entry small {
+  display: block;
+}
+.pluginReview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+.pluginReview textarea {
+  width: 100%;
+  max-height: min(28dvh, 16rem);
+  overflow: auto;
+}
+.pluginGrant {
+  display: block;
+  padding: 4px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  user-select: all;
+}
+html[data-layout="mobile"] .pluginBrowser :is(input, button) {
+  min-height: 44px;
+}
+html[data-layout="mobile"] .pluginBrowser input {
+  font-size: 16px;
+}

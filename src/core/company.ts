@@ -1,3 +1,6 @@
+import { isHosted, planModel } from './source'
+import { startBriefings } from './briefing'
+import { assess, captureAttention } from './attention'
 import { ingest, receiptLabel } from './eventWork'
 import type { EventReceipt, Ingest } from './events'
 import { approvalStep, cancelReview } from './approvals'
@@ -100,6 +103,7 @@ function stop(c: Company, at: number, employee?: string, keepHuman = false) {
   for (const a of c.approvals ?? [])
     if (a.state === 'pending' && (!employee || a.approvers.some((v) => v.id === employee)))
       cancelReview(c, a, at, 'Work stopped. Request a fresh review.')
+  if (c.attention) c.attention = c.attention.filter((p) => employee && p.recipient !== employee)
   cancelDispatches(c, at, employee)
   cancelQuestions(c, at, employee)
   cancelMeetings(c, at, employee)
@@ -122,6 +126,16 @@ function op(
   read?: StockRead,
 ): string {
   const owner = human(c)
+  if (
+    (x.type === 'play' || (x.type === 'pause' && !x.value && !x.id)) &&
+    x.bootstrap &&
+    c.initiative === undefined &&
+    !c.example &&
+    c.models.length &&
+    !c.models.some(isHosted) &&
+    !roster(c).some((e) => isHosted(e.model))
+  )
+    c.initiative = true
   switch (x.type) {
     case 'create':
     case 'example':
@@ -158,6 +172,28 @@ function op(
       c.name = x.name
       return changed ? `Updated company and purpose · ${x.name}` : `Renamed company to ${x.name}`
     }
+    case 'shopify': {
+      const e = person(c, x.id)
+      const grants = new Set(c.shopify)
+      if (x.enabled) {
+        check(
+          e.kind === 'ai' && planModel(e.model)?.source === 'codex' && c.models.includes(e.model),
+          'Connect this employee to Codex first.',
+        )
+        grants.add(e.id)
+      } else grants.delete(e.id)
+      c.shopify = [...grants]
+      if (!x.enabled) stop(c, at, e.id)
+      return `${e.name} · Shopify read access ${x.enabled ? 'enabled' : 'removed'}`
+    }
+    case 'initiative':
+      check(!c.example, 'A real company is required.')
+      c.initiative = x.enabled
+      if (!x.enabled)
+        for (const m of c.memos)
+          if (m.context && ['briefing', 'reflection'].includes(m.context.kind))
+            cancelQuestions(c, at, undefined, m.id)
+      return x.enabled ? 'Enabled independent work' : 'Disabled startup and idle reviews'
     case 'play':
       check(!c.example, 'Examples run only while open.')
       c.background = true
@@ -177,14 +213,20 @@ function op(
       return (x.enabled ? 'Connected ' : 'Disconnected ') + x.model
     case 'supervision': {
       const previous = rankOf(c, x.id)
+      const e = person(c, x.id)
+      const model = x.model ?? e.model
+      const changedModel = model !== e.model
+      if (changedModel)
+        check(e.kind === 'ai' && (model === offline || c.models.includes(model)), 'Model unavailable.')
       const description = configureSupervision(c, x)
-      if (x.rank && x.rank !== previous) {
+      if (changedModel || rankOf(c, x.id) !== previous) {
         // A change of rank also changes the set of accessible tools. Fence
         // previous calls and observations before the next profile may run.
         stop(c, at, x.id)
-        person(c, x.id).revision++
+        if (changedModel) e.model = model
+        e.revision++
       }
-      return description
+      return changedModel ? `${description} · model ${e.model}` : description
     }
     case 'hire': {
       const names = x.people.map((p) => {
@@ -203,10 +245,12 @@ function op(
         'Use Transfer CEO for leadership changes.',
       )
       check(x.model === offline || (e.kind === 'ai' && c.models.includes(x.model)), 'Model unavailable.')
+      const line =
+        x.supervision && configureSupervision(c, { type: 'supervision', id: e.id, ...x.supervision })
       stop(c, at, e.id)
       const { name, roles, model, color, avatar, charter, personality } = x
       Object.assign(e, { name, roles, model, color, avatar, charter, personality, revision: e.revision + 1 })
-      return `Updated ${e.name} · ${e.id} · profile ${e.revision}`
+      return `Updated ${e.name} · ${e.id} · profile ${e.revision}${line ? ` · ${line}` : ''}`
     }
     case 'transfer': {
       const prev = ceo(c),
@@ -505,7 +549,7 @@ function op(
   }
 }
 const isAutomaticTask = (j: Company['jobs'][number]) =>
-  j.occurrence.startsWith('schedule/') || j.occurrence.startsWith('event/')
+  !!j.origin || j.occurrence.startsWith('schedule/') || j.occurrence.startsWith('event/')
 
 export function commit(
   previous: Company | undefined,
@@ -524,6 +568,7 @@ export function commit(
       // Build the complete roster before the single create receipt is persisted.
       const setup = CreateSchema.parse(x)
       c = start(id, setup.name, setup.owner, setup.positions, setup.zone)
+      if (setup.initiative !== undefined) c.initiative = setup.initiative
       if (setup.purpose) c.purpose = setup.purpose
       if (setup.model) c.models.push(setup.model)
       if (setup.handbook) c.handbook = setup.handbook
@@ -568,6 +613,8 @@ export function commit(
       c.paused = true
       c.background = false
       c.models = []
+      delete c.shopify
+      delete c.initiative
       delete c.planWaits
       if (!c.reviewOnly) {
         c.staffing = []
@@ -581,9 +628,11 @@ export function commit(
           if (job.stage !== 'prepare' || !isAutomaticTask(job) || job.consult) continue
           job.stage = 'blocked'
           job.updated = at
-          job.reason = job.occurrence.startsWith('event/')
-            ? 'Review this imported event task and retry to run it here.'
-            : 'Review this imported scheduled task and retry to run it here.'
+          job.reason = job.origin
+            ? 'Review this employee assignment and retry to run it here.'
+            : job.occurrence.startsWith('event/')
+              ? 'Review this imported event task and retry to run it here.'
+              : 'Review this imported scheduled task and retry to run it here.'
         }
       }
     } else throw Error('Company not found.')
@@ -614,6 +663,10 @@ export function commit(
         actor = human(c).id
         schedule = controlSchedule(c, x, at)
         description = scheduleDescription(schedule)
+        break
+      case 'assess':
+        actor = 'runner'
+        description = assess(c, x, at)
         break
       case 'ingest': {
         actor = 'runner'
@@ -695,10 +748,47 @@ export function commit(
       j.updated = at
     }
   }
+  if (c.shopify && x.type !== 'shopify')
+    c.shopify = c.shopify.filter((id) => {
+      const e = c.employees.find((e) => e.id === id && !e.archived)
+      if (!previous) return false
+      const old = previous.employees.find((e) => e.id === id)
+      return (
+        e &&
+        old &&
+        old.model === e.model &&
+        c.models.includes(e.model) &&
+        rankOf(c, id) === rankOf(previous, id)
+      )
+    })
   checkTeam(c)
   checkOrganization(c)
-  if (['supervision', 'transfer', 'retire', 'vote', 'advanceApproval'].includes(x.type))
+  if (['edit', 'supervision', 'transfer', 'retire', 'vote', 'advanceApproval'].includes(x.type))
     reconcileManagement(c, at)
+  if (previous)
+    captureAttention(
+      c,
+      previous,
+      x.type === 'checklist' && x.action === 'respond' ? 'feedback' : x.type,
+      x.type === 'finish' ? x.lease : undefined,
+    )
+  if (
+    [
+      'create',
+      'play',
+      'initiative',
+      'transfer',
+      'adjourn',
+      'edit',
+      'supervision',
+      'hire',
+      'bind',
+      'pause',
+      'vote',
+      'advanceApproval',
+    ].includes(x.type)
+  )
+    startBriefings(c, at)
   const followUp =
     x.type === 'followUp'
       ? {

@@ -6,7 +6,7 @@ import { extname, join, sep } from 'node:path'
 import { check } from '../core/records'
 import { EnvelopeSchema } from '../core/types'
 import { receiveEvent } from './eventReceiver'
-import { probeCLI } from './cliSources'
+import { availableCLI } from './cliSources'
 import { models } from './ollama'
 import { openLibraryFolder } from './openLibrary'
 import { Scheduler } from './scheduler'
@@ -176,7 +176,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     case '/api/source-status': {
       const { source } = await body(req, 1024)
       check(source === 'codex' || source === 'claude', 'Select Codex or Claude Code.')
-      return json(res, await probeCLI(source))
+      return json(res, await availableCLI(source))
     }
     case '/api/source-models':
       return json(res, await sources.list(bearer.slice(7), await sourceInput(req)))
@@ -191,6 +191,17 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     case '/api/catalog': {
       const input = await body(req)
       return json(res, store.catalog(q.get('company') ?? '', input?.root, input?.parts))
+    }
+    case '/api/add-tool': {
+      const input = await body(req, 512)
+      check(
+        typeof input?.artifact === 'string' &&
+          typeof input.digest === 'string' &&
+          Object.keys(input).length === 2,
+        'Choose a reviewed assignment file.',
+      )
+      store.addTool(q.get('company') ?? '', input.artifact, input.digest)
+      return json(res, null)
     }
     case '/api/approval-info':
       return json(res, scheduler.approvals.info(q.get('company') ?? ''))

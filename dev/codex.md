@@ -48,3 +48,16 @@ The three tests passed, including the expected failures of unsupported settings.
 4. The interruption proves local protocol handling only. No hosted billing, usage after interruption, account binding, supported model identity or remote cancellation guarantee was established. [App-server protocol](https://developers.openai.com/codex/app-server/)
 
 For local code tools use an approved local profile. Before enabling persistent hosted tool execution, repeat the [adapter checks](integrations.md) against a permitted model and account with enforceable request, token and tool limits. A direct API requires a separate authorized connection. Never reuse a CLI login token or silently switch providers.
+
+## Continuity and live regression tests · 28 December 2026
+
+The executable adapter asks for the final message separately using `--output-last-message`. A status note, reasoning item or checklist update can precede the final text. Only a verified answer can propose an office action. The adapter retains valid usage on rejected output and distinguishes missing counts, interrupted output, mismatched final text and unsupported events. Provider diagnostics are never copied verbatim to a company.
+
+The [assignment checkpoint](assignments.md#independent-work-and-continuity) is provider independent. Codex can [resume a native session](https://developers.openai.com/codex/noninteractive/) but a native session retains its own history and settings. The runner keeps the work record in the company and uses a fresh isolated process per generation. It does not activate a native goal, open the user's latest thread or persist an employee as a background Codex process.
+
+These checks used a signed-in Codex plan with GPT-6.1 Terra on Linux. All used disposable companies and reopened the store between turns.
+
+- `npm run test:briefing` started two workers from a purpose and charters. Both chose, created and completed work without an owner assignment.
+- `npm run test:initiative` exercised a chat assignment, a peer handoff and a separate company-wide email decision. `npm run test:personnel` exercised actual staffing proposals with owner approval in the disposable company.
+- `npm run test:company-read` read a new reference from a working tree. The file changed before the manager's assignment. He identified 18 duplicate cases out of 60 and assigned separate work to two reports. Both completed. Set `AO_TRIAL_SHOPIFY=1` only for the opt-in live store-name check on the intended Goosnav account. That run included ten employee turns with 37,282 input and 604 output tokens plus a 3,219 input and 15 output connection probe. The other Shopify queries have protocol tests only.
+- `npm run test:continuation` checked seven random lot codes in order. A first trial blocked on malformed multi-line output. After adding format recovery, the rerun finished in 14 employee generations (54,754 input, 389 output) plus a 3,219 input and 15 output connection probe. These counts describe individual trials. Generated tool choices, timing and usage vary.

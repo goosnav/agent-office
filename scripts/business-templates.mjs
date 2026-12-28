@@ -84,6 +84,8 @@ try {
     const rank = combo(form, 'Rank')
     assert.equal(await rank.inputValue(), spec.people[0].rank)
     assert.equal(await rank.locator('option[value="specialist"]').isDisabled(), true)
+    const staffing = form.getByRole('checkbox', { name: 'Allow staffing proposals' })
+    assert.equal(await staffing.isChecked(), source !== 'file')
     if (!i) {
       await combo(form, 'Employee').selectOption('1')
       assert.equal(await rank.inputValue(), 'manager')
@@ -149,6 +151,8 @@ try {
     const root = join(home, 'companies', 'company-' + String(i + 1).padStart(3, '0'))
     assert.equal(read(root, '.company-id').trim(), company.id)
     const staff = company.employees.filter((e) => e.kind === 'ai')
+    const managers = staff.filter((e) => ['manager', 'executive'].includes(e.rank))
+    assert.deepEqual(company.staffing, source === 'file' ? undefined : managers.map((e) => e.id))
     const seats = new Map(staff.map((e) => [e.id, e.station]))
     const actual = staff.map(({ id, model, revision, name, roles, rank, personality, charter, color, station }) => {
       assert.equal(model, 'Local rules')

@@ -1,3 +1,6 @@
+import { formatRejection, planObservation, taskWindow } from '../src/core/adaptivePlan'
+import { validateSnapshot } from '../src/core/restore'
+import type { Company } from '../src/core/types'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { mkdirSync, symlinkSync, linkSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -400,4 +403,79 @@ test('Desk citations explain their root without substituting a different file', 
   mkdirSync(p('desks/E-101/files/files'))
   writeFileSync(p('desks/E-101/files/files/details.txt'), 'Second')
   assert.match(desk.references('@desk/files/details.txt'), /Second/)
+})
+
+test('Checkpoint carries an eight-source assignment through a malformed request and replay', async (t) => {
+  const { s, id, c, claim, context, p, send } = company(t)
+  send({ type: 'task', owner, brief: 'Compare all eight color cards in the Library.' })
+  const finish = async (line: string) => {
+    const lease = claim()
+    const observation = await s
+      .resources(id, owner)
+      .observe('W-1', lease, line, context().tools, new AbortController().signal)
+    s.step(id, { type: 'finish', lease, output: line, observation, inputTokens: 100, outputTokens: 20 })
+    return observation
+  }
+  for (let i = 1; i <= 8; i++) {
+    if (i === 5) {
+      assert.match(context().input, /unfinished/)
+      const invalid = '@tools/plan notes\n@tools/files library/card2.md'
+      assert.equal(await finish(invalid), formatRejection)
+      assert(context().input.includes(formatRejection))
+      assert(!context().input.includes(invalid))
+      assert.equal(taskWindow(c().turns, 'W-1').limit, 6)
+      await finish('@tools/plan Four confirmed. Check cards five through eight.')
+      assert.equal(taskWindow(c().turns, 'W-1').limit, 12)
+    }
+    writeFileSync(p(`library/card${i}.md`), `Card ${i}`)
+    assert(context().tools.files)
+    await finish(`@tools/files library/card${i}.md`)
+  }
+  assert.match(context().input, /Four confirmed/)
+  const lease = claim()
+  s.step(id, {
+    type: 'finish',
+    lease,
+    output: 'All eight are accounted for.',
+    inputTokens: 100,
+    outputTokens: 20,
+  })
+  assert.equal(validateSnapshot(c()).jobs[0].stage, 'complete')
+  const changed = structuredClone(c())
+  changed.turns[5].observation = 'forged'
+  assert.throws(() => validateSnapshot(changed))
+})
+
+test('Task checkpoints cannot mint more steps from repeats, failures or metered API calls', () => {
+  const rows: Company['turns'] = []
+  const push = (response: string, observation: string, engine = model) => {
+    rows.push({
+      work: 'W-1',
+      status: 'verified',
+      model: engine,
+      response,
+      observation,
+    } as (typeof rows)[number])
+  }
+  const plan = (n: number, engine = model) => {
+    const command = `@tools/plan Next phase ${n}`
+    push(command, planObservation(command), engine)
+  }
+  plan(1)
+  push('@tools/files a', 'Unavailable. Try again.')
+  plan(2)
+  assert.equal(taskWindow(rows, 'W-1').limit, 6)
+  push('@tools/files b', 'Evidence B')
+  plan(3, `openai+env/test@${'a'.repeat(64)}`)
+  assert.equal(taskWindow(rows, 'W-1').limit, 6)
+  plan(4)
+  assert.equal(taskWindow(rows, 'W-1').limit, 12)
+  push('@tools/files b', 'Evidence B')
+  plan(5)
+  assert.equal(taskWindow(rows, 'W-1').limit, 12)
+  for (let i = 6; i < 13; i++) {
+    push(`@tools/files ${i}`, `Evidence ${i}`)
+    plan(i)
+  }
+  assert.equal(taskWindow(rows, 'W-1').limit, 30)
 })

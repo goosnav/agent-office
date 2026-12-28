@@ -296,7 +296,7 @@ export function traceWorkflow(c: Company, assignment: Assignment, graph: Graph, 
       job?.kind === 'task' &&
         !trial &&
         source.work === job.id &&
-        source.author === human(c).id &&
+        source.author === (job.origin?.by ?? human(c).id) &&
         source.name === 'task.txt',
       'Missing or unrelated task.',
     )

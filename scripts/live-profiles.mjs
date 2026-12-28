@@ -65,6 +65,7 @@ async function create(page) {
   await label(form, 'AI model').selectOption({ label: tag })
   const develop = form.getByRole('checkbox', { name: /Develop profiles with AI/ })
   assert((await develop.isEnabled()) && (await develop.isChecked()), 'Profile drafting must default on')
+  await form.getByRole('checkbox', { name: /Start independent work/ }).uncheck()
   await click(form, 'Create company')
   await form.waitFor({ state: 'hidden' })
   return team

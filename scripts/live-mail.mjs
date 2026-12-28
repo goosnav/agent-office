@@ -55,6 +55,7 @@ async function create(page) {
   await label(form, 'AI source').selectOption('ollama')
   await label(form, 'AI model').selectOption({ label: tag })
   await form.getByRole('checkbox', { name: /Develop profiles with AI/ }).uncheck()
+  await form.getByRole('checkbox', { name: /Start independent work/ }).uncheck()
   await click(form, 'Create company')
   await synced(page, 1)
   await click(page, '2D office')
@@ -165,6 +166,10 @@ async function run() {
     await label(panel, 'Subject').fill(subject)
     await label(panel, 'Message').fill(body)
     await requestReply(panel).check()
+    // Keep this isolated acceptance probe to its single requested reply.
+    const checkForWork = panel.getByRole('checkbox', { name: /check for work/ })
+    assert(await checkForWork.isChecked())
+    await checkForWork.uncheck()
     await click(panel, 'Send')
     await panel.getByText(body, { exact: true }).waitFor()
     const first = await delivered(page, company, 2)
@@ -195,6 +200,7 @@ async function run() {
     assert.equal(await label(panel, 'To').inputValue(), primary)
     await label(panel, 'Message').fill(confirmation)
     await requestReply(panel).uncheck()
+    await checkForWork.uncheck()
     await click(panel, 'Send')
     const final = await delivered(page, company, 3)
     const ack = final.memos[2]

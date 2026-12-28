@@ -94,7 +94,27 @@ function nativeFixture() {
     const codex = index === 0
     const plans = readFileSync(join(home, 'accounts'), 'utf8')
     if (args.at(-1) === '--version') done(null, codex ? 'codex-cli 0.172.0' : '2.1.321 (Claude Code)', '')
-    else if (codex) {
+    else if (codex && args.at(-1) === '--bundled') {
+      done(null, JSON.stringify({ models: [
+        { slug: 'next-one', visibility: 'list', description: 'Most capable' },
+        { slug: 'next-two', visibility: 'list', description: 'Everyday tasks' },
+        { slug: 'next-three', visibility: 'list', description: 'Affordable' },
+        { slug: 'private', visibility: 'hide' },
+      ] }), '')
+    } else if (!codex && args.includes('--input-format')) {
+      const stdin = new PassThrough()
+      let input = ''
+      stdin.on('data', chunk => { input += chunk })
+      stdin.on('end', () => {
+        assert.deepEqual(JSON.parse(input), { type: 'control_request', request_id: 'models', request: { subtype: 'initialize' } })
+        done(null, JSON.stringify({ type: 'control_response', response: {
+          request_id: 'models', subtype: 'success', response: {
+            models: [{ value: 'opus' }, { value: 'sonnet' }, { value: 'haiku' }],
+          },
+        } }), '')
+      })
+      return { stdin }
+    } else if (codex) {
       assert.deepEqual(args.slice(-2), ['login', 'status'])
       if (plans === 'codex') done(null, '', 'Logged in using ChatGPT')
       else if (plans === 'claude') done(null, '', 'Logged in using an API key')
@@ -317,7 +337,10 @@ async function create(page, trial, calls) {
     const model = label(form, 'AI model')
     assert.equal(await model.inputValue(), '')
     await form.getByText(/plan limits apply/).waitFor()
-    if (trial.model !== 'default') await model.fill(trial.model)
+    assert.equal(await model.locator('option').count(), 5)
+    await click(form, trial.source === 'codex' ? 'Regular next-two' : 'Regular sonnet')
+    assert.equal(await model.inputValue(), trial.source === 'codex' ? 'next-two' : 'sonnet')
+    if (trial.model === 'default') await model.selectOption('')
     assert.deepEqual(calls, before)
   } else {
     await selectAPI(page, form, trial)
@@ -339,6 +362,9 @@ async function create(page, trial, calls) {
   const develop = form.getByRole('checkbox', { name: /Develop profiles with AI/ })
   if (!native) assert(!(await develop.isChecked()))
   await develop.uncheck()
+  const independent = form.getByRole('checkbox', { name: /Start independent work/ })
+  assert.equal(await independent.isChecked(), native)
+  await independent.uncheck()
   await checkStorage(page)
   await createButton.click()
   await form.waitFor({ state: 'hidden' })

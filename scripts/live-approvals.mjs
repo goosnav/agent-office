@@ -55,6 +55,7 @@ async function create(page) {
   await label(form, 'AI source').selectOption('ollama')
   await label(form, 'AI model').selectOption({ label: tag })
   await form.getByRole('checkbox', { name: /Develop profiles with AI/ }).uncheck()
+  await form.getByRole('checkbox', { name: /Start independent work/ }).uncheck()
   await click(form, 'Create company')
   await synced(page, 1)
   await click(page, '2D office')

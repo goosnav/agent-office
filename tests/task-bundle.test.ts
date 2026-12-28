@@ -5,7 +5,7 @@ import { unzipSync } from 'fflate'
 import { bundleFiles, taskBundle } from '../src/browser/taskBundle'
 import { commit } from '../src/core/company'
 import { addFile, digest } from '../src/core/records'
-import { toolLimit } from '../src/core/task'
+import { maximumSteps } from '../src/core/adaptivePlan'
 import { saveTaskFile, taskFileName } from '../src/core/taskFiles'
 import { analysts } from '../src/core/team'
 import type { Job } from '../src/core/types'
@@ -90,7 +90,7 @@ test('the ZIP action is unavailable for unfinished work, other job types, or no 
 })
 
 test('refuse excess entries, case collisions, unsafe paths and mismatched desk names', () => {
-  const excess = task(...Array.from({ length: toolLimit + 1 }, (_, i) => `save ${i}.md\nText`))
+  const excess = task(...Array.from({ length: maximumSteps + 1 }, (_, i) => `save ${i}.md\nText`))
   assert.throws(() => taskBundle(excess.c, excess.j))
   const { c, j, outputs } = task('save demo.js\nOne', 'save test.js\nTwo')
   const f = outputs[1]

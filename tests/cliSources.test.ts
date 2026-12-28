@@ -5,7 +5,7 @@ import { syncBuiltinESMExports } from 'node:module'
 import os, { userInfo } from 'node:os'
 import { join } from 'node:path'
 import { type TestContext, test } from 'node:test'
-import { cliExecutable, probeCLI } from '../src/runner/cliSources'
+import { availableCLI, cliExecutable, probeCLI } from '../src/runner/cliSources'
 
 const linux = { skip: process.platform !== 'linux' }
 const home = userInfo().homedir
@@ -128,6 +128,43 @@ test(
             ? ['-c', 'features.hooks=false', 'login', 'status']
             : ['--setting-sources', '', '--settings', '{"disableAllHooks":true}', 'auth', 'status', '--json'],
       )
+    }
+  },
+)
+
+test(
+  'Picker metadata failure keeps the plan default and signed-out clients never receive a catalog request',
+  linux,
+  async (t) => {
+    const login = {
+      stdout: JSON.stringify({ loggedIn: true, authMethod: 'claude.ai', subscriptionType: 'pro' }),
+    }
+    const calls = fixture(t, [
+      { stdout: claude },
+      login,
+      { stdout: secret },
+      { stdout: claude },
+      login,
+      { code: 'ETIMEDOUT' },
+      { stdout: claude },
+      { code: 1, stdout: '{"loggedIn":false}' },
+      { stdout: codex },
+      { stderr: 'Logged in using an API key' },
+    ])
+    for (const expected of [true, true, false]) {
+      const status = await availableCLI('claude')
+      assert.equal(status.plan, expected)
+      assert.equal(status.models, undefined)
+      assert(!JSON.stringify(status).includes(secret))
+    }
+    assert.equal((await availableCLI('codex')).plan, false)
+    assert.equal(calls.length, 10)
+    for (const i of [2, 5]) {
+      assert(calls[i].args.includes('--safe-mode'))
+      assert(calls[i].args.includes('--input-format'))
+      assert(calls[i].args.includes('--no-session-persistence'))
+      assert(calls[i].args.includes('--unshare-all'))
+      assert(!calls[i].options.shell)
     }
   },
 )

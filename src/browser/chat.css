@@ -119,3 +119,9 @@ html[data-layout="mobile"] [data-office][data-panel="inspector"] .workbench > .i
     font-size: max(16px, 1em);
   }
 }
+.inspector button.taskOutcome {
+  white-space: normal;
+  text-align: left;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}

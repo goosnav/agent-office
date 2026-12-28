@@ -92,6 +92,7 @@ async function writing(){
   // Keep normal onboarding on. Check the installed app can use both briefs on
   // subsequent work and can restore the same company from an encrypted backup.
   assert(await setup.getByLabel(/Develop profiles with AI/).isChecked())
+  await setup.getByRole('checkbox', { name: /Start independent work/ }).uncheck()
   await btn('Create company').click()
   await page.getByText('Local runner',{exact:false}).waitFor()
   await fileMenu('Keep working after close')

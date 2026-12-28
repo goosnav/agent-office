@@ -164,7 +164,13 @@ test('the chair opens and closes a metered discussion with constrained handoffs 
   )
   assert.equal(budgetState(c, Date.now()).spent, 360)
   assert.equal(c.jobs.length, 0)
-  assert.equal(c.memos.length, 0)
+  // The first idle tick queues a private review for the chair. It has
+  // no generation or additional meeting speech of its own.
+  assert.equal(c.memos.length, 1)
+  assert.equal(c.memos[0].context?.kind, 'meeting')
+  assert.equal(c.memos[0].recipient, chair)
+  assert.equal(c.memos[0].state, 'waiting')
+  assert.deepEqual(c.attention, [{ kind: 'meeting', source: 'R-1', recipient: guest }])
   const record = (id: string) => join(folder, 'desks', id, 'messages', 'R-1.txt')
   assert.equal(readFileSync(record(chair), 'utf8'), readFileSync(record(guest), 'utf8'))
   assert(!existsSync(record('E-103')))
