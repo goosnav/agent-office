@@ -83,7 +83,7 @@ export function readMetrics(disk: DeskDisk, folder: string, company: Company): M
       agent
         ? /^E-\d{1,16}-W-\d{1,16}\.md$/.test(name)
         : name === 'agent-office' || (notePart(name) && /\.csv$/i.test(name))
-    const { entries, more } = disk.list(path, accept, maxFiles + (agent ? 0 : 1), true)
+    const { entries, more } = disk.list(path, accept, maxFiles + (agent ? 0 : 1), 'portable')
     const files = entries.filter((e) => e.kind === 'file' && e.name !== 'agent-office')
     if (more || files.length > maxFiles)
       errors.push(`Keep up to ${maxFiles} files in ${path.slice(2).join('/')}.`)

@@ -223,8 +223,9 @@ export class DeskDisk {
     parts: string[],
     include: (name: string) => boolean = () => true,
     limit = 256,
-    portable = false,
+    mode: 'catalog' | 'portable' | 'reference' = 'catalog',
   ): { entries: CatalogEntry[]; more: boolean } {
+    const portable = mode === 'portable'
     ensure(parts.length >= 2 && parts.length <= 36 && parts.every(visibleName))
     ensure(
       Number.isInteger(limit) && limit > 0 && limit <= (portable ? 512 : 256),
@@ -256,14 +257,19 @@ export class DeskDisk {
             if (stat.isDirectory()) {
               // Linked worktrees have a regular .git marker. Never open it,
               // traverse the metadata directory or run a repository command.
-              const repo = this.inside([...parts, name], false, (childDir) => {
-                const marker = lstatSync(join(childDir, '.git'), optional)
-                return (
-                  marker &&
-                  marker.dev === stat.dev &&
-                  (marker.isDirectory() || (marker.isFile() && marker.nlink === 1n))
-                )
-              })
+              // Reference lookups may read working trees. Skip opening each
+              // directory to classify it. Actual traversal still checks the chain.
+              ensure(stat.dev === this.anchors.get(this.root)?.dev)
+              const repo =
+                mode !== 'reference' &&
+                this.inside([...parts, name], false, (childDir) => {
+                  const marker = lstatSync(join(childDir, '.git'), optional)
+                  return (
+                    marker &&
+                    marker.dev === stat.dev &&
+                    (marker.isDirectory() || (marker.isFile() && marker.nlink === 1n))
+                  )
+                })
               ensure(same(stat, lstatSync(path, big)))
               entry = { name, kind: repo ? 'repository' : 'folder' }
             } else {

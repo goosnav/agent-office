@@ -163,7 +163,7 @@ export class Workspace {
       if (e.kind === 'ai')
         disk.seed(
           [...parts, 'tools.txt'],
-          '# One SHA-256 and tool name per line. To grant task access to one document use a line like read library/branding/voice.md\n',
+          '# One SHA-256 and tool name per line. See FOLDERS.md for read-only access during assignments.\n# read library/branding/voice.md\n# browse library/brain\n',
         )
       disk.seed([...parts, 'job.md'], hint(`${e.name} · ${e.roles[0]} at setup. Add job instructions below.`))
       disk.seed([...parts, 'context.md'], hint('Add background for this employee below.'))
@@ -363,7 +363,7 @@ export class Workspace {
     }
     function notes(path: string, depth = 0) {
       check(++dirs <= 2048, 'Too many folders to transfer.')
-      const list = disk.list([name, ...path.split('/')], notePart, portableLimits.count, true)
+      const list = disk.list([name, ...path.split('/')], notePart, portableLimits.count, 'portable')
       check(!list.more, 'Too many entries in a transfer folder.')
       for (const entry of list.entries) {
         const file = `${path}/${entry.name}`

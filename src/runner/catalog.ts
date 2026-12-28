@@ -6,7 +6,7 @@ import { type DeskDisk, visibleName } from './disk'
 
 const maxBytes = 128 * 1024
 const toolBytes = 32 * 1024
-const textFile =
+export const textFile =
   /^(?:readme|license|changelog|authors|contributors|notice|copying|makefile|dockerfile|.+\.(?:md|mdx|markdown|txt|rst|adoc|org|csv|tsv|json|jsonc|jsonl|xml|toml|ya?ml|ini|properties|html?|css|scss|less|[cm]?[jt]sx?|svelte|vue|pyi?|rb|rs|go|swift|java|kts?|cs|c|cc|cpp|h|hpp|sql|graphql|lua|php|sh|bash|ps1|bat|r|dart|zig))$/i
 const unavailable =
   'Choose a regular file or folder in this company. Hidden, private and linked items are excluded.'
@@ -39,12 +39,13 @@ export function readReference(
   companyFolder: string,
   root: CatalogRoot,
   parts: string[],
+  budget = maxBytes,
 ): string {
   const path = location(companyFolder, root, parts)
   const name = parts.at(-1)
   if (!name || !textFile.test(name)) throw Error(invalidText)
   try {
-    return checkReference(disk.read(path, maxBytes))
+    return checkReference(disk.read(path, Math.min(budget, maxBytes)))
   } catch {
     throw Error(invalidText)
   }

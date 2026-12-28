@@ -171,7 +171,7 @@ companies/company-001/
 
 In **Office → Esc → Library**, click a folder name to open it in the desktop file manager. The small arrow beside the name browses in the app. Click a supported text file to preview it and see how to refer to it in a brief. **Open folder** opens the current directory. Stock these folders however you like. A document in `library/templates/` stays a shared business document. The setup wizard loads company templates through **Load…**.
 
-For [terminal operation](docs/launch.md#work-from-a-terminal) on Ubuntu, run `./"Agent Office" --headless` from the installation folder. It prints the companies directory. Open the assigned folder in your editor. Read `FOLDERS.md` for examples. **Library**, **Supply Corner** and **Workspace** show the actual folders while open. A plain file, folder or Git checkout appears without an import. Source files remain inert until you name them. Add a reference to a role prompt to reuse it on each applicable turn.
+For [terminal operation](docs/launch.md#work-from-a-terminal) on Ubuntu, run `./"Agent Office" --headless` from the installation folder. It prints the companies directory. Open the assigned folder in your editor. Read `FOLDERS.md` for examples. **Library**, **Supply Corner** and **Workspace** show the actual folders while open. A plain file, folder or Git checkout appears without an import. Discovery alone gives employees no permission to read or run these files. Add a reference to a role prompt to reuse it on each applicable turn.
 
 With a running company, background work enabled and two connected employees, try this from its numbered folder. Use your actual employee IDs.
 
@@ -183,6 +183,15 @@ printf '%s\n' '@save/brain' 'Write a staff notice using @library/brain/hours.md'
 ```
 
 You can also run `git clone <your-repository> library/brain` into an empty location. Use a named file from that checkout in place of `hours.md`. Questions go to one desk. Writing briefs go to a writer and independent editor. Watch `receipts/`, `desks/E-101/messages/` and `desks/E-101/files/`. The first line `@save/brain` opts into saving only an accepted draft as a new file under `library/brain/agent-office/`. It leaves the Git index and remote unchanged. To authorize a single new branch for a reviewed file, see [GitHub review approval](dev/integrations.md#approve-one-github-review-branch).
+
+If an employee needs to [search a shared folder](dev/assignments.md#search-a-shared-folder) during **Assign**, review its contents first. The following example lets one employee read eligible text in `library/brain`, including subfolders and future files. Run it from the numbered company directory after creating the example above or adding your own records.
+
+```sh
+printf '\nbrowse library/brain\n' >> desks/E-101/tools.txt
+printf '%s\n' 'When does dispatch close on Friday? Check the Library and cite the source.' > 'inbox/E-101 Dispatch.task.md'
+```
+
+Remove the `browse` line to withdraw that permission. For one file only, use `read library/brain/hours.md` instead. Previous excerpts remain in the task history. Neither grant runs code or publishes changes.
 
 For tools, install `tools/name.js` or clone into `tools/name/` with an `office-tool.js` entry. Review the code and pin the version for one desk in `desks/E-101/tools.txt` or for a whole rank in a file such as `permissions/manager.txt`. Shared grants also apply to future hires of that rank. See [permissions and usage](dev/integrations.md#desktop-folder-tools). Treat paths in loose text notes as descriptions. They never grant access outside the company. Keep the entire directory private. Anyone who can write to `inbox/` can submit work as the owner.
 

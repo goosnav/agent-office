@@ -59,7 +59,7 @@ export function searchDesk(disk: DeskDisk, folder: string, employee: string, que
         [...root, ...dir],
         (name) => eligible(name) && !generated(name),
         96,
-        true,
+        'portable',
       )
       partial ||= more
       for (const entry of entries) {
@@ -89,7 +89,7 @@ export function searchDesk(disk: DeskDisk, folder: string, employee: string, que
         [...root, 'files'],
         (name) => generated(name) && eligible(name) && noteExtension.test(name),
         256,
-        true,
+        'portable',
       )
       partial ||= more || entries.length + documents.length > 64
       for (const entry of entries.reverse()) {

@@ -94,6 +94,7 @@ export function taskContext(store: Store, c: Company, j: Job, room: number) {
       examples.includes('@tools/ask') &&
       'Questions to a human role wait in My work. Ask only when essential.',
     examples.includes('@tools/reference') &&
+      tools.documents.length &&
       `Read a granted file with @tools/reference and its exact path. Page 2 example: @tools/reference ${tools.documents[0]}#2\nPaths: ${excerpt(tools.documents.join(' | '), 520)}`,
   ]
     .filter(Boolean)
@@ -145,6 +146,17 @@ export function taskContext(store: Store, c: Company, j: Job, room: number) {
     )
   requireContext(refs)
   if (latest) requireContext(observationLabel(latest.response) + excerpt(latest.observation ?? '', 1900))
+  if (examples.includes('@tools/reference') && tools.folders.length) {
+    let guide =
+      'Library: @tools/reference find keywords, @tools/reference list folder. Read the returned path, e.g. @tools/reference "library/folder/file.md"#2 for page 2. Narrow partial searches with find "library/subfolder" keywords.'
+    const available = Math.min(680, left - 1)
+    const roots: string[] = []
+    for (const root of tools.folders) {
+      if (bytes(`${guide} Folders: ${[...roots, root].join(' | ')}`) <= available) roots.push(root)
+    }
+    if (roots.length) guide += ` Folders: ${roots.join(' | ')}`
+    if (bytes(guide) <= available) add('', guide, available)
+  }
   // Optional guidance must never push a source or the instruction out of a small window.
   if (tools.files && (remote || pending || /@tools\/(?:save|append)\b/.test(`${brief}\n${notes}`))) {
     // Small local models can mistake an example save for an instruction

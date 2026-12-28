@@ -40,7 +40,7 @@ Executives can also staff managers, with up to twelve direct AI reports.
 Paid work still needs a connected model and sufficient budget.
 
 Use permissions/operator.txt, specialist.txt, manager.txt or executive.txt
-to share a tool pin or an exact document grant with that rank. The same
+to share a tool pin, document or Library subfolder with that rank. The same
 line formats as desks/E-101/tools.txt apply. A rank file includes future
 hires and has no effect on other ranks. Keep it empty for individual access
 only. Permission files are local and excluded from portable company ZIPs.
@@ -201,6 +201,24 @@ If the result says partial, append #2 for the next page, then #3 and so on.
 For a space in the path, use @tools/reference "library/Event plan.md"#2.
 Each page is checked separately. Grant only documents that may be sent to
 the assigned model. Each tool result can start another metered turn.
+
+To let an employee find sources without knowing the filenames, review a
+Library subfolder and add this line to the same tools.txt file.
+
+    browse library/brain
+
+This includes future files and nested folders, including Git working trees.
+During Assign the employee can try these commands, one per turn.
+
+    @tools/reference find dispatch hours
+    @tools/reference list library/brain
+    @tools/reference find "library/brain/West Coast" dispatch
+    @tools/reference "library/brain/West Coast/hours.md"#2
+
+A partial search can miss records. Try a smaller folder. Remove the grant
+to stop new lookups. Past answers and recorded excerpts remain. A folder
+grant does not allow edits, code execution, web access or Git operations.
+
 Custom JavaScript requires the sandbox described below.
 
 Add tools/upcase.js or clone a repository with office-tool.js at its root.

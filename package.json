@@ -15,6 +15,7 @@
     "test:schedule-live": "tsx scripts/live-schedule.ts",
     "test:storage-load": "tsx scripts/storage-load.ts",
     "test:desk": "tsx scripts/live-desk.ts",
+    "test:library-search-live": "tsx scripts/live-library-search.ts",
     "test:coverage": "tsx scripts/live-coverage.ts",
     "test:human-role": "tsx scripts/live-human-role.ts",
     "test:consult": "tsx scripts/live-consult.ts",

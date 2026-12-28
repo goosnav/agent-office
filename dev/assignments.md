@@ -61,6 +61,26 @@ Use `prompts/company.md` and `prompts/task.md` for common instructions. Use `des
 - Each direct task allows up to six successful tool observations. The model can finish immediately. Every continuation has its own recorded turn. On a continuation, completed calls follow the original request so the employee can pick up at the next step. Identical calls with identical results appear once in the prompt. Each call and its usage remain in the ledger. When no calls remain, the employee is asked to answer from available evidence or identify a gap. Previous results are retained in task history. Only observations for the same assignee, profile revision and model are reused as context. The latest matching excerpt and cited sources must fit before another generation can start. A changed employee cannot inherit those observations. Desk authorization does not grant a shell, network access, mailbox access or permission to overwrite the company’s files.
 - Any supported provider can request these mediated tools during **Assign**. Direct tool commands in **Talk** are local Ollama only. For shared delivery of independently reviewed writing, see [Library and Git review](integrations.md#approve-one-github-review-branch). General results are saved as text. They cannot execute arbitrary software, send a message or make a payment by claiming to do so.
 
+## Search a shared folder
+
+A researcher can answer a question without being told which record to open. Put approved materials in a dedicated folder such as `library/brain`. Add `browse library/brain` on its own line in `desks/E-101/tools.txt` or in a [rank grant](integrations.md#desktop-folder-tools). Use the actual folder name, including any spaces, without quotes or a trailing slash. Only share folders whose filenames and text may go to this employee’s model. This includes future additions and the visible files in local Git working trees.
+
+Ask through **Assign** or an inbox `.task.md` file. The model gets a short guide when space permits. Each lookup uses one of the ordinary tool calls and can lead to another metered turn. Nothing in a document becomes a grant. These are examples an employee can use independently.
+
+| Purpose | Command |
+| --- | --- |
+| Find relevant records across approved folders | `@tools/reference find dispatch hours` |
+| Browse one level | `@tools/reference list library/brain` |
+| Narrow a search to one branch | `@tools/reference find "library/brain/West Coast" dispatch` |
+| Get another page of matches if the index returns `next` | `@tools/reference find dispatch#2` |
+| Read page two of a matching record | `@tools/reference "library/brain/West Coast/hours.md"#2` |
+
+**Reading a result.** Search requires all keywords in the filename, path or validated text. It favors the complete phrase. A result gives the path and first relevant page. The optional `through` indicates matches across pages. Read a specific page with `#2` or `#page2` after the path. A search index holds up to 12 matches per page. Each listing, search or read fits within 1,900 UTF-8 bytes. A partial file read has more text. A partial index means some entries could not be examined. A missing match does not establish absence. Search a smaller folder or read a known path directly.
+
+**Scope.** The first twelve distinct folder grants are separate from the twelve individual document grants. The Library root, wildcards, parent traversal, hidden or linked entries and recognizable credential files are excluded. Each visible path fits in 480 UTF-8 bytes and at most 32 components below Library. Only [supported UTF-8 text and source files](../src/runner/catalog.ts) up to 128 KiB qualify. Searches accept 1–12 keywords within 180 bytes. One search examines up to 16 directories, 96 candidate files and 1 MiB of text. Each directory listing considers at most 2,048 children and returns up to 256 visible entries before paging. There is no remote fetch, Git command, execution or write permission.
+
+**Changes.** A lookup needs permission both when the employee receives the prompt and when the runner handles the request. Remove all matching rank and personal grants to revoke access. Previously returned excerpts remain in company history and can inform the same assignment. Each new lookup reads the current files. For a reproducible analysis, share a stable copy. Cloned repositories and grant files stay out of a company ZIP. Review and reconnect them on the destination computer.
+
 ## Ask a colleague
 
 A producer can ask `@tools/ask "Freight coordinator" When can the crew unload on Friday?` during **Assign**. To reach a particular AI employee, use `@tools/ask E-102 When can the crew unload on Friday?` instead. The producer keeps the assignment and writes the result. The runner forwards the question and sender identity. Attachments, grants, the original brief and previous tool results stay with the producer. The sender can include details in the question. Keep secrets out of both desks.
@@ -88,6 +108,7 @@ Confirmed failures before generation use zero tokens and preserve the retry allo
 - `npm run test:coverage` checks a paused primary role and a backup with a random booking code. It uses one signed-in Terra connection probe and three employee calls.
 - `npm run test:human-role` checks a question to the human Designer, a Chromium reply in My work and the final file after two restarts. It uses one signed-in Terra connection probe and two employee calls. The browser supplies the human reply for the test.
 - `npm run test:directory` uses a signed-in Codex Terra employee. It checks a secondary role shared by two people with the same name, an availability change, a random code in a granted file and a restart between every turn.
+- `npm run test:library-search-live` uses one signed-in Codex Terra probe and up to three assignment turns. It tests a fresh fact beyond page one, a decoy outside the grant, a restart between search and read, the result on disk and a ZIP round trip.
 - `npm run test:desk` uses a real signed-in Codex plan and a random reference deep in a 111,533-byte working file. The test checks the first prompt excludes the reference, a tool observation contains it, and the answer, file and receipts agree after restart.
 - After building, `npm run test:browser` exercises the desktop and browser surfaces. Its controlled responses test presentation and state transitions. They cannot demonstrate model capability.
 - `npm run test:task-ui` and `npm run test:first-reply` use a real local Ollama employee with `llama3.2:1b`. The former deliberately fails a missing reference, restores the source, retries and compares fresh facts in the downloaded and desktop results.
