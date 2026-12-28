@@ -11,6 +11,8 @@ Choose **GOOSNAV LLC** to run the two brands, client work and operations under o
 | [Goosnav Labs](goosnav-labs.office-template.json) | 13 | 16 | 8 | Victor and Grant scope a repair desk trial that must preserve two jobs on the same camera. |
 | [Marketing firm](marketing-firm.office-template.json) | 14 | 16 | 9 | Theo and Simon check whether the headline that brought in more forms also produced more qualified enquiries. |
 
+For a smaller team, download [Independent Venture](independent-venture.office-template.json) and choose **File → New company… → Load…**. Ben leads three specialists in research, delivery and sales strategy. Open **Library → templates → START.md** to explore a recurring customer problem with records you can share. You choose the model and whether Ben reviews the team’s work. Loading the file grants no access and contacts nobody.
+
 ## Choose ranks and reporting lines
 
 Choose **Rank** beside **Role template** during setup or hiring. Changing a title or role template leaves the selected rank in place. After setup use **Management → Organization** to change ranks and supervisors.

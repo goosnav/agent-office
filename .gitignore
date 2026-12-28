@@ -28,8 +28,9 @@ node-[0-9]*-darwin-arm64
 node-[0-9]*-windows-amd64.exe
 *.office-template.json
 *.office.zip
-# Only the four bundled rosters are product source. User exports stay private.
+# Allow only maintained starter files. User exports stay private.
 !/templates/goosnav-llc.office-template.json
 !/templates/goosnav-comics.office-template.json
 !/templates/goosnav-labs.office-template.json
 !/templates/marketing-firm.office-template.json
+!/templates/independent-venture.office-template.json

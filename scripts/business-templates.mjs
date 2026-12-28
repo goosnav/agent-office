@@ -13,6 +13,7 @@ const companies = [
   ['goosnav-comics', 'Goosnav Comics'],
   ['goosnav-labs', 'Goosnav Labs'],
   ['marketing-firm', 'Marketing firm'],
+  ['independent-venture', 'Independent Venture', 'file'],
 ]
 const probe = createServer().listen(0, '127.0.0.1')
 await once(probe, 'listening')
@@ -58,11 +59,19 @@ try {
     await button(bar, action).click()
   }
 
-  for (const [i, [slug, name]] of companies.entries()) {
+  for (const [i, [slug, name, source]] of companies.entries()) {
     const spec = JSON.parse(read('templates', slug + '.office-template.json'))
     assert.equal(spec.name, name)
     if (i) await file('New company…')
-    await combo(form, 'Company template').selectOption({ label: name })
+    if (source === 'file') {
+      const [picker] = await Promise.all([
+        page.waitForEvent('filechooser'),
+        button(form, 'Load template file').click(),
+      ])
+      await picker.setFiles(join('templates', slug + '.office-template.json'))
+      await combo(form, 'Company template').locator('option:checked').filter({ hasText: name })
+        .waitFor({ state: 'attached' })
+    } else await combo(form, 'Company template').selectOption({ label: name })
     assert.equal(await field('Company name').inputValue(), name)
     assert.equal(await field('Company purpose').inputValue(), spec.purpose)
     await field('Your name').fill('Alex')
