@@ -1,4 +1,5 @@
 import { bytes, excerpt } from '../core/context'
+import { rankLabel, rankOf } from '../core/ranks'
 import { supervisor } from '../core/organization'
 import { check } from '../core/records'
 import { admitTask, toolLimit } from '../core/task'
@@ -23,7 +24,7 @@ export function taskContext(store: Store, c: Company, j: Job, room: number) {
     return `${excerpt(p.name, 45)} (${p.id}, ${excerpt(p.roles[0], 55)})`
   }
   const essential = [
-    `You are ${describe(e.id)} at ${excerpt(c.name, 100)}. Requested by ${describe(j.reviewer)}.`,
+    `You are ${describe(e.id)}, rank ${rankLabel[rankOf(c, e.id)]}, at ${excerpt(c.name, 100)}. Requested by ${describe(j.reviewer)}.`,
     boss && `Your supervisor is ${describe(boss)}.`,
     'Decide how to handle the request. Give the actual result or explain what is still needed. Do not claim actions you did not take.',
     tools.names.length &&

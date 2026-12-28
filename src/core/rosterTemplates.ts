@@ -1,3 +1,4 @@
+import type { Rank } from './ranks'
 import { analysts, colors, offline } from './team'
 import type { Profile } from './types'
 export const templates: { name: string; description: string; purpose: string; people: Profile[] }[] = [
@@ -60,6 +61,7 @@ export const templates: { name: string; description: string; purpose: string; pe
       {
         name: 'Thomas',
         roles: ['Operations manager'],
+        rank: 'manager',
         charter:
           'Review unresolved shortages. Ask for missing counts and identify decisions that need the owner.',
         personality: 'Practical and decisive. Separates urgent stock problems from routine follow-up.',
@@ -104,6 +106,7 @@ export const templates: { name: string; description: string; purpose: string; pe
       {
         name: 'Victor',
         roles: ['Service manager'],
+        rank: 'manager',
         charter:
           'Review unresolved questions and identify which policy details or owner decisions would unblock a reply.',
         personality: 'Calm and curious. Asks focused questions and explains the customer impact.',
@@ -114,9 +117,9 @@ export const templates: { name: string; description: string; purpose: string; pe
   },
 ]
 
-export type Job = Pick<Profile, 'roles' | 'charter' | 'personality'>
+export type Job = Pick<Profile, 'roles' | 'charter' | 'personality' | 'rank'>
 
-const general = [
+const descriptions: [string, string, string, Rank?][] = [
   ['Assistant', 'Summarize requests and identify the next step.', 'Calm, helpful and direct.'],
   ['Reviewer', 'Verify claims against the source and flag gaps.', 'Careful and fair.'],
   ['Coordinator', 'Turn a brief into a plan with clear handoffs.', 'Organized and encouraging.'],
@@ -128,6 +131,7 @@ const general = [
     'Operations manager',
     'Coordinate work across teams. Resolve bottlenecks and flag decisions that need the owner.',
     'Practical and decisive. Checks priorities and follows up on handoffs.',
+    'manager',
   ],
   [
     'Communications writer',
@@ -135,16 +139,18 @@ const general = [
     'Plainspoken and considerate. Leads with what readers need to know.',
   ],
   ['Technical writer', 'Turn process notes into step-by-step guides.', 'Logical and specific.'],
-  ['Proofreader', 'Check names, dates and wording before review.', 'Attentive and tactful.'],
+  ['Proofreader', 'Check names, dates and wording before review.', 'Attentive and tactful.', 'operator'],
   [
     'Manager',
     'Review team reports, ask about blockers and flag decisions for the owner.',
     'Practical and fair. Asks for evidence and makes trade-offs clear.',
+    'manager',
   ],
   [
     'HR manager',
     'Prepare onboarding plans and draft check-in questions based on the employee’s role.',
     'Discreet and patient. Invites the employee’s perspective.',
+    'manager',
   ],
   [
     'HR specialist',
@@ -160,6 +166,7 @@ const general = [
     'Project manager',
     'Turn status reports into milestones, dependencies and decisions for the owner.',
     'Organized and candid. Flags schedule risks early.',
+    'manager',
   ],
   [
     'Finance analyst',
@@ -175,8 +182,15 @@ const general = [
     'Receptionist',
     'Summarize queries, flag urgent requests and suggest who should respond.',
     'Welcoming and attentive. Confirms details before suggesting a handoff.',
+    'operator',
   ],
-].map(([role, charter, personality]) => ({ roles: [role], charter, personality }))
+]
+const general: Job[] = descriptions.map(([role, charter, personality, rank = 'specialist']) => ({
+  roles: [role],
+  charter,
+  personality,
+  rank,
+}))
 
 // Keep specialist profiles recognizable in existing teams. Where a company
 // template customizes a general role, use the general charter for new hires
@@ -185,6 +199,7 @@ export const jobs: Job[] = [
   ...templates.flatMap((t) => t.people),
   {
     roles: ['Stock clerk'],
+    rank: 'operator',
     charter: 'Check quantities against inventory records.',
     personality: 'Methodical and observant.',
   },
@@ -220,8 +235,8 @@ export function newEmployee(people: Profile[], station = ''): Profile {
   const index = names.findIndex((name) => !taken.has(name.toLowerCase()))
   const name = names[index] ?? `Ben ${people.length + 1}`
   const role = station.startsWith('O') ? 'Operations manager' : station.startsWith('R') ? 'Receptionist' : ''
-  const { roles, charter, personality } =
+  const { roles, charter, personality, rank } =
     general.find((job) => job.roles[0] === role) ?? general[Math.max(index, 0) % general.length]
   const color = freeColor([colors[0], ...people.map((p) => p.color)])
-  return { name, roles: [...roles], charter, personality, color, model: offline }
+  return { name, roles: [...roles], rank, charter, personality, color, model: offline }
 }

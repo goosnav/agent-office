@@ -6,7 +6,7 @@ import type { Positions, Profile } from '../core/types'
 import { desktop } from './client'
 import { EmployeePicker } from './EmployeePicker'
 import { Glyph } from './Glyph'
-import { newEmployee, RoleTemplate } from './StarterTeam'
+import { newEmployee, RankPicker, RoleTemplate } from './StarterTeam'
 import { attempt, Heading, modelName, useOffice } from './shared'
 
 const Preview = lazy(() => import('../views/spatialPreview'))
@@ -39,6 +39,7 @@ export function People({ hire }: { hire: boolean }) {
     [model, M] = useState(initial.model),
     [avatar, A] = useState(initial.avatar)
   const [station, S] = useState(initialStation)
+  const [rank, setRank] = useState(initial.rank ?? 'specialist')
   const [develop, setDevelop] = useState(true)
   const [swap, setSwap] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -63,6 +64,7 @@ export function People({ hire }: { hire: boolean }) {
   const request = !hire && c.memos.find((m) => m.profile && m.recipient === e.id)
   const brief = request && c.memos.find((m) => m.replyTo === request.id)
   const edited =
+    (hire && rank !== (initial.rank ?? 'specialist')) ||
     name !== initial.name ||
     roles !== initial.roles.join(', ') ||
     charter !== initial.charter ||
@@ -88,7 +90,7 @@ export function People({ hire }: { hire: boolean }) {
         aria-busy={busy}
         onSubmit={async (ev) => {
           ev.preventDefault()
-          if (hire) await add([{ ...field, station: station || undefined }])
+          if (hire) await add([{ ...field, rank, station: station || undefined }])
           else if (e.revision !== revision)
             error(
               'The employee profile changed in another view. Return to Progress and reopen Manage to compare.',
@@ -107,15 +109,18 @@ export function People({ hire }: { hire: boolean }) {
             else switchEmployee(people[index].id)
           }}
         />
-        <RoleTemplate
-          profile={field}
-          apply={(job) => {
-            if (!name.trim()) N(initial.name)
-            R(job.roles.join(', '))
-            C(job.charter)
-            P(job.personality)
-          }}
-        />
+        <div className="row">
+          <RoleTemplate
+            profile={field}
+            apply={(job) => {
+              if (!name.trim()) N(initial.name)
+              R(job.roles.join(', '))
+              C(job.charter)
+              P(job.personality)
+            }}
+          />
+          {hire && <RankPicker value={rank} change={setRank} />}
+        </div>
         {request && !brief && <small role="status">AI role brief · {request.failure || request.state}</small>}
         {brief && (
           <details>

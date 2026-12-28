@@ -73,7 +73,16 @@ export function hire(c: Company, p: Profile & { station?: string }, id: string) 
     station && options.some((s) => s.id === station),
     'Needs space. Reassign a desk, release a reservation or change the plan.',
   )
-  const e: Employee = { ...p, id, kind: 'ai', station, paused: false, archived: false, revision: 1 }
+  const e: Employee = {
+    ...p,
+    rank: p.rank ?? 'specialist',
+    id,
+    kind: 'ai',
+    station,
+    paused: false,
+    archived: false,
+    revision: 1,
+  }
   c.employees.push(e)
   return e
 }

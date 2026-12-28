@@ -1,7 +1,14 @@
 import { useEffect, useState } from 'react'
-import { admission, budgetState, replyTokens, sizeOf, stockTokens, writingTokens } from '../core/budget'
+import {
+  admission,
+  budgetState,
+  replyTokens,
+  sizeOf,
+  stockTokens,
+  taskTokens,
+  writingTokens,
+} from '../core/budget'
 import { estimate, hireAllowance } from '../core/staffingBudget'
-import { taskLimits } from '../core/task'
 import { offline } from '../core/team'
 import { Heading, useOffice, when } from './shared'
 
@@ -149,7 +156,7 @@ export default function Budget() {
             </label>
             <small>
               Cumulative, including past hires. Set to zero to block new manager hires. Each new hire must fit
-              one full writing turn per model employee in the daily ordinary budget.
+              one full task turn per model employee in the daily ordinary budget.
             </small>
             <details>
               <summary>API planning rates</summary>
@@ -178,8 +185,8 @@ export default function Budget() {
               independent reviews can use the protected reserve.
             </small>
             <p>
-              A task reserves up to {(taskLimits.context + taskLimits.output).toLocaleString()} tokens per
-              turn. Reviewed writing reserves up to {writingTokens.toLocaleString()}.
+              A task reserves up to {taskTokens.toLocaleString()} tokens per turn. Reviewed writing reserves
+              up to {writingTokens.toLocaleString()}.
               {(c.workflows.length > 0 || c.jobs.some((j) => !j.kind)) && (
                 <> Local inventory checks reserve up to {stockTokens.toLocaleString()}.</>
               )}{' '}

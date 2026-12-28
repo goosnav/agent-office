@@ -72,6 +72,19 @@ try {
     assert.equal(await button(form, spec.positions + ' positions').getAttribute('aria-pressed'), 'true')
     await next()
     assert.equal(await combo(form, 'Employee').locator('option').count(), spec.people.length)
+    const rank = combo(form, 'Rank')
+    assert.equal(await rank.inputValue(), spec.people[0].rank)
+    assert.equal(await rank.locator('option[value="specialist"]').isDisabled(), true)
+    if (!i) {
+      await combo(form, 'Employee').selectOption('1')
+      assert.equal(await rank.inputValue(), 'manager')
+      assert.equal(await rank.locator('option[value="executive"]').isDisabled(), false)
+      await rank.selectOption('executive')
+      await combo(form, 'Employee').selectOption('0')
+      assert.equal(await rank.locator('option[value="manager"]').isDisabled(), true)
+      await combo(form, 'Employee').selectOption('1')
+      await rank.selectOption('manager')
+    }
     await next()
     await combo(form, 'AI source').selectOption('ollama')
     if (!i) {
@@ -128,7 +141,7 @@ try {
     assert.equal(read(root, '.company-id').trim(), company.id)
     const staff = company.employees.filter((e) => e.kind === 'ai')
     const seats = new Map(staff.map((e) => [e.id, e.station]))
-    const actual = staff.map(({ id, model, revision, name, roles, personality, charter, color, station }) => {
+    const actual = staff.map(({ id, model, revision, name, roles, rank, personality, charter, color, station }) => {
       assert.equal(model, 'Local rules')
       assert(read(root, 'desks', id, `profile-${revision}.md`).includes(charter))
       const boss = company.reporting?.[id]
@@ -136,6 +149,7 @@ try {
       return {
         name,
         roles,
+        rank,
         personality,
         charter,
         color,

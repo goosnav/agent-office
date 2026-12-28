@@ -4,7 +4,20 @@
 
 ## Reporting lines in the desktop app
 
-Open **Management → Organization**. The employee list starts at the CEO. Indentation shows each team. Use the stable employee ID when names repeat. Select an employee, choose **Reports to** and save. Everyone else initially reports to the CEO. A supervisor may manage other supervisors. The app excludes the selected employee and their descendants from the choices and rejects circular or stale links.
+Open **Management → Organization**. The tree starts with the CEO. Select a person by name or employee ID. Choose **Rank**, **Reports to** and, for an eligible supervisor, **Allow staffing proposals**. Save once. Changing a title, model, prompt, office or shirt has no effect on authority. Use **Rank** in setup or Hire to set the initial category.
+
+| Rank | Typical work | Staffing authority with a separate grant | Agent hiring limit |
+| --- | --- | --- | --- |
+| Executive | Lead several teams, resolve conflicts across departments | Managers, specialists and operators | 12 direct AI reports |
+| Manager | Coordinate a team, review work and hold people accountable | Specialists and operators | 7 direct AI reports |
+| Specialist | Exercise judgment in a discipline such as design or writing | None | — |
+| Operator | Carry out repeatable work such as fulfillment or inquiry intake | None | — |
+
+These are four responsibility categories. The owner chooses the model on each profile. An operator can use a small local model for repetitive work. A change in rank never changes the provider or pricing automatically. Employee IDs remain stable. The application does not try to score model intelligence.
+
+**Only the owner can appoint or dismiss executives.** Use **Manage → Retire employee** to archive an eligible executive. Transfer the CEO position first if necessary. An AI executive, including an AI CEO, cannot dismiss another executive. The owner remains protected after a CEO transfer. Only the owner controls ranks and personal grants.
+
+An executive may report to another executive or the owner. Managers may report to other managers. A manager has no dismissal power over a peer. Specialists and operators cannot supervise. The app excludes the employee and descendants from the supervisor picker and rejects cycles again in the runner. A legacy supervisor with reports or an existing staffing grant defaults to manager. Unclassified individual contributors default to specialist. Check legacy ranks after the first upgrade.
 
 Use **Manage → Transfer CEO** to change the root of the organization. The former CEO and the former CEO’s immediate reports now report to the successor. Other teams stay together. The human owner keeps account control and may report to an AI supervisor. Neither the human nor the current CEO can be dismissed. A transfer gives the successor no new staffing permission.
 
@@ -12,12 +25,14 @@ An organization chart alone schedules no model work. Set [Company and Team objec
 
 ### Staffing proposals
 
-Select an AI employee in **Organization**, check **Allow staffing proposals** and save. An authorized manager can use an assignment review to propose a specific hire or dismissal. The [approval file and hiring budget](actions.md#desktop-approvals-today) apply separately. The proposing manager and the employee facing dismissal are ineligible to review that request. Check **My work → Approvals** for the exact proposal and each decision.
+Select an AI manager or executive in **Organization**, check **Allow staffing proposals** and save. An authorized manager can use an assignment review to propose a specific hire or dismissal. The [approval file and hiring budget](actions.md#desktop-approvals-today) apply separately. The proposing manager and the employee facing dismissal are ineligible to review that request. Check **My work → Approvals** for the exact proposal and each decision.
 
-- **Hire** selects an available role template. Approval creates a direct report with a new stable ID, name, shirt, personality, charter, eligible desk and the manager’s model. The new employee starts without staffing or tool grants. A suitable desk and enough company allowance must still exist when approval completes.
-- **Dismiss** can archive only an immediate AI report. Resolve active assignments, recurring workflow duties, running turns, pending questions, meetings, management work and review obligations first. Archiving preserves desk files, work and history, removes the staffing grant and moves the employee’s direct reports to their former supervisor.
+- **Hire** selects an available role template. Approval creates a direct report with a new stable ID, name, shirt, personality, charter, eligible desk and the manager’s model. The new employee starts without staffing or individual tool grants. Shared grants configured for the hired rank apply immediately. A suitable desk and enough company allowance must still exist when approval completes.
+- **Dismiss** can archive only a lower-ranking immediate AI report. Resolve active assignments, recurring workflow duties, running turns, pending questions, meetings, management work and review obligations first. Archiving preserves desk files, work and history, removes the staffing grant and moves the employee’s direct reports to their former supervisor.
 
-Removing permission stops affected pending proposals. A working ZIP import keeps the reporting lines and clears staffing permission. Review the team before granting it again. A read-only backup preserves historical permissions for inspection.
+Count current AI direct reports and hiring requests awaiting decisions. Count the proposed change only once. Supervisors cannot reserve the same remaining slot twice or use a dismissal to inherit a team larger than the cap. The owner can manually place more people on a team. An overfull team cannot hire by delegation. The [company limit](actions.md#token-and-hiring-limits), available desks and token budget may impose lower ceilings.
+
+A rank change creates a profile revision and interrupts affected work. Check active objectives tied to the previous profile before enabling them again. Removing permission stops affected pending proposals. A working ZIP import keeps the reporting lines and clears staffing permission. Review the team before granting it again. A read-only backup preserves historical permissions for inspection.
 
 ## Design example
 
@@ -33,7 +48,7 @@ When creating a desktop company or hiring with a connected AI model, offer **Dev
 
 The [default prompt](../src/prompts/profile.json) asks for the role, an observable objective, boundaries and a handoff with a named colleague. Customize the wording in `prompts/profile.md` for future hires. The placeholders `{employee}`, `{role}` and `{colleague}` are optional. Give the model the company purpose, this employee's instructions and a bounded list of names and roles. Keep other desks, prior messages, tools and task evidence out of the request.
 
-Use the existing reply and usage records. Check the four text fields and show the initial draft in **Manage → AI role brief**. The editable [desk copy](company-file.md#instructions-for-the-next-model-turn) supplies background for conversations, meetings and management decisions. Keep that optional model-authored guidance out of production and independent review so inferred constraints cannot displace the actual brief. A draft cannot grant authority, change a job description or initiate an assignment. An interrupted attempt, malformed reply or model failure leaves the original profile in place. A later reply cannot reverse an edit or a stop.
+Use the existing reply and usage records. Check the four text fields and show the initial draft in **Manage → AI role brief**. The editable [desk copy](company-file.md#instructions-for-the-next-model-turn) supplies background for direct assignments, conversations, meetings and management decisions. Keep that optional model-authored guidance out of checked inventory and independent editorial review so inferred constraints cannot displace the actual brief. A draft cannot grant authority, change a job description or initiate an assignment. An interrupted attempt, malformed reply or model failure leaves the original profile in place. A later reply cannot reverse an edit or a stop.
 
 ## One person, several jobs
 

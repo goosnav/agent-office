@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { rankOf, rankSchema } from './ranks'
 import { check } from './records'
 import { available, seats } from './seats'
 import { offline, roster } from './team'
@@ -30,6 +31,7 @@ const template = z.strictObject({
         ...starterFields,
         name: profile.name,
         roles: z.array(profile.name).min(1).max(12),
+        rank: rankSchema.optional(),
         personality: profile.personality,
         charter: profile.charter,
         color: profile.color,
@@ -122,7 +124,7 @@ function validate(data: unknown) {
     if (path[0] === 'version' || path[0] === 'format') throw Error(formatError)
     if (path[0] === 'people' && typeof path[1] === 'number')
       throw Error(
-        `Check template employee ${path[1] + 1}. Use a name, 1–12 roles, job description, personality, shirt color and optional local character and desk.`,
+        `Check template employee ${path[1] + 1}. Use a name, 1–12 roles, job description, personality, shirt color and optional rank, local character and desk.`,
       )
     throw Error(
       'Invalid company template. Check the company details and use up to 64 employees with no extra fields.',
@@ -190,6 +192,7 @@ export function exportCompanyTemplate(c: Company): string {
     return {
       name,
       roles: ordinary.length ? ordinary : ['Advisor'],
+      rank: rankOf(c, id),
       charter,
       personality,
       color,

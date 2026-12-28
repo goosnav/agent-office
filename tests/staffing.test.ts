@@ -48,8 +48,9 @@ async function setup(t: TestContext, grant = true) {
   send({
     type: 'hire',
     people: [
-      ...analysts,
-      { ...analysts[1], model, name: 'Peter', roles: ['Manager'] },
+      { ...analysts[0], rank: 'manager' },
+      analysts[1],
+      { ...analysts[1], model, name: 'Peter', roles: ['Manager'], rank: 'executive' },
       { ...analysts[0], model, name: 'David', roles: ['Staffing reviewer'] },
     ],
   })
@@ -287,7 +288,7 @@ test('automatic desk profiles stay general while specialist templates remain sel
 })
 
 for (const key of ['operations-manager', 'communications-writer']) {
-  test(`a manager hiring ${key} gets a general role, independent of the distributor template`, async (t) => {
+  test(`an executive hiring ${key} gets a general role, independent of the distributor template`, async (t) => {
     const f = await setup(t)
     const review = f.propose('hire', key).approvals?.[0]
     assert.equal(review?.state, 'pending')
@@ -303,3 +304,11 @@ for (const key of ['operations-manager', 'communications-writer']) {
     validateSnapshot(done)
   })
 }
+
+test('A team needs enough burst credit for general work before a manager can hire', async (t) => {
+  const f = await setup(t)
+  const writingOnly = f.send({ ...limits, burst: 8704 })
+  assert.deepEqual(staffChoices(writingOnly, manager).hire, [])
+  const funded = f.send({ ...limits, burst: 10240 })
+  assert(staffChoices(funded, manager).hire.includes('assistant'))
+})

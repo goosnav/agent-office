@@ -20,7 +20,7 @@ The runner records the chosen objective revision, manager profile and linked evi
 
 ### Considering a staffing proposal
 
-A manager with [staffing permission](people.md#staffing-proposals) receives the company’s current hiring allowance alongside token usage, eligible roles and available direct reports. Consider existing capacity first. Explain a specific recurring gap, the work a new employee would own and why the cost is justified. The decision can request one change. The [approval rules and company budget](actions.md#desktop-approvals-today) still govern it. Each independent AI vote uses its own turn. A mood report, leadership framework or employee interview can never grant permission or cast a vote.
+An executive or manager with [staffing permission](people.md#staffing-proposals) receives the team’s size, open hire requests, rank limit and company’s current hiring allowance alongside token usage, eligible roles and available direct reports. Consider existing capacity first. Explain a specific recurring gap, the work a new employee would own and why the cost is justified. The decision can request one change. The [approval rules and company budget](actions.md#desktop-approvals-today) still govern it. Each independent AI vote uses its own turn. A mood report, leadership framework or employee interview can never grant permission or cast a vote.
 
 ## What the manager can learn from the work
 

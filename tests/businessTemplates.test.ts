@@ -44,6 +44,12 @@ test('All four businesses are editable portable companies with complete teams an
     assert.equal(c.staffing, undefined)
     assert(!c.background && !c.jobs.length && !c.turns.length && !c.models.length && !c.memos.length)
     const people = c.employees.slice(1)
+    assert(people.every((e) => e.rank))
+    assert.equal(people.filter((e) => e.rank === 'executive').length, t.name === 'GOOSNAV LLC' ? 1 : 0)
+    for (const e of people) {
+      const leads = Object.values(c.reporting ?? {}).includes(e.id)
+      assert.equal(leads, e.rank === 'manager' || e.rank === 'executive')
+    }
     assert(new Set(people.map((e) => e.name)).size === people.length)
     assert.equal(new Set(c.employees.map((e) => e.color.toLowerCase())).size, c.employees.length)
     assert.equal(new Set(people.map((e) => e.charter)).size, people.length)

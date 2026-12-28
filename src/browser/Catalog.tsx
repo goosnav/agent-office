@@ -164,14 +164,15 @@ function Folder({ location, go }: { location: Location; go: (parts: string[]) =>
                 <details key={digest}>
                   <summary>Approval for {name}</summary>
                   <p>
-                    After reviewing the code, add this line to the employee’s tools.txt to allow this version.
+                    After reviewing the code, add this line to one desk’s tools.txt or a rank file such as
+                    permissions/manager.txt. Rank access includes future hires.
                   </p>
                   <pre>
                     {digest} {name}
                   </pre>
                   <small>
-                    After approval, start a line in Talk with <code>{reference(`tools/${name}`)}</code>{' '}
-                    followed by a space and input.
+                    In Assign, employees can choose approved tools. In Ollama Talk, start a line with{' '}
+                    <code>{reference(`tools/${name}`)}</code> followed by a space and input.
                   </small>
                 </details>
               )}

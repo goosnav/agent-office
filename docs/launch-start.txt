@@ -13,6 +13,8 @@ Choose GOOSNAV LLC for both brands and shared operations, or start Goosnav Comic
 
 File > Save as template saves a plain-text setup file with the original handbook and current reporting lines. Review its contents before sharing. Use Load beside Company template when creating a new company. Choose your model again. Templates leave local file edits, work history and permissions behind.
 
+Choose a connected employee, open Assign, describe the task and choose Assign now. Open Progress to read the response. Click the bottom token count for usage and estimated API cost. Click the logo for Home. Play keeps a company working while the runner stays on. The trash button asks before removing a company.
+
 Your only live company opens automatically. If you have several, choose one from Open company. Use File > New company to set up another. View > Open in new tab gives you another view of the same company. Use File > Save company to download an encrypted ZIP. File > Open ZIP or backup opens it as a separate paused company. Reconnect accounts and check PRL.csv before resuming. Back up repositories, tools and other local edits separately.
 
 Choose 3D office to walk, 2D office for the floor plan or Logic for workflows. Click inside the 3D room to look with the mouse. Walk with WASD or the arrow keys. Hold Shift to run. Press E to interact. Escape opens commands and releases your cursor. Choose Messages, Mail, My work or Library on the left. The selected workspace opens on the right. Press Escape or the red X to leave. The company keeps working and the last workspace is remembered.
@@ -23,7 +25,7 @@ In Library, click a folder name to open the desktop file manager. The small arro
 
 To decorate, send an AI employee "@art desk Draw a sunrise" or "@decor Give everyone more privacy" in Talk. See FOLDERS.md in your company folder for photos and other options.
 
-In Management, set reporting lines, team objectives and staffing permissions. Review PRL.csv in the numbered company folder. Owner approval is the default. Server Rack controls the token budget and cumulative manager hire limit, initially one across all teams.
+Use Management > Organization to set rank, reporting lines and staffing permission. Only you can dismiss an executive. Managers can staff specialists and operators up to seven direct AI reports. Executives can also staff managers up to twelve direct AI reports. Use Management to set a team objective. Review PRL.csv in the numbered company folder. Owner approval is the default. Server Rack controls the token budget and cumulative manager hire limit, initially one across all teams.
 
 To sign in, run codex login with ChatGPT or claude auth login with your Claude plan in a terminal. Then choose Check again. Server Rack changes connections for existing companies. Hosted work shares instructions and relevant files with the provider. Plan allowances and any paid extras apply. There is no automatic API fallback.
 

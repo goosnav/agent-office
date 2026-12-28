@@ -63,7 +63,7 @@ Create missing files once and preserve later edits. Changing a copy never rewrit
 
 **Save company** creates an ordinary ZIP containing public reading instructions and an encrypted payload under 30 MB. The payload includes company records and supported editable files. Eligible text has a combined 2 MiB and 512-file limit. Company and activity prompts plus desk `job.md` and `context.md` are limited to 6,144 bytes each. Desk `role.md` is limited to 2,048 bytes. Supported personal notes under `desks/<id>/files/` and `library/` use `.txt`, `.md` or `.csv`, up to 128 KiB each. Keep a separate backup of working trees, tools, edited projections, links, binaries and anything outside the allowlist. See [portable limits](../src/core/portable.ts).
 
-Restoring a live ZIP creates a separate company and folder. Accounts are disconnected, background execution is off, pending requests are canceled and the destination starts paused with fresh owner-review rules and no manager staffing grants. Check external effects and stop the old instance before resuming the new one. Examples and legacy `.office` files open read-only. The remaining transfer requirements below describe the release target.
+Restoring a live ZIP creates a separate company and folder. Accounts are disconnected, background execution is off, pending requests are canceled and the destination starts paused with fresh owner-review rules and no manager staffing grants. Ranks and reporting links are retained. Per-desk and rank tool grants stay on the original computer. Check external effects and stop the old instance before resuming the new one. Examples and legacy `.office` files open read-only. The remaining transfer requirements below describe the release target.
 
 ## Three distinct operations
 

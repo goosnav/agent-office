@@ -27,7 +27,7 @@ The native launcher supports the same local account as the browser. On Ubuntu ru
 ./"Agent Office" --models
 ```
 
-`--headless` starts or attaches to the runner, prints the companies path and exits without opening a tab or starting the tray. `--list` returns each ID, current revision and assigned folder. `--stop` pauses all companies. `--quit` shuts down the runner. A company works unattended only when **File → Keep working after close** is enabled. To enable this from a terminal, replace the example UUID and revision with values from `--list` and submit the following from the installation folder.
+`--headless` starts or attaches to the runner, prints the companies path and exits without opening a tab or starting the tray. `--list` returns each ID, current revision and assigned folder. `--stop` pauses all companies. `--quit` shuts down the runner. Choose **Play** on Home or enable **File → Keep working after close** for unattended operation. To enable this from a terminal, replace the example UUID and revision with values from `--list` and submit the following from the installation folder.
 
 ```sh
 ./"Agent Office" --command <<'JSON'
@@ -89,7 +89,7 @@ When two companies share a name, the switcher shows the folder first, such as **
 | One activity | `profile.md`, `task.md`, `inventory.md`, `writing.md`, `talk.md`, `manager.md`, `interview.md`, `analysis.md` or `meeting.md` in `prompts/` |
 | Local copies of authored work and correspondence | `files/` and `messages/` inside the desk. For personal performance reports use **Performance → Download report**. |
 
-Edit the instruction files in a text editor and save as UTF-8 Markdown. For example, add “Double-check deliveries with repeated order IDs” to `prompts/inventory.md`. The next relevant model turn reads the company and activity instructions plus the employee’s job and context. Keep key instructions first. The runner trims optional text to fit the activity. Short local Talk questions start at 2,048 context tokens with a 320-token output limit. Longer messages and explicit references get more room. Ask about `@self/profile.md`, `@self/job.md`, `@self/context.md` or `@self/role.md` for a short passage. Local rules ignore these files. Saving a file never starts a model call.
+Edit the instruction files in a text editor and save as UTF-8 Markdown. For example, add “Check the current house style before drafting public copy” to `prompts/task.md`. The next relevant model turn reads the company and activity instructions plus the employee’s job and context. Keep key instructions first. The runner trims optional text to fit the activity. Short local Talk questions start at 2,048 context tokens with a 320-token output limit. Longer messages and explicit references get more room. Ask about `@self/profile.md`, `@self/job.md`, `@self/context.md` or `@self/role.md` for a short passage. Local rules ignore these files. Saving a file never starts a model call.
 
 Keep secrets out of instructions and shared documents. They cannot grant access to your computer or another company. Editing a desk copy leaves verified work unchanged.
 
@@ -109,10 +109,12 @@ Press **Esc** in **3D office**. Choose a workspace on the left. To return to the
 
 ## Give a manager responsibility
 
-1. In **Management → Organization**, choose each report and set **Reports to**. Grant **Allow staffing proposals** only to trusted managers.
+1. In **Management → Organization**, choose the lead. Set **Rank** to Manager or Executive and enable **Allow staffing proposals** if appropriate. Choose each direct report and set **Reports to**. Specialists and operators have no staffing authority. Managers can staff those two ranks up to seven direct AI reports. Executives can also staff managers up to twelve direct AI reports. Only the owner can dismiss an executive.
 2. Set a **Team** standing objective for the supervisor and enable it. The nearest active team policy covers new completed or blocked work, with the optional **Company** objective as fallback.
 3. In **Server Rack → Adjust token limits…**, review daily tokens, reserve and the hiring allowance. Set zero to disable manager hires. All managers share a cumulative limit of one by default. Enter both planning rates to enable manager hires on billed APIs. Ask an employee about their token budget in Talk.
 4. Open **My work → Approvals → Approval rules & email setup**. Edit the listed `PRL.csv` in a spreadsheet to name one or more independent reviewers. Each listed person must agree. Current owner-only defaults also cover email, payments and tasks. Payment and task records never execute transfers or launch work. [Approval rules and delivery](../dev/actions.md) cover the separately configured SMTP service.
+
+Share an approved tool pin or a document grant with one rank in `permissions/manager.txt` or the corresponding file for that rank. This includes future hires. Individual grants belong in `desks/E-101/tools.txt`. [See tool permissions](../dev/integrations.md#desktop-folder-tools). Changing rank interrupts affected work, creates a new profile revision and requires reviewing any active objective again.
 
 ## Recovery
 

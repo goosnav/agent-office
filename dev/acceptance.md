@@ -200,6 +200,8 @@ A fast animation cannot compensate for a failed safety assertion. A performance 
 
 ## Desktop authority and budget checks
 
+Check [rank boundaries](../tests/ranks.test.ts) through the runner and through the organization editor. A job title must never confer authority. Try acting against a peer, a grandchild and an executive. Promote a dismissal target to executive between vote and execution. Confirm that no AI can remove them and the owner still can. At six of seven reports, submit two competing hires. At the executive ceiling, try inheriting additional direct reports through dismissal. Recheck after restart. Verify that changing rank revokes shared grants, interrupts an active task and preserves desk-specific access using the [task tests](../tests/task.test.ts).
+
 Run the controlled [team routing](../tests/teamManagement.test.ts), [manager hiring](../tests/staffing.test.ts), [token ledger](../tests/budget.test.ts) and [approval delivery](../tests/approvalDelivery.test.ts) tests on disposable companies. Use [the browser trial](../scripts/team-budget.mjs) for setting and reopening a reporting chain, Team objective, staffing permission, token limits and API planning rates. The second company should retain independent settings with identical employee IDs.
 
 1. Assign competing Team objectives and one company fallback. Verify only the closest enabled supervisor receives an eligible outcome. Change the reporting line while a proposal is open. Verify that another team's independent work survives.

@@ -11,6 +11,14 @@ Choose **GOOSNAV LLC** to run the two brands, client work and operations under o
 | [Goosnav Labs](goosnav-labs.office-template.json) | 13 | 16 | 8 | Victor and Grant scope a repair desk trial that must preserve two jobs on the same camera. |
 | [Marketing firm](marketing-firm.office-template.json) | 14 | 16 | 9 | Theo and Simon check whether the headline that brought in more forms also produced more qualified enquiries. |
 
+## Choose ranks and reporting lines
+
+Choose **Rank** beside **Role template** during setup or hiring. Changing a title or role template leaves the selected rank in place. After setup use **Management → Organization** to change ranks and supervisors.
+
+In a company template, each employee can have a `rank` and a `reportsTo` desk code. Omit `reportsTo` for a direct report to the CEO. An `executive` can supervise any rank. A `manager` can supervise managers, specialists and operators. Use `specialist` for independent work and `operator` for recurring procedures such as routing customer requests. Both work as individual contributors. Older files without ranks start supervisors as managers and everyone else as specialists.
+
+In GOOSNAV LLC, Daniel is an executive and the five department directors are managers. In each independent company the two directors report to you as managers. Saving a template preserves ranks and reporting lines. Staffing authority and approvals stay with the original company.
+
 ## Try one assignment
 
 1. Enter your name. Review the office size, employee charters, reporting lines and team objectives. The included names are fictional. If you rename someone, use their role to match them to the printed instructions.

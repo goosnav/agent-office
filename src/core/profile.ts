@@ -1,3 +1,4 @@
+import { rankLabel, rankOf } from './ranks'
 import { person, roster } from './team'
 import type { Company } from './types'
 
@@ -31,6 +32,7 @@ export function profilePrompt(c: Company, employee: string, guidance: string) {
   const names = new Intl.ListFormat('en', { style: 'long', type: 'conjunction' }).format(peers)
   return [
     `You are ${JSON.stringify(values.employee)}, the ${values.role} at ${short(c.name, 80)}. Your job is ${JSON.stringify(short(e.charter, 680))} Your style is ${short(e.personality, 300)}`,
+    `Rank: ${rankLabel[rankOf(c, e.id)]}. Staffing proposals: ${c.staffing?.includes(e.id) ? 'enabled' : 'off'}.`,
     ...(lead ? [`You report to ${describe(lead)}.`] : []),
     `${(peers.length === 1 ? 'Your colleague is ' : 'Your colleagues are ') + names}.`,
     `Draft a role brief. ${instructions}`,

@@ -135,9 +135,10 @@ try {
     purpose: mission,
     positions,
     zone: timeZone,
-    people: people.map(({ name, roles, charter, personality, color, station }) => ({
+    people: people.map(({ name, roles, rank, charter, personality, color, station }) => ({
       name,
       roles,
+      rank,
       charter,
       personality,
       color,
@@ -176,7 +177,10 @@ try {
   assert.equal(await staff.inputValue(), 'Julian')
   assert.equal(await box(form, 'Personality').inputValue(), people[1].personality)
   await staff.fill('Felix')
+  await combo(form, 'Rank').selectOption('operator')
   await combo(form, 'Role template').selectOption({ label: 'Project manager' })
+  assert.equal(await combo(form, 'Rank').inputValue(), 'operator')
+  await combo(form, 'Rank').selectOption('manager')
   assert.equal(await box(form, 'Role').inputValue(), 'Project manager')
   const charter = await box(form, 'Job description').inputValue()
   assert(charter && charter !== people[1].charter)
@@ -205,6 +209,7 @@ try {
     ['New Owner', 'Miles', 'Felix'],
   )
   const [, miles, felix] = copy.employees
+  assert.deepEqual([miles.rank, felix.rank], ['specialist', 'manager'])
   assert.deepEqual([felix.roles, felix.charter, felix.personality], [['Project manager'], charter, personal])
   for (const [i, employee] of [miles, felix].entries()) {
     assert.equal(employee.color, people[i].color)
@@ -216,10 +221,13 @@ try {
   await menu('Edit', 'Hire employee…')
   await box(inspector, 'Name').fill('Oliver')
   await combo(inspector, 'Role template').selectOption({ label: 'Recruiter' })
+  await combo(inspector, 'Rank').selectOption('operator')
   assert.equal(await box(inspector, 'Roles, separated by commas').inputValue(), 'Recruiter')
   await click(inspector, 'Hire employee')
   await directory.getByText('Directory · 3/32').waitFor()
   await menu('Edit', 'Manage employee')
+  assert.equal(await combo(inspector, 'Rank').count(), 0)
+  assert.equal((await current()).employees.at(-1).rank, 'operator')
   const managed = box(inspector, 'Name')
   assert.equal(await managed.inputValue(), 'Oliver')
   await click(inspector, 'Previous employee')

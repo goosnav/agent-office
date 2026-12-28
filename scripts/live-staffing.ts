@@ -91,7 +91,7 @@ async function trial() {
     ],
   })
   writeFileSync(join(folder, 'PRL.csv'), 'Action,Target,UpToUSD,Approvers\nhire,*,,E-104\n')
-  send({ type: 'supervision', id: manager, manager: 'E-01', staffing: true })
+  send({ type: 'supervision', id: manager, manager: 'E-01', rank:'manager', staffing: true })
   send({
     type: 'management',
     manager,

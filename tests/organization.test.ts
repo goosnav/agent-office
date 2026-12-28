@@ -33,7 +33,7 @@ function office() {
     owner: 'Adam',
     positions: 16,
     zone: 'UTC',
-    people: [...analysts, ...analysts],
+    people: [...analysts, ...analysts].map((p, i) => ({ ...p, rank: i < 3 ? 'manager' : 'specialist' })),
   })
 }
 function assign(id: string, manager: string, staffing = false) {

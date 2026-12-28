@@ -92,7 +92,7 @@ test('Legacy human office is released on disk reload, and a new supervisor in O0
   assert.throws(() => h.change(id, { type: 'move', id: 'E-01', station: 'O01' }))
   const hired = h.change(id, {
     type: 'hire',
-    people: [analysts[0], { ...analysts[1], roles: ['Studio director'] }],
+    people: [analysts[0], { ...analysts[1], roles: ['Studio director'], rank: 'manager' }],
   })
   assert.equal(hired.employees[2].station, 'O01')
   const team = h.change(id, { type: 'supervision', id: 'E-101', manager: 'E-102', staffing: false })

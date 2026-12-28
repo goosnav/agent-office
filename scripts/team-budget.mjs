@@ -111,7 +111,9 @@ async function run() {
     const open = (name) => click(name, page.getByRole('navigation', { name: 'Directory' }))
     const seen = (text) => panel.getByText(text, { exact: true }).waitFor()
     const employee = (id) => label('Employee').selectOption(id)
+    const rank = label('Rank')
     const boss = label('Reports to')
+    const supervisors = () => boss.locator('option:enabled').evaluateAll((rows) => rows.map((r) => r.value))
     const staffing = label('Allow staffing proposals')
     const save = async () => {
       await click('Save')
@@ -157,16 +159,36 @@ async function run() {
     assert(ceo.y < left.y && left.y === middle.y && middle.y === right.y)
     assert(left.center < ceo.center && ceo.center < right.center)
     for (const branch of [left, middle, right]) assert.equal(branch.line, '1px')
-    for (const [id, manager] of [
-      ['E-102', 'E-101'],
-      ['E-103', 'E-102'],
-    ]) {
-      await node(chart, id).click()
-      assert.equal(await label('Employee').inputValue(), id)
-      assert.equal(await boss.inputValue(), 'E-01')
-      await boss.selectOption(manager)
-      await save()
-    }
+    await node(chart, 'E-01').click()
+    assert.equal(await rank.count(), 0)
+    assert.equal(await staffing.count(), 0)
+    await node(chart, 'E-103').click()
+    assert.equal(await rank.inputValue(), 'specialist')
+    assert(await staffing.isDisabled())
+    assert.deepEqual(await supervisors(), ['E-01'])
+    await rank.selectOption('operator')
+    assert(await staffing.isDisabled())
+    await save()
+    await node(chart, 'E-101').click()
+    await rank.selectOption('manager')
+    assert(await staffing.isEnabled())
+    await save()
+    await node(chart, 'E-102').click()
+    assert.equal(await label('Employee').inputValue(), 'E-102')
+    assert.deepEqual(await supervisors(), ['E-01', 'E-101'])
+    await rank.selectOption('manager')
+    await boss.selectOption('E-101')
+    await save()
+    await rank.selectOption('executive')
+    assert.deepEqual(await supervisors(), ['E-01'])
+    assert.equal(await boss.inputValue(), '')
+    assert(await panel.getByRole('button', { name: 'Save', exact: true }).isDisabled())
+    await rank.selectOption('manager')
+    assert.equal(await boss.inputValue(), 'E-101')
+    await node(chart, 'E-103').click()
+    assert.equal(await rank.inputValue(), 'operator')
+    await boss.selectOption('E-102')
+    await save()
     assert.deepEqual(await direct('Adam · E-01'), ['E-101'])
     assert.deepEqual(await direct('Robert · E-101'), ['E-102'])
     assert.deepEqual(await direct('Julian · E-102'), ['E-103'])
@@ -174,7 +196,13 @@ async function run() {
     await open('Management')
     await employee('E-101')
     // Neither a direct report nor a grandchild can supervise the manager.
-    assert.deepEqual(await boss.locator('option').evaluateAll((rows) => rows.map((r) => r.value)), ['E-01'])
+    assert.deepEqual(await supervisors(), ['E-01'])
+    await seen('1 direct AI report. Agent hiring stops at 7.')
+    await rank.selectOption('specialist')
+    assert(await staffing.isDisabled())
+    assert(await panel.getByRole('button', { name: 'Save', exact: true }).isDisabled())
+    await rank.selectOption('executive')
+    await seen('1 direct AI report. Agent hiring stops at 12. Only the owner can dismiss an executive.')
     await staffing.check()
     await save()
     await label('Scope').selectOption('team')
@@ -212,15 +240,20 @@ async function run() {
     await open('Management')
     await seen('Team · Robert · E-101')
     await seen(objective)
-    for (const [id, manager] of [
-      ['E-101', 'E-01'],
-      ['E-102', 'E-101'],
-      ['E-103', 'E-102'],
+    for (const [id, manager, level] of [
+      ['E-101', 'E-01', 'executive'],
+      ['E-102', 'E-101', 'manager'],
+      ['E-103', 'E-102', 'operator'],
     ]) {
       await employee(id)
+      assert.equal(await rank.inputValue(), level)
       assert.equal(await boss.inputValue(), manager)
       assert.equal(await staffing.isChecked(), id === 'E-101')
+      assert.equal(await staffing.isDisabled(), level === 'operator')
     }
+    await rank.selectOption('executive')
+    assert.deepEqual(await supervisors(), ['E-01', 'E-101'])
+    await rank.selectOption('operator')
     await budget()
     await seen('Manager hires · 0 approved · 0 pending · 3 total allowed')
     for (const [name, value] of Object.entries(limits))
@@ -323,9 +356,37 @@ async function run() {
     assert.equal(reviewed.jobs[2].owner, 'E-102')
     assert.equal(reviewed.jobs[2].reviewer, 'E-101')
     assert.deepEqual(reviewed.turns, [])
+
+    // A CEO handoff keeps the human account and its permissions separate.
+    await company.selectOption(other)
+    await page.getByText('Warehouse supplies / 2D office', { exact: false }).waitFor()
+    await page.getByRole('navigation').getByRole('button', { name: /Robert/ }).click()
+    await click('Manage')
+    await click('Transfer CEO to Robert')
+    await panel.getByRole('button', { name: 'Transfer CEO to Robert' }).waitFor({ state: 'hidden' })
+    await open('Management')
+    await employee('E-101')
+    await seen('CEO · Executive')
+    assert.equal(await rank.count(), 0)
+    assert.equal(await boss.count(), 0)
+    await staffing.check()
+    await save()
+    await employee('E-102')
+    await rank.selectOption('manager')
+    await save()
+    await employee('E-01')
+    assert.equal(await rank.count(), 0)
+    assert.equal(await staffing.count(), 0)
+    assert.deepEqual(await supervisors(), ['E-101', 'E-102'])
+    await boss.selectOption('E-102')
+    await save()
+    assert.equal((await call('snapshot?company=' + other)).reporting['E-01'], 'E-102')
+    await employee('E-102')
+    await rank.selectOption('operator')
+    assert(await panel.getByRole('button', { name: 'Save', exact: true }).isDisabled())
     assert.deepEqual(errors, [])
     console.log(
-      'PASS · supervisor chain, cycle prevention, staffing grant, Team objective, hiring limit, token limits, paired API rates, reload, Library preview, isolated workspace memory, intercepted folder handoff, group assignment and opt-in review. No inference.',
+      'PASS · four ranks, supervisor chain, cycle prevention, staffing grant, Team objective, hiring limit, token limits, paired API rates, reload, Library preview, isolated workspace memory, intercepted folder handoff, group assignment and opt-in review. No inference.',
     )
   } catch (e) {
     if (page)

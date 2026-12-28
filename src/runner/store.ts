@@ -8,6 +8,7 @@ import type { CatalogRoot, CatalogView } from '../core/catalog'
 import { commit } from '../core/company'
 import { check, digest, file } from '../core/records'
 import { sourceProblem } from '../core/stockFlow'
+import { rankOf } from '../core/ranks'
 import { checkOrganization } from '../core/organization'
 import { staffingReview } from '../core/staffing'
 import { checkTeam, refreshExampleNames, walkingOwner } from '../core/team'
@@ -362,7 +363,12 @@ export class Store {
         c.employees.some((e) => e.id === employee && e.kind === 'ai' && !e.archived),
       'Choose an active employee.',
     )
-    return new Resources(this.disk, this.location(id), employee, id)
+    return new Resources(this.disk, this.location(id), employee, id, () => {
+      const current = this.get(id)
+      const active = current.employees.find((e) => e.id === employee && !e.archived && e.kind === 'ai')
+      check(active, 'Employee no longer active.')
+      return rankOf(current, employee)
+    })
   }
   recall(id: string, employee: string, query: string) {
     const c = this.get(id)

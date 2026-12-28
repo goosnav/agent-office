@@ -1,3 +1,4 @@
+import { ranks, rankLabel } from '../core/ranks'
 import { check } from '../core/records'
 import { meetingTranscript } from '../core/meetings'
 import {
@@ -76,6 +77,7 @@ export function profileText(e: Employee) {
   return `${[
     `# ${e.name} · ${e.id} · profile ${e.revision}`,
     'Update the live profile in Manage. Add desk instructions in job.md and background in context.md.',
+    ...(e.rank ? ['## Rank', rankLabel[e.rank]] : []),
     '## Roles',
     e.roles.join(', '),
     '## Personality',
@@ -114,6 +116,12 @@ export class Workspace {
       disk.seed([name, 'FOLDERS.md'], folderGuide)
       disk.seed([name, 'PRL.csv'], defaultPRL)
       for (const dir of ['tools', 'inbox', 'receipts']) disk.mkdir(name, dir)
+      for (const rank of ranks)
+        disk.seed(
+          [name, 'permissions', `${rank}.txt`],
+          `# Optional shared grants for every ${rankLabel[rank]}, including future hires. Same format as desks/E-101/tools.txt.
+`,
+        )
       for (const folder of ['templates', 'branding', 'metrics', 'policies', 'reference', 'art']) {
         try {
           disk.seedLibraryFolder(name, folder)

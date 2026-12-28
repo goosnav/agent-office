@@ -34,7 +34,7 @@ function team() {
     people: [
       ...analysts,
       analysts[1],
-      ...['John', 'Ben', 'Fred'].map((name) => ({ ...analysts[0], model, name })),
+      ...['John', 'Ben', 'Fred'].map((name) => ({ ...analysts[0], model, name, rank: 'manager' as const })),
     ],
   })
   for (const command of [lead, a, b, reports(west, john), reports(east, ben), reports(john, ben)])

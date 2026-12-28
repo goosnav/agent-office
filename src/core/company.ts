@@ -13,6 +13,7 @@ import {
 } from './management'
 import { cancelMeetings, endMeeting, interject, meetingReceipt, startMeeting } from './meetings'
 import { checkOrganization, configureSupervision, retireReporting, transferReporting } from './organization'
+import { rankOf } from './ranks'
 import { recordFollowUp } from './performance'
 import { validatePortable } from './portable'
 import { validateSnapshot } from './restore'
@@ -154,8 +155,17 @@ function op(c: Company, x: Command, at: number, request: string, read?: StockRea
         for (const e of roster(c)) if (e.model === x.model) stop(c, at, e.id)
       }
       return (x.enabled ? 'Connected ' : 'Disconnected ') + x.model
-    case 'supervision':
-      return configureSupervision(c, x)
+    case 'supervision': {
+      const previous = rankOf(c, x.id)
+      const description = configureSupervision(c, x)
+      if (x.rank && x.rank !== previous) {
+        // A change of rank also changes the set of accessible tools. Fence
+        // previous calls and observations before the next profile may run.
+        stop(c, at, x.id)
+        person(c, x.id).revision++
+      }
+      return description
+    }
     case 'hire': {
       const names = x.people.map((p) => {
         const employee = hire(c, p, `E-${100 + c.employees.length}`)
@@ -186,6 +196,7 @@ function op(c: Company, x: Command, at: number, request: string, read?: StockRea
       prev.roles = prev.roles.filter((r) => r !== 'CEO')
       if (!prev.roles.length) prev.roles = [prev === owner ? 'Owner' : 'Advisor']
       next.roles.unshift('CEO')
+      if (next.kind === 'ai') next.rank = 'executive'
       if (x.swap && next.kind === 'ai' && prev.kind === 'ai')
         [next.station, prev.station] = [prev.station, next.station]
       prev.revision++
@@ -500,7 +511,10 @@ export function commit(
       if (setup.handbook) c.handbook = setup.handbook
       const people = setup.people ?? []
       const managers = teamLinks(people)
-      for (const { reportsTo: _reportsTo, objective, ...employee } of people) {
+      const supervisors = new Set(managers)
+      for (const [index, { reportsTo: _reportsTo, objective, ...employee }] of people.entries()) {
+        // Version-one templates recorded lines of supervision without ranks.
+        employee.rank ??= supervisors.has(index) ? 'manager' : 'specialist'
         // A chosen seat can preserve an existing office assignment. No
         // ongoing reservation changes carry over to subsequent hires.
         if (employee.station) c.released = [employee.station]

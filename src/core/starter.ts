@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { canLead } from './ranks'
 import { check } from './records'
 import { notePart, privateContent } from './portable'
 import type { Profile } from './types'
@@ -41,7 +42,7 @@ export const handbook = z.custom<Record<string, string>>((value) => {
 
 // References in a plain template are desk codes. Resolve only against the
 // template's own roster, before any seats change or durable IDs are assigned.
-export function teamLinks(people: { station?: string; reportsTo?: string }[]) {
+export function teamLinks(people: Pick<Starter, 'station' | 'reportsTo' | 'rank'>[]) {
   const byDesk = new Map(people.map((p, index) => [p.station, index]))
   const links = people.map(({ reportsTo }) => {
     if (!reportsTo || (reportsTo === 'O01' && !byDesk.has(reportsTo))) return undefined
@@ -50,6 +51,12 @@ export function teamLinks(people: { station?: string; reportsTo?: string }[]) {
     return index
   })
   for (let i = 0; i < links.length; i++) {
+    const lead = links[i]
+    if (lead !== undefined)
+      check(
+        canLead(people[lead].rank ?? 'manager', people[i].rank ?? 'specialist'),
+        'Only managers and executives can lead a team. Executives report to the owner or another executive.',
+      )
     let cursor: number | undefined = i
     for (let n = 0; cursor !== undefined; n++) {
       check(n < links.length, 'A template supervisor cannot report to themselves or their team.')

@@ -1,5 +1,6 @@
 import { pinned, type Pin } from './art'
 import { z } from 'zod'
+import { rankSchema } from './ranks'
 import { ApprovalSchema } from './approvalTypes'
 import { ChecklistAttachment, ChecklistCommand, ChecklistRecord } from './checklist'
 import { managementCommands, managementFields } from './managementTypes'
@@ -35,11 +36,12 @@ const profile = {
     .regex(/^data:model\/gltf-binary;base64,[A-Za-z0-9+/]+=*$/)
     .optional(),
 }
-const hire = z.strictObject({ ...profile, station: id.optional() })
+const hire = z.strictObject({ ...profile, rank: rankSchema.optional(), station: id.optional() })
 const hires = z.array(hire).max(64)
 export const StarterSchema = hire.extend(starterFields)
 const employee = z.strictObject({
   ...profile,
+  rank: rankSchema.optional(),
   id,
   station: id,
   kind: z.enum(['human', 'ai']),
@@ -262,6 +264,7 @@ export const CommandSchema = z.discriminatedUnion('type', [
   ...managementCommands,
   z.strictObject({
     type: z.literal('supervision'),
+    rank: rankSchema.optional(),
     id,
     manager: z.union([id, z.literal('')]),
     staffing: z.boolean(),

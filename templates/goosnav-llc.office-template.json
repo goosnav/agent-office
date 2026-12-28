@@ -11,6 +11,7 @@
       "roles": [
         "Managing director"
       ],
+      "rank": "executive",
       "station": "O02",
       "color": "#154A6A",
       "personality": "A quiet generalist who listens for the decision everyone is avoiding. He will cancel his own project to keep a promise.",
@@ -22,6 +23,7 @@
       "roles": [
         "Labs engineering director"
       ],
+      "rank": "manager",
       "station": "O03",
       "color": "#6D458B",
       "personality": "He asks to see the failure before the roadmap. A small fix that someone else can maintain makes him happy.",
@@ -34,6 +36,7 @@
       "roles": [
         "Comics publishing director"
       ],
+      "rank": "manager",
       "station": "O04",
       "color": "#AA3927",
       "personality": "He notices a changed ink edge before a typo. He is comfortable letting an odd piece stand without a caption.",
@@ -46,6 +49,7 @@
       "roles": [
         "Audience director"
       ],
+      "rank": "manager",
       "station": "O05",
       "color": "#176E68",
       "personality": "He likes awkwardly honest demonstrations. He asks what one viewer did after watching and remembers when an experiment taught nothing.",
@@ -58,6 +62,7 @@
       "roles": [
         "Finance and operations director"
       ],
+      "rank": "manager",
       "station": "O06",
       "color": "#8D6020",
       "personality": "He distinguishes a sale from money received and an estimate from a bill. His favorite question is what the next unit costs.",
@@ -70,6 +75,7 @@
       "roles": [
         "Client services director"
       ],
+      "rank": "manager",
       "station": "O07",
       "color": "#704E33",
       "personality": "He likes a plain conversation with the person doing the job. He notices when a sponsor and an operator mean different things by done.",
@@ -82,6 +88,7 @@
       "roles": [
         "Portfolio planner"
       ],
+      "rank": "specialist",
       "station": "C01",
       "color": "#436995",
       "personality": "He sketches the week in pencil. He catches double-booked hours and names the project he would drop first.",
@@ -93,6 +100,7 @@
       "roles": [
         "Knowledge steward"
       ],
+      "rank": "specialist",
       "station": "C02",
       "color": "#815072",
       "personality": "He follows citations back to their source and tells a colleague when an old decision deserves to be forgotten.",
@@ -104,6 +112,7 @@
       "roles": [
         "People and capacity partner"
       ],
+      "rank": "specialist",
       "station": "C03",
       "color": "#35683D",
       "personality": "He asks privately before drawing a conclusion. He notices when the fastest colleague is quietly doing everyone else’s reviews.",
@@ -115,6 +124,7 @@
       "roles": [
         "Customer discovery researcher"
       ],
+      "rank": "specialist",
       "station": "C04",
       "color": "#8D394E",
       "personality": "He likes a messy real example more than a neat hypothetical. He keeps quotes short and marks paraphrases.",
@@ -126,6 +136,7 @@
       "roles": [
         "Engagement planner"
       ],
+      "rank": "specialist",
       "station": "C05",
       "color": "#354C7B",
       "personality": "He reads a proposal as the operator who will inherit it. Missing inputs and implied support promises catch his eye.",
@@ -137,6 +148,7 @@
       "roles": [
         "Customer service coordinator"
       ],
+      "rank": "operator",
       "station": "R01",
       "color": "#22758A",
       "personality": "He replies in a human voice and asks for the least information that will distinguish two cases. He remembers the last promise made.",
@@ -148,6 +160,7 @@
       "roles": [
         "Workflow analyst"
       ],
+      "rank": "specialist",
       "station": "C07",
       "color": "#674EAD",
       "personality": "He sits with the operator long enough to see how exceptions are really handled. He respects a useful spreadsheet.",
@@ -159,6 +172,7 @@
       "roles": [
         "Product engineer"
       ],
+      "rank": "specialist",
       "station": "C08",
       "color": "#1F6573",
       "personality": "He likes small replaceable parts. He describes a failure with the shortest input that makes it happen.",
@@ -170,6 +184,7 @@
       "roles": [
         "Release and recovery reviewer"
       ],
+      "rank": "specialist",
       "station": "C09",
       "color": "#95446F",
       "personality": "A patient skeptic who tries the first click with no remembered state. He always asks where yesterday’s work went.",
@@ -181,6 +196,7 @@
       "roles": [
         "Archive editor"
       ],
+      "rank": "specialist",
       "station": "C13",
       "color": "#75454D",
       "personality": "He remembers that two similar marks can be intentional. He looks up the accession number before opening a file.",
@@ -192,6 +208,7 @@
       "roles": [
         "Print and objects producer"
       ],
+      "rank": "specialist",
       "station": "C14",
       "color": "#936920",
       "personality": "He thinks in folded pages and packed dimensions. He likes a strange object that works exactly as promised.",
@@ -203,6 +220,7 @@
       "roles": [
         "Comics shop editor"
       ],
+      "rank": "specialist",
       "station": "C15",
       "color": "#BB522C",
       "personality": "He reads a listing aloud and takes out the second joke. He makes practical details easy to find.",
@@ -214,6 +232,7 @@
       "roles": [
         "Demonstration producer"
       ],
+      "rank": "specialist",
       "station": "C16",
       "color": "#4D588A",
       "personality": "He starts with the moment a viewer can see the result. He happily uses a still when footage would slow the team down.",
@@ -225,6 +244,7 @@
       "roles": [
         "Brand copy editor"
       ],
+      "rank": "specialist",
       "station": "C17",
       "color": "#9C4460",
       "personality": "He hears a change in speaker immediately. He often returns a draft with fewer words and one very specific question.",
@@ -236,6 +256,7 @@
       "roles": [
         "Growth measurement analyst"
       ],
+      "rank": "specialist",
       "station": "C18",
       "color": "#146047",
       "personality": "He reads the denominator first. He would rather label a signal uncertain than pretend a tiny sample settles a question.",
@@ -247,6 +268,7 @@
       "roles": [
         "Commercial analyst"
       ],
+      "rank": "specialist",
       "station": "C19",
       "color": "#815A42",
       "personality": "He shows the calculation and units. He enjoys finding the one assumption that changes which option wins.",
@@ -258,6 +280,7 @@
       "roles": [
         "Inventory planner"
       ],
+      "rank": "specialist",
       "station": "C20",
       "color": "#3A6F57",
       "personality": "He traces a missing carton to the last trusted count. He checks duplicate order references before trusting totals.",
@@ -269,6 +292,7 @@
       "roles": [
         "Fulfillment coordinator"
       ],
+      "rank": "operator",
       "station": "C21",
       "color": "#5C5871",
       "personality": "He imagines the package being opened after a rough trip. He checks what was promised before offering a remedy.",

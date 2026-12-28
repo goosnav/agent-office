@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { canLead, type Rank, rankLabel, ranks, rankSchema } from '../core/ranks'
 import { type Job, jobs, newEmployee, options } from '../core/rosterTemplates'
 import { removeStarter, type Starter } from '../core/starter'
 import type { Positions } from '../core/types'
@@ -7,6 +8,29 @@ import { Glyph } from './Glyph'
 
 export { freeColor, newEmployee, templates } from '../core/rosterTemplates'
 
+export function RankPicker({
+  value,
+  change,
+  allowed,
+}: {
+  value: Rank
+  change: (rank: Rank) => void
+  allowed?: (rank: Rank) => boolean
+}) {
+  return (
+    <label>
+      Rank
+      <select aria-label="Rank" value={value} onChange={(ev) => change(rankSchema.parse(ev.target.value))}>
+        {ranks.map((rank) => (
+          <option key={rank} value={rank} disabled={allowed && !allowed(rank)}>
+            {rankLabel[rank]}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}
+
 export function RoleTemplate({ profile, apply }: { profile: Job; apply: (job: Job) => void }) {
   const { roles, charter, personality } = profile
   const main = roles[0] === 'CEO' ? 1 : 0
@@ -14,7 +38,7 @@ export function RoleTemplate({ profile, apply }: { profile: Job; apply: (job: Jo
     (p) => p.roles[0] === roles[main] && p.charter === charter && p.personality === personality,
   )
   return (
-    <label>
+    <label className="space" style={{ minWidth: 0 }}>
       Role template
       <select
         aria-label="Role template"
@@ -56,6 +80,8 @@ export function StarterTeam({
   const [selected, select] = useState(0)
   const index = Math.min(selected, people.length - 1)
   const person = people[index]
+  const lead = people.find((p) => person?.reportsTo && p.station === person.reportsTo)
+  const reports = people.filter((p) => person?.station && p.reportsTo === person.station)
   function edit(change: Partial<Starter>) {
     onChange(people.map((p, i) => (i === index ? { ...p, ...change } : p)))
   }
@@ -91,13 +117,19 @@ export function StarterTeam({
       {person && (
         <>
           {people.some((p) => p.reportsTo || p.objective) && (
-            <small>
-              Reports to{' '}
-              {people.find((p) => person.reportsTo && p.station === person.reportsTo)?.name ?? 'CEO'} · Edit
-              in Management → Organization
-            </small>
+            <small>Reports to {lead?.name ?? 'CEO'} · Edit in Management → Organization</small>
           )}
-          <RoleTemplate profile={person} apply={(job) => edit({ ...job, objective: undefined })} />
+          <div className="row">
+            <RoleTemplate profile={person} apply={(job) => edit({ ...job, objective: undefined })} />
+            <RankPicker
+              value={person.rank ?? (reports.length ? 'manager' : 'specialist')}
+              change={(rank) => edit({ rank })}
+              allowed={(rank) =>
+                (!lead || canLead(lead.rank ?? 'manager', rank)) &&
+                reports.every((p) => canLead(rank, p.rank ?? 'specialist'))
+              }
+            />
+          </div>
           <div className="employeeFields">
             <label>
               Name

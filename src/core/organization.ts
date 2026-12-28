@@ -1,4 +1,5 @@
 import { check } from './records'
+import { canStaff, canSupervise, rankOf, rankLabel } from './ranks'
 import type { Dispatch, Policy } from './managementTypes'
 import { ceo, person, roster } from './team'
 import type { Command, Company } from './types'
@@ -22,10 +23,18 @@ export function checkOrganization(c: Company): void {
     'Only current AI employees can receive staffing permission.',
   )
 
+  check(
+    staffing.every((id) => canStaff(rankOf(c, id))),
+    'Only managers and executives can receive staffing permission.',
+  )
   const reporting = c.reporting ?? {}
   for (const [id, boss] of Object.entries(reporting)) {
     check(id !== lead, 'The CEO has no supervisor.')
     check(active.has(id) && active.has(boss), 'Choose a current employee and supervisor.')
+    check(
+      canSupervise(c, boss, active.get(id)?.kind === 'human' ? 'specialist' : rankOf(c, id)),
+      'Choose a manager or executive. Executives can report only to the owner or another executive.',
+    )
   }
   // Every explicit chain must end at an implicit CEO link.
   for (const id of Object.keys(reporting)) {
@@ -44,17 +53,31 @@ export function configureSupervision(c: Company, x: Extract<Command, { type: 'su
   const employee = person(c, id)
   const lead = ceo(c).id
   check(id === lead ? !manager : !!manager, 'Choose a supervisor for everyone except the CEO.')
+  check(
+    !x.rank || (employee.kind === 'ai' && (id !== lead || x.rank === 'executive')),
+    'The owner and CEO keep executive authority.',
+  )
   const reporting = { ...c.reporting }
   if (manager && manager !== lead) reporting[id] = manager
   else delete reporting[id]
   const allowed = new Set(c.staffing)
   if (staffing) allowed.add(id)
   else allowed.delete(id)
+  // Resolve unranked historical employees before applying any changes. Setting
+  // a grant or a reporting line cannot itself promote a specialist.
+  const rank = x.rank ?? rankOf(c, id)
   const change = { reporting, staffing: [...allowed] }
-  checkOrganization({ ...c, ...change })
+  const employees = c.employees.map((p) => (p === employee && p.kind === 'ai' ? { ...p, rank } : p))
+  if (manager)
+    check(
+      canSupervise(c, manager, employee.kind === 'human' ? 'specialist' : rank),
+      'Choose a manager or executive of sufficient rank first.',
+    )
+  checkOrganization({ ...c, ...change, employees })
+  if (employee.kind === 'ai' && x.rank) employee.rank = rank
   Object.assign(c, change)
   const role = manager ? `reports to ${manager}` : 'CEO'
-  return `${employee.name} · ${id} · ${role} · staffing proposals ${staffing ? 'enabled' : 'off'}`
+  return `${employee.name} · ${id} · ${rankLabel[rank]} · ${role} · staffing proposals ${staffing ? 'enabled' : 'off'}`
 }
 
 // After the role change, the former CEO and their direct reports default

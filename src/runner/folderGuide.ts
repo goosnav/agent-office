@@ -26,6 +26,20 @@ one cumulative hire by default. Firing does not refund the slot. To allow
 hiring on a billed API, enter company planning rates for both input and
 output. Provider invoices and CLI plan allowances are separate.
 
+## Rank and permissions
+
+Use Management → Organization to set rank, supervisor and staffing grants.
+Only the owner can dismiss an executive. Managers can propose staffing
+changes for operators and specialists, with up to seven direct AI reports.
+Executives can also staff managers, with up to twelve direct AI reports.
+Paid work still needs a connected model and sufficient budget.
+
+Use permissions/operator.txt, specialist.txt, manager.txt or executive.txt
+to share a tool pin or an exact document grant with that rank. The same
+line formats as desks/E-101/tools.txt apply. A rank file includes future
+hires and has no effect on other ranks. Keep it empty for individual access
+only. Permission files are local and excluded from portable company ZIPs.
+
 ## Choose required approvers
 
 Edit PRL.csv in a spreadsheet and save as UTF-8 comma-separated values.
@@ -120,7 +134,8 @@ Save a complete UTF-8 file in inbox/ using one of these example filenames.
 
 Use a connected employee. CLI plans and API profiles send the request and
 relevant instructions and excerpts to the provider. Use local Ollama for
-private offline work and for approved code tools. Save elsewhere then
+private offline work and direct tool commands in Talk. In Assign, hosted
+models can request approved tools and receive their results. Save elsewhere then
 move the complete file into inbox/. Two matching scans submit one request.
 A change of name or trimmed text submits new work. Archive processed files
 outside inbox/ before reaching 256 items. Keep the whole company folder

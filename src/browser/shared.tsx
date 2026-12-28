@@ -72,7 +72,7 @@ export function turnLabel(turn: Company['turns'][number]) {
 export function jobStatus(j: Job) {
   if (j.lease) return 'Working'
   if (j.kind && j.stage === 'prepare') return 'Assigned'
-  if (j.kind && j.stage === 'complete') return j.kind === 'task' ? 'Complete' : 'Draft accepted by AI'
+  if (j.kind && j.stage === 'complete') return j.kind === 'task' ? 'Result returned' : 'Draft accepted by AI'
   return stages[j.stage]
 }
 export function workFor(c: Company, id: string) {

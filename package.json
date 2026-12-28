@@ -13,6 +13,7 @@
     "check": "npm run lint && npm test && npm run build && python3 -B dev/check_spec.py",
     "test:manager": "tsx scripts/live-management.ts",
     "test:task": "tsx scripts/live-task.ts",
+    "test:team": "tsx scripts/live-team.ts",
     "test:task-ui": "node scripts/live-task-ui.mjs",
     "test:first-reply": "node scripts/live-first-reply.mjs",
     "test:browser": "node scripts/home.mjs && node scripts/browser.mjs && node scripts/setup.mjs && node scripts/motion.mjs && node scripts/company-templates.mjs && node scripts/business-templates.mjs && node scripts/stock-source.mjs && node scripts/mobile-office.mjs && node scripts/sources.mjs && node scripts/office-commands.mjs && node scripts/portable.mjs && node scripts/team-budget.mjs && node scripts/meeting-room.mjs && node scripts/decor.mjs",

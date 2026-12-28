@@ -15,7 +15,8 @@ const period = (limits: Limits) => limits.hours * 3_600_000
 const ordinary = (limits: Limits) => limits.daily - limits.reserve
 const defaults: Limits = { daily: 240_000, reserve: 40_000, burst: 32_768, hours: 8 }
 
-// Match the two bounded num_ctx + num_predict pairs in the local adapter.
+// Reserve a full request and reply before starting each turn.
+export const taskTokens = taskLimits.context + taskLimits.output
 export const stockTokens = 2048 + 200
 export const writingTokens = writingLimits.context + writingLimits.output
 export function replyTokens(m?: Company['memos'][number]) {
@@ -23,11 +24,7 @@ export function replyTokens(m?: Company['memos'][number]) {
   return window ? window.context + window.output : writingTokens
 }
 export const sizeOf = (j?: Job, model = '') =>
-  j?.kind === 'task'
-    ? taskLimits.context + taskLimits.output
-    : !j || j.kind || isPlan(model)
-      ? writingTokens
-      : stockTokens
+  j?.kind === 'task' ? taskTokens : !j || j.kind || isPlan(model) ? writingTokens : stockTokens
 
 // Only the local runner can attest that generation was never attempted. This
 // marker is bound to the lease and cannot cross a JSON command or provider API.

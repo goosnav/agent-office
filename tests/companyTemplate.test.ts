@@ -9,6 +9,7 @@ import {
   planTemplatePeople,
   templateByteLimit,
 } from '../src/core/companyTemplate'
+import { options } from '../src/core/rosterTemplates'
 import { analysts, ceo, human, offline } from '../src/core/team'
 import { type Command, type Company, CreateSchema } from '../src/core/types'
 
@@ -78,6 +79,7 @@ test('a portable roster contains no owner, account, prior work, permissions or d
     'color',
     'name',
     'personality',
+    'rank',
     'roles',
     'station',
   ])
@@ -107,6 +109,78 @@ test('a portable roster contains no owner, account, prior work, permissions or d
   for (const records of [fresh.jobs, fresh.files, fresh.turns, fresh.memos, fresh.models, fresh.released])
     assert.equal(records.length, 0)
   assert.equal(human(fresh).name, 'New owner')
+})
+
+test('rank follows the person across export and import, independently of titles and permissions', () => {
+  const base = data()
+  const executive = { ...base.people[0], rank: 'executive', roles: ['Assistant'] }
+  const operator = {
+    ...base.people[1],
+    rank: 'operator',
+    roles: ['Operations manager'],
+    reportsTo: executive.station,
+  }
+  const fresh = open(JSON.stringify({ ...base, people: [executive, operator] }))
+  assert.deepEqual(
+    fresh.employees.slice(1).map((e) => e.rank),
+    ['executive', 'operator'],
+  )
+  assert.deepEqual(JSON.parse(exportCompanyTemplate(fresh)).people, [executive, operator])
+  assert(!fresh.management && !fresh.staffing && !fresh.approvals?.length)
+
+  const old = open(
+    JSON.stringify({
+      ...base,
+      people: [
+        { ...executive, rank: undefined },
+        { ...operator, rank: undefined },
+      ],
+    }),
+  )
+  assert.deepEqual(
+    old.employees.slice(1).map((e) => e.rank),
+    ['manager', 'specialist'],
+  )
+  for (const [lead, report] of [
+    ['manager', 'executive'],
+    [undefined, 'executive'],
+    ['specialist', 'operator'],
+    ['operator', 'specialist'],
+  ]) {
+    const people = [
+      { ...executive, rank: lead },
+      { ...operator, rank: report },
+    ]
+    assert.throws(() => load({ ...base, people }), /managers and executives/)
+    const input = { ...create, people: people.map((p) => ({ ...p, model: offline })) }
+    assert.throws(
+      () => commit(undefined, randomUUID(), input, Date.now(), randomUUID()),
+      /managers and executives/,
+    )
+  }
+})
+
+test('owners can supply a broader reporting line than the automatic hiring limit', () => {
+  const base = data()
+  const lead = { ...base.people[0], rank: 'manager', station: 'O01' }
+  const reports = Array.from({ length: 8 }, (_, i) => ({
+    ...base.people[1],
+    station: `C0${i + 1}`,
+    reportsTo: lead.station,
+  }))
+  const c = open(JSON.stringify({ ...base, people: [lead, ...reports] }))
+  assert.deepEqual(Object.values(c.reporting ?? {}), Array(8).fill(c.employees[1].id))
+  assert(!c.staffing?.length)
+})
+
+test('staffing templates distinguish routine roles from management without making anyone an executive', () => {
+  const managers = ['Manager', 'Operations manager', 'HR manager', 'Project manager', 'Service manager']
+  const operators = ['Stock clerk', 'Proofreader', 'Receptionist']
+  for (const title of [...managers, ...operators]) {
+    const job = options.find((p) => p.roles[0] === title)
+    assert.equal(job?.rank, managers.includes(title) ? 'manager' : 'operator')
+  }
+  assert(!options.some((p) => p.rank === 'executive'))
 })
 
 test('all 64 AI staff can start together, including reserved offices and a former CEO with 12 other roles', () => {
@@ -198,6 +272,7 @@ test('only versioned, bounded, data-only templates are accepted', () => {
   for (const invalid of [
     { id: 'E-101' },
     { roles: ['ceo'] },
+    { rank: 'president' },
     { roles: [] },
     { roles: Array(13).fill('Writer') },
     { charter: 'x'.repeat(4001) },

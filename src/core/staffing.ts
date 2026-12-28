@@ -3,6 +3,7 @@ import { check, digest } from './records'
 import type { Dispatch } from './managementTypes'
 import { currentMandate, retireReporting, supervisor } from './organization'
 import { routePRL } from './prl'
+import { canStaff, canAppoint, teamAllowance, teamSize, rankOf, rankLabel } from './ranks'
 import { names, options } from './rosterTemplates'
 import { available } from './seats'
 import { hireAllowance } from './staffingBudget'
@@ -11,13 +12,24 @@ import type { Company } from './types'
 
 const roles = new Map(options.map((p) => [p.roles[0].toLowerCase().replace(/[^a-z0-9]+/g, '-'), p]))
 export function staffChoices(c: Company, manager: string, at = Date.now(), reconsider?: string) {
-  if (!c.staffing?.includes(manager)) return { hire: [], dismiss: [] }
+  if (!c.staffing?.includes(manager) || !canStaff(rankOf(c, manager))) return { hire: [], dismiss: [] }
+  const team = teamAllowance(c, manager, reconsider)
   return {
-    hire: hireAllowance(c, at, person(c, manager).model, reconsider).capacity
-      ? [...roles].filter(([, p]) => available(c, p.roles).length).map(([key]) => key)
-      : [],
+    hire:
+      team.free > 0 && hireAllowance(c, at, person(c, manager).model, reconsider).capacity
+        ? [...roles]
+            .filter(([, p]) => canAppoint(team.rank, p.rank ?? 'specialist') && available(c, p.roles).length)
+            .map(([key]) => key)
+        : [],
     dismiss: roster(c)
-      .filter((e) => e.kind === 'ai' && supervisor(c, e.id) === manager && !busy(c, e.id))
+      .filter(
+        (e) =>
+          e.kind === 'ai' &&
+          supervisor(c, e.id) === manager &&
+          canAppoint(team.rank, rankOf(c, e.id)) &&
+          teamSize(c, e.id) <= Math.max(0, team.free + 1) &&
+          !busy(c, e.id),
+      )
       .map((e) => e.id),
   }
 }
@@ -58,7 +70,9 @@ function plan(c: Company, d: Dispatch, at: number) {
       c.models.includes(lead.model),
     'Review the manager and standing objective again.',
   )
+  const team = teamAllowance(c, lead.id, d.id)
   if (d.action === 'hire') {
+    check(team.free > 0, 'Team limit reached. Review the current reports and pending hires.')
     const allowance = hireAllowance(c, at, lead.model, d.id)
     check(allowance.capacity > 0, allowance.reason)
   }
@@ -66,14 +80,18 @@ function plan(c: Company, d: Dispatch, at: number) {
     staffChoices(c, lead.id, at, d.id)[d.action].includes(target),
     'Manager lacks authority, the employee has pending duties or no desk is free.',
   )
-  const head = `${lead.name} (${lead.id}) · ${d.work}\n${d.body}`
+  const head = `${lead.name} (${lead.id}) · ${rankLabel[team.rank]} · ${d.work}\n${d.body}`
   if (d.action === 'dismiss') {
     const e = person(c, target)
+    check(
+      e.kind === 'ai' && canAppoint(team.rank, rankOf(c, e.id)),
+      'Only the owner can dismiss an executive. Choose a lower-ranking direct report.',
+    )
     return {
       action: d.action,
       target,
       subject: `Dismiss ${e.name.slice(0, 90)} · ${e.id}`,
-      body: `${head}\nArchive this direct report. Their team moves to ${lead.id}. Keep all desk files and history.`,
+      body: `${head}\nArchive this direct report (${rankLabel[rankOf(c, target)]}). Their team moves to ${lead.id}. Keep all desk files and history.`,
       revision: e.revision,
     }
   }
@@ -86,12 +104,13 @@ function plan(c: Company, d: Dispatch, at: number) {
   const color =
     colors.find((color) => !roster(c).some((e) => e.color === color)) ??
     colors[c.employees.length % colors.length]
-  const candidate = { name, color, roles: [...role.roles], charter, personality, model: lead.model }
+  const rank = role.rank ?? 'specialist'
+  const candidate = { name, color, rank, roles: [...role.roles], charter, personality, model: lead.model }
   return {
     action: d.action,
     target,
     subject: `Hire ${name} · ${role.roles[0]}`,
-    body: `${head}\n${charter}\n${personality}\nReports to ${lead.id}. Uses the manager’s connected model. Uses one company hire slot and shares the ordinary token budget. No tool or staffing grants.`,
+    body: `${head}\n${charter}\n${personality}\n${rankLabel[rank]} reporting to ${lead.id}. Uses the manager’s connected model. Uses one company hire slot and shares the ordinary token budget. No personal grants. Check any shared grants in permissions/${rank}.txt.`,
     candidate,
   }
 }
