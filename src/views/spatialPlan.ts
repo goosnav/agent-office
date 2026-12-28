@@ -22,6 +22,9 @@ export function occupiesDesk(employee: Employee) {
 
 export type Point = { x: number; z: number }
 export type Rect = Point & { w: number; d: number }
+// Which end of the long axis meets an opening. The plan keeps the full
+// wall footprint, including the wood that finishes this end in 3D.
+export type Wall = Rect & { doorEnd?: 'min' | 'max' }
 export type Station = Point & { id: string; yaw: number; island?: string; partition?: 'open' | 'walled' }
 type Kit = 'rack' | 'table' | 'board' | 'shelf' | 'plant' | 'planter'
 export type Fixture = Rect & { kit: Kit; yaw: number; name: string; section: string }
@@ -34,7 +37,7 @@ const rect = (x: number, z: number, w: number, d: number) => ({ x, z, w, d })
 export function plan(capacity: 16 | 32 | 64, decor: Decor = defaultDecor) {
   const half = capacity === 16 ? 14 : capacity === 32 ? 16 : 20
   const inner = half - 4
-  const walls: Rect[] = []
+  const walls: Wall[] = []
   const fixtures: Fixture[] = []
   const stations: Station[] = []
   const rooms: Room[] = []
@@ -80,7 +83,10 @@ export function plan(capacity: 16 | 32 | 64, decor: Decor = defaultDecor) {
       edge += length
       // Clear door centred on every suite. Both views and collision use these same spans.
       for (const end of [-1, 1]) {
-        walls.push(span(u + end * (length / 4 + 0.4), inner, length / 2 - 0.8, 0.14))
+        walls.push({
+          ...span(u + end * (length / 4 + 0.4), inner, length / 2 - 0.8, 0.14),
+          doorEnd: end < 0 ? 'max' : 'min',
+        })
       }
       if (i) walls.push(span(u - length / 2, half - 2, 0.14, 4))
       const room = span(u, half - 2, length, 4)
@@ -118,7 +124,10 @@ export function plan(capacity: 16 | 32 | 64, decor: Decor = defaultDecor) {
     rooms.push({ ...rect(x, half - 2, width, 4), name, section, yaw: Math.PI, doorway })
     if (left > -half) walls.push(rect(left, half - 2, 0.14, 4))
     for (const sign of [-1, 1])
-      walls.push(rect(x + (sign * (width + doorway)) / 4, inner, (width - doorway) / 2, 0.14))
+      walls.push({
+        ...rect(x + (sign * (width + doorway)) / 4, inner, (width - doorway) / 2, 0.14),
+        doorEnd: sign < 0 ? 'max' : 'min',
+      })
     if (name === 'Break room') fixture('board', name, section, x, half - 0.85, Math.PI)
     if (name === 'Equipment') {
       fixture('rack', 'Server Rack', 'connections', x - width / 4, half - 0.85, Math.PI)

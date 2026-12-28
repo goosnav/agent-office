@@ -3,7 +3,7 @@ import * as T from 'three'
 import { seats } from '../core/seats'
 import { character, disposeScene, loadModel, type Model, personalModel } from './spatialModels'
 import { type Actor, movement, positions } from './spatialMovement'
-import { occupiesDesk, type Plan, type Rect, type ViewProps } from './spatialPlan'
+import { occupiesDesk, type Plan, type Rect, type ViewProps, type Wall } from './spatialPlan'
 import { officePrints } from './spatialPrints'
 
 // A texture atlas per surface keeps the draw count independent of the number of desks.
@@ -26,7 +26,7 @@ function horizontal(scene: T.Scene, half: number, y: number, texture: T.Texture)
   scene.add(plane)
 }
 
-const walls = (plan: Plan) => {
+const walls = (plan: Plan): Wall[] => {
   const h = plan.half
   return [
     ...plan.walls,
@@ -252,20 +252,34 @@ function plaster() {
   })
 }
 
-function architecture(scene: T.Scene, plan: Plan, labels: Label[]) {
+// Bury the wall end inside the casing. Even the deepest skirting projects
+// only 2 cm past the plaster, leaving 3 cm of wood at the clear opening.
+const casing = 0.1
+const setback = casing / 2
+function underCasing(r: Wall): Rect {
+  if (!r.doorEnd) return r
+  const shift = r.doorEnd === 'min' ? setback / 2 : -setback / 2
+  return r.w > r.d ? { ...r, x: r.x + shift, w: r.w - setback } : { ...r, z: r.z + shift, d: r.d - setback }
+}
+
+export function architectureParts(plan: Plan, labels: Label[] = []) {
   const list: Crate[] = []
   function wall(r: Rect, y: number, h: number, color: number, trim = 0) {
     list.push({ x: r.x, y, z: r.z, w: r.w + trim, h, d: r.d + trim, color })
   }
   const panels: Crate[] = []
-  for (const r of walls(plan)) {
+  function crown(r: Rect) {
+    wall(r, 3.22, 0.32, 0xe4dac2, 0.025)
+    wall(r, 3.04, 0.045, 0x886a51, 0.03)
+  }
+  for (const section of walls(plan)) {
+    const r = underCasing(section)
     panels.push({ ...r, y: 1.7, h: 3.4, color: 0xffffff })
     wall(r, 0.47, 0.94, 0xb0a395, 0.015)
     wall(r, 0.96, 0.07, 0x6b4536, 0.04)
     wall(r, 0.916, 0.018, 0xd69b5e, 0.035)
     wall(r, 0.08, 0.16, 0x473638, 0.04)
-    wall(r, 3.22, 0.32, 0xe4dac2, 0.025)
-    wall(r, 3.04, 0.045, 0x886a51, 0.03)
+    crown(r)
   }
   for (const room of plan.rooms) {
     const { yaw, doorway } = room
@@ -273,12 +287,19 @@ function architecture(scene: T.Scene, plan: Plan, labels: Label[]) {
       dz = Math.cos(yaw)
     const x = room.x + dx * 2,
       z = room.z + dz * 2
-    const span = { x, z, w: Math.abs(dx) > 0.5 ? 0.16 : doorway, d: Math.abs(dx) > 0.5 ? doorway : 0.16 }
-    wall(span, 2.935, 0.93, 0xf3e8c9)
-    wall(span, 2.445, 0.08, 0x6b4637, 0.05)
+    const span = (width: number, depth: number, offset = 0) => ({
+      x: x + dz * offset,
+      z: z - dx * offset,
+      w: Math.abs(dx) > 0.5 ? depth : width,
+      d: Math.abs(dx) > 0.5 ? width : depth,
+    })
+    const infill = span(doorway + 2 * setback, 0.14)
+    wall(infill, 2.95, 0.9, 0xf3e8c9)
+    crown(infill)
+    wall(span(doorway + 2 * casing, 0.21), 2.45, casing, 0x6a4536)
     for (const sign of [-1, 1]) {
-      const jamb = sign * (doorway / 2 + 0.095)
-      wall({ x: x + dz * jamb, z: z - dx * jamb, w: 0.12, d: 0.12 }, 1.22, 2.44, 0x6a4536, 0.07)
+      const jamb = (sign * (doorway + casing)) / 2
+      wall(span(casing, 0.21, jamb), 1.2, 2.4, 0x6a4536)
     }
     labels.push({
       text: room.name,
@@ -349,6 +370,11 @@ function architecture(scene: T.Scene, plan: Plan, labels: Label[]) {
         yaw: face > 0 ? 0 : Math.PI,
       })
   }
+  return { list, panels }
+}
+
+function architecture(scene: T.Scene, plan: Plan, labels: Label[]) {
+  const { list, panels } = architectureParts(plan, labels)
   const transform = new T.Matrix4()
   for (const batch of [list, panels]) {
     const material = new T.MeshLambertMaterial({ map: batch === panels ? plaster() : null })
