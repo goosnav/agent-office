@@ -2,12 +2,14 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { test } from 'node:test'
 import { commit } from '../src/core/company'
+import { exportCompanyTemplate, importCompanyTemplate } from '../src/core/companyTemplate'
 import {
   checkOrganization,
   configureSupervision,
   retireReporting,
   supervisor,
 } from '../src/core/organization'
+import { rankOf } from '../src/core/ranks'
 import { validateSnapshot } from '../src/core/restore'
 import { analysts, person } from '../src/core/team'
 import { type Command, CommandSchema, type Company } from '../src/core/types'
@@ -116,7 +118,56 @@ test('Promotion of a descendant breaks its old link. The human stays protected a
   assert.equal(supervisor(restored, owner), '')
   assert.equal(supervisor(restored, clerk), owner)
   assert.equal(supervisor(restored, lead), director)
+  assert.equal(rankOf(restored, clerk), 'manager')
+  assert(restored.staffing?.includes(clerk))
   checkOrganization(restored)
+})
+
+test('CEO authority follows the role while an independent executive keeps their rank', () => {
+  let c = send(branch(), { ...assign(director, owner, true), rank: 'executive' })
+  c = send(c, { ...assign(assistant, clerk), rank: 'operator' })
+  c = send(c, { type: 'transfer', id: assistant, swap: false })
+  c = send(c, { ...assign(assistant, '', true), rank: 'executive' })
+  assert.equal(rankOf(c, assistant), 'executive')
+  assert(c.staffing?.includes(assistant))
+
+  // Older snapshots can explicitly link a report to the CEO instead of using the default.
+  const explicit = validateSnapshot(
+    { ...c, reporting: { ...c.reporting, [director]: assistant } },
+    randomUUID(),
+  )
+  const { people } = importCompanyTemplate(exportCompanyTemplate(explicit))
+  const fresh = send(undefined, {
+    type: 'create',
+    name: 'Copy',
+    owner: 'Adam',
+    positions: 16,
+    zone: 'UTC',
+    people,
+  })
+  assert.equal(rankOf(fresh, director), 'executive')
+  assert.equal(rankOf(fresh, assistant), 'operator')
+  assert.equal(supervisor(fresh, director), owner)
+  assert.equal(supervisor(fresh, lead), director)
+
+  c = send(c, { type: 'transfer', id: director, swap: true })
+  assert.equal(rankOf(c, assistant), 'operator')
+  assert(!c.staffing?.includes(assistant))
+  assert.throws(() => send(c, assign(clerk, assistant)))
+  c = send(c, { type: 'transfer', id: owner, swap: false })
+  assert.equal(rankOf(c, director), 'executive')
+  assert(c.staffing?.includes(director))
+  validateSnapshot(c, randomUUID())
+})
+
+test('A legacy manager keeps their rank after their reports follow the new CEO', () => {
+  const start = branch()
+  delete person(start, clerk).rank
+  assert.equal(rankOf(start, clerk), 'manager')
+  const promoted = send(start, { type: 'transfer', id: clerk, swap: false })
+  const restored = send(promoted, { type: 'transfer', id: owner, swap: false })
+  assert.equal(supervisor(restored, assistant), owner)
+  assert.equal(rankOf(restored, clerk), 'manager')
 })
 
 test('Retirement moves direct reports up one level, drops the grant and preserves indirect reports.', () => {

@@ -118,7 +118,8 @@ text. Ordinary reference files containing paths or URLs are notes. The
 runner does not open those links. Hidden files, links and common secret files are excluded.
 
 In a question, a writing brief or one of the four instruction files, refer
-to @library/brain/README.md or @desk/notes.txt. Quote paths with spaces
+to @library/brain/README.md or @desk/notes.txt. A citation starting with
+@desk/ is already inside that employee's files/ folder. Quote paths with spaces
 like @"library/Stock rules.md". Use @guide/example/README.md for a file
 inside tools/. Three files share 1,800 UTF-8 bytes of excerpts. For writing,
 the owner shares the writer's named excerpts with the editor in the brief.
@@ -153,10 +154,17 @@ edits and repositories separately from the app's company backup.
 
 ## Use local tools
 
+In Assign, an employee can find coworkers with @tools/directory designer
+or @tools/directory E-102. Ask for the next page with @tools/directory #2
+designer on one line. A lookup shows the current roster and reporting
+lines. It gives no access to another desk and commits no work.
+
 For a document an employee may consult as needed in Assign, put one line
 like read library/branding/voice.md in desks/E-101/tools.txt. The employee
 may request that exact file with @tools/reference library/branding/voice.md.
-This works on all desktop systems. Grant only documents that may be sent to
+If the result says partial, append #2 for the next page, then #3 and so on.
+For a space in the path, use @tools/reference "library/Event plan.md"#2.
+Each page is checked separately. Grant only documents that may be sent to
 the assigned model. Each tool result can start another metered turn.
 Custom JavaScript requires the sandbox described below.
 

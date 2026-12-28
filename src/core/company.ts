@@ -13,7 +13,7 @@ import {
 } from './management'
 import { cancelMeetings, endMeeting, interject, meetingReceipt, startMeeting } from './meetings'
 import { checkOrganization, configureSupervision, retireReporting, transferReporting } from './organization'
-import { rankOf } from './ranks'
+import { assignedRank, rankOf } from './ranks'
 import { recordFollowUp } from './performance'
 import { validatePortable } from './portable'
 import { validateSnapshot } from './restore'
@@ -193,10 +193,12 @@ function op(c: Company, x: Command, at: number, request: string, read?: StockRea
         next = person(c, x.id)
       check(!next.paused && next !== prev, 'Choose a different active successor.')
       stop(c, at)
+      // Preserve legacy ranks before the transfer changes reporting and staffing.
+      for (const employee of [prev, next])
+        if (employee.kind === 'ai') employee.rank ??= assignedRank(c, employee)
       prev.roles = prev.roles.filter((r) => r !== 'CEO')
       if (!prev.roles.length) prev.roles = [prev === owner ? 'Owner' : 'Advisor']
       next.roles.unshift('CEO')
-      if (next.kind === 'ai') next.rank = 'executive'
       if (x.swap && next.kind === 'ai' && prev.kind === 'ai')
         [next.station, prev.station] = [prev.station, next.station]
       prev.revision++

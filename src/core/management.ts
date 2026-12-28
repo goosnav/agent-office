@@ -11,7 +11,7 @@ import { currentMandate, mandates, policyFor, policySlot } from './organization'
 import { staffChoices } from './staffing'
 import { rankOf, rankLabel, teamAllowance } from './ranks'
 import { budgetBrief, hireAllowance } from './staffingBudget'
-import { human, offline, person } from './team'
+import { availableForInternalWork as isAvailable, human, offline, person } from './team'
 import type { Company, Employee, Job } from './types'
 import { writingLimits } from './writing'
 
@@ -27,8 +27,6 @@ const evidence = (j: Job) =>
 const participants = (j: Job) => [...new Set([j.owner, j.reviewer, ...j.collaborators])]
 export const participant = (j: Job, id: string) => participants(j).includes(id)
 const attempts = (c: Company, d: Dispatch) => c.turns.filter((t) => t.work === d.id).length
-const isAvailable = (c: Company, e: Employee) =>
-  e.kind === 'ai' && !e.archived && !e.paused && e.model !== offline && c.models.includes(e.model)
 function staff(c: Company, id: string) {
   const e = person(c, id)
   check(isAvailable(c, e), 'Choose an active AI employee with a connected model.')

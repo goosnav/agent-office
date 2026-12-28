@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="870" viewBox="0 0 1200 870" role="img" aria-labelledby="title desc">
   <title id="title">New company • Choose office size</title>
-  <desc id="desc">Three capacity choices include the human employee. In this example the user selects 32 positions, including 7 leadership offices, 24 cubicles and one reception desk. All three plans include four conference rooms and the same services.</desc>
+  <desc id="desc">The owner walks freely. All three choices count employee desks. In this example the user selects 32 positions, including 7 leadership offices, 24 cubicles and one reception desk. All three plans include four conference rooms and the same services.</desc>
   <defs>
     <style>
       text { font-family: Helvetica, Arial, 'Liberation Sans', sans-serif; fill: #172e37; font-size: 22px }
@@ -61,7 +61,7 @@
   <path d="M299 22L289 58" stroke="#82979a" stroke-width="2"/>
   <text x="323" y="48" style="fill:#c2dadc">Northstar</text>
   <text x="40" y="145" class="heading">Choose office size</text>
-  <text x="40" y="185" class="sub">Your position is included. Unused desks consume no tokens.</text>
+  <text x="40" y="185" class="sub">You walk freely. Unused desks consume no tokens.</text>
   <g data-plan="16" transform="translate(40 223)">
     <rect width="348" height="503" rx="8" fill="#fff" stroke="#adbec2" stroke-width="2"/>
     <text x="24" y="47" class="count">16</text>

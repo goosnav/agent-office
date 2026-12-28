@@ -143,8 +143,8 @@ test('A continuation treats the requested first step as done, even after a block
   const { c, s, p, send, id, claim, context } = company(t)
   const path = 'library/reference/Capacity.md'
   writeFileSync(p(path), 'Reserved seats: 8')
-  writeFileSync(p('desks/E-101/tools.txt'), 'read ' + path)
-  const output = '@tools/reference ' + path
+  writeFileSync(p('desks/E-101/tools.txt'), `read ${path}`)
+  const output = `@tools/reference ${path}`
   const brief = `First issue exactly ${output} then report the number of seats.`
   send({ type: 'task', owner, brief })
   for (let i = 0; i < toolLimit; i++) {
@@ -304,4 +304,100 @@ test('A valid exact page remains readable outside the bounded search index', asy
   assert.match((await request('files/notes-109.txt#1')) ?? '', /Document 109/)
   writeFileSync(p('.company-id'), randomUUID())
   await assert.rejects(request('files/notes-109.txt#1'), /identity|workspace/i)
+})
+
+test('Directory matches by current role, ID or desk without exposing private data or assigning work', async (t) => {
+  const { c, send, s, id, context } = company(t, 3)
+  const contact = 'E-102'
+  const peer = 'E-103'
+  send({
+    type: 'edit',
+    id: contact,
+    ...employee,
+    name: 'Joel',
+    roles: ['Director', 'Artist liaison'],
+    personality: 'Private note',
+    charter: 'Handles visiting artists.',
+  })
+  send({ type: 'edit', id: peer, ...employee, name: 'Joel', charter: 'Coordinate with E-102.' })
+  send({ type: 'task', owner, brief: 'Who handles visitors?' })
+  const { tools, input } = context()
+  assert(tools.names.includes('@tools/directory'))
+  assert(!input.includes('Artist liaison'))
+  const desk = s.resources(id, owner)
+  const read = async (q: string, capability = tools) => {
+    const answer = await desk.observe(
+      'W-1',
+      randomUUID(),
+      `@tools/directory ${q}`,
+      capability,
+      new AbortController().signal,
+    )
+    assert(
+      answer &&
+        !answer.includes('Private note') &&
+        !answer.includes('Coordinate with') &&
+        !answer.includes(model),
+    )
+    return JSON.parse(answer)
+  }
+  const initial = c().revision
+  assert.equal((await read('Joel')).matches, 2)
+  assert.equal((await read('artist liaison')).rows[0].role, 'Artist liaison')
+  assert.equal((await read('"artist liaison"')).rows[0].id, contact)
+  assert.equal((await read('A2')).rows[0].id, contact)
+  const exact = (await read('e-102')).rows
+  assert.equal(exact.length, 1)
+  assert.equal(exact[0].reportsTo, 'E-01')
+  assert.equal(exact[0].status, 'active AI')
+  assert.equal(initial, c().revision)
+  send({ type: 'pause', id: contact, value: true })
+  const paused = await read('Joel')
+  assert.equal(paused.revision, c().revision)
+  assert.equal(paused.rows[0].status, 'paused')
+  assert.equal(paused.rows[1].status, 'active AI')
+  assert(!context().input.includes(contact))
+  send({ type: 'retire', id: contact })
+  assert.equal((await read(contact)).matches, 0)
+  assert.equal((await read('Joel')).rows[0].id, peer)
+  assert.equal(c().jobs.length, 1)
+  await assert.rejects(read('Joel', desk.taskTools(false, true, true)), /task limit/)
+  const stale = s.resources(id, peer)
+  send({ type: 'retire', id: peer })
+  await assert.rejects(
+    stale.observe('W-1', randomUUID(), '@tools/directory', tools, new AbortController().signal),
+    /active/,
+  )
+})
+test('Returning the CEO role revokes executive files even through a saved capability', async (t) => {
+  const { p, s, id, send } = company(t)
+  writeFileSync(p('permissions/executive.txt'), 'read library/budget.txt')
+  writeFileSync(p('library/budget.txt'), 'Executive share')
+  const desk = s.resources(id, owner)
+  assert.deepEqual(desk.taskTools().documents, [])
+  send({ type: 'transfer', id: owner, swap: false })
+  const tools = desk.taskTools()
+  const read = () =>
+    desk.observe(
+      'W-1',
+      randomUUID(),
+      '@tools/reference library/budget.txt',
+      tools,
+      new AbortController().signal,
+    )
+  assert.match((await read()) ?? '', /Executive share/)
+  send({ type: 'transfer', id: 'E-01', swap: false })
+  await assert.rejects(read(), /grant/)
+  assert.deepEqual(desk.taskTools().documents, [])
+})
+
+test('Desk citations explain their root without substituting a different file', (t) => {
+  const { p, s, id } = company(t)
+  const desk = s.resources(id, owner)
+  writeFileSync(p('desks/E-101/files/details.txt'), 'First')
+  assert.match(desk.references('@desk/details.txt'), /First/)
+  assert.throws(() => desk.references('@desk/files/details.txt'), /already starts in files/)
+  mkdirSync(p('desks/E-101/files/files'))
+  writeFileSync(p('desks/E-101/files/files/details.txt'), 'Second')
+  assert.match(desk.references('@desk/files/details.txt'), /Second/)
 })

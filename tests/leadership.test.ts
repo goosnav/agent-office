@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { rankOf } from '../src/core/ranks'
 import { analysts, ceo, directory, human, person, roster } from '../src/core/team'
 import { type Command, EnvelopeSchema } from '../src/core/types'
 import { Store } from '../src/runner/store'
@@ -53,6 +54,7 @@ test('T25/T26 · a full office transfers CEO by ID and the owner can recover aft
   assert.throws(() => store.apply(hire), /cannot be replayed/)
   assert.equal(store.get(company).revision, 4)
   assert.equal(ceo(led).id, 'E-102')
+  assert.equal(rankOf(led, 'E-102'), 'executive')
   assert.deepEqual(ceo(led).roles, ['CEO', 'Sales manager'])
   assert.deepEqual(human(led).roles, ['Designer'])
   assert.equal(human(led).station, 'visitor')
@@ -66,6 +68,7 @@ test('T25/T26 · a full office transfers CEO by ID and the owner can recover aft
   assert(retry.replay)
   assert.equal(retry.receipt.revision, 4)
   assert.equal(retry.snapshot.revision, 5)
+  assert.equal(rankOf(retry.snapshot, 'E-102'), 'executive')
   assert.deepEqual(
     directory(retry.snapshot, 'Robert').map((e) => e.paused),
     [false, true],
@@ -74,6 +77,7 @@ test('T25/T26 · a full office transfers CEO by ID and the owner can recover aft
   assert.equal(ceo(recovered), human(recovered))
   assert.deepEqual(human(recovered).roles, ['CEO', 'Designer'])
   assert.deepEqual(person(recovered, 'E-102').roles, ['Sales manager'])
+  assert.equal(rankOf(recovered, 'E-102'), 'specialist')
   assert.equal(recovered.events.at(-1)?.actor, 'E-01')
   assert.deepEqual(
     roster(recovered).map((e) => e.station),
@@ -85,6 +89,7 @@ test('T25/T26 · a full office transfers CEO by ID and the owner can recover aft
     store.close()
     store = new Store(root)
     const reopened = store.get(company)
+    assert.equal(rankOf(reopened, 'E-102'), 'specialist')
     assert.equal(ceo(reopened).id, 'E-101')
     assert.deepEqual(ceo(reopened).roles, ['CEO', ...roles])
     assert.equal(ceo(reopened).station, person(full, 'E-101').station)

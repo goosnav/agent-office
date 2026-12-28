@@ -93,6 +93,7 @@ async function sameCompany(page, expected, view) {
   if (view) await page.getByRole('button', { name: view, pressed: true, exact: true }).waitFor()
   const c = await current(page)
   assert.equal(c.id, id)
+  assert.equal(c.positions, expected.positions)
   assert.equal(c.revision, revision)
   assert.equal(c.paused, paused)
   assert.equal(c.background, expected.background)
@@ -116,6 +117,10 @@ async function create(page, { name, owner, purpose, team, size }, fromHome = fal
   await label(form, 'Company purpose').fill(purpose)
   await click(form, 'Next')
   await click(form, size + ' positions')
+  await click(form, 'Next')
+  await click(form, 'Back')
+  assert.equal(await button(form, size + ' positions').getAttribute('aria-pressed'), 'true')
+  await form.getByText(`${size - (team ? 2 : 0)} desks free after setup.`, { exact: false }).waitFor()
   await click(form, 'Next')
   await button(form, 'Add employee').waitFor()
   const employees = combo(form, 'Employee')
@@ -144,8 +149,8 @@ async function create(page, { name, owner, purpose, team, size }, fromHome = fal
   assert.equal(c.revision, 1, 'Company and starter team must save in one transaction')
   assert.deepEqual(c.models, [])
   assert.deepEqual(
-    c.employees.filter((e) => e.kind === 'human').map((e) => [e.name, e.roles]),
-    [[owner, ['CEO']]],
+    c.employees.filter((e) => e.kind === 'human').map((e) => [e.name, e.roles, e.station]),
+    [[owner, ['CEO'], 'visitor']],
   )
   const staff = c.employees.filter((e) => e.kind === 'ai')
   assert.deepEqual(
@@ -257,6 +262,13 @@ try {
   await chooser.waitFor({ state: 'hidden' })
   await sameCompany(reopened, resumed)
   assert.equal((await current(reopened)).purpose, inventory.purpose)
+  const large = await create(reopened, {
+    name: 'Venue Services',
+    owner: 'Ben',
+    purpose: 'Coordinate events.',
+    team: false,
+    size: 64,
+  })
   for (const [template, names] of [
     ['Small distributor', ['Owen', 'Paul', 'Thomas', 'Henry']],
     ['Service desk', ['Isaac', 'Peter', 'Victor']],
@@ -289,6 +301,16 @@ try {
     }
     assert.equal(saved.jobs.length + saved.turns.length, 0)
     assert(!saved.example)
+  }
+  // A fresh browser and runner must open each saved plan with the same people.
+  const fresh = await launch()
+  const savedPlans = dialog(fresh, 'Open company')
+  await savedPlans.getByRole('button', { name: /Venue Services/ }).click()
+  await savedPlans.waitFor({ state: 'hidden' })
+  await sameCompany(fresh, large)
+  for (const expected of [blank, resumed]) {
+    await picker(fresh).selectOption(expected.id)
+    await sameCompany(fresh, expected)
   }
   // A failing store is not a first launch. Show its diagnosis and recovery
   // controls even if there are no companies available to open.

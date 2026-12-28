@@ -18,7 +18,6 @@ import type { CatalogRoot, CatalogView } from '../core/catalog'
 import { commit } from '../core/company'
 import { check, digest, file } from '../core/records'
 import { sourceProblem } from '../core/stockFlow'
-import { rankOf } from '../core/ranks'
 import { checkOrganization } from '../core/organization'
 import { staffingReview } from '../core/staffing'
 import { checkTeam, refreshExampleNames, walkingOwner } from '../core/team'
@@ -386,7 +385,7 @@ export class Store {
       const current = this.get(id)
       const active = current.employees.find((e) => e.id === employee && !e.archived && e.kind === 'ai')
       check(active, 'Employee no longer active.')
-      return rankOf(current, employee)
+      return current
     })
   }
   recall(id: string, employee: string, query: string) {

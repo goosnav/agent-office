@@ -1,6 +1,6 @@
 """Seat allocation example for the creation wizard. Run with Python 3.10+.
 
-One human CEO is included. Occupied maps employee IDs to stable station IDs.
+The owner walks freely. Occupied maps AI employee IDs to stable station IDs.
 This models one serialized allocation transaction, without any rendering.
 """
 
@@ -45,30 +45,28 @@ class SetupTests(unittest.TestCase):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 stations(value)
 
-    def test_each_plan_includes_the_human(self):
+    def test_each_plan_leaves_all_desks_for_ai_staff(self):
         for size, counts in ((16, (3, 12, 1)), (32, (7, 24, 1)), (64, (15, 48, 1))):
             with self.subTest(size=size):
                 plan = stations(size)
                 self.assertEqual(tuple(map(len, plan.values())), counts)
-                initial = allocate(size, [("Adam", "leadership")])
-                self.assertEqual(initial, {"Adam": "O01"})
-                self.assertEqual(size - len(initial), size - 1)
-                staff = [(seat, kind) for kind, seats in plan.items()
-                         for seat in seats if seat != "O01"]
+                initial = allocate(size, [])
+                self.assertEqual(initial, {})
+                staff = [(seat, kind) for kind, seats in plan.items() for seat in seats]
                 filled = allocate(size, staff, initial)
                 self.assertEqual(len(set(filled.values())), size)
                 with self.assertRaisesRegex(ValueError, "Needs space"):
                     allocate(size, [("extra", "general")], filled)
 
     def test_reserved_seats_and_rollback(self):
-        initial = allocate(16, [("Adam", "leadership")])
+        initial = allocate(16, [("E-101", "leadership")])
         too_many = [(str(i), "general") for i in range(13)]
         with self.assertRaisesRegex(ValueError, "Needs space"):
             allocate(16, too_many, initial)
-        self.assertEqual(initial, {"Adam": "O01"})
+        self.assertEqual(initial, {"E-101": "O01"})
 
     def test_resize_preserves_identity_or_refuses(self):
-        staff = [("Adam", "leadership")] + [(str(i), "general") for i in range(18)]
+        staff = [("E-101", "leadership")] + [(str(i), "general") for i in range(18)]
         current = allocate(32, staff)
         self.assertEqual(set(allocate(64, staff)), set(current))
         with self.assertRaisesRegex(ValueError, "Needs space"):

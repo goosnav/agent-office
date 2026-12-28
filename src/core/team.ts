@@ -51,17 +51,22 @@ export function ceo(c: Company) {
 export function roster(c: Company) {
   return c.employees.filter((e) => !e.archived)
 }
+export function availableForInternalWork(c: Company, e: Employee) {
+  return e.kind === 'ai' && !e.archived && !e.paused && e.model !== offline && c.models.includes(e.model)
+}
 export function directory(c: Company, query: string) {
-  const q = query.toLowerCase()
-  return roster(c).filter((e) =>
-    [
-      e.name,
-      e.id,
-      e.station,
-      e.charter,
-      ...e.roles,
-      seats(c.positions).find((s) => s.id === e.station)?.label ?? '',
-    ].some((v) => v.toLowerCase().includes(q)),
+  const q = query.trim().toLowerCase()
+  const staff = roster(c)
+  if (!q) return staff
+  // An exact ID must not match another employee who mentions it in a charter.
+  if (/^e-\d+$/.test(q)) {
+    return staff.filter((e) => e.id.toLowerCase() === q)
+  }
+  const labels = new Map(seats(c.positions).map((s) => [s.id, s.label]))
+  return staff.filter((e) =>
+    [e.name, e.id, e.station, e.charter, ...e.roles, labels.get(e.station) ?? ''].some((v) =>
+      v.toLowerCase().includes(q),
+    ),
   )
 }
 export function hire(c: Company, p: Profile & { station?: string }, id: string) {

@@ -1,8 +1,8 @@
 import { z } from 'zod'
-import { rankOf, rankSchema } from './ranks'
+import { assignedRank, rankSchema } from './ranks'
 import { check } from './records'
 import { available, seats } from './seats'
-import { offline, roster } from './team'
+import { ceo, offline, roster } from './team'
 import { handbook, type Starter, starterFields, teamLinks } from './starter'
 import { type Company, CompanySchema, type Positions, PurposeSchema } from './types'
 
@@ -187,18 +187,20 @@ export function exportCompanyTemplate(c: Company): string {
   const models = new Set(staff.map((e) => e.model).filter((m) => m !== offline))
   const hint = models.size === 1 ? [...models][0].match(/^([^@]+)@[a-f0-9]{64}$/)?.[1] : undefined
   const desks = new Map(staff.map((e) => [e.id, e.station]))
-  const people = staff.map(({ id, name, roles, charter, personality, color, avatar }) => {
+  const lead = ceo(c).id
+  const people = staff.map((employee) => {
+    const { id, name, roles, charter, personality, color, avatar } = employee
     const ordinary = roles.filter((role) => role.toUpperCase() !== 'CEO')
     return {
       name,
       roles: ordinary.length ? ordinary : ['Advisor'],
-      rank: rankOf(c, id),
+      rank: assignedRank(c, employee),
       charter,
       personality,
       color,
       avatar,
       station: desks.get(id),
-      reportsTo: desks.get(c.reporting?.[id] ?? ''),
+      reportsTo: c.reporting?.[id] === lead ? undefined : desks.get(c.reporting?.[id] ?? ''),
       objective: c.teamBriefs?.[id],
     }
   })

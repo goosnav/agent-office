@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { Company } from './types'
+import type { Company, Employee } from './types'
 import { check } from './records'
 
 export const ranks = ['executive', 'manager', 'specialist', 'operator'] as const
@@ -18,12 +18,19 @@ export function canStaff(rank: Rank) {
 
 // Older companies have neither numeric levels nor rank metadata. Preserve an
 // existing supervisory relationship, never infer authority from a job title.
+export function assignedRank(c: Company, e: Employee): Rank {
+  if (e.kind === 'human') return 'executive'
+  if (e.rank) return e.rank
+  return c.staffing?.includes(e.id) || Object.values(c.reporting ?? {}).includes(e.id)
+    ? 'manager'
+    : 'specialist'
+}
+
+// Executive authority from holding the CEO role ends with the appointment.
 export function rankOf(c: Company, id: string): Rank {
   const e = c.employees.find((p) => p.id === id)
   check(e, 'Unknown employee rank.')
-  if (e.kind === 'human' || e.roles.includes('CEO')) return 'executive'
-  if (e.rank) return e.rank
-  return c.staffing?.includes(id) || Object.values(c.reporting ?? {}).includes(id) ? 'manager' : 'specialist'
+  return e.roles.includes('CEO') ? 'executive' : assignedRank(c, e)
 }
 
 export function canLead(lead: Rank, report: Rank) {

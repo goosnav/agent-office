@@ -1,5 +1,5 @@
 import { check } from './records'
-import { canStaff, canSupervise, rankOf, rankLabel } from './ranks'
+import { assignedRank, canStaff, canSupervise, rankOf, rankLabel } from './ranks'
 import type { Dispatch, Policy } from './managementTypes'
 import { ceo, person, roster } from './team'
 import type { Command, Company } from './types'
@@ -74,15 +74,21 @@ export function configureSupervision(c: Company, x: Extract<Command, { type: 'su
       'Choose a manager or executive of sufficient rank first.',
     )
   checkOrganization({ ...c, ...change, employees })
-  if (employee.kind === 'ai' && x.rank) employee.rank = rank
+  if (employee.kind === 'ai') {
+    // Saving CEO staffing can echo the effective rank. Keep the underlying appointment.
+    if (id === lead) employee.rank ??= assignedRank(c, employee)
+    else if (x.rank) employee.rank = rank
+  }
   Object.assign(c, change)
   const role = manager ? `reports to ${manager}` : 'CEO'
   return `${employee.name} · ${id} · ${rankLabel[rank]} · ${role} · staffing proposals ${staffing ? 'enabled' : 'off'}`
 }
 
 // After the role change, the former CEO and their direct reports default
-// to the successor. Existing teams and personal grants stay with their IDs.
+// to the successor. Keep grants only where the employee's rank still allows them.
 export function transferReporting(c: Company, previousCEO: string, nextCEO: string): void {
+  if (c.staffing && !canStaff(rankOf(c, previousCEO)))
+    c.staffing = c.staffing.filter((id) => id !== previousCEO)
   if (!c.reporting) return
   delete c.reporting[nextCEO]
   for (const [id, boss] of Object.entries(c.reporting))
