@@ -35,9 +35,10 @@ async function run() {
   return validateSnapshot(store.get(company))
 }
 const lead = 'E-101'
+const handoffTrial = process.env.AO_TRIAL_HANDOFF === '1'
 const step = async () => {
   const count = store.get(company).turns.length
-  assert(count < 17, 'Company read trial reached its turn limit')
+  assert(count < (handoffTrial ? 7 : 17), 'Company read trial reached its turn limit')
   const c = await run()
   assert.equal(c.turns.length, count + 1, 'No new turn')
   const t = c.turns.at(-1)
@@ -85,6 +86,69 @@ try {
   })
   for (const id of ['E-102', 'E-103']) await send({ type: 'supervision', id, manager: lead, staffing: false })
   await send({ type: 'play' })
+  if (handoffTrial) await checkHandoff()
+  else await checkCompany()
+} finally {
+  if (store.list().length) console.log('Usage', usageSummary(store.get(company)))
+  store.close()
+  rmSync(home, { force: true, recursive: true })
+}
+
+async function checkHandoff() {
+  const code = randomUUID().slice(0, 12)
+  const source = join(home, 'company-001', 'library', 'Intake.md')
+  writeFileSync(
+    source,
+    `Incoming service request. Confirmation reference ${code}. The customer wants a receipt by Friday.`,
+  )
+  const manager = await ask(
+    'Please delegate the intake verification to Eric, our process analyst. He should read library/Intake.md and file a short internal verification note as verification.md including the exact confirmation reference and deadline. Ask him to confirm filing without repeating the reference in chat. Please leave the verification itself to Eric.',
+  )
+  let c = store.get(company)
+  assert.equal(c.jobs.length, 1, manager.body)
+  assert.equal(c.jobs[0].owner, 'E-103')
+  assert.equal(c.jobs[0].origin?.by, lead)
+  while (c.jobs[0].stage === 'prepare') c = await step()
+  const j = c.jobs[0]
+  assert.equal(j.stage, 'complete', j.reason)
+  const proof = c.files.find(
+    (f) => f.taskFile === 'verification.md' && f.work === j.id && f.author === j.owner,
+  )
+  assert(proof && proof.body.includes(code), 'Missing verification note')
+  assert(
+    c.turns.some(
+      (t) =>
+        t.employee === j.owner && t.response?.startsWith('@tools/files ') && t.observation?.includes(code),
+    ),
+  )
+  writeFileSync(source, 'Replaced since the verification.')
+  writeFileSync(
+    join(home, 'company-001', 'desks', j.owner, 'files', proof.id + '-' + proof.name),
+    'Desk copy modified.',
+  )
+  const review = await ask(
+    `What confirmation reference did Eric file in verification.md on ${j.id}? Check the original work record, including the filed attachment, before answering. The Library and desk copies have since changed. Include the filing ID and deadline. No new assignment.`,
+  )
+  assert(
+    review.turns.some(
+      (t) =>
+        t.response?.startsWith('@tools/work ') &&
+        t.observation?.includes(code) &&
+        t.observation?.includes(proof.id) &&
+        t.readReceipt,
+    ),
+    'No original delivery receipt',
+  )
+  assert(review.body.includes(code) && /Friday/i.test(review.body), review.body)
+  c = validateSnapshot(store.get(company))
+  assert.equal(c.jobs.length, 1)
+  assert.equal(usageSummary(c).missing, 0)
+  console.log(
+    'PASS · A manager delegated in chat and verified a filed attachment across restarts after both working copies changed.',
+  )
+}
+
+async function checkCompany() {
   if (process.env.AO_TRIAL_SHOPIFY === '1') {
     await send({ type: 'shopify', id: lead, enabled: true })
     const shop = await ask(
@@ -149,8 +213,4 @@ try {
   console.log(
     'PASS · Verified new Library evidence and two completed subordinate assignments across restarts.',
   )
-} finally {
-  if (store.list().length) console.log('Usage', usageSummary(store.get(company)))
-  store.close()
-  rmSync(home, { force: true, recursive: true })
 }

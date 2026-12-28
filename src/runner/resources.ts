@@ -1,3 +1,4 @@
+import { workRead, workCommand, workPage, verifyWorkReads } from '../core/workReader'
 import { chatRead } from '../core/chatReads'
 import { excerpt } from '../core/context'
 import { planModel } from '../core/source'
@@ -45,7 +46,7 @@ type TaskTools = Access & {
   names: string[]
   grants: Map<string, string>
   plugins?: Map<string, string>
-  verifyPlugins?: () => void
+  verifyAccess?: () => void
   files: boolean
   shared?: () => Access
 }
@@ -228,19 +229,23 @@ export class Resources {
     const pages = history.filter(
       (t) => t.response?.trim().startsWith('@tools/plugin ') && t.observation?.startsWith('{'),
     )
-    const verifyPlugins = pages.length
-      ? () => {
-          const current = this.grants().plugins
-          for (const turn of pages) {
-            const { id, digest, page } = JSON.parse(turn.observation ?? '')
-            check(
-              current.get(id) === digest && nativeSkillPage(id, digest, page) === turn.observation,
-              'Plugin access changed. Review this assignment before continuing.',
-            )
+    const workPages = history.filter(workPage)
+    const verifyAccess =
+      pages.length || workPages.length
+        ? () => {
+            if (workPages.length) verifyWorkReads(this.current(), this.employee, workPages)
+            if (!pages.length) return
+            const current = this.grants().plugins
+            for (const turn of pages) {
+              const { id, digest, page } = JSON.parse(turn.observation ?? '')
+              check(
+                current.get(id) === digest && nativeSkillPage(id, digest, page) === turn.observation,
+                'Plugin access changed. Review this assignment before continuing.',
+              )
+            }
           }
-        }
-      : undefined
-    verifyPlugins?.()
+        : undefined
+    verifyAccess?.()
     const account = this.current()
     const shopping = account.shopify?.includes(this.employee)
     if (history.some((t) => t.response?.trim().startsWith('@tools/shopify ')))
@@ -254,7 +259,7 @@ export class Resources {
     return {
       names,
       plugins,
-      verifyPlugins,
+      verifyAccess,
       grants,
       documents,
       folders,
@@ -307,7 +312,7 @@ export class Resources {
       try {
         this.approved(name, hash)
         tools.push(
-          `@${['reference', 'desk', 'directory', 'ask', 'save', 'append', 'help', 'plugin', 'plan', 'files', 'shopify'].includes(name) || /\s/.test(name) ? JSON.stringify(`tools/${name}`) : `tools/${name}`}`,
+          `@${['reference', 'desk', 'directory', 'ask', 'save', 'append', 'help', 'plugin', 'plan', 'files', 'work', 'shopify'].includes(name) || /\s/.test(name) ? JSON.stringify(`tools/${name}`) : `tools/${name}`}`,
         )
       } catch {
         /* An unapproved script is never a capability. */
@@ -323,7 +328,7 @@ export class Resources {
     signal: AbortSignal,
   ) {
     const line = text.trim()
-    tools.verifyPlugins?.()
+    tools.verifyAccess?.()
     // A plain answer can depend on earlier reads. Withhold it on revocation.
     if (tools.shared) {
       signal.throwIfAborted()
@@ -354,6 +359,30 @@ export class Resources {
         !/[\r\n]/.test(line),
       'Use one approved tool on one line.',
     )
+    if (tools.files && workCommand(line)) {
+      check(!privateContent(line), 'Remove credentials from the search.')
+      const employee = active.employees.find((e) => e.id === this.employee)
+      check(
+        employee &&
+          !employee.archived &&
+          !employee.paused &&
+          !active.paused &&
+          !active.allHands &&
+          !active.reviewOnly &&
+          active.models.includes(employee.model) &&
+          active.turns.some(
+            (t) =>
+              t.work === work &&
+              t.lease === lease &&
+              t.status === 'running' &&
+              t.employee === this.employee &&
+              t.model === employee.model &&
+              !t.replyTo,
+          ),
+        'This work request is no longer active.',
+      )
+      return workRead(active, this.employee, line)
+    }
     if (tools.files && /^@tools\/files(?: |$)/.test(line)) {
       const verify = () =>
         check(

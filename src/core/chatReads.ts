@@ -9,7 +9,7 @@ import type { Company } from './types'
 type Message = Company['memos'][number]
 type Turn = Company['turns'][number]
 export const chatReadLimit = 6
-export const chatRead = (line: string) => /^@tools\/(?:files|shopify|help|plugin)(?: |$)/u.test(line.trim())
+export const chatRead = (line: string) => /^@tools\/(?:files|work|shopify|help|plugin)(?: |$)/u.test(line.trim())
 export function canReadInChat(m: Message) {
   return (
     !!m.state &&

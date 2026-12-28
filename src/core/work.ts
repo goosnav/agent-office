@@ -1,10 +1,11 @@
 import { artRequest } from './art'
 import { allowsWork, budgetState } from './budget'
-import { finishRead } from './chatReads'
+import { workCommand } from './workReader'
+import { finishRead, readReceipt } from './chatReads'
 import { pendingConsult } from './consult'
 import { cancelQuestions, finishQuestion, startQuestion } from './conversation'
 import { isDecorRequest } from './decor'
-import { assignments, originDigest, proposal } from './initiative'
+import { assignmentAccess, assignments, directOwnerChat, originDigest, proposal } from './initiative'
 import { addFile, check, file, readEvidence, report, stockLifetime } from './inventory'
 import { cancelDispatches, finishDispatch, startDispatch } from './management'
 import { endMeeting, expireMeeting, finishSpeech, startSpeech } from './meetings'
@@ -96,13 +97,15 @@ function followThrough(
     if (jobs.length > 1) t.additional = jobs.slice(1).map((j) => j.id)
     for (const [index, j] of jobs.entries()) {
       const { to, brief } = batch[index]
+      const access = assignmentAccess(c, t.employee, to, t.lease)
       file(staged, j.source).author = t.employee
       j.origin = {
         work: t.work,
         by: t.employee,
         to,
         lease: t.lease,
-        digest: originDigest(t, j.id, to, brief),
+        ...(access ? { access } : {}),
+        digest: originDigest(t, j.id, to, brief, access),
       }
       description += ` · ${t.employee} assigned ${j.id} to ${to}`
     }
@@ -320,7 +323,7 @@ export function advance(
       !x.error &&
       !x.pin &&
       !/^Local tool · /m.test(x.output ?? '')
-        ? proposal(x.output)
+        ? proposal(x.output, directOwnerChat(c, m))
         : undefined
     const staffing =
       m &&
@@ -366,7 +369,7 @@ export function advance(
   t.response =
     j.kind === 'task' &&
     x.output &&
-    /^@tools\/(?:ask|plan)(?:\s|$)/.test(x.output.trim()) &&
+    /^@tools\/(?:ask|plan|work)(?:\s|$)/.test(x.output.trim()) &&
     privateContent(x.output)
       ? `${x.output.trim().split(/\s+/)[0]} [redacted]`
       : x.output
@@ -385,6 +388,7 @@ export function advance(
         t.response = `Staffing request · ${staffing.action} · ${staffing.target}\n${staffing.body}`
       if (request) t.response = request.answer
       const result = finishTask(c, j, t, at, x.observation, x.contact)
+      if (t.observation && workCommand(t.response ?? '')) t.readReceipt = readReceipt(t)
       recordStaffing(c, t, staffing)
       return followThrough(c, t, request, result, at, j)
     }

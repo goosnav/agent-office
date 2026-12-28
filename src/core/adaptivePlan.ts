@@ -28,7 +28,7 @@ export function planObservation(line: string) {
 export const formatRejection =
   'Nothing executed. Return exactly one command on one line, with no additional text. For a checkpoint, return only @tools/plan and your findings and next steps on the same line (512 bytes).'
 export function needsCorrection(line: string) {
-  if (!/^@tools\/(?:files|plan|help)(?:\s|$)/u.test(line) || privateContent(line)) return false
+  if (!/^@tools\/(?:files|work|plan|help)(?:\s|$)/u.test(line) || privateContent(line)) return false
   if (/[\r\n]/u.test(line)) return true
   if (/^@tools\/plan(?: |$)/u.test(line)) {
     try {

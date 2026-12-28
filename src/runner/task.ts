@@ -1,14 +1,14 @@
-import { companyFileHint } from './companyFiles'
-import { formatRejection, planGuide, recordedPlan, taskWindow, maximumSteps } from '../core/adaptivePlan'
-import { handoff as precedingResult, initiativePrompt } from '../core/initiative'
-import { acceptsQuestions, canConsult } from '../core/coverage'
+import { formatRejection, maximumSteps, planGuide, recordedPlan, taskWindow } from '../core/adaptivePlan'
 import { pendingConsult, replyEvidence } from '../core/consult'
 import { bytes, excerpt } from '../core/context'
+import { acceptsQuestions, canConsult } from '../core/coverage'
+import { delegatedResults, workHint } from '../core/delegatedResults'
 import { eventFor } from '../core/eventWork'
-import { rankLabel, rankOf } from '../core/ranks'
+import { initiativePrompt, handoff as precedingResult } from '../core/initiative'
 import { supervisor } from '../core/organization'
-import { scheduledTime } from '../core/schedule'
+import { rankLabel, rankOf } from '../core/ranks'
 import { check } from '../core/records'
+import { scheduledTime } from '../core/schedule'
 import { isHosted, isPlan } from '../core/source'
 import { staffingHint } from '../core/staffing'
 import { ownerGuidance } from '../core/steering'
@@ -16,8 +16,10 @@ import { admitTask, toolLimit } from '../core/task'
 import { isTaskFileCommand, latestTaskFiles } from '../core/taskFiles'
 import { person, roster } from '../core/team'
 import type { Company, Job } from '../core/types'
-import type { Store } from './store'
+import { retryHistory } from '../core/workReader'
+import { companyFileHint } from './companyFiles'
 import { mentionedFiles, type Resources } from './resources'
+import type { Store } from './store'
 
 type Tools = ReturnType<Resources['taskTools']>
 function folderGuide(tools: Tools, available: number) {
@@ -97,9 +99,18 @@ export function taskContext(store: Store, c: Company, j: Job, room: number) {
   const resources = store.resources(c.id, e.id)
   const notes = store.context(c.id, e.id, 'task')
   const refs = resources.references(j.origin ? notes : `${brief}\n${notes}`)
-  const prior = c.turns.filter((t) => t.work === j.id && t.status === 'verified' && t.observation)
-  const used = prior
-    .filter((t) => !t.replyTo && t.employee === e.id && t.model === e.model && t.taskProfile === e.revision)
+  const prior = c.turns.filter((t) => t.work === j.id)
+  const permitted = retryHistory(c, j, prior)
+  const used = permitted
+    .filter(
+      (t) =>
+        t.status === 'verified' &&
+        t.observation &&
+        !t.replyTo &&
+        t.employee === e.id &&
+        t.model === e.model &&
+        t.taskProfile === e.revision,
+    )
     .map((t) => (t.contact ? { ...t, observation: replyEvidence(c, t) } : t))
   const role = store.role(c.id, e.id)
   const staff = roster(c)
@@ -147,6 +158,7 @@ export function taskContext(store: Store, c: Company, j: Job, room: number) {
     run &&
       `Scheduled for ${new Intl.DateTimeFormat('en-CA', { timeZone: c.zone, dateStyle: 'full', timeStyle: 'short' }).format(run.latest)} (${c.zone}). Use current evidence for one run.${run.count > 1 ? ` ${run.count - 1} earlier dates skipped.` : ''}`,
     boss && boss !== j.reviewer && `Your supervisor is ${describe(boss)}.`,
+    permitted !== prior && 'Access changed. Recheck current evidence before relying on earlier work.',
     'Work independently. Use supplied facts. Never claim actions you did not take.',
     examples.length &&
       `When needed, reply with one command and its input on one line. You will receive the result and continue. Tools: ${tools.names.join(', ')}`,
@@ -222,6 +234,13 @@ export function taskContext(store: Store, c: Company, j: Job, room: number) {
   if (plan) requireContext(`Your current approach (the assignment still governs): ${plan}`)
   requireContext(ownerGuidance(c, j, left - 1))
   if (
+    !run &&
+    !incoming &&
+    (!j.origin || j.origin.by === e.id) &&
+    !used.some((t) => t.response?.trim().startsWith('@tools/work '))
+  )
+    requireContext(delegatedResults(c, e.id, left - 720, brief))
+  if (
     window.remaining > 0 &&
     window.progress &&
     window.remaining <= 2 &&
@@ -242,6 +261,7 @@ export function taskContext(store: Store, c: Company, j: Job, room: number) {
       : 'For new work after finishing, append @task self brief or @task E-ID brief to hand off to a peer or report.'
   if (delegation && bytes(delegation) + 1 <= left) add('', delegation, bytes(delegation))
   if (tools.files && !handoff) {
+    if (bytes(workHint) + 1 <= left) add('', workHint, bytes(workHint))
     add('', companyFileHint, 100)
     if (examples.includes('@tools/shopify'))
       add(

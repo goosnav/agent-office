@@ -104,7 +104,7 @@ function spawned(c: Company, work: string, by: string, to: string) {
   assert(turn?.status === 'verified' && turn.employee === by && turn.work === work && turn.spawned === job.id)
   const brief = file(c, job.source)
   assert.equal(brief.author, by)
-  assert.equal(origin.digest, originDigest(turn, job.id, to, brief.body))
+  assert.equal(origin.digest, originDigest(turn, job.id, to, brief.body, origin.access))
   console.log('Assignment', work, job.id, by, to, brief.body)
   return job
 }

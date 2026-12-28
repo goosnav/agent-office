@@ -1,4 +1,5 @@
-import { validateRead, canReadInChat } from './chatReads'
+import { workCommand } from './workReader'
+import { readReceipt, validateRead, canReadInChat } from './chatReads'
 import { planModel } from './source'
 import { taskWindow, recordedPlan } from './adaptivePlan'
 import { checkPersonnel, personnelSource } from './personnel'
@@ -207,7 +208,15 @@ function ledger(c: Company, { jobs, employees, memos, dispatches, meetings, turn
       if (t.contact || t.replyTo)
         valid(t.hold && (t.taskProfile < employee.revision || t.model === employee.model))
     } else valid(!t.contact && !t.replyTo && t.taskProfile === undefined && (t.response?.length ?? 0) <= 6000)
-    if (t.readReceipt) valid(t.observation && memos.has(t.work))
+    // Quoted legacy scripts named work carry an ordinary tool observation.
+    if (
+      j?.kind === 'task' &&
+      t.observation &&
+      workCommand(t.response ?? '') &&
+      !t.observation.startsWith('{"tool":"work",')
+    ) {
+      valid(t.hold && !t.contact && !t.replyTo && t.readReceipt === readReceipt(t))
+    } else if (t.readReceipt) valid(t.observation && memos.has(t.work))
     if (t.observation !== undefined) {
       valid(t.status === 'verified')
       if (memos.has(t.work)) validateRead(t)

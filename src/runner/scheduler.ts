@@ -479,7 +479,7 @@ export class Scheduler {
           this.store.get(c.id).turns.some((t) => t.lease === lease && t.status === 'running')
         ) {
           try {
-            reading?.verifyPlugins?.()
+            reading?.verifyAccess?.()
             if (ordinaryTalk && reading && chatRead(result.output)) {
               checkReadCommand(result.output.trim())
               observation = await resources.observe(ordinaryTalk.id, lease, result.output, reading, bounded)
@@ -488,7 +488,7 @@ export class Scheduler {
                 assignment.tools.names.includes('@tools/ask') &&
                 /^@tools\/ask(?: |$)/.test(result.output.trim())
               ) {
-                assignment.tools.verifyPlugins?.()
+                assignment.tools.verifyAccess?.()
                 const route = resolveQuestion(claimed, job.owner, result.output)
                 contact = route.contact
                 observation = route.reason

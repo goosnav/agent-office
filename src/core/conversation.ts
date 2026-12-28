@@ -1,17 +1,19 @@
-import { readContext, chatReadLimit } from './chatReads'
-import { initiativeContext } from './briefing'
-import { bindOwnerContext, mayRecall, ongoingWork, ownerContextTarget } from './steering'
-import { staffingHint } from './staffing'
-import { personnelSource } from './personnel'
-import { initiativePrompt } from './initiative'
 import { artChoice, artPrompt, artRequest, canRedraw, type Pin } from './art'
+import { initiativeContext } from './briefing'
 import { admission, budgetState, replyTokens } from './budget'
+import { chatReadLimit, readContext } from './chatReads'
 import { taskFeedback } from './checklist'
 import { bytes, excerpt } from './context'
 import { decorChoices, decorPrompt, isDecorRequest } from './decor'
+import { delegatedResults, workHint } from './delegatedResults'
+import { initiativePrompt } from './initiative'
 import { check, file, reportHeader } from './inventory'
+import { personnelSource } from './personnel'
 import { profilePrompt, renderProfile } from './profile'
+import { canStaff, rankOf } from './ranks'
+import { staffingHint } from './staffing'
 import { budgetBrief, hireAllowance } from './staffingBudget'
+import { bindOwnerContext, mayRecall, ongoingWork, ownerContextTarget } from './steering'
 import { human, offline, person, roster } from './team'
 import { type Command, type Company, MailCommandSchema } from './types'
 
@@ -352,8 +354,14 @@ export function questionPrompt(
     add(`If this is feedback for ${target}, adapt that assignment. Only queue distinct new work.`, 160, true)
   const active = ongoingWork(c, question, remaining - 230)
   if (active) add(active, remaining, true)
+  const initiative = initiativePrompt(c, e.id, undefined, false, question)
+  const manager = canStaff(rankOf(c, e.id)) && bytes(initiative) + 180 <= remaining
+  if (manager) add(initiative, remaining, true)
+  const assigned = !question.reads && delegatedResults(c, e.id, remaining - 330, question.body)
+  if (assigned) add(assigned, remaining, true)
   add(taskFeedback(c, e.id), 380)
   if ((question.reads ?? 0) < chatReadLimit) {
+    if (assigned || c.jobs.some((j) => j.owner === e.id || j.origin?.by === e.id)) add(workHint, 100, true)
     add(
       'For actual company data, return one read command alone: @tools/files list library, @tools/files find keywords, @tools/files "path"#2, or @tools/help topic. You can read ordinary files across this company.',
       220,
@@ -375,9 +383,10 @@ export function questionPrompt(
   if (question.reads) add(readContext(c, question, remaining - 130), remaining - 100)
   const authority = staffingHint(c, e.id, at)
   if (authority) add(authority, Math.max(100, remaining - 270))
-  const initiative = initiativePrompt(c, e.id)
-  if (bytes(initiative) + 1 <= remaining - 230) add(initiative, remaining, true)
-  else add('For new work append one final line: @task self brief with needed facts', remaining, true)
+  if (!manager) {
+    if (bytes(initiative) + 1 <= remaining - 230) add(initiative, remaining, true)
+    else add('For new work append one final line: @task self brief with needed facts', remaining, true)
+  }
   add(desk, Math.max(320, remaining - 260))
   if (tools.length)
     add(

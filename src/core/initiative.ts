@@ -1,28 +1,30 @@
 import { artRequest } from './art'
+import { readReceipt } from './chatReads'
 import { bytes, excerpt } from './context'
 import { isDecorRequest } from './decor'
 import { supervisor } from './organization'
 import { privateContent } from './portable'
 import { canStaff, rankOf } from './ranks'
 import { check, digest, file } from './records'
-import { availableForInternalWork, person, roster } from './team'
+import { availableForInternalWork, human, person, roster } from './team'
 import type { Company, Job } from './types'
 
 type Turn = Company['turns'][number]
+type Message = Company['memos'][number]
 type Assignment = { to: string; brief: string }
 type Request = Assignment & { answer: string; additional?: Assignment[] }
 const maxHops = 4
 
 // A model cannot accidentally create work by quoting a command in a file,
-// a tool result, or in prose. Only a task result can carry a batch.
-export function proposal(output: string | undefined, task = false): Request | undefined {
+// a tool result, or in prose. Batches require an eligible source.
+export function proposal(output: string | undefined, batch = false): Request | undefined {
   if (!output || /^@"?tools\//.test(output.trimStart())) return
   const start = /^@task /m.exec(output)
   if (!start) return
   const answer = output.slice(0, start.index).trim()
   if (/^@(?:hire|dismiss|"?tools\/)/m.test(answer)) return
   const lines = output.slice(start.index).trimEnd().split(/\r?\n/)
-  if (!task && lines.length > 1) return
+  if (!batch && lines.length > 1) return
   const assignments: Assignment[] = []
   for (const line of lines) {
     const match = /^@task +(self|E-\d+) +(.+)$/u.exec(line)
@@ -35,6 +37,67 @@ export function proposal(output: string | undefined, task = false): Request | un
 
 function originalTask(j: Job) {
   return j.kind === 'task' && !j.origin && !/^(schedule|event)\//.test(j.occurrence)
+}
+
+export function directOwnerChat(c: Company, m: Message) {
+  if (m.reads) {
+    const reads = c.turns.filter((t) => t.work === m.id && t.readReceipt)
+    if (
+      reads.length !== m.reads ||
+      !reads.every(
+        (t) =>
+          t.status === 'verified' &&
+          t.model === m.model &&
+          t.employee === m.recipient &&
+          !!t.observation &&
+          /^@tools\/(?:files|work|help)(?: |$)/u.test(t.response ?? '') &&
+          t.readReceipt === readReceipt(t),
+      )
+    )
+      return false
+  }
+  return (
+    m.kind === 'message' &&
+    m.author === human(c).id &&
+    !!m.state &&
+    !m.replyTo &&
+    !m.mail &&
+    !m.profile &&
+    !m.triage &&
+    !m.context &&
+    !m.review &&
+    !isDecorRequest(m) &&
+    !artRequest(m) &&
+    !/@"?tools\//i.test(m.body)
+  )
+}
+
+// Access to the result is narrower than the authority to assign a task.
+// Never infer an earlier relationship when opening an old or copied company.
+export function assignmentAccess(c: Company, by: string, to: string, lease: string) {
+  if (by === to) return
+  const sender = person(c, by),
+    recipient = person(c, to)
+  const boss = supervisor(c, by),
+    lead = supervisor(c, to)
+  const rank = rankOf(c, by)
+  if (lead !== by && (rank === 'operator' || rank !== rankOf(c, to) || boss === to)) return
+  return digest(
+    JSON.stringify([
+      c.id,
+      lease,
+      by,
+      sender.revision,
+      sender.model,
+      boss,
+      rank,
+      to,
+      recipient.revision,
+      recipient.model,
+      lead,
+      rankOf(c, to),
+    ]),
+  )
 }
 
 // Same-rank specialists and leads can collaborate. A manager may also
@@ -77,21 +140,23 @@ function ancestry(parent: Job | undefined, lookup: Lookup) {
   return { earlier, followUps, jobs, depth }
 }
 
-export function initiativePrompt(c: Company, id: string, job?: Job, selfOnly = false) {
+export function initiativePrompt(c: Company, id: string, job?: Job, selfOnly = false, chat?: Message) {
   const chain = ancestry(job, (work) => c.jobs.find((j) => j.id === work))
   if (chain.depth >= maxHops) return ''
   const peers = selfOnly
     ? []
     : roster(c).filter((p) => p.id !== id && !chain.earlier.has(p.id) && !authorityIssue(c, id, p.id))
   const describe = (p: Company['employees'][number]) => `${p.id} ${excerpt(p.roles[0], 32)}`
-  if (job && originalTask(job) && canStaff(rankOf(c, id))) {
+  if (((job && originalTask(job)) || (chat && directOwnerChat(c, chat))) && canStaff(rankOf(c, id))) {
     const reports = peers.filter((p) => supervisor(c, p.id) === id)
     if (reports.length)
       return [
         `Direct reports: ${reports.map(describe).join(', ')}.`,
-        'Give your analysis first. To delegate, append one final line per relevant direct report, using each actual ID once:',
+        `${job ? 'Give your analysis first.' : 'Answer first.'} To delegate, append one final line per relevant direct report, using each actual ID once:`,
         '@task E-ID concrete standalone assignment with needed facts',
-        'Use consecutive lines. Each receives an excerpt of your answer. For a single follow-up you may instead use an eligible peer ID or self for separate research.',
+        job
+          ? 'Use consecutive lines. Each receives an excerpt of your answer. For a single follow-up you may instead use an eligible peer ID or self for separate research.'
+          : 'Use consecutive lines. For one new task you may use self or a peer ID. Avoid duplicates.',
       ].join('\n')
   }
   const staff = peers.slice(0, 6).map(describe).join(', ')
@@ -211,8 +276,10 @@ export function admitInitiative(c: Company, t: Turn, request: Request, parent?: 
 export function assignments(c: Company, t: Turn, request: Request, parent?: Job) {
   const batch = [request, ...(request.additional ?? [])]
   if (batch.length > 1) {
+    const chat = !parent && c.memos.find((m) => m.id === t.work)
     check(
-      parent && originalTask(parent) && canStaff(rankOf(c, t.employee)),
+      ((parent && originalTask(parent)) || (chat && directOwnerChat(c, chat))) &&
+        canStaff(rankOf(c, t.employee)),
       'Only managers and executives on owner assignments may queue multiple tasks.',
     )
     check(
@@ -237,7 +304,7 @@ function assignmentKey(t: Turn, index: number) {
   return index ? `employee/${t.lease}/${index + 1}` : `employee/${t.lease}`
 }
 
-export function originDigest(t: Turn, job: string, to: string, brief: string) {
+export function originDigest(t: Turn, job: string, to: string, brief: string, access?: string) {
   return digest(
     JSON.stringify([
       t.work,
@@ -251,6 +318,7 @@ export function originDigest(t: Turn, job: string, to: string, brief: string) {
       to,
       brief,
       ...(t.additional ? [t.spawned, ...t.additional] : []),
+      ...(access ? [access] : []),
     ]),
   )
 }
@@ -293,7 +361,8 @@ export function verifyInitiatives(c: Company) {
       t &&
         (index === 0 ? t.spawned : t.additional?.[index - 1]) === j.id &&
         !group.has(o.to) &&
-        (!t.additional || (p && originalTask(p) && o.by !== o.to)) &&
+        (!t.additional ||
+          (o.by !== o.to && ((p && originalTask(p)) || (m && directOwnerChat(c, m) && o.access)))) &&
         t.work === o.work &&
         t.employee === o.by &&
         t.status === 'verified' &&
@@ -309,7 +378,7 @@ export function verifyInitiatives(c: Company) {
         source?.author === o.by &&
         source.at === j.created &&
         source.work === j.id &&
-        o.digest === originDigest(t, j.id, o.to, source.body) &&
+        o.digest === originDigest(t, j.id, o.to, source.body, o.access) &&
         c.employees.some((e) => e.id === o.to && e.kind === 'ai') &&
         created.has(`${j.created}/${o.by}/${j.id}/${o.to}`) &&
         (j.owner === o.to || reassigned.has(j.id)),

@@ -96,7 +96,9 @@ const job = z.strictObject({
   lease: id.optional(),
   attempts: count,
   occurrence: text,
-  origin: z.strictObject({ by: id, to: id, work: id, lease: id, digest: text }).optional(),
+  origin: z
+    .strictObject({ by: id, to: id, work: id, lease: id, digest: text, access: id.optional() })
+    .optional(),
   workflow: count,
   awaitingSource: z.literal(true).optional(),
   collaborators: z.array(id),

@@ -1,4 +1,5 @@
 import { bytes, excerpt } from './context'
+import { delegatedResults } from './delegatedResults'
 import { supervisor } from './organization'
 import { privateContent } from './portable'
 import { rankLabel, rankOf } from './ranks'
@@ -71,5 +72,8 @@ export function initiativeContext(c: Company, m: Company['memos'][number], desk:
   ]
     .filter(Boolean)
     .join('\n')
-  return first ? data : `${data}\n${excerpt(JSON.stringify(m.body), room - bytes(data) - 2)}`
+  if (first) return data
+  const prompt = `${data}\n${excerpt(JSON.stringify(m.body), room - bytes(data) - 2)}`
+  const assigned = ctx?.kind === 'reflection' && delegatedResults(c, e.id, room - bytes(prompt) - 1)
+  return assigned ? `${prompt}\n${assigned}` : prompt
 }

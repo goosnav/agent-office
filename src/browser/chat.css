@@ -120,8 +120,16 @@ html[data-layout="mobile"] [data-office][data-panel="inspector"] .workbench > .i
   }
 }
 .inspector button.taskOutcome {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
   white-space: normal;
   text-align: left;
   max-width: 100%;
   overflow-wrap: anywhere;
+}
+.inspector button.taskOutcome > small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }

@@ -53,13 +53,25 @@ Existing inventory jobs and workflows retain their stored format. They have no j
 
 With independent work enabled, each available AI desk gets a startup briefing that combines its role and charter with the company purpose. Employees choose a concrete first assignment or pass when existing work covers it. Each briefing is recorded once for that profile. New hires receive the same opportunity. An idle employee can reassess the goal, current work and recent results. Edit `desks/E-101/initiative.md` to set a recurring goal or write `off` to stop that desk's recurring review. See `FOLDERS.md` in the company for cadence and intake rules. This can consume model allowance while the company is active.
 
-Ordinary conversation, internal mail, meeting discussion and new research can give rise to work. An employee can take on work, hand off a result to an eligible peer or delegate within the reporting chain. On a direct owner assignment a manager or executive can send different follow-ups to several eligible direct reports together. Employees write the actual briefs. The runner validates the entire batch, links the resulting work IDs to the original turn and checks those links on restore. A batch with an invalid recipient creates no partial set. Chains are bounded to avoid cycling or exponential fan-out.
+Ordinary conversation, internal mail, meeting discussion and new research can give rise to work. An employee can take on work, hand off a result to an eligible peer or delegate within the reporting chain. In ordinary owner chat or a direct owner assignment, a manager or executive can send different follow-ups to several eligible direct reports together. Employees write the actual briefs. The runner validates the entire batch, links the resulting work IDs to the original turn and checks those links on restore. A batch with an invalid recipient creates no partial set. Chains are bounded to avoid cycling or exponential fan-out.
 
 During an assignment, send a plain correction through **Talk**. Include its work ID if that employee has multiple open jobs. The association is selected at message delivery. Up to two recent, answered messages can inform a subsequent step. The employee decides relevance. A separate assignment or staffing action stays separate. An in-flight generation can finish before the correction arrives. Stop work explicitly to prevent a pending result from being applied.
 
 A work ID is the durable conversation for a task. The runner rebuilds context from the original brief, current permissions, latest working notes, recent owner feedback and verified evidence. The model can checkpoint with `@tools/plan` followed on the same line by findings, reason and next steps up to 512 UTF-8 bytes. The latest plan replaces older plans in the prompt. Earlier receipts remain in history. Each new checkpoint after distinct evidence on local and CLI plans can add six more tool steps up to 30 total. Billed APIs retain the initial six. Every generation still requires a separate lease and usage record. An invalid multiline file, plan or help request can return a correction without executing any part of it. Repeating the same checkpoint does not extend the task.
 
 If the runner stops during a paid generation, check the last turn in **Progress**. A missing receipt stays unknown. For a blocked assignment, **Retry task** continues the existing work ID with eligible recorded observations. Neither a new employee nor a new company is required.
+
+## Following delegated work
+
+Ask the person who delegated work what came back. In ordinary chat, assignments and idle reflection, a sender can see brief status updates on eligible handoffs. Mention a work ID to prioritize it. The sender can check completed files, ask another question or decide the result suffices. Recording the handoff itself uses no extra model call. A configured management review still runs under its own policy.
+
+- `@tools/work list` returns up to four of the employee’s own or delegated tasks. Use `@tools/work list#2` for the next group.
+- `@tools/work W-2` shows the employee, a brief excerpt, status and available delivery IDs. Use `@tools/work W-2#2` for additional files.
+- `@tools/work W-2 F-5 last` reads the last page of a completed result or its latest delivered attachment. Replace `last` with a page number or `find` and a phrase to search the recorded text. The same lookup works after a local edit to a desk copy.
+
+The runner verifies the sender, assignee, company, models, profiles and reporting relationship. The shared view covers new direct-report and peer handoffs. Older tasks, imported copies, reassigned work and unrelated jobs carry no new sender access. A changed grant stops a dependent turn. Retrying a blocked task can drop stale observations and plans while keeping usage and history. Company folders remain shared under the separate file rules below.
+
+Both desks get a short notice in `messages/` with the relevant IDs and paths. It contains no transcript or provider error. Editing a notice cannot change a task. In **Progress**, select the linked task to see the brief and assignee. **Previous task** returns to the sender’s assignment.
 
 ## Reading company files
 
@@ -125,6 +137,8 @@ An assignment accepts up to 4,000 characters. The runner checks bytes against th
 Confirmed failures before generation use zero tokens and preserve the retry allowance for writing and inventory. They remain visible in history. Unknown calls count as attempts. A CLI process that exits unsuccessfully with a valid terminal usage receipt records usage and discards the answer. A failed call with a provider receipt counts actual usage. A missing receipt holds its reservation. Pausing interrupts the current lease and prevents late results from being applied. An in-progress model call can delay a message or meeting. Profiles wait during the initial startup grace period and after chat. There is no guaranteed first-reply latency. Check **Usage and reports** for the ledger and [company metrics](metrics.md) for separately maintained figures.
 
 ## Reproduce the checks
+
+- `AO_TRIAL_HANDOFF=1 npm run test:company-read` uses a signed-in Codex Terra probe and up to seven employee turns in a temporary company. A manager delegates in chat, a worker verifies a random reference and the manager retrieves the original evidence after changes to both the Library and the desk copy. The store reopens between turns.
 
 - `node --import tsx scripts/task-files.ts` after a build checks the browser, disk and ZIP against controlled provider responses. `node --import tsx scripts/live-local-files.ts` uses installed Ollama llama3.2:1b for a one-file test with a random venue and up to four turns. `npm run test:task-files-live` uses a signed-in Terra plan for one probe and up to seven turns. It checks a new guest code and venue against both the generated welcome note and the JSON record, with a runner restart between saves.
 

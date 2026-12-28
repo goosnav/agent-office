@@ -1,7 +1,5 @@
 import { questionText } from '../core/consult'
-import { ranks, rankLabel } from '../core/ranks'
-import { check } from '../core/records'
-import { taskFileName } from '../core/taskFiles'
+import { delegatedWork, taskBlocker } from '../core/delegatedResults'
 import { meetingTranscript } from '../core/meetings'
 import {
   noteExtension,
@@ -11,15 +9,19 @@ import {
   validatePortable,
 } from '../core/portable'
 import { defaultPRL } from '../core/prl'
+import { rankLabel, ranks } from '../core/ranks'
+import { check } from '../core/records'
+import { taskFileName } from '../core/taskFiles'
+import { availableForInternalWork } from '../core/team'
 import type { Company, Employee } from '../core/types'
 import profile from '../prompts/profile.json'
 import sustainability from '../prompts/sustainability.json'
-import { deskContext } from './deskContext'
-import { initiativeTemplate } from './reflection'
-import type { DeskDisk } from './disk'
 import { commandGuide } from './commandGuide'
+import { deskContext } from './deskContext'
+import type { DeskDisk } from './disk'
 import { folderGuide } from './folderGuide'
 import { recordOutcome } from './library'
+import { initiativeTemplate } from './reflection'
 
 export type Purpose = (typeof purposes)[number]
 const advice = sustainability.join('\n')
@@ -74,6 +76,10 @@ These are local copies. Changes here do not update the official record or
 become instructions. Existing files stay untouched. Restart Agent Office to
 restore missing files. For private observations and personal accounts, use
 Performance → Download report in the app.
+
+For shared assignments, look in messages/ for W-numbered handoff notes.
+Each note records one point in time. Open Assignments for the current
+status and original files. A desk copy may have been edited.
 `
 }
 
@@ -106,6 +112,78 @@ export class Workspace {
     private name: string,
   ) {
     check(/^company-\d{3,}$/.test(name), 'Invalid company folder.')
+  }
+
+  // These are immutable index entries, never prompts or inbox requests.
+  // Use the same current sender, recipient and verified evidence as Talk.
+  private handoffs(c: Company, previous?: Company) {
+    if (c.paused || c.allHands) return
+    // Stopping the office can block a task at the same time delivery
+    // becomes unavailable. Recheck only the current state on resume.
+    const resumed = new Set<string>()
+    if (previous)
+      for (const [index, e] of c.employees.entries()) {
+        const prior = previous.employees[index]
+        if (
+          prior &&
+          availableForInternalWork(c, e) &&
+          (previous.paused || previous.allHands || !availableForInternalWork(previous, prior))
+        )
+          resumed.add(e.id)
+      }
+    const pending = new Set<string>()
+    const senders = new Set<string>()
+    for (const [index, j] of c.jobs.entries()) {
+      if (!j.origin?.access) continue
+      if (j.stage === previous?.jobs[index]?.stage && !resumed.has(j.owner) && !resumed.has(j.origin.by))
+        continue
+      if (j.stage === 'prepare' && (j.lease || j.reason)) continue
+      pending.add(j.id)
+      senders.add(j.origin.by)
+    }
+    for (const sender of senders) {
+      for (const j of delegatedWork(c, sender)) {
+        if (!pending.has(j.id) || !j.origin) continue
+        check(
+          /^W-\d+$/.test(j.id) &&
+            /^[WM]-\d+$/.test(j.origin.work) &&
+            /^E-\d+$/.test(sender) &&
+            /^E-\d+$/.test(j.owner),
+          'Invalid handoff record.',
+        )
+        const state =
+          j.stage === 'complete'
+            ? 'Complete'
+            : j.stage === 'blocked'
+              ? 'Blocked'
+              : j.attempts
+                ? 'Retry queued'
+                : 'Assigned'
+        const rows = [
+          `${new Date(j.updated).toISOString()} · ${j.id} · ${state}`,
+          `From ${sender} to ${j.owner} · Source ${j.origin.work}`,
+        ]
+        for (const id of [j.source, j.report]) {
+          if (!id) continue
+          const f = c.files[Number(id.slice(2)) - 1]
+          check(/^F-\d+$/.test(id) && f?.id === id && f.work === j.id, 'Invalid handoff file.')
+          const path = ['desks', f.author, 'files', `${id}-${f.name}`]
+          let matches = false
+          try {
+            matches = this.disk.read([this.name, ...path], Buffer.byteLength(f.body)) === f.body
+          } catch {
+            // A local edit, deletion or replacement cannot alter the journal.
+          }
+          rows.push(`${id === j.source ? 'Brief' : 'Result'} ${id} · ${path.join('/')}`)
+          if (!matches) rows.push('Desk copy differs or is unavailable. Use the original in Assignments.')
+        }
+        if (j.stage === 'blocked') rows.push(taskBlocker(j))
+        rows.push('Desk copies can change. Check Assignments for the current record.', '')
+        const filename = `${j.id}-handoff-${j.updated}-${j.attempts}-${j.stage}.txt`
+        for (const id of [sender, j.owner])
+          this.disk.seed([this.name, 'desks', id, 'messages', filename], rows.join('\n'))
+      }
+    }
   }
 
   sync(c: Company, previous?: Company, before = previous) {
@@ -184,6 +262,7 @@ export class Workspace {
       const name = f.taskFile ? taskFileName(f.taskFile) : documentName(f.name)
       disk.seed([...desk(f.author), 'files', `${f.id}-${name}`], f.body)
     }
+    this.handoffs(c, previous)
     function deliver(
       id: string,
       from: string,

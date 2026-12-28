@@ -3,7 +3,7 @@ import { bytes } from './context'
 import type { Dispatch } from './managementTypes'
 import { privateContent } from './portable'
 import { check, digest, file } from './records'
-import type { Company, Job } from './types'
+import type { Artifact, Company, Job } from './types'
 
 type Turn = Company['turns'][number]
 export const inspectionLimit = 3
@@ -104,15 +104,18 @@ export function inspection(c: Company, d: Dispatch, output: string) {
     'Use a short, non-sensitive evidence request.',
   )
   const record = file(c, id)
+  check(record.work === j.id, 'Choose evidence attached to this task review.')
+  return evidencePage(record, query)
+}
+
+// Call only after verifying the record and the reader's authority.
+export function evidencePage(record: Artifact, query: string) {
   check(
-    record.work === j.id &&
-      record.body.isWellFormed() &&
-      !/[^\P{Cc}\t\n\r]/u.test(record.body) &&
-      !privateContent(record.body),
+    record.body.isWellFormed() && !/[^\P{Cc}\t\n\r]/u.test(record.body) && !privateContent(record.body),
     'The record cannot be used as review evidence.',
   )
   const result = JSON.stringify({
-    id,
+    id: record.id,
     file: record.taskFile ?? record.name,
     query,
     ...passage(record.body, query),

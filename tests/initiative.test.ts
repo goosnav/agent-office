@@ -428,9 +428,9 @@ test('No partial assignments, private briefs or extra source files if any recipi
   assert.equal(f.turn('W-1', campaign).jobs.length, 1)
 })
 
-test('Chats, employee work, non-managers and quoted or mixed instructions cannot start assignment groups', () => {
+test('Tool chats, employee work, non-managers and quoted or mixed instructions cannot start assignment groups', () => {
   const f = campaignOffice()
-  assert.equal(f.chat(campaign).jobs.length, 0)
+  assert.equal(f.chat(`Local tool · example\n${campaign}`).jobs.length, 0)
   f.chat('I will check.\n@task self Check the campaign.')
   const blocked = f.turn('W-1', campaign)
   assert.equal(blocked.jobs.length, 1)
