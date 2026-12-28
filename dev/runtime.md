@@ -154,7 +154,7 @@ The desktop [Repeat control](assignments.md#repeat-a-task) publishes a single em
 
 [Schedule history](../src/core/schedule.ts) lives in the company journal. The same transaction creates the assignment, records the first and latest due instants and count, and advances the next due instant. One schedule ID and local date identify an occurrence. A retry reuses the open assignment. Editing the time cannot repeat a consumed local day. Stopping the company holds the schedule. Pausing a schedule and later resuming it skips the intervening dates.
 
-[Restart and transfer tests](../tests/schedule-store.test.ts) exercise the journal, SQLite queue, source changes, blocked work, encrypted copies and recovery. The [live trial](../scripts/live-schedule.ts) checks a real provider with all browser clients closed. Calendar work has no authority to backfill sends or purchases. Source-change watches and external event delivery are separate requirements.
+[Restart and transfer tests](../tests/schedule-store.test.ts) exercise the journal, SQLite queue, source changes, blocked work, encrypted copies and recovery. The [live trial](../scripts/live-schedule.ts) checks a real provider with all browser clients closed. Calendar work has no authority to backfill sends or purchases. [Signed local events](integrations.md#signed-local-events) also start direct tasks. The runner verifies the source on receipt, checks all matching employees together and commits one receipt with its assignments. A retry returns the original delivery count. External source watches and provider-side delivery guarantees remain separate requirements.
 
 **Scheduling rules**
 

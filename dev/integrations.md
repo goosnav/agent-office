@@ -2,7 +2,7 @@
 
 [Specification](README.md) / Integrations · AO-01–02, AO-08–12, AO-15–16, AO-22–25, AO-30–32, AO-35–38, AO-41–42
 
-The desktop runner supports [text connections](#desktop-text-connections--27-december-2026), [outside email](#desktop-outside-email), [limited local tools](#desktop-folder-tools) and [an owner-approved Git review branch](#approve-one-github-review-branch). The installation, broad harness and business connector contracts describe the intended support matrix. Check [release evidence](progress.md) for tested combinations.
+The desktop runner supports [text connections](#desktop-text-connections--27-december-2026), [outside email](#desktop-outside-email), [signed local events](#signed-local-events), [limited local tools](#desktop-folder-tools) and [an owner-approved Git review branch](#approve-one-github-review-branch). The installation, broad harness and business connector contracts describe the intended support matrix. Check [release evidence](progress.md) for tested combinations.
 
 An employee has a name, job and history. An AI employee also has an execution profile. A human employee receives work through **My work** and requires no model. In one company the CMO can use an API while a maintainer uses Codex, a reviewer uses Claude Code and an analyst runs OpenCode with a local model. They exchange assignments and verified files without sharing transcripts, secrets or a common provider.
 
@@ -43,6 +43,44 @@ Keep credentials out of company folders, prompts, model calls, exports and comma
 The [approval workflow](actions.md#company-approval-rules) accepts one bare recipient address, a single-line subject up to 180 characters and plain text up to 4,000 characters. It binds the sending service, sender, proposal, reviewers and rule file. Reviewers see the proposed content through their configured models. No attachments, HTML, outside copies or remote content fetching are supported.
 
 After unanimous approval, the runner prepares a single-use authorization for the exact message and account. It expires in five minutes. The underlying review has a separate 24-hour lifetime. The runner consumes the authorization and records the attempt before connecting. On an uncertain result, [inspect the sending account](communications.md#outside-email-today). The [loopback SMTP tests](../tests/smtp.test.ts) cover both ports, rejection and duplicate prevention. They establish no delivery to an outside mailbox.
+
+## Signed local events
+
+A local integration can start one or more direct assignments on the desktop runner. For example, when a parcel ships, one employee can update the project record while another checks for exceptions. The owner chooses the employees and instructions. The sender supplies only the event ID, topic and observations. Each employee still runs under their own model, permissions and approval policy. Treat event text as untrusted data. Keep credentials and sensitive material out of the text and IDs, which enter company history.
+
+**Set up the sender.** Use Node 24 from the extracted package root or checkout. Replace the example company folder and choose a new private key path in a private directory outside every workspace and repository. The [sender](../scripts/office-event.mjs) creates the key once and prints only the public configuration.
+
+```sh
+COMPANY=$(cat /path/to/company-001/.company-id)
+KEY="$HOME/.dispatch.pem"
+node scripts/office-event.mjs init --company "$COMPANY" --source dispatch --topic shipment --key "$KEY"
+```
+
+**Review the public JSON.** Keep its company UUID, source and public key. Edit the `duties` array. For each duty choose a distinct `id`, the matching `topic`, a named `owner` such as `E-101`, the reviewed `profile` number from that employee’s current `profile-N.md`, and a `brief` of up to 4,000 characters. Only the brief can select Library references. Allow 1–64 duties. Source, topic and duty names start with a lowercase letter and use lowercase letters, digits and hyphens, up to 48 characters. Optionally set `maxPending` to limit unfinished assignments from this source (1–1,024, default 64).
+
+Save the reviewed configuration as a regular file at `permissions/events/dispatch.json` inside the company. Use the source name as the filename. Remove the file to revoke future requests. Review previously accepted work separately. After changing an employee profile, review its duties before updating the pinned number.
+
+**Send an observation.** Activate the company and connect its employees. Use `--port` if the local runner uses a different port. This queues real work and can consume model usage.
+
+```sh
+printf '%s' 'Parcel 42 shipped' | node scripts/office-event.mjs send --company "$COMPANY" --source dispatch --topic shipment --key "$KEY" --id shipment-42
+```
+
+Check **Assignments** and each employee’s `desks/E-101/messages/W-1-event.json` using the actual employee and work numbers. One database transaction records the receipt and all matching assignments. Acceptance does not guarantee completion or exactly-once effects in another system.
+
+| HTTP result | Sender action |
+| --- | --- |
+| 201 | All matching assignments queued. Record the delivery count. |
+| 200 | Existing receipt. No new work, including after restart or route changes. |
+| 403 | Check the binding, signature, sender clock and local permission file. |
+| 409 | Check for a reused ID with different content, a stopped company, all-hands break, unavailable employee or changed profile. No partial delivery. |
+| 422 | No duty matches this topic. Review the source configuration. |
+| 429 | Let outstanding work drain before retrying. |
+| 503 or missing response | Retry later with the same ID, topic and exact text, including line breaks. |
+
+**Wire format.** POST to `http://127.0.0.1:43851/api/events/<company-uuid>/<source>` from a local process. Browser requests, cookies and authorization headers are refused. Send uncompressed UTF-8 JSON of at most 16 KiB with exactly `id`, `topic` and `text`. Use a stable ID per company and source, 1–96 ASCII letters, digits, dots, underscores, colons or hyphens starting with a letter or digit. Text must be nonblank and at most 4,000 characters.
+
+Set `Content-Type: application/json` and `X-Office-Timestamp` to whole Unix seconds within five minutes of the runner clock. Sign the UTF-8 prefix `agent-office-event-v1\n<request-path>\n<timestamp>\n` followed by the original body bytes. Each `\n` represents one LF. Use Ed25519 and put the Base64 signature in `X-Office-Signature`. The permission file uses a Base64 SPKI DER public key. Re-sign retries with a fresh timestamp. Keep this endpoint on loopback.
 
 ## Server Rack · Connections
 

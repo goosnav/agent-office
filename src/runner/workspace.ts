@@ -117,6 +117,11 @@ export class Workspace {
       disk.seed([name, 'FOLDERS.md'], folderGuide)
       disk.seed([name, 'PRL.csv'], defaultPRL)
       for (const dir of ['tools', 'inbox', 'receipts']) disk.mkdir(name, dir)
+      try {
+        disk.mkdir(name, 'permissions', 'events')
+      } catch {
+        // A damaged optional connector folder cannot prevent desk updates.
+      }
       for (const rank of ranks)
         disk.seed(
           [name, 'permissions', `${rank}.txt`],
@@ -189,6 +194,26 @@ export class Workspace {
         .join(' · ')
       for (const participant of new Set(to ? [from, to, ...(mail?.cc ?? [])] : [from])) {
         disk.seed([...desk(participant), 'messages', `${id}.txt`], `${text}\n\n${body}\n`)
+      }
+    }
+    for (const entry of c.events.slice(previous?.events.length ?? 0)) {
+      const event = entry.incoming
+      if (!event) continue
+      for (const d of event.deliveries) {
+        disk.seed(
+          [...desk(d.owner), 'messages', `${d.work}-event.json`],
+          `${JSON.stringify(
+            {
+              work: d.work,
+              received: new Date(entry.at).toISOString(),
+              source: event.source,
+              duty: d.id,
+              data: event.payload,
+            },
+            null,
+            2,
+          )}\n`,
+        )
       }
     }
     for (const m of c.memos.slice(previous?.memos.length ?? 0)) {

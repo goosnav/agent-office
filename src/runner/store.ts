@@ -13,6 +13,8 @@ import {
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { isDeepStrictEqual } from 'node:util'
+import { EventPayload, eventSlug, EventSource } from '../core/events'
+import { admitEvent, verifyEvents } from '../core/eventWork'
 import { schedules } from '../core/schedule'
 import { validateChecklist } from '../core/checklist'
 import { pendingConsult } from '../core/consult'
@@ -128,6 +130,7 @@ function load(db: DatabaseSync, id: string): Company {
     check(digest(f.body) === f.digest && evidence.get(f.digest)?.body === f.body, damaged)
   validateChecklist(c)
   schedules(c, true)
+  verifyEvents(c)
   for (const job of c.jobs) if (job.consult) pendingConsult(c, job)
   refreshExampleNames(c)
   return c
@@ -359,6 +362,40 @@ export class Store {
       // Missing or inaccessible inboxes must not block other scheduled work.
       return this.get(c.id)
     }
+  }
+  eventSource(id: string, source: string): EventSource | undefined {
+    if (!eventSlug.safeParse(source).success) return
+    try {
+      const folder = this.location(id)
+      const raw = this.disk.read([folder, 'permissions', 'events', `${source}.json`], 131072, true)
+      const config = EventSource.parse(JSON.parse(raw))
+      if (config.company === id && config.source === source && this.location(id) === folder) return config
+    } catch {
+      // Revoked, moved or malformed permissions fail closed.
+    }
+  }
+  acceptEvent(config: EventSource, payload: EventPayload, at = Date.now()) {
+    // Recheck the local grant before committing, even if a sender authenticated earlier.
+    const grant = this.eventSource(config.company, config.source)
+    if (!grant || !isDeepStrictEqual(grant, config)) return { status: 403, body: {} }
+    const parsed = EventPayload.safeParse(payload)
+    if (!parsed.success) return { status: 400, body: {} }
+    const db = this.available(grant.company)
+    if (!db?.current) return { status: 403, body: {} }
+    const previous = db.current
+    const decision = admitEvent(previous, grant, parsed.data)
+    if (decision.status !== 201) return decision
+    const next = commit(
+      previous,
+      grant.company,
+      { type: 'ingest', config: grant, payload: parsed.data },
+      at,
+      randomUUID(),
+    )
+    check(validNewEvidence(next, previous), invalidEvidence)
+    db.save(next)
+    this.project(next, previous)
+    return decision
   }
   policy(id: string) {
     const name = this.location(id)

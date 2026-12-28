@@ -45,6 +45,16 @@ line formats as desks/E-101/tools.txt apply. A rank file includes future
 hires and has no effect on other ranks. Keep it empty for individual access
 only. Permission files are local and excluded from portable company ZIPs.
 
+## Receive a signed event
+
+Use scripts/office-event.mjs with Node 24 to create a source and send
+from a local integration. Run it with --help for both commands. Save the
+reviewed public settings as permissions/events/<source>.json. Use the
+highest numbered profile file for each duty's employee. Keep the private
+key outside the company. Removing the JSON stops future deliveries.
+Each matching desk gets a messages/W-<number>-event.json record.
+Repeated delivery with the same source, event ID and content is safe.
+
 ## Choose required approvers
 
 Edit PRL.csv in a spreadsheet and save as UTF-8 comma-separated values.

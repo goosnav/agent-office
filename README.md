@@ -127,6 +127,8 @@ To set the furnishings directly, open **Directory → Corkboard** from Office co
 
 ## Edit a company folder
 
+A local program can [send signed events to named employees](dev/integrations.md#signed-local-events). Each source needs an owner-approved file in `permissions/events/`. Keep the sender’s private key outside the workspace.
+
 On desktop select an employee and open **Workspace**. Click the local desk path to select it, then copy it into any editor or file manager. Go up two folders to open the company. The first three live companies get independent directories such as `company-001`, `company-002` and `company-003`. Names and seat changes leave those paths intact. The application repository ignores company data, backups, launcher keys and database files. Each numbered workspace also gets its own `.gitignore`. An independent Git repository cloned inside the Library or tools folder can still track its own content.
 
 ```text
@@ -144,6 +146,7 @@ companies/company-001/
     reference/
   tools/
   permissions/
+    events/
   prompts/company.md
   prompts/profile.md
   prompts/inventory.md

@@ -1,3 +1,4 @@
+import { EventReceipt } from './events'
 import { scheduleCommands, scheduleEvent } from './scheduleTypes'
 import { pinned, type Pin } from './art'
 import { z } from 'zod'
@@ -111,6 +112,7 @@ const event = z.strictObject({
   description: z.string().max(4000).regex(/\S/),
   checklist: ChecklistRecord.optional(),
   schedule: scheduleEvent.optional(),
+  incoming: EventReceipt.optional(),
   roleBrief: id.optional(),
   unchanged: z.strictObject({ date: z.iso.date(), source: id, work: id }).optional(),
   followUp: z

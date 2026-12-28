@@ -17,6 +17,8 @@ Choose a connected employee, open Assign, describe the task and choose Assign no
 
 For a recurring task, choose Assign > Repeat. Check the next three dates in company time and choose Schedule task. Manage future runs in Progress. For work after you close the browser, choose Activate on the Companies screen and leave the computer awake with the runner on.
 
+For a local integration, run node scripts/office-event.mjs --help with Node 24. It shows how to authorize one sender and deliver events to employees. Keep the private key outside the company.
+
 Your only live company opens automatically. If you have several, choose one directly on the Companies screen. Use File > New company to set up another. View > Open in new tab gives you another view of the same company. Use File > Save company to download an encrypted ZIP. File > Open ZIP or backup opens it as a separate paused company. Reconnect accounts and check PRL.csv before resuming. Back up repositories, tools and other local edits separately.
 
 Choose 3D office to walk, 2D office for the floor plan or Logic for workflows. Click inside the 3D room to look with the mouse. Walk with WASD or the arrow keys. Hold Shift to run. Press E to interact. Escape opens commands and releases your cursor. Choose Messages, Mail, My work or Library on the left. The selected workspace opens on the right. Press Escape or the red X to leave. The company keeps working and the last workspace is remembered.

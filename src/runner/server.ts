@@ -5,6 +5,7 @@ import { homedir } from 'node:os'
 import { extname, join, sep } from 'node:path'
 import { check } from '../core/records'
 import { EnvelopeSchema } from '../core/types'
+import { receiveEvent } from './eventReceiver'
 import { probeCLI } from './cliSources'
 import { models } from './ollama'
 import { openLibraryFolder } from './openLibrary'
@@ -112,6 +113,10 @@ async function route(req: IncomingMessage, res: ServerResponse) {
   }
   for (const map of [challenges, tickets, sessions])
     for (const [id, expiry] of map) if (expiry <= Date.now()) map.delete(id)
+  if (path === '/api/events' || path.startsWith('/api/events/')) {
+    const result = await receiveEvent(req, store)
+    return json(res, result.body, result.status)
+  }
   if (path === '/api/ready' && req.method === 'GET') {
     const info = { product: 'agent-office', protocol: 2, runner }
     if (!nonce) return json(res, info)

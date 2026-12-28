@@ -6,6 +6,7 @@
 import { DecisionSchema } from './approvalTypes'
 import { artRequest, canRedraw } from './art'
 import { replyTokens, sizeOf } from './budget'
+import { verifyEvents } from './eventWork'
 import { schedules } from './schedule'
 import { validateChecklist } from './checklist'
 import { sameChannel } from './coverage'
@@ -1058,6 +1059,7 @@ export function validateSnapshot(input: unknown, request?: string) {
   messages(c, ix)
   validateChecklist(c)
   schedules(c, true)
+  verifyEvents(c)
   checkApprovals(c, ix)
   assignments(c, ix)
   return c

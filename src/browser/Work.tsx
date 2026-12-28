@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { privateContent } from '../core/portable'
+import { eventFor } from '../core/eventWork'
 import { schedules } from '../core/schedule'
 import { CalendarFields, RunTime, ScheduledTasks, useCalendar } from './Schedules'
 import { file } from '../core/records'
@@ -139,6 +140,7 @@ function Report({ j }: { j: Job }) {
   const { c, send, open, error } = useOffice()
   const [target, set] = useDraft(`${j.id}/target`)
   const source = file(c, j.source)
+  const incoming = eventFor(c, j)
   const result = j.kind === 'task' && j.report ? file(c, j.report) : undefined
   const [csv, change] = useState(source.body)
   const [remember, saveDefault] = useState(false)
@@ -155,6 +157,17 @@ function Report({ j }: { j: Job }) {
           <strong>{jobStatus(j)}</strong> · {when(j.updated)}
         </p>
         <RunTime job={j} />
+        {incoming && (
+          <details>
+            <summary>
+              Event · {incoming.receipt.source} · {incoming.receipt.payload.topic}
+            </summary>
+            <small>
+              {incoming.receipt.payload.id} · {incoming.delivery.id}
+            </small>
+            <pre>{incoming.receipt.payload.text}</pre>
+          </details>
+        )}
         <p>{j.reason}</p>
         {!result && (
           <p>

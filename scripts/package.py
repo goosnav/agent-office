@@ -60,6 +60,7 @@ def inventory():
     for name in EXECUTABLES - {WIN}:
         if not os.access(ROOT / name, os.X_OK):
             raise ValueError('Missing execute permission: ' + name)
+    files['scripts/office-event.mjs'] = read(ROOT / 'scripts/office-event.mjs')
     files['LICENSE.txt'] = read(ROOT / 'docs/launch-license.txt')
     files['START HERE.txt'] = read(ROOT / 'docs/launch-start.txt')
     files['THIRD-PARTY-NOTICES.txt'] = notices()

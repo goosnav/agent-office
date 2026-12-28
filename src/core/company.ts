@@ -1,3 +1,5 @@
+import { ingest, receiptLabel } from './eventWork'
+import type { EventReceipt, Ingest } from './events'
 import { approvalStep, cancelReview } from './approvals'
 import type { ApprovalStep } from './approvalTypes'
 import { applyBudget, configureBudget } from './budget'
@@ -499,16 +501,20 @@ function op(
     }
   }
 }
+const isAutomaticTask = (j: Company['jobs'][number]) =>
+  j.occurrence.startsWith('schedule/') || j.occurrence.startsWith('event/')
+
 export function commit(
   previous: Company | undefined,
   id: string,
-  x: Command | WorkerCommand | ApprovalStep,
+  x: Command | WorkerCommand | ApprovalStep | Ingest,
   at: number,
   request: string,
   read?: StockRead,
 ): Company {
   let c: Company, description: string, actor: string
   let schedule: ScheduleEvent | undefined
+  let incoming: EventReceipt | undefined
   let unchanged: Company['events'][number]['unchanged']
   if (!previous) {
     if (x.type === 'create') {
@@ -568,10 +574,12 @@ export function commit(
       // Reconnecting a model on another machine must not run that copy.
       if (!c.reviewOnly) {
         for (const job of c.jobs) {
-          if (job.stage !== 'prepare' || !job.occurrence.startsWith('schedule/') || job.consult) continue
+          if (job.stage !== 'prepare' || !isAutomaticTask(job) || job.consult) continue
           job.stage = 'blocked'
           job.updated = at
-          job.reason = 'Review this imported scheduled task and retry to run it here.'
+          job.reason = job.occurrence.startsWith('event/')
+            ? 'Review this imported event task and retry to run it here.'
+            : 'Review this imported scheduled task and retry to run it here.'
         }
       }
     } else throw Error('Company not found.')
@@ -599,6 +607,12 @@ export function commit(
         schedule = controlSchedule(c, x, at)
         description = scheduleDescription(schedule)
         break
+      case 'ingest': {
+        actor = 'runner'
+        incoming = ingest(c, x.config, x.payload, at)
+        description = receiptLabel(incoming)
+        break
+      }
       case 'dueTask': {
         actor = 'runner'
         const { s, due, occurrence } = scheduleRun(c, x.id, x.version, at)
@@ -665,7 +679,7 @@ export function commit(
   }
   if (previous && (x.type === 'edit' || x.type === 'supervision' || x.type === 'transfer')) {
     for (const j of c.jobs) {
-      if (j.stage !== 'prepare' || !j.occurrence.startsWith('schedule/')) continue
+      if (j.stage !== 'prepare' || !isAutomaticTask(j)) continue
       if (person(c, j.owner).revision === person(previous, j.owner).revision) continue
       delete j.consult
       j.stage = 'blocked'
@@ -701,6 +715,7 @@ export function commit(
     actor,
     description,
     ...(schedule ? { schedule } : {}),
+    ...(incoming ? { incoming } : {}),
     ...(unchanged ? { unchanged } : {}),
     ...(roleBrief ? { roleBrief } : {}),
     ...(followUp ? { followUp } : {}),
