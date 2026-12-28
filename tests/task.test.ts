@@ -8,7 +8,7 @@ import { taskContext } from '../src/runner/task'
 import { Store } from '../src/runner/store'
 import { digest } from '../src/core/records'
 import { ready } from '../src/core/work'
-import { taskLimits } from '../src/core/task'
+import { taskLimits, toolLimit } from '../src/core/task'
 import type { Command } from '../src/core/types'
 const model = `live@${'b'.repeat(64)}`
 const employee = {
@@ -137,6 +137,39 @@ test('Tool continuation uses only a pre-granted document. Revocation, substituti
   s.step(id, { type: 'finish', lease: next, output: 'Late', inputTokens: 111, outputTokens: 1 })
   assert.equal(c().jobs[0].stage, 'blocked')
   assert.equal(c().files.length, 1)
+})
+
+test('A continuation treats the requested first step as done, even after a blocked retry', (t) => {
+  const { c, s, p, send, id, claim, context } = company(t)
+  const path = 'library/reference/Capacity.md'
+  writeFileSync(p(path), 'Reserved seats: 8')
+  writeFileSync(p('desks/E-101/tools.txt'), 'read ' + path)
+  const output = '@tools/reference ' + path
+  const brief = `First issue exactly ${output} then report the number of seats.`
+  send({ type: 'task', owner, brief })
+  for (let i = 0; i < toolLimit; i++) {
+    const lease = claim()
+    const current = context()
+    if (i === 0) assert(!current.prompt.includes('Completed tool call'))
+    else {
+      assert(current.prompt.indexOf('Completed tool call') > current.prompt.indexOf(brief))
+      assert.match(current.prompt, /Continue from the result/)
+    }
+    assert(current.tools.names.includes('@tools/reference'))
+    const observation = i === 0 ? 'Reserved seats: 7' : 'Reserved seats: 8'
+    s.step(id, { type: 'finish', lease, output, observation, inputTokens: 160, outputTokens: 10 })
+  }
+  claim()
+  send({ type: 'pause', value: true })
+  assert.equal(c().jobs[0].stage, 'blocked')
+  send({ type: 'pause', value: false })
+  send({ type: 'retryTask', id: 'W-1' })
+  const final = context()
+  assert.deepEqual(final.tools.names, [])
+  assert.match(final.prompt, /No tool calls remain/)
+  assert.equal(final.prompt.split('Reserved seats: 8').length - 1, 1)
+  assert(final.prompt.includes('Reserved seats: 7'))
+  assert.equal(c().turns.filter((t) => t.observation).length, toolLimit)
 })
 
 test('A continuation must include the latest observation, even near the model window limit', (t) => {

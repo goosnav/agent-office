@@ -42,9 +42,16 @@ export function taskContext(store: Store, c: Company, j: Job, room: number) {
   ]
     .filter(Boolean)
     .join('\n')
-  const request = `Assignment:\n${brief}\nAnswer:`
+  const latest = used.at(-1)
+  const request = `Assignment:\n${brief}`
+  const next =
+    !tools.names.length && prior.length >= toolLimit
+      ? 'No tool calls remain. Give the final answer from the available evidence or explain what is missing.'
+      : latest
+        ? 'Continue from the result above. The requested tool step is done. Answer now unless you need different information.'
+        : 'Answer:'
   const sections: string[] = []
-  let left = room - bytes(essential) - bytes(request) - 2
+  let left = room - bytes(essential) - bytes(request) - bytes(next) - 3
   check(left >= 0, 'The task exceeds the model window. Split it or link a file.')
   const add = (label: string, body: string, max: number) => {
     if (!body) return
@@ -66,18 +73,28 @@ export function taskContext(store: Store, c: Company, j: Job, room: number) {
     sources.push(line)
     left -= bytes(line) + 1
   }
-  const latest = used.at(-1)
   const observationLabel = (response?: string) =>
-    `Tool result for ${JSON.stringify(excerpt(response ?? '', 120))} · `
-  if (latest) requireContext(observationLabel(latest.response) + excerpt(latest.observation ?? '', 1900))
+    `Completed tool call ${JSON.stringify(excerpt(response ?? '', 120))} · Result: `
   requireContext(refs)
+  if (latest) requireContext(observationLabel(latest.response) + excerpt(latest.observation ?? '', 1900))
   if (e.roles.length > 1) add('Other roles · ', e.roles.slice(1).join(', '), 140)
   add('Responsibilities · ', e.charter, 340)
   add('Personality · ', e.personality, 155)
   add('Company purpose · ', c.purpose ?? '', 260)
   const instructions = [essential, ...sections].join('\n')
   sections.length = 0
-  for (const t of used.slice(0, -1).reverse()) add(observationLabel(t.response), t.observation ?? '', 1900)
+  // Each continuation starts a new model session. Keep receipts intact but
+  // avoid paying for duplicate command/results in the same context.
+  const history = used
+    .slice(0, -1)
+    .filter(
+      (t, i) =>
+        !used
+          .slice(i + 1)
+          .some((later) => t.response === later.response && t.observation === later.observation),
+    )
+  for (const t of history.reverse()) add(observationLabel(t.response), t.observation ?? '', 1900)
+  const priorResults = sections.splice(0).reverse()
   add('', notes, 1450)
   add('Desk · ', store.recall(c.id, e.id, brief), 640)
   add('', role, 720)
@@ -85,7 +102,10 @@ export function taskContext(store: Store, c: Company, j: Job, room: number) {
     .filter((p) => p.kind === 'ai' && p.id !== e.id && p.id !== boss)
     .sort((a, b) => Number(supervisor(c, b.id) === e.id) - Number(supervisor(c, a.id) === e.id))
   add('Colleagues · ', team.map((p) => describe(p.id)).join(', '), 560)
-  sections.push(...sources, request)
+  // Put the completed steps after the original request. Repeating the
+  // request last made models restart at step one on every continuation.
+  if (latest) sections.push(request, ...priorResults, ...sources, next)
+  else sections.push(...sources, request, next)
   const prompt = sections.join('\n')
   return { input: `${instructions}\n${prompt}`, system: instructions, prompt, tools }
 }
