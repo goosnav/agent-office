@@ -1,5 +1,6 @@
 import { workCommand } from './workReader'
 import { validateLocalResume } from './localResume'
+import { validateHistory } from './profileHistory'
 import { readReceipt, validateRead, canReadInChat } from './chatReads'
 import { planModel } from './source'
 import { taskWindow, recordedPlan } from './adaptivePlan'
@@ -1238,6 +1239,7 @@ export function validateSnapshot(input: unknown, request?: string) {
     ),
   )
   targetHistory(c, ix)
+  validateHistory(c)
   ledger(c, ix)
   management(c, ix)
   checkMeetings(c)

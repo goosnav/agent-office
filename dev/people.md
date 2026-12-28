@@ -34,6 +34,14 @@ For a [task question](assignments.md#ask-a-colleague), employees can select an A
 - A colleague can have one pending AI consultation at a time. A missing role, multiple primary holders, a circular handoff or a change during selection returns an explanation to the requester. The employee can use the Directory and decide what to do next.
 - To answer as a human, add a title such as Designer to your own roles. The default CEO, Owner and Advisor titles alone generate no routine questions. The business role remains yours after transferring CEO. You can have several questions in **My work**. Pausing your role prevents delivery and AI substitution.
 
+Pausing or editing your own role cancels questions addressed to that role. Two employees already checking a question together can finish independently. A company stop still affects everyone.
+
+### History after changing an employee profile
+
+The owner keeps the conversation and work records. A profile revision, including a rank, CEO or model change, starts a new window for automatic recall in chat, mail and initiative briefings. A pause or runner restart keeps the existing window. For older companies that already changed a profile without recording the change boundary, the runner starts fresh with the next transaction. [Profile tests](../tests/role-continuity.test.ts) cover handback, email threads, owner feedback and restart.
+
+The employee retains their desk and the company's ordinary readable files. Check editable job instructions and role notes when changing responsibilities. Separating automatic prompt history does not make a shared folder private.
+
 An organization chart alone schedules no model work. Set [Company and Team objectives](leadership.md#choosing-the-manager) in **Management**. When a reporting change moves a pending decision to a different manager, the old review stops. The new manager receives future outcomes. Work in unrelated teams continues.
 
 ### Staffing proposals

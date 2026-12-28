@@ -4,6 +4,7 @@ import { bytes, excerpt } from './context'
 import { check, digest } from './records'
 import { noteExtension, notePart, portableLimits, privateContent } from './portable'
 import { human } from './team'
+import { historyFrom } from './profileHistory'
 import type { Company } from './types'
 
 const plain = (s: string) => s.isWellFormed() && !/[^\P{Cc}\t\r\n]/u.test(s)
@@ -236,10 +237,14 @@ export function checklistRecord(c: Company, x: Update, at: number, previous?: Co
 }
 
 export function taskFeedback(c: Company, employee: string) {
+  const actor = c.employees.find((p) => p.id === employee)
+  if (!actor) return ''
+  const after = historyFrom(c, actor).memos
   const notes: string[] = []
   for (let i = c.events.length - 1; i >= 0; i--) {
     const x = c.events[i].checklist
     if (!x?.memo || x.key.startsWith('Q-')) continue
+    if (Number(x.memo.slice(2)) <= after) break
     const m = c.memos[Number(x.memo.slice(2)) - 1]
     if (m.recipient !== employee) continue
     // Keep a recent response alongside a later status notice.

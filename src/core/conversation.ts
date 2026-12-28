@@ -10,6 +10,7 @@ import { initiativePrompt } from './initiative'
 import { check, file, reportHeader } from './inventory'
 import { personnelSource } from './personnel'
 import { profilePrompt, renderProfile } from './profile'
+import { historyFrom, profileJobs } from './profileHistory'
 import { canStaff, rankOf } from './ranks'
 import { staffingHint } from './staffing'
 import { budgetBrief, hireAllowance } from './staffingBudget'
@@ -167,7 +168,7 @@ export function startQuestion(c: Company, id: string, lease: string, at: number)
     return `Canceled after a model change · ${m.id}`
   }
   m.state = 'running'
-  const assigned = c.jobs.findLast((j) => [j.owner, j.reviewer].includes(e.id))
+  const assigned = profileJobs(c, e).at(-1)
   if (!m.triage && !m.context && !m.profile && !m.mail && !m.review && !isDecorRequest(m) && !artRequest(m))
     m.evidence = assigned?.report
   c.turns.push({ lease, employee: e.id, model: e.model, started: at, status: 'running', work: id })
@@ -195,6 +196,7 @@ function emailPrompt(c: Company, question: Message, desk: string, room: number, 
     if (m.id === question.id) break
   }
   const earlier = c.memos
+    .slice(historyFrom(c, e).memos)
     .filter(
       (m) => m.id !== question.id && roots.get(m.id) === roots.get(question.id) && includesEmployee(m, e.id),
     )
@@ -287,10 +289,12 @@ export function questionPrompt(
     return `${opening}\n${task}`
   }
   if (isDecorRequest(question)) return `${opening}\n${decorPrompt(c, question.body)}`
-  const last = c.jobs.findLast((j) => [j.owner, j.reviewer].includes(e.id))
+  const last = profileJobs(c, e).at(-1)
+  const since = historyFrom(c, e)
   const recent = dialogue(c, e.id)
     .filter(
       (m) =>
+        Number(m.id.slice(2)) > since.memos &&
         !m.profile &&
         !m.context &&
         !m.triage &&
@@ -319,7 +323,8 @@ export function questionPrompt(
   // Correspondence is data for its participants. It grants no new tool permissions.
   const inbox =
     c.dispatches
-      ?.filter(
+      ?.slice(since.dispatches)
+      .filter(
         (d) =>
           d.kind !== 'interview' &&
           d.action !== 'interview' &&
@@ -331,7 +336,11 @@ export function questionPrompt(
       )
       .slice(-2) ?? []
   const sent = c.responses
-    ?.filter((r) => c.dispatches?.some((d) => d.id === r.dispatch && d.employee === e.id))
+    ?.filter((r) =>
+      c.dispatches?.some(
+        (d) => d.id === r.dispatch && d.employee === e.id && d.profile === e.revision && d.model === e.model,
+      ),
+    )
     .at(-1)
   const allowance = /\b(budget|tokens?|spend(?:ing)?|costs?|usage|allowance|quota)\b/i.test(question.body)
     ? budgetBrief(c, e.id, at)

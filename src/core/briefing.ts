@@ -2,6 +2,7 @@ import { bytes, excerpt } from './context'
 import { delegatedResults } from './delegatedResults'
 import { supervisor } from './organization'
 import { privateContent } from './portable'
+import { profileJobs } from './profileHistory'
 import { rankLabel, rankOf } from './ranks'
 import { digest, file } from './records'
 import { availableForInternalWork, human, person } from './team'
@@ -61,7 +62,7 @@ export function initiativeContext(c: Company, m: Company['memos'][number], desk:
   const e = person(c, m.recipient ?? '')
   const ctx = m.context
   const first = ctx?.kind === 'briefing'
-  const work = c.jobs.filter((j) => j.owner === e.id)
+  const work = profileJobs(c, e).filter((j) => j.owner === e.id)
   const pending = work.filter((j) => ['prepare', 'review', 'blocked'].includes(j.stage))
   const recent = work.filter((j) => j.stage === 'complete').slice(-3)
   const boss = supervisor(c, e.id)

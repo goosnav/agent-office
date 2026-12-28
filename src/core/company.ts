@@ -20,6 +20,7 @@ import { cancelMeetings, endMeeting, interject, meetingReceipt, startMeeting } f
 import { checkOrganization, configureSupervision, retireReporting, transferReporting } from './organization'
 import { assignedRank, rankOf } from './ranks'
 import { carryLocalWork } from './localResume'
+import { startHistory } from './profileHistory'
 import { recordFollowUp } from './performance'
 import { clearPlanWaits, recordPlanWait } from './planWait'
 import { validatePortable } from './portable'
@@ -109,7 +110,13 @@ function stop(c: Company, at: number, employee?: string, keepHuman = false) {
   cancelQuestions(c, at, employee)
   cancelMeetings(c, at, employee)
   for (const j of c.jobs) {
-    if (employee && ![j.owner, j.reviewer, j.consult?.recipient].includes(employee)) continue
+    // Direct work stores the human requester in reviewer for compatibility.
+    // Only an actual question to that person depends on their availability.
+    if (
+      employee &&
+      ![j.owner, j.kind === 'task' ? undefined : j.reviewer, j.consult?.recipient].includes(employee)
+    )
+      continue
     if (j.lease) interrupt(c, j, 'Interrupted. Check the last attempt before retrying.', at)
     else if (j.consult) {
       if (keepHuman && j.consult.recipient === human(c).id) continue
@@ -750,6 +757,7 @@ export function commit(
         }
     }
   }
+  if (previous) startHistory(previous, c, request)
   if (previous && (x.type === 'edit' || x.type === 'supervision')) {
     const carried = carryLocalWork(previous, c, x.id, request)
     if (carried) description += ` · Kept local progress on ${carried} ${carried === 1 ? 'task' : 'tasks'}`

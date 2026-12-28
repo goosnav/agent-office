@@ -4,6 +4,7 @@ import { bytes, excerpt } from './context'
 import { isDecorRequest } from './decor'
 import { taskProfileMatches } from './localResume'
 import { privateContent } from './portable'
+import { profileJobs } from './profileHistory'
 import { digest } from './records'
 import { human, person } from './team'
 import type { Company, Job } from './types'
@@ -142,7 +143,7 @@ export function ongoingWork(c: Company, m: Memo, room: number) {
   if (!m.recipient) return ''
   const e = person(c, m.recipient)
   const mentioned = mentions(m.body)
-  const jobs = c.jobs
+  const jobs = profileJobs(c, e)
     .filter((j) => j.owner === e.id && open(j))
     .sort((a, b) => Number(mentioned.has(b.id)) - Number(mentioned.has(a.id)) || b.updated - a.updated)
   if (!jobs.length) return ''

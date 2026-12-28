@@ -57,6 +57,15 @@ const employee = z.strictObject({
   paused: z.boolean(),
   archived: z.boolean(),
   revision: count,
+  historyFrom: z
+    .strictObject({
+      seq: count.positive(),
+      jobs: count,
+      memos: count,
+      dispatches: count,
+      binding: z.string().regex(/^[a-f0-9]{64}$/),
+    })
+    .optional(),
 })
 const source = z.string().max(200000)
 const contact = z.strictObject({
@@ -420,7 +429,10 @@ export type Job = z.infer<typeof job>
 export type Artifact = z.infer<typeof artifact>
 export type Command = z.infer<typeof CommandSchema>
 export type Envelope = z.infer<typeof EnvelopeSchema>
-export type Profile = Omit<Employee, 'id' | 'station' | 'kind' | 'paused' | 'archived' | 'revision'>
+export type Profile = Omit<
+  Employee,
+  'id' | 'station' | 'kind' | 'paused' | 'archived' | 'revision' | 'historyFrom'
+>
 export type WorkerCommand =
   | {
       type: 'assess'
