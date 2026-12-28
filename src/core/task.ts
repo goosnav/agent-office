@@ -30,7 +30,7 @@ export function admitTask(c: Company, j: Job) {
   return source.body
 }
 
-export const toolLimit = 3
+export const toolLimit = 6
 export function finishTask(
   c: Company,
   j: Job,

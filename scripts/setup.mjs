@@ -2,8 +2,9 @@
 // Drive every change through Chromium. The runner API is used only to verify what persisted.
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from 'playwright'
@@ -26,11 +27,11 @@ async function stop() {
   }
 }
 
-async function launch() {
+async function launch(data = home) {
   // No carried browser state, copied session, or remembered company on a fresh launch.
   await stop()
   runner = spawn(process.execPath, ['build/runner.cjs'], {
-    env: { AO_PORT: port, AO_HOME: home },
+    env: { AO_PORT: port, AO_HOME: data },
     stdio: ['ignore', 'pipe', 'inherit'],
   })
   exit = once(runner, 'exit')
@@ -88,12 +89,13 @@ async function current(page) {
 async function sameCompany(page, expected, view) {
   const { id, revision, paused, employees } = expected
   await page.getByText(`Synced · Rev ${revision}`, { exact: true }).waitFor()
-  await button(page, paused ? 'Resume company' : 'Pause company').waitFor()
+  await button(page, paused ? 'Play' : 'Stop').waitFor()
   if (view) await page.getByRole('button', { name: view, pressed: true, exact: true }).waitFor()
   const c = await current(page)
   assert.equal(c.id, id)
   assert.equal(c.revision, revision)
   assert.equal(c.paused, paused)
+  assert.equal(c.background, expected.background)
   assert.deepEqual(c.employees, employees)
   assert.deepEqual(c.turns, [])
 }
@@ -104,8 +106,9 @@ async function openTab(page, company, view) {
   return tab
 }
 
-async function create(page, { name, owner, purpose, team, size }) {
-  await menu(page, 'File', 'New company…')
+async function create(page, { name, owner, purpose, team, size }, fromHome = false) {
+  if (fromHome) await click(page, 'New company…')
+  else await menu(page, 'File', 'New company…')
   const form = wizard(page)
   await combo(form, 'Company template').selectOption({ label: team ? 'Inventory team' : 'Blank company' })
   await label(form, 'Company name').fill(name)
@@ -217,9 +220,9 @@ try {
   const verify = (company) =>
     Promise.all(tabs.map((page, i) => sameCompany(page, company, ['2D office', 'Logic', '3D office'][i])))
   await verify(inventory)
-  await click(second, 'Pause company')
+  await click(second, 'Stop')
   await verify({ ...inventory, revision: 2, paused: true })
-  await click(third, 'Resume company')
+  await click(third, 'Play')
   const resumed = { ...inventory, revision: 3 }
   await verify(resumed)
   const blank = await create(first, {
@@ -287,11 +290,58 @@ try {
     assert.equal(saved.jobs.length + saved.turns.length, 0)
     assert(!saved.example)
   }
+  // A failing store is not a first launch. Show its diagnosis and recovery
+  // controls even if there are no companies available to open.
+  const data = join(home, 'recovery')
+  const files = join(data, 'companies')
+  mkdirSync(files, { recursive: true })
+  const damaged = randomUUID() + '.sqlite'
+  writeFileSync(join(files, damaged), 'unreadable fixture')
+  const repair = await launch(data)
+  const cause = repair.getByRole('alert').filter({ hasText: damaged })
+  await cause.waitFor()
+  assert.match(await cause.innerText(), /could not be verified/)
+  assert.equal(await wizard(repair).count(), 0)
+  assert.equal(await repair.getByText(/No companies yet/).count(), 0)
+  assert(await button(repair, 'Open backup…').isVisible())
+  const good = await create(repair, {
+    name: 'Recovery',
+    owner: 'John',
+    purpose: 'Confirm access after restart.',
+    team: false,
+    size: 16,
+  }, true)
+  await stop()
+  // A directory in place of the marker prevents its removal. Fix the
+  // filesystem while the runner is live, then retry Stop all from Home.
+  const marker = join(files, '.pause-' + good.id)
+  mkdirSync(marker)
+  const recovery = await launch(data)
+  await recovery.setViewportSize({ width: 320, height: 568 })
+  const held = recovery.getByRole('alert').filter({ hasText: good.id })
+  await held.waitFor()
+  assert.match(await held.innerText(), /retry Stop all/)
+  assert.equal(await wizard(recovery).count(), 0)
+  assert(await recovery.locator('.homeList').evaluate((el) => el.scrollWidth <= el.clientWidth))
+  const [failed] = await Promise.all([
+    recovery.waitForResponse(origin + '/api/stop'),
+    click(recovery, 'Stop all'),
+  ])
+  assert.equal(failed.status(), 400)
+  await recovery.getByRole('button', { name: 'Stop all', exact: true, disabled: false }).waitFor()
+  rmdirSync(marker)
+  await click(recovery, 'Stop all')
+  await held.waitFor({ state: 'detached' })
+  await click(recovery, 'Open Recovery')
+  await button(recovery, 'Play').waitFor()
+  assert.equal(await recovery.getByRole('alert').filter({ hasText: good.id }).count(), 0)
+  assert.equal(await recovery.getByRole('alert').filter({ hasText: damaged }).count(), 1)
+  assert.equal(readFileSync(join(files, damaged), 'utf8'), 'unreadable fixture')
   assert.deepEqual(errors, [])
   console.log(
     'PASS',
     browser.version(),
-    'setup cancellation, one demo, templates, company creation, shared revisions in three tabs, restart and picker',
+    'setup, templates, three synced tabs, picker, damaged files and retrying a failed Stop all',
   )
 } catch (error) {
   for (const page of context?.pages() ?? []) {

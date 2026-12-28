@@ -20,6 +20,7 @@ import { sameItem } from './targets'
 import { finishTask } from './task'
 import { checkTeam, human, offline, walkingOwner } from './team'
 import { type Artifact, type Company, CompanySchema, type Employee, type Job } from './types'
+import { confirmedPreflight } from './usage'
 import { advance, assignee, isOpen } from './work'
 import { writingLimits } from './writing'
 
@@ -718,6 +719,11 @@ function verifyOutputs(
     shadow.models = [turn.model]
     for (const e of active) if (e.kind === 'ai') e.model = turn.model
     shadow.turns = j.kind ? [...attempts.slice(0, attempts.indexOf(stored)), turn] : [turn]
+    // Older four-claim briefs could end with a revision refusal because a
+    // connection check consumed a slot. Replay that final review under its
+    // original quota without changing a real receipt or reopening the job.
+    if (j.kind === 'writing' && expected.name === 'review.txt' && attempts.length <= writingLimits.turns)
+      shadow.turns = shadow.turns.map((t) => (confirmedPreflight(t) ? { ...t, interrupted: undefined } : t))
     advance(shadow, { type: 'finish', lease: turn.lease, output: turn.response }, expected.at)
     const made = shadow.files.at(-1)
     valid(
@@ -758,6 +764,7 @@ function verifyTask(c: Company, j: Job, src: Artifact, attempts: Turn[], outputs
   const complete = j.stage === 'complete'
   valid(
     ['prepare', 'blocked', 'vetoed', 'complete'].includes(j.stage) &&
+      j.attempts === attempts.length &&
       !j.workflow &&
       !j.collaborators.length &&
       j.target === undefined &&
@@ -944,7 +951,7 @@ function assignments(c: Company, ix: Index) {
           src.work === j.id &&
           src.body.trim() &&
           src.body.length <= 4000 &&
-          attempts.length <= writingLimits.turns &&
+          attempts.filter((t) => !confirmedPreflight(t)).length <= writingLimits.turns &&
           Boolean(j.firstDraft) === Boolean(j.feedback),
       )
     } else

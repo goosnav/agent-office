@@ -1,6 +1,7 @@
 import type { Rank } from '../core/ranks'
 import { check, digest } from '../core/records'
 import { checkReference, readReference, readTool } from './catalog'
+import { searchDesk } from './deskSearch'
 import { type DeskDisk, visibleName } from './disk'
 import { artGallery } from './artGallery'
 import { runLocalTool } from './localTool'
@@ -127,11 +128,23 @@ export class Resources {
     return { name, hash, output }
   }
 
+  hasWorkingFiles() {
+    try {
+      return (
+        this.disk.list([this.folder, 'desks', this.employee, 'files'], visibleName, 1, true).entries.length >
+        0
+      )
+    } catch {
+      return false
+    }
+  }
+
   // Take the capability snapshot before generation. Reading an approved
   // reference is portable even when this host cannot sandbox custom scripts.
-  taskTools(enabled = true) {
+  taskTools(enabled = true, deskSearch = false) {
     const { grants, documents } = this.grants()
     const names = enabled ? this.availableTools(grants) : []
+    if (enabled && deskSearch) names.unshift('@tools/desk')
     if (enabled && documents.length) names.unshift('@tools/reference')
     return { names, grants, documents }
   }
@@ -142,7 +155,7 @@ export class Resources {
       try {
         this.approved(name, hash)
         tools.push(
-          `@${name === 'reference' || /\s/.test(name) ? JSON.stringify(`tools/${name}`) : `tools/${name}`}`,
+          `@${name === 'reference' || name === 'desk' || /\s/.test(name) ? JSON.stringify(`tools/${name}`) : `tools/${name}`}`,
         )
       } catch {
         /* An unapproved script is never a capability. */
@@ -165,9 +178,21 @@ export class Resources {
     )
     check(
       tools.names.some((t) => line === t || line.startsWith(`${t} `)),
-      'Only tools approved on this desk may be used, up to three per task.',
+      'Only approved tools within the task limit may be used.',
     )
     signal.throwIfAborted()
+    if (line === '@tools/desk' || line.startsWith('@tools/desk ')) {
+      this.rank() // Recheck the employee is active before reading any document.
+      const verify = () =>
+        check(
+          this.disk.read([this.folder, '.company-id'], 64).trim() === this.company,
+          'Wrong company workspace.',
+        )
+      verify()
+      const data = searchDesk(this.disk, this.folder, this.employee, line.slice('@tools/desk'.length))
+      verify()
+      return data
+    }
     if (line.startsWith('@tools/reference ')) {
       const path = line.slice('@tools/reference '.length).trim()
       check(

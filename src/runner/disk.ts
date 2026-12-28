@@ -234,11 +234,16 @@ export class DeskDisk {
       const entries: CatalogEntry[] = []
       if (portable && repository(dir)) return { entries, more: false }
       const cursor = opendirSync(dir)
+      // Working desk projections are regenerated from the journal on import.
+      // Do not let old results crowd user notes out of searches or exports.
+      const desk = portable && parts.length === 4 && parts[1] === 'desks' && parts[3] === 'files'
       let more = false,
-        visited = 0
+        visited = 0,
+        scanned = 0
       try {
         for (let child = cursor.readSync(); child; child = cursor.readSync()) {
-          if (++visited > 2048) {
+          const projection = desk && /^[FM]-\d+-/.test(child.name)
+          if (++scanned > 65536 || (!projection && ++visited > 2048)) {
             more = true
             break
           }

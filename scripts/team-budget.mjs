@@ -218,6 +218,9 @@ async function run() {
     assert.equal(await label('Standing objective').inputValue(), '')
 
     await budget()
+    const includePlans = label('Also limit local and CLI plan models')
+    assert.equal(await includePlans.isChecked(), false)
+    await includePlans.check()
     for (const [name, value] of Object.entries(limits)) {
       if (name !== 'Output USD per million') await label(name).fill(value)
     }
@@ -255,6 +258,7 @@ async function run() {
     assert.deepEqual(await supervisors(), ['E-01', 'E-101'])
     await rank.selectOption('operator')
     await budget()
+    assert.equal(await includePlans.isChecked(), true)
     await seen('Manager hires · 0 approved · 0 pending · 3 total allowed')
     for (const [name, value] of Object.entries(limits))
       assert.equal(await label(name).inputValue(), value, name)
@@ -278,6 +282,7 @@ async function run() {
     await employee('E-103')
     assert.equal(await boss.inputValue(), 'E-01')
     await budget()
+    assert.equal(await includePlans.isChecked(), false)
     assert.equal(await label('Manager hires across all teams').inputValue(), '1')
     assert.equal(await label('Input USD per million').inputValue(), '')
     assert.equal(await label('Output USD per million').inputValue(), '')
@@ -320,8 +325,8 @@ async function run() {
     await popup.waitFor({ state: 'hidden' })
 
     // Queue work while paused to check routing without triggering a generation.
-    await click('Pause company', page)
-    await page.getByRole('button', { name: 'Resume company' }).waitFor()
+    await click('Stop', page)
+    await page.getByRole('button', { name: 'Play', exact: true }).waitFor()
     await click('2D office', page)
     await click('List', page)
     await page.getByLabel('Select Miles', { exact: true }).check()

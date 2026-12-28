@@ -129,12 +129,12 @@ dialog.setup {
   justify-content: space-between;
   padding-inline: 12px 5px;
 }
-.setupFooter button:not(.primary, .danger) {
+.setupFooter button:not(.primary) {
   box-shadow: none;
   border-color: transparent;
   background: transparent;
 }
-.setupFooter button:where(:not(.primary, .danger)):hover:not(:disabled) {
+.setupFooter button:where(:not(.primary)):hover:not(:disabled) {
   border-color: var(--line);
   background: var(--paper);
 }

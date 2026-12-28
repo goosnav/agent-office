@@ -58,7 +58,7 @@ class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
 function App({
   initial,
   list,
-  issues,
+  issues: initialIssues,
   home,
 }: {
   home: () => void
@@ -66,7 +66,7 @@ function App({
   list: Summary[]
   issues: Awaited<ReturnType<typeof companyIssues>>
 }) {
-  const [showIssues, setShowIssues] = useState(!!issues.length)
+  const [issues, setIssues] = useState(initialIssues)
   const [c, setCompany] = useState(initial),
     [all, setAll] = useState(list)
   useEffect(() => {
@@ -92,8 +92,9 @@ function App({
   const [menu, setMenu] = useState(''),
     [dialog, setDialog] = useState('')
   const [message, error] = useState(''),
-    [connected, online] = useState(true),
+    [connectionError, setConnectionError] = useState(''),
     [closed, close] = useState(false)
+  const connected = !connectionError
   const [group, setGroup] = useState<string[]>([]),
     [copies, setCopies] = useState(false)
   const [switching, setSwitching] = useState(0)
@@ -171,7 +172,7 @@ function App({
     inspect('progress')
     show('canvas')
     error('')
-    online(true)
+    setConnectionError('')
     setGroup([])
   }
   function modal(name: string) {
@@ -234,12 +235,13 @@ function App({
     }
   }
   const issue = (command: Command) => write(command)
-  function stop() {
+  function emergencyStop() {
     attempt(async () => {
       await stopAll()
+      setIssues((items) => items.filter((i) => !i.pendingStop))
       const next = await snapshot(c.id)
       if (next) update(next)
-      error('All companies paused. Resume each company separately.')
+      error('All companies paused. Choose Play in each company to restart it.')
     }, error)
   }
   useEffect(() => {
@@ -254,7 +256,7 @@ function App({
           const next = await snapshot(c.id, c.revision)
           if (stale) return
           if (next) update(next)
-          online(true)
+          setConnectionError('')
         } catch (err) {
           if (
             !stale &&
@@ -262,7 +264,12 @@ function App({
             ['This company no longer exists.', 'Company not found.'].includes(err.message)
           )
             return home()
-          if (!stale) online(false)
+          if (!stale)
+            setConnectionError(
+              err instanceof Error && !(err instanceof TypeError)
+                ? err.message
+                : 'Reopen the launcher to reconnect.',
+            )
         } finally {
           reading = false
         }
@@ -382,6 +389,7 @@ function App({
       'Back up company…': () => modal('Back up company'),
       'Open ZIP or backup…': () => modal('Open backup'),
       'File Room': () => open('files'),
+      'Stop all': emergencyStop,
     },
     Edit: {
       'Hire employee…': () => open('hire'),
@@ -439,7 +447,6 @@ function App({
         },
         switchEmployee: (id) => select(id, 'manage'),
         error,
-        stop,
         group,
         copies,
       }}
@@ -482,6 +489,7 @@ function App({
                       }}
                     >
                       {(label === 'New company…' || label === 'Hire employee…') && <Glyph name="add" />}
+                      {label === 'Stop all' && <Glyph name="stop" />}
                       {label}
                     </button>
                   ))}
@@ -499,9 +507,18 @@ function App({
           >
             <Icon name="palette" />
           </button>
-          <button type="button" className="danger" onClick={stop}>
-            <Glyph name="stop" /> Stop all
-          </button>
+          {!c.reviewOnly && (
+            <button
+              type="button"
+              className={c.paused ? 'companyRun' : 'companyRun danger'}
+              disabled={!connected || !!switching}
+              title={`${c.paused ? 'Play' : 'Stop'} ${c.name}`}
+              onClick={() => issue({ type: 'pause', value: !c.paused })}
+            >
+              <Glyph name={c.paused ? 'resume' : 'stop'} />
+              {c.paused ? 'Play' : 'Stop'}
+            </button>
+          )}
         </header>
         <div className="toolbar mainbar">
           <select
@@ -573,24 +590,13 @@ function App({
             <Icon name="check" />
             My work ({count})
           </button>
-          {!c.reviewOnly && (
-            <button
-              type="button"
-              className="iconButton"
-              title={c.paused ? 'Resume company' : 'Pause company'}
-              aria-label={c.paused ? 'Resume company' : 'Pause company'}
-              onClick={() => issue({ type: 'pause', value: !c.paused })}
-            >
-              <Glyph name={c.paused ? 'resume' : 'pause'} />
-            </button>
-          )}
         </div>
         {!connected && (
           <div className="notice" role="alert">
-            Disconnected. Showing saved revision {c.revision}. Reopen the launcher to reconnect.
+            Disconnected. Showing saved revision {c.revision}. {connectionError}
           </div>
         )}
-        {showIssues && (
+        {issues.length > 0 && (
           <div role="alert" className="notice">
             <details open>
               <summary>
@@ -603,12 +609,12 @@ function App({
                 </p>
               ))}
             </details>
-            <button type="button" onClick={() => setShowIssues(false)}>
+            <button type="button" onClick={() => setIssues([])}>
               Dismiss
             </button>
           </div>
         )}
-        {message && dialog !== 'Office commands' && (
+        {message && message !== connectionError && dialog !== 'Office commands' && (
           <div role="alert" className="notice">
             {message}
             <button type="button" onClick={() => error('')}>
@@ -631,15 +637,17 @@ function App({
               <Icon name={modes[mode].icon} />
               {c.name} / {modes[mode].label}
               <span className="space" />
-              {c.reviewOnly
-                ? 'Read-only backup'
-                : c.paused
-                  ? 'Paused'
-                  : c.example
-                    ? 'Offline example'
-                    : desktop
-                      ? 'Local runner'
-                      : 'Browser only'}
+              <span className="companyState">
+                {c.reviewOnly
+                  ? 'Read-only backup'
+                  : c.paused
+                    ? 'Paused'
+                    : c.example
+                      ? 'Offline example'
+                      : desktop
+                        ? 'Local runner'
+                        : 'Browser only'}
+              </span>
             </Heading>
             <div className="viewport">
               <Boundary key={mode}>
@@ -713,7 +721,6 @@ function App({
             start={dialog}
             list={all}
             close={() => modal('')}
-            stop={stop}
             open={(next, updated) => {
               setAll(updated)
               load(next)
@@ -744,13 +751,15 @@ async function start() {
     }
     const open: OpenCompany = (initial, updated) => {
       tabPreference('company', initial.id)
-      root.render(<App home={home} initial={initial} list={updated} issues={issues} />)
+      const unresolved = issues.filter((i) => !updated.some((item) => item.id === i.id))
+      root.render(<App home={home} initial={initial} list={updated} issues={unresolved} />)
     }
     if (existing) {
       const initial = await snapshot(existing.id)
       if (!initial) throw Error('Company unavailable.')
       open(initial, list)
-    } else
+    } else if (issues.length) home()
+    else
       root.render(
         <Home
           initial={list.some(savedCompany) ? 'Open company' : 'New company'}

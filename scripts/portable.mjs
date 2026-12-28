@@ -158,7 +158,7 @@ async function open(page, file, revision, mode) {
   await click(form, 'Open ZIP')
   await form.waitFor({ state: 'hidden' })
   await synced(page, revision)
-  await button(page, 'Resume company').waitFor()
+  await button(page, 'Play').waitFor()
 }
 
 async function verify(page, original, docs, revision) {

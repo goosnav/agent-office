@@ -116,6 +116,7 @@ const event = z.strictObject({
 const tokenLimit = z.int().min(0).max(10_000_000)
 const rate = z.number().min(0).max(100_000)
 const tokenLimits = {
+  apiOnly: z.boolean().optional(),
   managerHires: z.int().min(0).max(63).optional(),
   apiRates: z.strictObject({ input: rate, output: rate }).nullish(),
   daily: tokenLimit,

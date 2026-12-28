@@ -70,6 +70,31 @@ function setup(t: TestContext) {
   }
 }
 
+test('one company starting work cannot consume another company’s scheduled poll', async (t) => {
+  const x = setup(t)
+  x.send(publish)
+  const company = randomUUID()
+  const db = x.db()
+  const send = (command: Command) =>
+    db.apply(
+      {
+        company,
+        command,
+        expected: command.type === 'create' ? 0 : db.get(company).revision,
+        request: randomUUID(),
+      },
+      monday,
+    )
+  send({ type: 'create', name: 'Second', positions: 16, owner: 'Sam', zone: 'UTC', people: analysts })
+  send({ type: 'background', value: true })
+  send({ ...publish, library: undefined })
+  await x.tick()
+  assert.equal(x.state().jobs[0].stage, 'review')
+  assert.equal(db.get(company).jobs.length, 0)
+  await x.tick(monday + 350)
+  assert.equal(db.get(company).jobs[0].stage, 'review')
+})
+
 test('Weekday reads preserve the evidence used at intake. Unchanged stock does not wake either employee twice', async (t) => {
   const x = setup(t)
   x.send(publish)
@@ -135,6 +160,89 @@ test('Missing counts wait once, survive restart and automatically continue with 
   assert.equal(after.jobs[1].id, j.id)
   assert.equal(after.turns.length, 4)
   assert.equal(after.spent, 0)
+})
+
+test('a linked count expiring in the budget queue waits for fresh evidence without a paid turn', async (t) => {
+  const x = setup(t)
+  const model = `trial:1b@${'7'.repeat(64)}`
+  x.send({ type: 'bind', model, enabled: true })
+  x.send({ type: 'edit', id: 'E-101', ...analysts[0], model })
+  x.send({ type: 'hire', people: [{ ...analysts[1], name: 'George', rank: 'manager', model }] })
+  x.send({ type: 'management', enabled: true, manager: 'E-103', objective: 'Review stock reports.' })
+  x.send({ type: 'budget', daily: 0, reserve: 0, burst: 0, hours: 8 })
+  x.send({ ...publish, target: undefined })
+  await x.tick()
+  x.send({ type: 'reply', id: 'W-1', target: 15 })
+  await x.tick()
+  const original = x.state().jobs[0]
+  assert.equal(original.stage, 'prepare')
+  assert.equal(x.state().turns.length, 0)
+
+  const tomorrow = monday + day
+  x.send({ type: 'edit', id: 'E-101', ...analysts[0] }, tomorrow)
+  await x.tick(tomorrow)
+  const blocked = x.restart()
+  assert.equal(blocked.jobs[0].awaitingSource, true)
+  assert.equal(blocked.jobs[0].target, 15)
+  assert.equal(blocked.turns.length, 0)
+  assert(!blocked.dispatches?.length)
+  assert.equal(file(blocked, original.source).body, sample)
+  x.update(incoming.replace('West', 'East'), tomorrow)
+  await x.tick(tomorrow + 1000)
+  assert.equal(x.state().revision, blocked.revision)
+  x.update(incoming, tomorrow)
+  await x.tick(tomorrow + 12000)
+  await x.tick(tomorrow + 13000)
+  const complete = x.restart()
+  assert.equal(complete.jobs.length, 1)
+  assert.equal(complete.jobs[0].reason, '3 units short. No order placed.')
+  assert.equal(file(complete, original.source).body, sample)
+  assert.equal(file(complete, complete.jobs[0].source).body, incoming)
+  assert.equal(complete.turns.length, 2)
+  assert.equal(complete.dispatches?.length, 1)
+})
+
+test('a count that expires before the first turn rechecks the current saved target', async (t) => {
+  const x = setup(t)
+  x.send({ ...publish, target: undefined })
+  const j = x.send(run).jobs[0]
+  x.send({ type: 'reply', id: j.id, target: 12, remember: true })
+  await x.tick(monday + day)
+  const blocked = x.restart().jobs[0]
+  assert(blocked.awaitingSource && !blocked.targetVersion)
+  x.send({ type: 'reviseTarget', version: 1, units: 16 }, monday + day + 500)
+  x.update(incoming, monday + day)
+  await x.tick(monday + day + 1000)
+  await x.tick(monday + day + 2000)
+  const complete = x.restart().jobs[0]
+  assert.equal(complete.targetVersion, 2)
+  assert.equal(complete.reason, '4 units short. No order placed.')
+})
+
+test('expiry never switches sources after preparation or follows a superseded Library link', async (t) => {
+  const x = setup(t)
+  x.send(publish)
+  await x.tick()
+  const original = x.state().jobs[0]
+  assert.equal(original.stage, 'review')
+  x.update(incoming, monday + day)
+  await x.tick(monday + day)
+  await x.tick(monday + day + 12000)
+  const stale = x.restart().jobs[0]
+  assert.equal(stale.stage, 'blocked')
+  assert(!stale.awaitingSource)
+  assert.equal(stale.source, original.source)
+  assert.equal(stale.report, original.report)
+
+  x.send({ ...publish, csv: incoming, weekdays: false }, monday + day)
+  x.send({ type: 'run', revision: 2 }, monday + day)
+  x.send({ ...publish, csv: incoming, weekdays: false }, monday + day)
+  x.update(sample, monday + 2 * day)
+  await x.tick(monday + 2 * day)
+  const old = x.restart().jobs[1]
+  assert.equal(old.stage, 'blocked')
+  assert(!old.awaitingSource)
+  assert.equal(file(x.state(), old.source).body, incoming)
 })
 
 test('Stale, future, missing or substituted files cannot revive preview counts or leak rejected bytes', async (t) => {

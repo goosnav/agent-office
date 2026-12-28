@@ -67,7 +67,7 @@ function Waiting({ message }: { message: Message }) {
     const id = window.setInterval(() => tick(Date.now()), 2000)
     return () => clearInterval(id)
   }, [])
-  const limit = admission(budgetState(c, now), replyTokens(message))
+  const limit = admission(budgetState(c, now), replyTokens(message), false, message.model)
   if (!limit.ok)
     return (
       <>

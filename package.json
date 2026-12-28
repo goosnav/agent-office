@@ -12,6 +12,8 @@
     "lint": "biome lint src tests",
     "check": "npm run lint && npm test && npm run build && python3 -B dev/check_spec.py",
     "test:manager": "tsx scripts/live-management.ts",
+    "test:storage-load": "tsx scripts/storage-load.ts",
+    "test:desk": "tsx scripts/live-desk.ts",
     "test:task": "tsx scripts/live-task.ts",
     "test:team": "tsx scripts/live-team.ts",
     "test:task-ui": "node scripts/live-task-ui.mjs",

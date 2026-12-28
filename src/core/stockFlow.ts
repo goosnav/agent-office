@@ -1,4 +1,4 @@
-import { addFile, check, file, sameObservation } from './inventory'
+import { addFile, check, file, sameObservation, stockLifetime } from './inventory'
 import { item, sameItem, savedTarget } from './targets'
 import { human } from './team'
 import type { Company, Job } from './types'
@@ -13,7 +13,7 @@ export type StockRead = { csv: string; modified: number }
 export function sourceProblem(expected: string, read: StockRead | undefined, at: number) {
   if (!read)
     return 'Check the Library CSV path, size and permissions. Use a regular file outside repositories.'
-  if (read.modified > at || at - read.modified > 86_400_000)
+  if (read.modified > at || at - read.modified > stockLifetime)
     return 'Supply a current Library export. Its file time must be within the last 24 hours.'
   const scope = item(expected)
   const seen = item(read.csv)
@@ -81,8 +81,8 @@ export function acceptSource(c: Company, job: Job, read: StockRead, at: number) 
   check(!problem, problem ?? 'Check the Library CSV.')
   job.source = addFile(c, 'inventory.csv', read.csv, human(c).id, read.modified, job.id).id
   delete job.awaitingSource
-  const target = w.target === undefined ? savedTarget(c, read.csv) : undefined
-  job.target = w.target ?? target?.units
+  const target = job.target === undefined ? savedTarget(c, read.csv) : undefined
+  job.target ??= target?.units
   job.targetVersion = target?.version
   job.stage = job.target === undefined ? 'target' : 'prepare'
   job.reason = job.stage === 'target' ? 'Set the inventory target in My work.' : ''

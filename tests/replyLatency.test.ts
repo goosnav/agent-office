@@ -244,6 +244,78 @@ test('a question that cannot fit does not silence another employee, and runs aft
   validateSnapshot(f.get())
 })
 
+const request = { type: 'task', owner: 'E-101', brief: 'Summarize the handoff.' } as const
+
+test('ready assignments and manager reviews alternate without consuming the turn reserved for chat', async (t) => {
+  const response = JSON.stringify({ action: 'hold', recipient: '', body: 'The handoff is clear.' })
+  const { create, scheduler } = fixture(t, () => Response.json({ ...receipt, response }))
+  const f = create()
+  f.send({ type: 'management', manager: 'E-102', objective: 'Review handoffs.', enabled: true })
+  for (let i = 0; i < 5; i++) f.send({ ...request, brief: `Summarize handoff ${i}.` })
+  await scheduler.tick()
+  await scheduler.tick()
+  f.send(ask)
+  for (let i = 0; i < 5; i++) await scheduler.tick()
+  const c = validateSnapshot(f.get())
+  assert.deepEqual(
+    c.turns.map((turn) => turn.work),
+    ['W-1', 'W-2', 'M-1', 'D-1', 'W-3', 'D-2', 'W-4'],
+  )
+  assert(c.turns.every((turn) => turn.status === 'verified'))
+})
+
+test('continuous chat gives each other office a turn even when its nearest neighbor has a backlog', async (t) => {
+  const { create, scheduler } = fixture(t, () => Response.json(receipt))
+  const chat = create()
+  const offices = [create(), create()]
+  for (const office of offices) for (let i = 0; i < 4; i++) office.send(request)
+  for (let i = 0; i < 12; i++) {
+    if (!chat.get().memos.some((m) => m.state === 'waiting')) chat.send(ask)
+    await scheduler.tick()
+  }
+  for (const office of offices) assert.equal(office.get().jobs[0].stage, 'complete')
+})
+
+test('local rules share idle time without stealing the next generation from a waiting office', async (t) => {
+  let finish!: ReadableStreamDefaultController<Uint8Array>
+  const pending = new ReadableStream<Uint8Array>({
+    start(controller) {
+      finish = controller
+    },
+  })
+  let first = true
+  const { create, scheduler } = fixture(t, () => {
+    if (!first) return Response.json(receipt)
+    first = false
+    return new Response(pending)
+  })
+  const busy = create()
+  const waiting = create()
+  const localOffices = [create(), create()]
+  busy.send(request)
+  busy.send(request)
+  waiting.send(request)
+  for (const office of localOffices) {
+    office.send({ type: 'edit', id: 'E-101', ...analysts[0] })
+    office.send({ type: 'edit', id: 'E-102', ...analysts[1] })
+    office.send(task)
+  }
+  const active = scheduler.tick()
+  try {
+    await scheduler.tick()
+    await scheduler.tick()
+    for (const office of localOffices) assert.equal(office.get().jobs[0].stage, 'review')
+    assert.equal(waiting.get().turns.length, 0)
+  } finally {
+    finish.enqueue(Buffer.from(JSON.stringify(receipt)))
+    finish.close()
+    await active
+  }
+  await scheduler.tick()
+  assert.equal(waiting.get().jobs[0].stage, 'complete')
+  assert.equal(busy.get().turns.length, 1)
+})
+
 for (const [reason, respond, pattern, spent] of [
   ['empty', () => Response.json({ ...receipt, response: ' ' }), /empty/i, 64],
   ['length', () => Response.json({ ...receipt, done_reason: 'length' }), /limit/i, 64],
@@ -317,4 +389,33 @@ test('a meeting gets the next free turn ahead of queued work, then the task cont
   assert.equal(f.get().turns[1].work, 'W-1')
   assert.equal(validateSnapshot(f.get()).jobs[0].stage, 'complete')
   assert(!('format' in calls[1]))
+})
+
+test('Short local assignments use a small context, expand for a requested desk page and contract for the next task', async (t) => {
+  const replies = ['@tools/desk MERIDIAN', 'Meridian meets at noon.', 'Done.']
+  const { scheduler, create, calls } = fixture(t, () =>
+    Response.json({ ...receipt, response: replies.shift() }),
+  )
+  const f = create()
+  assert(f.folder)
+  writeFileSync(
+    join(f.folder, 'desks/E-101/files/guide.txt'),
+    `${'Plan '.repeat(10000)}MERIDIAN meets at noon. ${'Review '.repeat(500)}`,
+  )
+  const job = { type: 'task', owner: 'E-101', brief: 'Check meeting arrangements.' } as const
+  f.send(job)
+  await scheduler.tick()
+  await scheduler.tick()
+  f.send(job)
+  await scheduler.tick()
+  assert.deepEqual(
+    calls.map((c) => c.options.num_ctx),
+    [4096, 8192, 4096],
+  )
+  assert(
+    !calls[0].prompt.includes('noon') &&
+      calls[1].prompt.includes('noon') &&
+      !calls[2].prompt.includes('noon'),
+  )
+  assert(validateSnapshot(f.get()).jobs.every((j) => j.stage === 'complete'))
 })

@@ -253,3 +253,13 @@ test('Removing a local receipt after ZIP import isolates the damaged copy on sta
   )
   assert.equal(f.store.get(f.id).name, 'Desk')
 })
+
+test('Working transfers keep editable notes even after thousands of projected result copies', (t) => {
+  const f = fixture(t)
+  const prefix = 'desks/E-101/files/'
+  for (let i = 0; i < 2100; i++) f.write(`${prefix}F-${i}-result.md`, 'projected')
+  f.write(`${prefix}roadmap.md`, 'editable')
+  const files = f.files()
+  assert.equal(files[`${prefix}roadmap.md`], 'editable')
+  assert(!Object.values(files).includes('projected'))
+})

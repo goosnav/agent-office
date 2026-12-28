@@ -8,6 +8,7 @@ import {
   taskTokens,
   writingTokens,
 } from '../core/budget'
+import { meetingQueue } from '../core/meetings'
 import { estimate, hireAllowance } from '../core/staffingBudget'
 import { offline } from '../core/team'
 import { Heading, useOffice, when } from './shared'
@@ -39,26 +40,36 @@ export default function Budget() {
     const review = j.stage === 'review'
     const e = c.employees.find((e) => e.id === (review ? j.reviewer : j.owner))
     if (!e || e.model === offline || e.paused) continue
-    const result = admission(state, sizeOf(j, e.model), review)
+    const result = admission(state, sizeOf(j, e.model), review, e.model)
     if (!result.ok) waiting.push({ id: j.id, ...result })
   }
   for (const m of [...c.memos, ...(c.dispatches ?? [])]) {
     if (m.state !== 'waiting') continue
-    const result = admission(state, 'author' in m ? replyTokens(m) : writingTokens)
+    const result = admission(state, 'author' in m ? replyTokens(m) : writingTokens, false, m.model)
     if (!result.ok) waiting.push({ id: m.id, ...result })
   }
+  for (const { id, result } of meetingQueue(c, at, state)) {
+    if (!result.ok) waiting.push({ id, ...result })
+  }
+  const scope = limits.apiOnly ? 'API ' : ''
   const amounts = [
     ['Confirmed today', state.spent],
     ['Pending receipts', state.pending],
-    ['Daily remainder', state.remaining],
-    ['Reserved for reviews', state.reserve],
-    ['Burst remaining', state.burst],
-    ['Ordinary tokens available now', state.available],
+    [`${scope}Daily remainder`, state.remaining],
+    [`${scope}Reserved for reviews`, state.reserve],
+    [`${scope}Burst remaining`, state.burst],
+    [`${scope}Ordinary tokens available now`, state.available],
   ] as const
   return (
     <>
       <Heading>Company token budget</Heading>
       <section>
+        {limits.apiOnly && (
+          <p>
+            Only billed APIs draw from these limits. Local and CLI plan usage is tracked separately. Provider
+            quotas still apply.
+          </p>
+        )}
         <dl>
           {amounts.map(([label, n]) => (
             <div key={label}>
@@ -115,6 +126,7 @@ export default function Budget() {
               try {
                 const saved = await send({
                   type: 'budget',
+                  apiOnly: !data.has('allModels'),
                   daily: Number(data.get('daily')),
                   reserve: Number(data.get('reserve')),
                   burst: Number(data.get('burst')),
@@ -128,6 +140,15 @@ export default function Budget() {
               }
             }}
           >
+            <label>
+              <input
+                type="checkbox"
+                name="allModels"
+                defaultChecked={!limits.apiOnly}
+                disabled={c.reviewOnly || saving}
+              />
+              Also limit local and CLI plan models
+            </label>
             {fields.map(([key, label]) => (
               <label key={key}>
                 {label}
@@ -155,8 +176,8 @@ export default function Budget() {
               />
             </label>
             <small>
-              Cumulative, including past hires. Set to zero to block new manager hires. Each new hire must fit
-              one full task turn per model employee in the daily ordinary budget.
+              Cumulative, including past hires. Set to zero to block new manager hires. For limited models,
+              allow one task turn per covered employee in the ordinary budget.
             </small>
             <details>
               <summary>API planning rates</summary>
@@ -185,8 +206,8 @@ export default function Budget() {
               independent reviews can use the protected reserve.
             </small>
             <p>
-              A task reserves up to {taskTokens.toLocaleString()} tokens per turn. Reviewed writing reserves
-              up to {writingTokens.toLocaleString()}.
+              For limited models, a task reserves up to {taskTokens.toLocaleString()} tokens per turn.
+              Reviewed writing reserves up to {writingTokens.toLocaleString()}.
               {(c.workflows.length > 0 || c.jobs.some((j) => !j.kind)) && (
                 <> Local inventory checks reserve up to {stockTokens.toLocaleString()}.</>
               )}{' '}

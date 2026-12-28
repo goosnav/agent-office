@@ -31,7 +31,7 @@ On return, restore the last view and selection. A compact **Since you left** lis
 | Find | Search name, role, project, task, evidence or decision ID. Enter opens the inspector. **Locate** reveals the desk or node. A hidden selection offers **Reveal** instead of silently changing filters. |
 | My work · top right | Open personal assignments, questions, reviews and decisions across your roles. Show a single item for a shared blocker. Open its brief, attach a deliverable, complete the task or veto it. [View the interaction](figures/my-work.svg). |
 | Directory | Look up any colleague by name, role, service or output. Inspect coverage, availability and handoff requirements. Open their workspace or route a request. |
-| Status and stop | Current active workers, spend committed and pending, connection health, **Pause company** and directly accessible **Stop all**. Stop remains usable during a modal, computer session or renderer fault through the app shell or tray. |
+| Status and stop | Current active workers, spend committed and pending, connection health, one **Stop** or **Play** button with a symbol for the current company. **File → Stop all**, Company home and the system tray provide the global action. The tray remains available during a modal or renderer fault on supported desktops. |
 
 Use stable selection keys `company / employee / work / action`. Preserve the open inspector section, unsent text, selected report, filters and draft graph edits on view switch. A selected rule with no desk highlights affected staff and opens its rule panel. A decision stays open on the same immutable revision. No extra submit occurs on focus, movement, tab change or reconnect.
 

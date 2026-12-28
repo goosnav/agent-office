@@ -38,14 +38,12 @@ export function Setup({
   list,
   close,
   open,
-  stop,
   startup = false,
 }: {
   start: Mode
   list: Summary[]
   close: () => void
   open: OpenCompany
-  stop: () => void
   startup?: boolean
 }) {
   const [mode, setMode] = useState(start)
@@ -451,11 +449,6 @@ export function Setup({
           </p>
         )}
         <div className="setupFooter">
-          {saved.some((item) => !item.reviewOnly && !item.paused) && (
-            <button type="button" className="danger" onClick={stop}>
-              <Glyph name="stop" /> Stop all
-            </button>
-          )}
           {firstLaunch && creating && !step && (
             <button
               type="button"

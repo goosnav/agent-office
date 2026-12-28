@@ -20,9 +20,11 @@ export function budgetBrief(c: Company, employee: string, at: number) {
   const s = budgetState(c, at, employee)
   const { input, output, ownInput, ownOutput } = s.usage
   return [
-    `Company daily token limit: ${s.limits.daily} tokens (UTC).`,
+    s.limits.apiOnly
+      ? `Billed API daily token limit: ${s.limits.daily} (UTC). Local and CLI plan usage tracked without office limits.`
+      : `Company daily token limit: ${s.limits.daily} tokens (UTC).`,
     `Tokens in/out today: you ${ownInput}/${ownOutput}, company ${input}/${output}.`,
-    `Ordinary tokens left: ${s.remaining - s.reserve} (${s.available} now). Review reserve left: ${s.reserve}. Held: ${s.pending}.`,
+    `${s.limits.apiOnly ? 'API ordinary' : 'Ordinary'} tokens left: ${s.remaining - s.reserve} (${s.available} now). Review reserve left: ${s.reserve}. Held: ${s.pending} (all models).`,
     `API estimate: ${s.usage.estimatedUSD || s.usage.apiHeld || s.usage.unpriced || s.usage.plan ? estimate(s) : 'no metered API cost'}.`,
   ].join('\n')
 }
@@ -36,30 +38,45 @@ export function hireAllowance(c: Company, at: number, model = '', reconsider?: s
   const hires = (c.approvals ?? []).filter((a) => a.staffing && a.target === 'hire')
   const used = hires.filter((a) => a.state === 'approved').length
   const pending = hires.filter((a) => a.state === 'pending' && a.staffing !== reconsider).length
-  const staffed = c.employees.filter((e) => !e.archived && e.kind === 'ai' && e.model !== offline).length
+  const metered = !s.limits.apiOnly || isHosted(model)
+  const active = c.employees.filter((e) => !e.archived && e.kind === 'ai' && e.model !== offline)
+  const staffed = s.limits.apiOnly ? active.filter((e) => isHosted(e.model)).length : active.length
+  const meteredPending = s.limits.apiOnly
+    ? hires.filter(
+        (a) =>
+          a.state === 'pending' &&
+          a.staffing !== reconsider &&
+          isHosted(c.dispatches?.find((d) => d.id === a.staffing)?.model ?? ''),
+      ).length
+    : pending
   const rates = s.limits.apiRates
   // A feasibility check, not a grant of individual tokens. Every actual turn
   // still requires normal admission. Do not take independent review capacity.
   const funded = Math.floor((s.limits.daily - s.limits.reserve) / taskTokens)
-  const free = Math.max(
-    0,
-    Math.min(
-      limit - used - pending,
-      funded - staffed - pending,
-      Math.floor((s.remaining - s.reserve) / taskTokens) - pending,
-    ),
-  )
+  const free = !metered
+    ? Math.max(0, limit - used - pending)
+    : Math.max(
+        0,
+        Math.min(
+          limit - used - pending,
+          funded - staffed - meteredPending,
+          Math.floor((s.remaining - s.reserve) / taskTokens) - meteredPending,
+        ),
+      )
   const reason =
     used + pending >= limit
       ? 'Company manager hire limit reached.'
       : isHosted(model) && !rates
         ? 'Set API planning rates before hiring a billed employee.'
-        : s.limits.burst < taskTokens || !free
+        : (metered && s.limits.burst < taskTokens) || !free
           ? 'Insufficient ordinary token capacity for another employee.'
           : ''
   const capacity = reason ? 0 : free
+  const room = metered
+    ? `${capacity} more affordable at ${taskTokens} ordinary tokens each.`
+    : `${capacity} slots left for this model.`
   const brief =
-    `Company manager hires: ${used} used + ${pending} pending of ${limit} total. ${staffed} model employees. ${capacity} more affordable at ${taskTokens} ordinary tokens each. ${reason}`.trim()
+    `Company manager hires: ${used} used + ${pending} pending of ${limit} total. ${active.length} model employees. ${room} ${reason}`.trim()
   const pricing =
     isHosted(model) && rates
       ? ` API planning USD per million tokens in/out: ${rates.input}/${rates.output}.`

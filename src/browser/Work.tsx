@@ -4,6 +4,7 @@ import { citation, item, savedTarget } from '../core/targets'
 import { offline, roster } from '../core/team'
 import type { Artifact, Command, Job } from '../core/types'
 import { isOpen } from '../core/work'
+import { hasWritingTurns } from '../core/writing'
 import { download } from './backup'
 import Catalog from './Catalog'
 import Checklist from './Checklist'
@@ -223,14 +224,11 @@ function Report({ j }: { j: Job }) {
             </button>
           </form>
         )}
-        {j.stage === 'blocked' &&
-          j.kind === 'writing' &&
-          !j.result &&
-          c.turns.filter((t) => t.work === j.id).length <= (j.report ? 3 : 2) && (
-            <button type="button" onClick={() => send({ type: 'retryWriting', id: j.id })}>
-              Retry writing
-            </button>
-          )}
+        {j.stage === 'blocked' && j.kind === 'writing' && hasWritingTurns(c, j) && (
+          <button type="button" onClick={() => send({ type: 'retryWriting', id: j.id })}>
+            Retry writing
+          </button>
+        )}
         {j.stage === 'blocked' && j.kind === 'task' && !j.report && !c.reviewOnly && (
           <button type="button" onClick={() => send({ type: 'retryTask', id: j.id })}>
             Retry task

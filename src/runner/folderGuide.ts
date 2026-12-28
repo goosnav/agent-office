@@ -7,7 +7,10 @@ Manage saves new revisions without replacing earlier copies. Edit job.md
 for instructions, context.md for background and role.md for an AI brief
 if present. Put important points first. Talk uses up to 800 UTF-8 bytes
 from the four instruction files together. Files over 128 KiB are skipped.
-Put longer material in files/ and request it by name when needed.
+For Assign, put longer text, Markdown or CSV documents in files/. The
+employee can search their desk with @tools/desk keywords or request a page
+such as @tools/desk files/Plan.md#2. Keep each file at or below 128 KiB.
+Only store material that may go to the employee's configured provider.
 In Talk you can ask about @self/profile.md for the current profile,
 @self/job.md for instructions, @self/context.md for background or
 @self/role.md for an existing role brief. The employee gets short
@@ -21,7 +24,9 @@ Use --list for company IDs and revisions or --help for other owner commands.
 
 Ask an employee about their token usage or spending in Talk. Management
 and approval requests include live usage. Review the shared token limits,
-manager hiring allowance and API estimates in Server Rack. Managers share
+manager hiring allowance and API estimates in Server Rack. By default
+only billed APIs draw from the token allowance. Local and CLI plan usage
+is tracked. Existing explicit all-model limits remain in force. Managers share
 one cumulative hire by default. Firing does not refund the slot. To allow
 hiring on a billed API, enter company planning rates for both input and
 output. Provider invoices and CLI plan allowances are separate.

@@ -203,13 +203,25 @@ export function authorizeMeeting(c: Company, m: Meeting) {
   })
 }
 
+// The speaker can switch models on every handoff. A blocked speaker should
+// wait without preventing another room from using an eligible model.
+export function* meetingQueue(c: Company, at: number, budget?: ReturnType<typeof budgetState>) {
+  for (const m of c.meetings ?? []) {
+    if (m.state !== 'waiting' || at < m.updated || at >= meetingDeadline(m) || !authorizeMeeting(c, m))
+      continue
+    const model = person(c, meetingSpeaker(m)).model
+    budget ??= budgetState(c, at)
+    const result = admission(budget, writingTokens, false, model)
+    yield { id: m.id, model, index: m.lines.length, result }
+  }
+}
+
 export function nextMeeting(c: Company, at: number) {
-  const m = c.meetings?.find(
-    (m) => m.state === 'waiting' && at >= m.updated && at < meetingDeadline(m) && authorizeMeeting(c, m),
-  )
-  if (!m || c.turns.some((t) => t.status === 'running') || !admission(budgetState(c, at), writingTokens).ok)
-    return
-  return { id: m.id, model: person(c, meetingSpeaker(m)).model, index: m.lines.length }
+  for (const { id, model, index, result } of meetingQueue(c, at)) {
+    if (!result.ok) continue
+    if (c.turns.some((t) => t.status === 'running')) return
+    return { id, model, index }
+  }
 }
 
 export function startSpeech(c: Company, id: string, index: number, lease: string, at: number) {

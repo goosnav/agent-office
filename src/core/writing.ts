@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { addFile, check, file } from './records'
 import { human, offline, person } from './team'
 import type { Company, Job } from './types'
+import { confirmedPreflight } from './usage'
 
 export const writingLimits = { turns: 4, seconds: 90, context: 8192, output: 512 } as const
 const verdict = z.strictObject({
@@ -52,16 +53,17 @@ function writingEvidence(c: Company, job: Job) {
 }
 
 function remaining(c: Company, job: Job) {
-  return writingLimits.turns - c.turns.filter((t) => t.work === job.id).length
+  return writingLimits.turns - c.turns.filter((t) => t.work === job.id && !confirmedPreflight(t)).length
+}
+
+export function hasWritingTurns(c: Company, job: Job) {
+  return !job.result && remaining(c, job) >= (job.report ? 1 : 2)
 }
 
 export function admitWriting(c: Company, job: Job) {
   checkWriters(c, job)
   const { draft } = writingEvidence(c, job)
-  check(
-    !job.result && remaining(c, job) >= (draft ? 1 : 2),
-    'Review closed or turn limit reached. Start a new brief.',
-  )
+  check(hasWritingTurns(c, job), 'Review closed or turn limit reached. Start a new brief.')
   check((job.stage === 'review') === !!draft, 'Draft and writing step disagree.')
 }
 

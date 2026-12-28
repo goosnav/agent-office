@@ -1,5 +1,15 @@
 import { randomUUID } from 'node:crypto'
-import { closeSync, lstatSync, mkdirSync, openSync, readdirSync, renameSync, rmdirSync } from 'node:fs'
+import {
+  closeSync,
+  lstatSync,
+  mkdirSync,
+  openSync,
+  readdirSync,
+  renameSync,
+  rmdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { approvalStep } from '../core/approvals'
@@ -28,6 +38,8 @@ import { type Purpose, Workspace } from './workspace'
 const newer = 'A newer version of Agent Office saved this company. Update the app before opening it.'
 const damaged =
   'Company data could not be verified. Keep the original file and open a verified backup for review.'
+const pendingStop =
+  'Work is blocked, but the pause could not be saved. Check disk space and permissions, then retry Stop all before restarting.'
 function unavailable(error: unknown) {
   if (error instanceof Error && error.message === newer) return newer
   const code = Number((error as { errcode?: number })?.errcode) & 255
@@ -183,6 +195,7 @@ class Database {
 }
 export class Store {
   private companies = new Map<string, Database>()
+  private stopHolds = new Set<string>()
   private deleted = new Set<string>()
   private failures = new Map<string, string>()
   private inbox = new Inbox()
@@ -193,7 +206,8 @@ export class Store {
   constructor(private root: string) {
     mkdirSync(root, { recursive: true, mode: 0o700 })
     this.disk = new DeskDisk(root)
-    for (const path of readdirSync(root)) {
+    const entries = new Set(readdirSync(root))
+    for (const path of entries) {
       const tomb = /^\.deleted-([a-f0-9-]{36})(?:-(company-\d{3,}))?$/.exec(path)
       if (tomb && lstatSync(join(root, path)).isDirectory()) {
         if (tomb[2] && DeskDisk.numbered(tomb[2])) this.disk.reserve(tomb[2])
@@ -222,6 +236,11 @@ export class Store {
     }
     for (const [id, db] of this.companies) {
       try {
+        if (db.current && entries.has(`.pause-${id}`)) {
+          this.stopHolds.add(id)
+          this.pauseCompany(db.current)
+          if (this.stopHolds.has(id)) continue
+        }
         if (db.current) this.project(db.current)
         for (const j of db.current?.turns ?? []) {
           if (j.status === 'running')
@@ -396,20 +415,29 @@ export class Store {
       this.get(id),
       employee,
       purpose,
-      purpose === 'inventory' ? 320 : purpose === 'meeting' ? 800 : purpose === 'task' ? 1450 : undefined,
+      purpose === 'inventory' ? 320 : purpose === 'meeting' ? 800 : 1450,
     )
   }
   issues() {
-    return Array.from(this.failures, ([id, message]) => ({ id, message }))
+    return [
+      ...Array.from(this.failures, ([id, message]) => ({ id, message })),
+      ...Array.from(this.stopHolds, (id) => ({ id, message: pendingStop, pendingStop: true })),
+    ]
+  }
+  stopPending(id: string) {
+    return this.stopHolds.has(id)
   }
   private available(id: string) {
+    check(!this.stopPending(id), pendingStop)
     check(!this.deleted.has(id), 'This company no longer exists.')
     const message = this.failures.get(id)
     if (message) throw Error(message)
     return this.companies.get(id)
   }
   all() {
-    return Array.from(this.companies.values()).flatMap((d) => (d.current ? [d.current] : []))
+    return Array.from(this.companies.values()).flatMap((d) =>
+      d.current && !this.stopPending(d.id) ? [d.current] : [],
+    )
   }
   list() {
     return this.all().map((c) => ({ ...summary(c), folder: this.folders.get(c.id) }))
@@ -621,16 +649,35 @@ export class Store {
     }
     return ''
   }
-  pauseAll() {
-    this.cancelReviews()
-    for (const c of this.all())
-      if (!c.reviewOnly && !c.paused)
+  // Stop each company independently. If SQLite cannot commit, exclude it from
+  // both owner actions and scheduling. A local marker lets the next runner
+  // complete the stop before it can resume a background company.
+  private pauseCompany(c: Company) {
+    const retry = this.stopHolds.delete(c.id)
+    const marker = join(this.root, `.pause-${c.id}`)
+    try {
+      if (!c.paused && !c.reviewOnly)
         this.apply({
           company: c.id,
           expected: c.revision,
           request: randomUUID(),
           command: { type: 'pause', value: true },
         })
+      if (retry) rmSync(marker, { force: true })
+    } catch {
+      this.stopHolds.add(c.id)
+      try {
+        writeFileSync(marker, '', { flag: 'wx', mode: 0o600, flush: true })
+      } catch {
+        // A marker may already exist, or even the fallback disk write failed.
+        // Keep the in-memory stop and report the unresolved pause either way.
+      }
+    }
+  }
+  pauseAll() {
+    this.cancelReviews()
+    for (const db of this.companies.values()) if (db.current) this.pauseCompany(db.current)
+    check(!this.stopHolds.size, pendingStop)
   }
   close() {
     this.cancelReviews()

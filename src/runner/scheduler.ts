@@ -43,12 +43,15 @@ function companyContext(purpose: string | undefined, room: number) {
 }
 
 export class Scheduler {
+  private closing = false
   private active = new Map<string, { lease: string; controller: AbortController; text: string }>()
   private seen = new Map<string, number>()
   private profilesAfter = 0
   private chatTurns = 0
-  private cursor = 0
-  private lastCheck = 0
+  // Direct chat and local rules running beside an active generation must
+  // not keep moving the next ordinary turn back to the same company.
+  private cursor = { ordinary: 0, chat: 0, local: 0 }
+  private queues = new Map<string, { checked?: number; managerNext?: boolean }>()
   readonly approvals: Approvals
   constructor(private store: Store) {
     this.approvals = new Approvals(store)
@@ -63,40 +66,51 @@ export class Scheduler {
   }
   draft(id: string, message: string) {
     const active = this.active.get(id)
-    if (!active?.text || active.controller.signal.aborted) return ''
+    if (!active?.text || active.controller.signal.aborted || this.store.stopPending(id)) return ''
     const c = this.store.get(id)
     const turn = c.turns.findLast((t) => t.lease === active.lease)
     return turn?.status === 'running' && turn.work === message ? active.text : ''
   }
   fence() {
     for (const [id, { lease, controller }] of this.active)
-      if (!this.store.get(id).turns.some((t) => t.lease === lease && t.status === 'running'))
+      if (
+        this.store.stopPending(id) ||
+        !this.store.get(id).turns.some((t) => t.lease === lease && t.status === 'running')
+      )
         controller.abort()
   }
+  stopAll() {
+    try {
+      this.store.pauseAll()
+    } finally {
+      this.fence()
+    }
+  }
   async tick(now = Date.now()) {
+    if (this.closing) return
     this.fence()
     const companies = this.store.all()
-    const checkSchedule = now - this.lastCheck >= 10000
-    if (checkSchedule) this.lastCheck = now
+    const localOnly = this.active.size > 0
+    const lane = localOnly ? 'local' : 'ordinary'
+    const rotate = (start: number) => companies.map((_, i) => (start + i) % companies.length)
     // Give live conversations the next free slot, without interrupting a
     // metered turn. Return to ordinary round-robin after three direct turns.
-    const order = companies.map((_, i) => (this.cursor + i) % companies.length)
-    if (now >= this.profilesAfter && !this.active.size) this.chatTurns = 0
+    let order = rotate(this.cursor[lane])
+    if (now >= this.profilesAfter && !localOnly) this.chatTurns = 0
     const priority = this.chatTurns < 3
-    if (priority && !this.active.size && companies.length > 1) {
-      const waiting = new Set(
-        order.filter((i) => {
-          const c = companies[i]
-          if (!c.background && now - (this.seen.get(c.id) ?? 0) > 8000) return false
-          const queued = nextQuestion(c, now)
-          return queued && isChat(queued)
-        }),
-      )
-      order.sort((a, b) => Number(waiting.has(b)) - Number(waiting.has(a)))
+    const chats = new Set<number>()
+    if (priority && !localOnly && companies.length > 1) {
+      for (const i of rotate(this.cursor.chat)) {
+        const c = companies[i]
+        if (!c.background && now - (this.seen.get(c.id) ?? 0) > 8000) continue
+        const queued = nextQuestion(c, now)
+        if (queued && isChat(queued)) chats.add(i)
+      }
+      if (chats.size) order = [...chats, ...order.filter((i) => !chats.has(i))]
     }
     for (const index of order) {
       // A checkpoint error must not starve every other company on the next tick.
-      this.cursor = (index + 1) % companies.length
+      this.cursor[chats.has(index) ? 'chat' : lane] = (index + 1) % companies.length
       let c = companies[index]
       if (c.reviewOnly) continue
       const expired = c.meetings?.find((m) => isMeetingOpen(m) && now >= meetingDeadline(m))
@@ -114,7 +128,10 @@ export class Scheduler {
         continue
       c = this.approvals.poll(c)
       c = this.store.receive(c, now)
-      if (checkSchedule) {
+      const queue = this.queues.get(c.id) ?? {}
+      this.queues.set(c.id, queue)
+      if (queue.checked === undefined || now < queue.checked || now - queue.checked >= 10000) {
+        queue.checked = now
         const w = c.workflows.at(-1)
         const waiting =
           w?.library &&
@@ -129,9 +146,11 @@ export class Scheduler {
       // paid call to make room, or let the assignment backlog expire a meeting.
       const direct = priority && queued && isChat(queued)
       const meeting = direct ? undefined : nextMeeting(c, now)
-      const work = direct || meeting ? undefined : ready(c, now)
+      const queuedWork = direct || meeting ? undefined : ready(c, now)
       const urgent = queued && !queued.profile && (priority || !isChat(queued))
-      const dispatch = work || urgent || meeting ? undefined : nextDispatch(c, now)
+      const management = localOnly || urgent || meeting ? undefined : nextDispatch(c, now)
+      const dispatch = queuedWork && !queue.managerNext ? undefined : management
+      const work = dispatch ? undefined : queuedWork
       const question = work || meeting || dispatch ? undefined : queued
       if (question?.profile && now < this.profilesAfter) continue
       const candidate = work || question || meeting || dispatch
@@ -140,7 +159,7 @@ export class Scheduler {
         ? person(c, assignee(work)).model
         : (question?.model ?? dispatch?.model ?? meeting?.model)
       if (!model) continue
-      if (model !== offline && this.active.size) continue
+      if (model !== offline && localOnly) continue
       const lease = randomUUID()
       const claimed = this.store.step(
         c.id,
@@ -150,6 +169,7 @@ export class Scheduler {
         now,
       )
       const job = claimed.jobs.find((j) => j.lease === lease)
+      if (queuedWork && management) queue.managerNext = !!work
       if (!job && !claimed.turns.some((t) => t.lease === lease)) return
       if (model !== offline && !claimed.turns.some((t) => t.lease === lease && t.hold))
         throw Error('Missing token reservation.')
@@ -157,7 +177,7 @@ export class Scheduler {
       const active = { controller, lease, text: '' }
       this.active.set(c.id, active)
       const chat = question && isChat(question)
-      this.chatTurns = chat ? (this.chatTurns + 1) % 4 : 0
+      if (!localOnly) this.chatTurns = chat ? (this.chatTurns + 1) % 4 : 0
       let generating = false
       try {
         if (model === offline) {
@@ -319,12 +339,17 @@ export class Scheduler {
                 fields,
                 directTask,
               )
-            : await infer(model, input, bounded, started, {
+            : await infer(model, assignment?.prompt ?? input, bounded, started, {
+                system: assignment?.system,
                 fields,
                 drafting: job?.kind === 'writing' && job.stage === 'prepare',
-                window: window ?? (fullTurn ? writingLimits : { context: 2048, output: 200 }),
+                window:
+                  directTask && Buffer.byteLength(input) + taskLimits.output + 192 <= 4096
+                    ? { ...taskLimits, context: 4096 }
+                    : (window ?? (fullTurn ? writingLimits : { context: 2048, output: 200 })),
                 preview,
               })
+        if (this.closing || this.store.stopPending(c.id)) return
         let observation: string | undefined
         let pin: Pin | undefined
         if (
@@ -381,6 +406,7 @@ export class Scheduler {
           ...(context ? { contextDigest: digest(context) } : {}),
         })
       } catch (e) {
+        if (this.closing || this.store.stopPending(c.id)) return
         const turn = this.store.get(c.id).turns.find((t) => t.lease === lease)
         const error = e instanceof Error ? e.message.slice(0, 400) : 'Provider unavailable.'
         // Cancellation during the model lookup may already have fenced this
@@ -396,14 +422,23 @@ export class Scheduler {
     }
   }
   shutdown() {
+    this.closing = true
+    let failed = false
     for (const [id, { lease, controller }] of this.active) {
-      if (this.store.get(id).turns.some((t) => t.lease === lease && t.status === 'running'))
-        this.store.step(id, {
-          type: 'interrupt',
-          lease,
-          reason: 'Runner quit during turn. Review before resuming.',
-        })
       controller.abort()
+      if (this.store.stopPending(id)) continue
+      try {
+        if (this.store.get(id).turns.some((t) => t.lease === lease && t.status === 'running'))
+          this.store.step(id, {
+            type: 'interrupt',
+            lease,
+            reason: 'Runner quit during turn. Review before resuming.',
+          })
+      } catch {
+        // A durable running lease will be interrupted on the next successful open.
+        failed = true
+      }
     }
+    check(!failed, 'Runner quitting. Some interrupted work could not be saved. Check usage after restart.')
   }
 }

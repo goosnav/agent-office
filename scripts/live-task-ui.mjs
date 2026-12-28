@@ -7,7 +7,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-const model = 'llama3.2:1b'
+const model = process.env.AO_TASK_MODEL || 'llama3.2:1b'
 const brief =
   'Use only the facts in @library/program.md. Give our guests the room number and passcode in one sentence.'
 function restrict() {
@@ -30,7 +30,7 @@ async function run() {
   const home = mkdtempSync(join(tmpdir(), 'office-task-ui-'))
   const port = '43973'
   const runner = spawn(process.execPath, ['--import', import.meta.url, 'build/runner.cjs'], {
-    env: { AO_PORT: port, AO_HOME: home, AO_TASK_UI_GUARD: '1' },
+    env: { AO_PORT: port, AO_HOME: home, AO_TASK_MODEL: model, AO_TASK_UI_GUARD: '1' },
     stdio: ['ignore', 'pipe', 'inherit'],
   })
   const exit = once(runner, 'exit')
@@ -86,6 +86,8 @@ async function run() {
     const [saved] = await Promise.all([page.waitForEvent('download'), download.click()])
     const result = readFileSync(await saved.path(), 'utf8')
     assert(result.includes(code) && result.includes(room), result)
+    assert.equal(new Intl.Segmenter('en', { granularity: 'sentence' }).segment(result).containing(0)?.segment, result)
+    assert.doesNotMatch(result, /E-\d+|@library|@tools|\n|I will respond|Requested by/i)
     assert((await panel.innerText()).includes(result))
     const receipt = 'E-101 · ' + model + ' · response received'
     await panel.getByText(receipt, { exact: true }).waitFor()

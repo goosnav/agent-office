@@ -7,6 +7,7 @@ import { test } from 'node:test'
 import { backup, openZip, saveZip, unlock } from '../src/browser/backup'
 import { commit } from '../src/core/company'
 import { nextQuestion } from '../src/core/conversation'
+import { toolLimit } from '../src/core/task'
 import { observations } from '../src/core/guidance'
 import { interviews } from '../src/core/interview'
 import { digest, sample } from '../src/core/inventory'
@@ -293,6 +294,23 @@ test('A ZIP preserves observations as data, cancels a running lease and carries 
     (b) => b.turns.unshift({ ...b.turns[0], lease: 'extra' }),
   )
   reject(complete(complete(send(company(), assign))), (b) => (b.turns[0].observation = 'Unexpected'))
+})
+
+test('Task restoration checks the claim count and the tool ceiling independently', () => {
+  let c = send(company(local), task)
+  for (let i = 0; i < toolLimit; i++) c = observe(c, `@tools/desk files/dispatch.md#${i + 1}`)
+  const done = complete(c, 'West route.')
+  assert.equal(restore(done).turns.length, toolLimit + 1)
+  reject(
+    done,
+    (b) => {
+      b.jobs[0].attempts++
+    },
+    (b) => {
+      b.jobs[0].attempts++
+      b.turns.unshift({ ...b.turns[0], lease: 'extra' })
+    },
+  )
 })
 
 test('Reassignment, retries and manager interviews remain valid for an unreviewed task', () => {

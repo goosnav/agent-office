@@ -38,7 +38,7 @@ ${c.handbook?.['START.md'] ? 'Open library/templates/START.md for the first assi
 
 Write plain UTF-8 Markdown below the comments or replace the file. For each
 model turn the app reads four instruction files. Put essentials first. The
-app shares at most 800 UTF-8 bytes for Talk or 4,096 bytes for other tasks,
+app shares at most 800 UTF-8 bytes for Talk or 1,450 bytes for other tasks,
 including labels. Long files get excerpts. Files over 128 KiB are skipped.
 Use separate files in your desk's files/ folder for longer references.
 

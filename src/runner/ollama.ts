@@ -115,11 +115,13 @@ export async function infer(
   beginGeneration: () => void,
   {
     fields,
+    system,
     drafting,
     window = writingLimits,
     preview,
   }: {
     fields?: Record<string, unknown>
+    system?: string
     drafting?: boolean
     window?: { context: number; output: number; characters?: number }
     preview?: Preview
@@ -132,6 +134,7 @@ export async function infer(
   const body = {
     model: model.split('@')[0],
     stream: !!preview,
+    system,
     think: false,
     format: fields
       ? {

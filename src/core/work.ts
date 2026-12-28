@@ -1,14 +1,15 @@
-import { allowsWork } from './budget'
+import { allowsWork, budgetState } from './budget'
 import { cancelQuestions, finishQuestion, startQuestion } from './conversation'
-import { addFile, check, file, readEvidence, report } from './inventory'
+import { addFile, check, file, readEvidence, report, stockLifetime } from './inventory'
 import { cancelDispatches, finishDispatch, startDispatch } from './management'
 import { endMeeting, expireMeeting, finishSpeech, startSpeech } from './meetings'
 import { reportedMood } from './mood'
 import { isPlan } from './source'
 import { admitTask, finishTask, taskEmployee } from './task'
 import { citation, savedTarget } from './targets'
-import { offline, person } from './team'
+import { human, offline, person } from './team'
 import type { Company, Job, WorkerCommand } from './types'
+import { confirmedPreflight } from './usage'
 import { admitWriting, finishWriting, writingLimits } from './writing'
 
 export const isOpen = (j: Job) => !['complete', 'vetoed', 'ordered', 'declined'].includes(j.stage)
@@ -81,16 +82,27 @@ export function dueDate(c: Company, at: number) {
 export const assignee = (j: Job) => (j.stage === 'review' ? j.reviewer : j.owner)
 export function ready(c: Company, at = c.events.at(-1)?.at ?? 0) {
   if (c.paused || c.allHands || c.reviewOnly) return
+  // One immutable view per queue scan. Local rules need no ledger replay.
+  let state: ReturnType<typeof budgetState> | undefined
+  const budget = () => (state ??= budgetState(c, at))
   return c.jobs
     .filter(
       (j) =>
         ['prepare', 'review'].includes(j.stage) &&
         !j.lease &&
         !person(c, assignee(j)).paused &&
-        allowsWork(c, j, at),
+        allowsWork(c, j, budget),
     )
     .sort((a, b) => a.updated - b.updated)[0]
 }
+// attempts counts claims since the most recent source or stage change. Only
+// discount unsent calls in that exact window, including late confirmations.
+export function stockAttempts(c: Company, j: Job) {
+  if (!j.attempts) return 0
+  const recent = c.turns.filter((t) => t.work === j.id).slice(-j.attempts)
+  return j.attempts - recent.filter(confirmedPreflight).length
+}
+
 export function interrupt(c: Company, j: Job, reason: string, at: number) {
   const t = c.turns.find((t) => t.lease === j.lease)
   if (t?.status !== 'running') return
@@ -100,7 +112,25 @@ export function interrupt(c: Company, j: Job, reason: string, at: number) {
   j.lease = undefined
   j.reason = reason
   j.updated = at
-  if (t.model !== offline || j.attempts >= 3) j.stage = 'blocked'
+  if (t.model !== offline || stockAttempts(c, j) >= 3) j.stage = 'blocked'
+}
+
+// A queued count can expire before capacity becomes available. Keep the
+// original observation in history. Only an untouched, still-linked check may
+// wait for a replacement automatically. Never change evidence under review.
+function expiredBeforeStart(c: Company, j: Job, at: number) {
+  const w = c.workflows.at(-1)
+  return (
+    !j.kind &&
+    j.stage === 'prepare' &&
+    !j.report &&
+    !j.attempts &&
+    w?.library &&
+    !w.detached &&
+    w.revision === j.workflow &&
+    at - file(c, j.source).at > stockLifetime &&
+    !c.turns.some((t) => t.work === j.id)
+  )
 }
 function verifyResponse(f: ReturnType<typeof readEvidence>, result?: string) {
   check(result, 'Missing model evidence.')
@@ -140,7 +170,20 @@ export function advance(c: Company, x: Exclude<WorkerCommand, { type: 'due' | 'r
       )
       if (j.kind === 'task') admitTask(c, j)
       else if (j.kind === 'writing') admitWriting(c, j)
-      else readEvidence(c, j, at)
+      else if (expiredBeforeStart(c, j, at)) {
+        j.source = addFile(c, 'inventory.csv', '', human(c).id, at, j.id).id
+        j.awaitingSource = true
+        // Re-resolve a saved default against the fresh file, but preserve a
+        // target the owner gave for this particular assignment.
+        if (j.targetVersion) {
+          delete j.targetVersion
+          delete j.target
+        }
+        j.stage = 'blocked'
+        j.updated = at
+        j.reason = 'The count expired before work started. Waiting for a current Library CSV.'
+        return `${j.id} blocked · ${j.reason}`
+      } else readEvidence(c, j, at)
     } catch (err) {
       j.stage = 'blocked'
       j.reason = (err as Error).message

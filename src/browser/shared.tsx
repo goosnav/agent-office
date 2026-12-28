@@ -14,7 +14,6 @@ type Context = {
   select: (id: string, destination?: string) => void
   switchEmployee: (id: string) => void
   error: (msg: string) => void
-  stop: () => void
   group: string[]
   copies: boolean
 }

@@ -13,6 +13,7 @@ import {
   meetingFieldsFor,
   meetingLimit,
   meetingPrompt,
+  meetingQueue,
   meetingSpeaker,
   meetingTranscript,
   nextMeeting,
@@ -285,6 +286,36 @@ test('protected review tokens cannot fund meetings and idle invitations expire w
   await scheduler.tick(meetingDeadline(m))
   assert.equal(f.c.meetings?.[0].state, 'canceled')
   assert.equal(f.c.turns.length, 0)
+})
+
+test('a blocked API meeting leaves unrelated CLI and local speakers eligible', () => {
+  const api = `openai+env/model@${'b'.repeat(64)}`
+  const plan = `codex+plan/default@${'d'.repeat(64)}`
+  const budget = { type: 'budget', apiOnly: true, daily: 0, reserve: 0, burst: 0, hours: 1 } as const
+  let c = office()
+  for (const model of [api, plan]) c = apply(c, { type: 'bind', model, enabled: true })
+  c = apply(c, { type: 'edit', id: chair, ...people[0], model: api })
+  c = apply(c, { type: 'hire', people: [{ ...people[0], name: 'Paul', model: plan }] })
+  c = apply(c, budget)
+  c = apply(c, meet)
+  c = apply(c, { ...meet, chair: 'E-104', guests: ['E-103'] })
+  assert.deepEqual(
+    [...meetingQueue(c, Date.now())].map(({ id, result }) => [id, result.ok]),
+    [
+      ['R-1', false],
+      ['R-2', true],
+    ],
+  )
+  assert.throws(() => apply(c, speak()))
+  assert.deepEqual(nextMeeting(c, Date.now()), { id: 'R-2', model: plan, index: 0 })
+  c = apply(c, { ...speak(), id: 'R-2' })
+  assert.equal(nextMeeting(c, Date.now()), undefined)
+  c = apply(c, finish(speech('Please share your progress.', 'E-103')))
+  assert.deepEqual(nextMeeting(c, Date.now()), { id: 'R-2', model, index: 1 })
+  c = apply(c, { ...budget, apiOnly: false })
+  assert.equal(nextMeeting(c, Date.now()), undefined)
+  c = apply(c, { ...budget, daily: writingTokens, burst: writingTokens })
+  assert.deepEqual(nextMeeting(c, Date.now()), { id: 'R-1', model: api, index: 0 })
 })
 
 test('only explicit outcome facts reach the meeting, and reopened work cancels pending reviews', () => {

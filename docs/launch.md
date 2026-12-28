@@ -6,6 +6,8 @@ The primary entry is **Agent Office** on Ubuntu x64, **Agent Office.exe** on Win
 
 The GUI starts a bundled Node.js 24.21.0 engine and opens the default browser at `http://127.0.0.1:43851/`. A launch link contains a short-lived, single-use ticket. Treat the link as private. Use the launcher again to open another tab or recover an expired session.
 
+The title-bar **Stop** button applies to the open company. The same button changes to **Play**. **File → Stop all** and Company home can stop every loaded company. If a company cannot be stopped on disk, fix the storage problem and retry **Stop all** before restarting. Home shows the affected company file and offers recovery even when no company can open.
+
 The tray menu shows the count of active companies and contains Open Agent Office, Stop all and Quit runner. The macOS menu bar uses **AO**. On Linux, the indicator needs a desktop with D-Bus StatusNotifierItem support. The browser remains usable if the indicator is absent. Stop all pauses dispatch and keeps the app available. Quit runner shuts down local work. Reopening starts the runner and reads the saved companies. Closing only the browser leaves the runner active. Only enabled background work can proceed while the client is away. A sleeping or powered-off computer cannot run scheduled work.
 
 | Target | Application state directory | Alternative entry points |
@@ -91,6 +93,8 @@ When two companies share a name, the switcher shows the folder first, such as **
 
 Edit the instruction files in a text editor and save as UTF-8 Markdown. For example, add “Check the current house style before drafting public copy” to `prompts/task.md`. The next relevant model turn reads the company and activity instructions plus the employee’s job and context. Keep key instructions first. The runner trims optional text to fit the activity. Short local Talk questions start at 2,048 context tokens with a 320-token output limit. Longer messages and explicit references get more room. Ask about `@self/profile.md`, `@self/job.md`, `@self/context.md` or `@self/role.md` for a short passage. Local rules ignore these files. Saving a file never starts a model call.
 
+In **Assign**, a connected employee can look up relevant pages in their own job, role, context and working documents. Place text, Markdown and CSV files under `desks/E-101/files/` for that employee. The selected model receives the excerpts it requests, including when that model runs outside this computer. Shared Library documents still require explicit references or grants. See [search and tool limits](../dev/assignments.md#company-files-and-tools).
+
 Keep secrets out of instructions and shared documents. They cannot grant access to your computer or another company. Editing a desk copy leaves verified work unchanged.
 
 ## Save and reopen
@@ -111,7 +115,7 @@ Press **Esc** in **3D office**. Choose a workspace on the left. To return to the
 
 1. In **Management → Organization**, choose the lead. Set **Rank** to Manager or Executive and enable **Allow staffing proposals** if appropriate. Choose each direct report and set **Reports to**. Specialists and operators have no staffing authority. Managers can staff those two ranks up to seven direct AI reports. Executives can also staff managers up to twelve direct AI reports. Only the owner can dismiss an executive.
 2. Set a **Team** standing objective for the supervisor and enable it. The nearest active team policy covers new completed or blocked work, with the optional **Company** objective as fallback.
-3. In **Server Rack → Adjust token limits…**, review daily tokens, reserve and the hiring allowance. Set zero to disable manager hires. All managers share a cumulative limit of one by default. Enter both planning rates to enable manager hires on billed APIs. Ask an employee about their token budget in Talk.
+3. In **Server Rack → Adjust token limits…**, review daily tokens, reserve and the hiring allowance. New companies limit billed APIs and record local and CLI plan usage separately. Existing explicit limits still cover all models until you clear **Also limit local and CLI plan models** and save. Set the hiring allowance to zero to disable manager hires. All managers share a cumulative limit of one by default. Enter both planning rates to enable manager hires on billed APIs. Ask an employee about their token budget in Talk.
 4. Open **My work → Approvals → Approval rules & email setup**. Edit the listed `PRL.csv` in a spreadsheet to name one or more independent reviewers. Each listed person must agree. Current owner-only defaults also cover email, payments and tasks. Payment and task records never execute transfers or launch work. [Approval rules and delivery](../dev/actions.md) cover the separately configured SMTP service.
 
 Share an approved tool pin or a document grant with one rank in `permissions/manager.txt` or the corresponding file for that rank. This includes future hires. Individual grants belong in `desks/E-101/tools.txt`. [See tool permissions](../dev/integrations.md#desktop-folder-tools). Changing rank interrupts affected work, creates a new profile revision and requires reviewing any active objective again.

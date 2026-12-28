@@ -41,7 +41,7 @@ export function Appearance() {
   )
 }
 export function Dialogs({ dialog, close }: { dialog: string; close: () => void }) {
-  const { c, stop, send } = useOffice()
+  const { c, send } = useOffice()
   const ref = useRef<HTMLDialogElement>(null)
   const [err, error] = useState('')
   const [busy, setBusy] = useState(false)
@@ -177,9 +177,6 @@ export function Dialogs({ dialog, close }: { dialog: string; close: () => void }
         )}
         {err && <p role="alert">{err}</p>}
         <div className="row">
-          <button type="button" className="danger" onClick={stop}>
-            Stop all
-          </button>
           <span className="space" />
           <button type="button" disabled={busy} onClick={close}>
             Cancel

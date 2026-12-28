@@ -159,6 +159,7 @@ test('A failed lookup before independent review preserves both the checked draft
       eval_count: 40,
     })
   })
+  r.apply(rate) // Explicit all-model limits protect even local independent review.
   r.apply(task)
   await r.scheduler.tick()
   const report = r.current().jobs[0].report
@@ -396,4 +397,101 @@ test('Manager hiring on a billed model requires pricing and the owner can remove
     assert(!CommandSchema.safeParse({ ...settings, managerHires }).success)
   for (const input of [-2, NaN, Infinity])
     assert(!CommandSchema.safeParse({ ...settings, apiRates: { input, output: 1 } }).success)
+})
+
+test('A full shift of metered plan and local tasks does not exhaust API capacity or block a manager hire', () => {
+  const plan = `codex+plan/default@${'d'.repeat(64)}`
+  const api = `openai+env/model@${'b'.repeat(64)}`
+  const people = Array.from({ length: 24 }, (_, i) => ({
+    ...analysts[0],
+    name: `Analyst ${i}`,
+    model: i % 2 ? plan : bind.model,
+  }))
+  let c = send(undefined, { ...create, positions: 64 })
+  c = send(send(c, bind), { ...bind, model: plan })
+  c = send(c, { type: 'hire', people })
+  for (let i = 0; i < 120; i++) {
+    const owner = c.employees[1 + (i % people.length)].id
+    c = send(c, { type: 'task', owner, brief: `Compare vendor quotes for project ${i}.` })
+    const job = ready(c, at)
+    assert(job)
+    const lease = randomUUID()
+    c = send(c, { type: 'claim', id: job.id, lease })
+    c = send(c, {
+      type: 'finish',
+      lease,
+      inputTokens: 3500,
+      outputTokens: 500,
+      output: 'A comparison requires the missing quotes.',
+    })
+    assert.equal(c.jobs.at(-1)?.stage, 'complete')
+  }
+  const restored = CompanySchema.parse(JSON.parse(JSON.stringify(c)))
+  const s = budgetState(restored, at)
+  assert.equal(s.spent, 480_000)
+  assert.equal(s.usage.plan, 240_000)
+  assert.equal(s.available, s.limits.burst)
+  assert.equal(s.remaining, s.limits.daily)
+  assert.equal(s.pending, 0)
+  assert.equal(hireAllowance(restored, at, plan).capacity, 1)
+  assert.equal(hireAllowance(restored, at, api).capacity, 0)
+  const capped = send(restored, rate)
+  assert(!admission(budgetState(capped, at), stockTokens, false, plan).ok)
+  const again = send(capped, { ...rate, apiOnly: true })
+  assert(admission(budgetState(again, at), stockTokens, false, plan).ok)
+  assert.equal(budgetState(again, at).spent, s.spent)
+})
+
+test('An unknown billed request across midnight does not stop a local queue or evaporate when scope changes', () => {
+  const model = `openai+env/model@${'c'.repeat(64)}`
+  const limits = { ...rate, daily: stockTokens, reserve: 0, burst: stockTokens, apiOnly: true }
+  let c = send(send(team(), { ...bind, model }), {
+    type: 'hire',
+    people: [{ ...analysts[0], name: 'Jesse', model }],
+  })
+  c = send(c, limits)
+  c = send(c, { ...task, owner: 'E-103' })
+  c = send(c, first)
+  c = send(c, { type: 'interrupt', lease: first.lease, reason: 'Lost transport.' })
+  c = send(c, { ...task, owner: 'E-103' })
+  c = send(c, task)
+  const tomorrow = at + 86_400_000
+  const report = budgetState(c, tomorrow)
+  const quote = admission(report, stockTokens, false, model)
+  assert(!quote.ok && quote.eligibleAt === undefined)
+  assert.match(quote.reason, /Pending receipts/)
+  assert.equal(ready(c, tomorrow)?.id, 'W-3')
+  c = send(c, { ...limits, apiOnly: false }, tomorrow)
+  assert(!ready(c, tomorrow))
+  c = send(c, limits, tomorrow)
+  assert.equal(ready(c, tomorrow)?.id, 'W-3')
+  assert.equal(budgetState(c, tomorrow).usage.apiHeld, stockTokens)
+  c = send(
+    c,
+    { type: 'finish', lease: first.lease, inputTokens: 100, outputTokens: 60, output: 'Late' },
+    tomorrow,
+  )
+  assert.equal(ready(c, tomorrow)?.id, 'W-2')
+  assert.equal(budgetState(c, tomorrow).pending, 0)
+})
+
+test('A held review reserve plus a small burst cannot promise an impossible refill', () => {
+  const c = send(team(), { ...rate, daily: 20000, burst: 2300, reserve: 10000 })
+  for (let i = 0; i < 2; i++)
+    c.turns.push({
+      employee: 'E-102',
+      work: `W-${i + 1}`,
+      model: bind.model,
+      started: at,
+      ended: at,
+      lease: randomUUID(),
+      status: 'unknown',
+      interrupted: true,
+      hold: { at, tokens: stockTokens, protected: stockTokens },
+    })
+  const quote = admission(budgetState(c, at), writingTokens, true, bind.model)
+  assert.equal(quote.ok, false)
+  assert.match(quote.reason, /Pending receipts/)
+  assert.equal(quote.eligibleAt, undefined)
+  assert(admission(budgetState(c, at), stockTokens, true, bind.model).ok)
 })

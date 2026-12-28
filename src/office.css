@@ -110,13 +110,21 @@ html[data-workspace="computer"][data-layout="desktop"] .shell {
   top: 100%;
   left: 0;
   min-width: 174px;
+  max-height: calc(100dvh - 44px);
+  overflow-y: auto;
   background: var(--paper);
   padding: 2px;
   border: 1px solid #797979;
   box-shadow: 2px 2px 3px #0002;
 }
-.menus .danger {
+.menus .companyRun {
+  min-width: 72px;
   margin-left: 6px;
+  font-weight: 700;
+}
+.menus .companyRun:not(.danger) {
+  color: #1b6735;
+  border-color: #709781;
 }
 button.danger {
   color: #812019;
@@ -181,6 +189,9 @@ button[aria-pressed="true"] {
 .workbench .fw-heading {
   flex-shrink: 0;
   overflow-wrap: anywhere;
+}
+.companyState {
+  white-space: nowrap;
 }
 .viewport > .fw-progress {
   width: 100%;
@@ -531,9 +542,17 @@ html[data-layout="mobile"] .mainbar {
 html[data-layout="mobile"] .mainbar button {
   padding-inline: 6px;
 }
-html[data-layout="mobile"] .menus .danger {
+html[data-layout="mobile"] .shell .menus .companyRun {
+  min-width: 64px;
   padding-inline: 4px;
   margin-left: 0;
+}
+@media (max-width: 359px) {
+  html[data-layout="mobile"] .shell .menus :is(.brand, div > button[aria-expanded]) {
+    min-width: 38px;
+    padding-inline: 2px;
+    justify-content: center;
+  }
 }
 html[data-layout="mobile"] .menu {
   position: fixed;

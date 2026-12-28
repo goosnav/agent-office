@@ -24,6 +24,10 @@ test('Codex counts cached and reasoning tokens once and rejects tool or duplicat
     outputTokens: 21,
     output: message.item.text,
   })
+  const empty = codexResult(response(message).replace('"output_tokens":21', '"output_tokens":0'))
+  assert.equal(empty.inputTokens, 3370)
+  assert.equal(empty.outputTokens, 0)
+  assert(empty.error && !empty.output)
   for (const other of [
     message,
     { type: 'turn.started' },
@@ -38,6 +42,8 @@ test('Codex counts cached and reasoning tokens once and rejects tool or duplicat
     '',
     `${response(message)}\n{}`,
     response(message).replace('3370', '-1'),
+    response(message).replace('3370', '0').replace('"output_tokens":21', '"output_tokens":0'),
+    response(message).replace('3370', String(Number.MAX_SAFE_INTEGER)),
     '{"secret":4}',
   ])
     assert.throws(() => codexResult(broken), /single text turn/)
@@ -69,6 +75,7 @@ test('Native command is isolated, fenced on auth changes, and killed on abort', 
   const bin = join(home, '.local/bin')
   mkdirSync(bin, { recursive: true })
   const exe = join(bin, 'codex')
+  const claude = join(bin, 'claude')
   const marker = join(home, 'worker.json')
   const identity = os.userInfo()
   const user = t.mock.method(os, 'userInfo', () => ({ ...identity, homedir: home }))
@@ -78,13 +85,21 @@ test('Native command is isolated, fenced on auth changes, and killed on abort', 
     cp,
     'execFile',
     (
-      _file: string,
+      file: string,
       args: string[],
       _options: unknown,
       done: (err: null, out: string, errout: string) => void,
     ) => {
       const v = args.at(-1) === '--version'
-      done(null, v ? `codex-cli ${version}` : '', v ? '' : status)
+      if (file === claude || args.includes(claude)) {
+        const login = {
+          loggedIn: true,
+          authMethod: 'claude.ai',
+          subscriptionType: 'pro',
+          email: 'user@example.invalid',
+        }
+        done(null, v ? '2.1.0 (Claude Code)' : JSON.stringify(login), '')
+      } else done(null, v ? `codex-cli ${version}` : '', v ? '' : status)
       return { stdin: null }
     },
   )
@@ -93,7 +108,7 @@ test('Native command is isolated, fenced on auth changes, and killed on abort', 
     cp,
     'spawn',
     (path: string, args: string[], opts: Parameters<typeof originalSpawn>[2]) => {
-      assert.equal(path, exe)
+      assert(path === exe || path === claude)
       return originalSpawn(path, args, opts)
     },
   )
@@ -123,7 +138,9 @@ const input=fs.readFileSync(0,'utf8')
 const record={args:process.argv.slice(2),env:Object.keys(process.env),cwd:process.cwd(),pid:process.pid,input}
 fs.writeFileSync(${JSON.stringify(marker)},JSON.stringify(record))
 if(input.startsWith('wait'))setInterval(()=>{},100)
+else if(input.startsWith('partial')){console.log('{"type":"thread.started"}'); process.exitCode=1}
 else console.log(${JSON.stringify(response(message))})
+if(input.startsWith('billable failure'))process.exitCode=1
 }
 `,
     { mode: 0o700 },
@@ -187,6 +204,28 @@ else console.log(${JSON.stringify(response(message))})
   await assert.rejects(start(), /allowance to reset/)
   assert.equal(sent, 0)
   writeFileSync(account, 'first@example.invalid')
+  const processFailure = (input: string) =>
+    planInfer('codex', 'default', input, controller.signal, () => {}, 100, undefined, result.model)
+  const failed = (await processFailure('billable failure')).result
+  assert.equal(failed.inputTokens, usage.input_tokens)
+  assert.equal(failed.outputTokens, usage.output_tokens)
+  assert(failed.error && !('output' in failed))
+  await assert.rejects(processFailure('partial transcript'), /single text turn/)
+  writeFileSync(
+    claude,
+    `#!${process.execPath}
+require('node:fs').readFileSync(0)
+console.log(JSON.stringify({type:'result',is_error:true,result:'sensitive failure',usage:{
+  input_tokens:11,cache_creation_input_tokens:3,cache_read_input_tokens:2,output_tokens:0
+}}))
+process.exitCode=1
+`,
+    { mode: 0o700 },
+  )
+  const rejected = (await planInfer('claude', 'default', 'test', controller.signal, () => {}, 100)).result
+  assert.equal(rejected.inputTokens, 16)
+  assert.equal(rejected.outputTokens, 0)
+  assert(rejected.error && !rejected.error.includes('sensitive') && !('output' in rejected))
   rmSync(marker)
   const pending = start()
   const done = assert.rejects(pending, /canceled/)

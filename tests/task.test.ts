@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, symlinkSync, linkSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
@@ -196,4 +196,79 @@ test('Shared tool grants are exact to rank, desk grants stay local, and a change
   assert.deepEqual(desk.taskTools().documents, [direct])
   writeFileSync(grants, '')
   assert.deepEqual(peer.taskTools().names, [])
+})
+
+test('On-demand desk pages prioritize working notes, cross UTF-8 boundaries and never expand capabilities', async (t) => {
+  const { p, s, send, id, claim, context, c } = company(t, 2)
+  const own = (file: string) => p(`desks/E-101/files/${file}`)
+  for (let i = 0; i < 104; i++) writeFileSync(own(`F-${i}-result.md`), 'old work')
+  const reference = 'ALPINE 紅色 43'
+  const foreign = 'OTHERDESK883'
+  const body = `${'地'.repeat(469) + reference + ' '.repeat(40) + 'quiet '.repeat(17000)}DEEPBLUE 95`
+  mkdirSync(own('Travel plans'))
+  writeFileSync(own('Travel plans/Guide.md'), body)
+  writeFileSync(p('desks/E-102/files/tour.md'), foreign)
+  symlinkSync(p('desks/E-102/files'), own('foreign'))
+  linkSync(p('desks/E-102/files/tour.md'), own('linked.md'))
+  writeFileSync(own('unsafe.md'), 'password=NEVERSHOW')
+  writeFileSync(own('private.txt'), 'NEVERSHOW')
+  writeFileSync(own('too-large.md'), `NEVERSHOW${'a'.repeat(131072)}`)
+  mkdirSync(own('repo/.git'), { recursive: true })
+  writeFileSync(own('repo/file.md'), 'NEVERSHOW')
+  send({ type: 'task', owner, brief: 'Find the alpine travel code.' })
+  const lease = claim()
+  const { tools, input } = context()
+  assert(!input.includes('紅色') && !input.includes('DEEPBLUE') && input.includes('@tools/desk'))
+  const search = async (q: string) =>
+    (await s
+      .resources(id, owner)
+      .observe('W-1', lease, `@tools/desk ${q}`, tools, new AbortController().signal)) ?? ''
+  assert.match(await search('list'), /Travel plans\/Guide.md/)
+  for (const q of [
+    'OTHERDESK883',
+    'NEVERSHOW',
+    'files/foreign/tour.md#1',
+    'files/linked.md#1',
+    'files/private.txt#1',
+    'files/repo/file.md#1',
+    'files/too-large.md#1',
+    'files/unsafe.md#1',
+    'files/../../E-102/files/tour.md#1',
+    '../E-102/files/tour.md#1',
+    'tools.txt#1',
+  ]) {
+    assert.match(await search(q), /^No matching/, q)
+  }
+  const hit = await search(reference)
+  assert(hit.includes(reference) && !hit.includes('�'))
+  assert.equal(await search('files/Travel plans/Guide.md#2'), hit)
+  const observation = await search('DEEPBLUE')
+  assert(observation.includes('DEEPBLUE 95') && Buffer.byteLength(observation) < 1900)
+  s.step(id, {
+    type: 'finish',
+    lease,
+    output: '@tools/desk DEEPBLUE',
+    observation,
+    inputTokens: 230,
+    outputTokens: 14,
+  })
+  assert(context().input.includes('DEEPBLUE 95'))
+  assert.equal(c().jobs[0].stage, 'prepare')
+  send({ type: 'reassign', id: 'W-1', owner: 'E-102' })
+  assert(!context().input.includes('DEEPBLUE 95'))
+})
+
+test('A valid exact page remains readable outside the bounded search index', async (t) => {
+  const { p, s, send, id, claim, context } = company(t)
+  for (let i = 0; i < 110; i++) writeFileSync(p(`desks/E-101/files/notes-${i}.txt`), `Document ${i}`)
+  send({ type: 'task', owner, brief: 'Read notes.' })
+  const lease = claim()
+  const { tools } = context()
+  const desk = s.resources(id, owner)
+  const request = (q: string) =>
+    desk.observe('W-1', lease, `@tools/desk ${q}`, tools, new AbortController().signal)
+  assert.match((await request('list')) ?? '', /partial/)
+  assert.match((await request('files/notes-109.txt#1')) ?? '', /Document 109/)
+  writeFileSync(p('.company-id'), randomUUID())
+  await assert.rejects(request('files/notes-109.txt#1'), /identity|workspace/i)
 })

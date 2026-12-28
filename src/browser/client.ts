@@ -92,8 +92,8 @@ function done(tx: IDBTransaction) {
     tx.onabort = () => reject(Error('Could not save. Check browser storage space.'))
   })
 }
-export const companyIssues = (): Promise<{ id: string; message: string }[]> =>
-  desktop ? rpc('issues') : Promise.resolve([])
+export type CompanyIssue = { id: string; message: string; pendingStop?: boolean }
+export const companyIssues = (): Promise<CompanyIssue[]> => (desktop ? rpc('issues') : Promise.resolve([]))
 export async function companies(): Promise<Summary[]> {
   if (desktop) return rpc('list')
   return (await get<Company[]>(db.transaction('companies').objectStore('companies').getAll())).map(summary)

@@ -404,14 +404,18 @@ export function configureManagement(c: Company, x: ManagementCommand, at: number
 
 export function nextDispatch(c: Company, at: number): { id: string; model: string } | undefined {
   if (!c.management?.length || c.paused || c.allHands || c.example || c.reviewOnly) return
-  const d = c.dispatches?.find(
-    (d) =>
-      d.state === 'waiting' &&
-      d.updated <= at &&
-      eligible(c, d) &&
-      !c.turns.some((t) => t.employee === d.employee && t.status === 'running'),
-  )
-  if (d && admission(budgetState(c, at), writingTokens).ok) return { id: d.id, model: d.model }
+  let budget: ReturnType<typeof budgetState> | undefined
+  for (const d of c.dispatches ?? []) {
+    if (
+      d.state !== 'waiting' ||
+      d.updated > at ||
+      !eligible(c, d) ||
+      c.turns.some((t) => t.employee === d.employee && t.status === 'running')
+    )
+      continue
+    budget ??= budgetState(c, at)
+    if (admission(budget, writingTokens, false, d.model).ok) return { id: d.id, model: d.model }
+  }
 }
 
 export function startDispatch(c: Company, id: string, lease: string, at: number): string {

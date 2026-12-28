@@ -38,6 +38,7 @@ async function create(page, name) {
 async function save(page) {
   await click(page, 'Save company')
   const form = dialog(page, 'Save company')
+  assert.equal(await button(form, 'Stop all').count(), 0)
   await form.locator('input[name=password]').fill(password)
   await form.locator('input[name=confirm]').fill(password)
   const [download] = await Promise.all([page.waitForEvent('download'), click(form, 'Save ZIP')])
@@ -51,6 +52,23 @@ async function menu(page, name, action) {
   const bar = page.locator('header.menus')
   await click(bar, name)
   await click(bar, action)
+}
+
+async function checkControl(page, action, width) {
+  await page.setViewportSize({ width, height: 680 })
+  await page.locator(`html[data-layout="${width > 600 ? 'desktop' : 'mobile'}"]`).waitFor()
+  const bar = page.locator('header.menus')
+  const control = button(bar, action)
+  await control.waitFor()
+  const actions = page.getByRole('button', { name: /^(Stop|Play|Stop all|Pause company|Resume company)$/ })
+  assert.equal(await actions.count(), 1)
+  assert.equal(await control.locator('svg').count(), 1)
+  assert.equal(await control.innerText(), action)
+  const bounds = await control.boundingBox()
+  const file = await button(bar, 'File').boundingBox()
+  assert(bounds && file && bounds.x > file.x && bounds.x + bounds.width <= width)
+  assert(Math.abs(bounds.y + bounds.height / 2 - file.y - file.height / 2) < 1, 'Wrapped at ' + width)
+  return bounds
 }
 
 async function exercise(browser, ticket, mode) {
@@ -90,9 +108,28 @@ async function exercise(browser, ticket, mode) {
     await click(list, 'Play ' + first)
     await button(list, 'Pause ' + first).waitFor()
     await click(list, 'Pause ' + first)
-    await button(other, 'Resume company').waitFor()
+    await button(other, 'Play').waitFor()
     await click(list, 'Play ' + second)
     await button(list, 'Pause ' + second).waitFor()
+    // The office control preserves this company's background preference.
+    // The other company stays active even while the first is stopped.
+    const narrow = await checkControl(other, 'Play', 640)
+    await click(other, 'Play')
+    await button(list, 'Pause ' + first).waitFor()
+    assert.deepEqual(await checkControl(other, 'Stop', 640), narrow)
+    const mobile = await checkControl(other, 'Stop', 320)
+    await click(other, 'Stop')
+    await button(list, 'Play ' + first).waitFor()
+    assert(await button(list, 'Pause ' + second).isVisible())
+    assert.deepEqual(await checkControl(other, 'Play', 320), mobile)
+    await click(other, 'Play')
+    await button(list, 'Pause ' + first).waitFor()
+    await menu(other, 'File', 'Stop all')
+    await button(list, 'Play ' + second).waitFor()
+    await button(other, 'Play').waitFor()
+    await click(list, 'Play ' + second)
+    await button(list, 'Pause ' + second).waitFor()
+    await other.setViewportSize({ width: 1280, height: 800 })
     assert.equal(await button(list, 'Quit runner').count(), desktop ? 1 : 0)
     assert.match(await list.innerText(), /All companies.*0 tokens/)
     for (const [width, height] of [
@@ -133,8 +170,8 @@ async function exercise(browser, ticket, mode) {
     // A decision made about an old revision cannot remove a company that
     // another tab resumed in the meantime.
     await click(list, 'Delete ' + first)
-    await click(other, 'Resume company')
-    await button(other, 'Pause company').waitFor()
+    await click(other, 'Play')
+    await button(other, 'Stop').waitFor()
     await click(confirm, 'Delete company')
     await list
       .getByRole('alert')
@@ -144,7 +181,7 @@ async function exercise(browser, ticket, mode) {
     await click(list, 'Stop all')
     await button(list, 'Play ' + second).waitFor()
     await click(list, 'Play ' + first)
-    await button(other, 'Pause company').waitFor()
+    await button(other, 'Stop').waitFor()
     await click(list, 'Delete ' + first)
     await click(confirm, 'Delete company')
     await button(list, 'Open ' + first).waitFor({ state: 'detached' })
@@ -164,19 +201,19 @@ async function exercise(browser, ticket, mode) {
     await restore.waitFor({ state: 'hidden' })
     const copy = await selected(page)
     assert(copy !== a && copy !== b)
-    await button(page, 'Resume company').waitFor()
+    await button(page, 'Play').waitFor()
     await page.reload()
     assert.equal(await selected(page), copy)
-    await button(page, 'Resume company').waitFor()
+    await button(page, 'Play').waitFor()
     await click(page, 'Agent Office home')
     await click(list, 'Open ' + second)
     assert.equal(await selected(page), b)
-    await button(page, 'Resume company').waitFor()
+    await button(page, 'Play').waitFor()
     assert.deepEqual(errors, [])
     console.log(
       'PASS',
       mode,
-      '· setup, ZIP, reload, two tabs, play, pause, stop all, cancel, delete, reopen and narrow layout.',
+      '· setup, ZIP, reload, two tabs, scoped Stop/Play, background isolation, Stop all and narrow layout.',
     )
   } catch (error) {
     console.error(

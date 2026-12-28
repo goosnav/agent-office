@@ -4,6 +4,23 @@ import type { Company } from './types'
 
 type Rates = NonNullable<Company['budget']>[number]['apiRates']
 
+// Only applyBudget can settle a reserved turn at 0/0 with the lease-bound
+// preflight attestation. Missing usage, late provider receipts and ordinary
+// failures must still count toward a job's generation limit.
+export function confirmedPreflight(t: Company['turns'][number]) {
+  return (
+    !!t.hold &&
+    t.model !== offline &&
+    t.status === 'failed' &&
+    t.interrupted === true &&
+    t.input === 0 &&
+    t.output === 0 &&
+    t.response === undefined &&
+    t.observation === undefined &&
+    t.contextDigest === undefined
+  )
+}
+
 export const emptyReceipts = () => ({
   input: 0,
   output: 0,

@@ -1,7 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Summary } from '../core/transaction'
 import { combineUsage, usageLabel } from '../core/usage'
-import { companies, desktop, quit, removeCompany, send, snapshot, stopAll, uuid } from './client'
+import {
+  companies,
+  type CompanyIssue,
+  companyIssues,
+  desktop,
+  quit,
+  removeCompany,
+  send,
+  snapshot,
+  stopAll,
+  uuid,
+} from './client'
 import { Glyph } from './Glyph'
 import { companyLabel, type OpenCompany, Setup } from './Setup'
 import { Icon } from './shared'
@@ -49,14 +60,15 @@ function DeleteCompany({
 
 export function Home({
   open,
-  issues,
+  issues: initialIssues,
   initial,
 }: {
   open: OpenCompany
-  issues: { id: string; message: string }[]
+  issues: CompanyIssue[]
   initial?: 'Open company' | 'New company'
 }) {
   const [list, replace] = useState<Summary[]>()
+  const [issues, setIssues] = useState(initialIssues)
   const [dialog, show] = useState<'Open company' | 'New company' | 'Open backup' | undefined>(initial)
   const [target, choose] = useState<Summary>()
   const [error, notice] = useState('')
@@ -69,8 +81,11 @@ export function Home({
     let timer: number
     async function refresh() {
       try {
-        const items = await companies()
-        if (!stale) replace(items)
+        const [items, failures] = await Promise.all([companies(), companyIssues()])
+        if (!stale) {
+          replace(items)
+          setIssues(failures)
+        }
       } catch (err) {
         if (!stale) notice((err as Error).message)
       }
@@ -97,7 +112,6 @@ export function Home({
   const stop = () =>
     action(async () => {
       await stopAll()
-      show(undefined)
       notice('All companies paused.')
     })
   if (closed) return <div className="window ended">Runner closed. Open Agent Office again to resume.</div>
@@ -129,16 +143,23 @@ export function Home({
             <Icon name="folder-open" /> Open backup…
           </button>
           <span className="space" />
-          {active.length > 0 && (
+          {(active.length > 0 || issues.some((i) => i.pendingStop)) && (
             <button type="button" className="danger" disabled={busy} onClick={stop}>
               <Glyph name="stop" /> Stop all
             </button>
           )}
         </div>
         <div className="homeList">
+          {issues.map((issue) => (
+            <p role="alert" key={issue.id}>
+              <strong>{issue.id}.sqlite</strong>
+              <br />
+              {issue.message}
+            </p>
+          ))}
           {!list ? (
             <p>Loading…</p>
-          ) : !list.length ? (
+          ) : !list.length && !issues.length ? (
             <p>No companies yet. Create one or open a backup.</p>
           ) : (
             list.map((item) => {
@@ -212,12 +233,7 @@ export function Home({
             })
           )}
         </div>
-        {issues.map((issue) => (
-          <p role="alert" key={issue.id}>
-            {issue.message}
-          </p>
-        ))}
-        {error && <p role="alert">{error}</p>}
+        {error && !issues.some((i) => i.message === error) && <p role="alert">{error}</p>}
         <div className="homeInfo">
           {active.length > 0 && (
             <div>
@@ -247,14 +263,7 @@ export function Home({
         </div>
       </section>
       {list && dialog && (
-        <Setup
-          start={dialog}
-          list={list}
-          open={open}
-          close={() => show(undefined)}
-          stop={stop}
-          startup={!!initial}
-        />
+        <Setup start={dialog} list={list} open={open} close={() => show(undefined)} startup={!!initial} />
       )}
       {target && (
         <DeleteCompany

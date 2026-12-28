@@ -24,7 +24,7 @@ import { taskEmployee } from './task'
 import { item, recordTarget, reviseTarget, sameItem } from './targets'
 import { analysts, ceo, checkTeam, colors, exampleOwner, hire, human, offline, person, roster } from './team'
 import { type Command, type Company, CreateSchema, PurposeSchema, type WorkerCommand } from './types'
-import { advance, createJob, interrupt, isOpen, pair } from './work'
+import { advance, createJob, interrupt, isOpen, pair, stockAttempts } from './work'
 import { admitWriting, checkWriters } from './writing'
 
 function start(
@@ -443,7 +443,7 @@ function op(c: Company, x: Command, at: number, request: string, read?: StockRea
           check(j.stage === 'blocked', 'Only blocked work can be repaired.')
           if (j.awaitingSource) return acceptSource(c, j, { csv: x.csv, modified: at }, at)
           check(
-            j.attempts < 3 || file(c, j.source).body !== x.csv,
+            stockAttempts(c, j) < 3 || file(c, j.source).body !== x.csv,
             'Retry limit reached. Supply corrected evidence.',
           )
           if (x.csv !== file(c, j.source).body || at - file(c, j.source).at > 86400000) {
@@ -611,7 +611,7 @@ export function commit(
         if (x.type === 'finish' || x.type === 'claim') {
           const updated = x.type === 'claim' ? x.id : previous.jobs.find((j) => j.lease === x.lease)?.id
           const job = updated && c.jobs.find((j) => j.id === updated)
-          if (job && (job.stage === 'complete' || job.stage === 'blocked')) {
+          if (job && !job.awaitingSource && (job.stage === 'complete' || job.stage === 'blocked')) {
             const skipped = observeOutcome(c, job, at)
             if (skipped) description += ` · ${skipped}`
           }

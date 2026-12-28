@@ -135,6 +135,7 @@ export function staffingReview(c: Company, d: Dispatch, csv: string, at = Date.n
   // same settings when loading a company from SQLite.
   const limit = result.action === 'hire' ? c.budget?.at(-1) : undefined
   const policyBudget = limit && {
+    apiOnly: limit.apiOnly,
     daily: limit.daily,
     reserve: limit.reserve,
     burst: limit.burst,

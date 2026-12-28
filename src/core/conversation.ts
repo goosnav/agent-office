@@ -26,7 +26,7 @@ export function nextQuestion(c: Company, at?: number) {
     // A large waiting request must not block a smaller eligible chat.
     if (at !== undefined) {
       budget ??= budgetState(c, at)
-      if (!admission(budget, replyTokens(m)).ok) continue
+      if (!admission(budget, replyTokens(m), false, m.model).ok) continue
     }
     if (isChat(m)) return m
     if (m.profile) profile ??= m
@@ -295,6 +295,7 @@ export function questionPrompt(
       remaining,
       true,
     )
+  add(`Role: ${e.charter}`, 180)
   if (last) add(`Latest assignment record: ${facts ? last.title : context}`, 650)
   if (sent) add(`Owner reply on ${sent.dispatch}: ${sent.body}`, 280)
   for (const d of inbox.reverse()) add(`Internal message from ${d.employee} on ${d.work}: ${d.body}`, 280)

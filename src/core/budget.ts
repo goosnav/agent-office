@@ -13,7 +13,8 @@ type Turn = Company['turns'][number]
 const day = 86_400_000
 const period = (limits: Limits) => limits.hours * 3_600_000
 const ordinary = (limits: Limits) => limits.daily - limits.reserve
-const defaults: Limits = { daily: 240_000, reserve: 40_000, burst: 32_768, hours: 8 }
+// Existing explicit policies without a scope apply to all models as before.
+const defaults: Limits = { apiOnly: true, daily: 240_000, reserve: 40_000, burst: 32_768, hours: 8 }
 
 // Reserve a full request and reply before starting each turn.
 export const taskTokens = taskLimits.context + taskLimits.output
@@ -86,6 +87,12 @@ export function budgetState(c: Company, at: number, employee?: string) {
     last = Math.max(last, time)
   }
   const changes = c.budget ?? []
+  // Project the current scope over the ledger, including unresolved usage.
+  // Switching scope never resets API debt or erases a receipt.
+  const apiOnly = !!(changes.at(-1) ?? defaults).apiOnly
+  let charged = 0
+  let held = 0
+  let protectedHeld = 0
   for (let i = 0; i <= c.turns.length; i++) {
     while (changes[index]?.from === i) {
       const change = changes[index++]
@@ -100,9 +107,17 @@ export function budgetState(c: Company, at: number, employee?: string) {
     const known = t.input !== undefined && t.output !== undefined
     const tokens = known ? (t.input ?? 0) + (t.output ?? 0) : bound(c, t)
     const protectedUse = Math.min(tokens, t.hold?.protected ?? 0)
-    debt += (tokens - protectedUse) * period(limits)
+    const limited = !apiOnly || isHosted(t.model)
+    if (limited) debt += (tokens - protectedUse) * period(limits)
     if (known && time < start) continue
-    essential += protectedUse
+    if (limited) {
+      essential += protectedUse
+      if (known) charged += tokens
+      else {
+        held += tokens
+        protectedHeld += protectedUse
+      }
+    }
     if (known) {
       spent += tokens
       addReceipt(usage, t.model, t.input ?? 0, t.output ?? 0, limits.apiRates)
@@ -117,7 +132,7 @@ export function budgetState(c: Company, at: number, employee?: string) {
     }
   }
   refill(now)
-  const remaining = Math.max(0, limits.daily - spent - pending)
+  const remaining = Math.max(0, limits.daily - charged - held)
   const reserve = Math.min(remaining, Math.max(0, limits.reserve - essential))
   const credit = limits.burst * period(limits) - debt
   const burst = Math.max(0, Math.floor(credit / period(limits)))
@@ -129,6 +144,9 @@ export function budgetState(c: Company, at: number, employee?: string) {
     limits,
     spent,
     pending,
+    charged,
+    held,
+    protectedHeld,
     unresolved,
     remaining,
     reserve,
@@ -146,9 +164,16 @@ type Decision = {
 }
 
 /** Protected capacity pays for required independent reviews only. */
-export function admission(s: ReturnType<typeof budgetState>, tokens: number, review = false): Decision {
+export function admission(
+  s: ReturnType<typeof budgetState>,
+  tokens: number,
+  review = false,
+  model?: string,
+): Decision {
   check(Number.isSafeInteger(tokens) && tokens > 0, 'A bounded token reservation is required.')
   const { limits } = s
+  if (s.limits.apiOnly && model && !isHosted(model))
+    return { ok: true, protected: 0, reason: 'Usage tracked' }
   const draw = review ? Math.min(tokens, s.reserve) : 0
   const cost = tokens - draw
   if (cost <= s.available) return { ok: true, protected: draw, reason: 'Ready' }
@@ -160,6 +185,17 @@ export function admission(s: ReturnType<typeof budgetState>, tokens: number, rev
       reason: `Cannot fit. Allow at least ${tokens} daily tokens and ${minimum} in both the ordinary allocation and burst, or adjust the review reserve.`,
     }
   }
+  // Unknown usage survives a UTC rollover. Avoid promising a refill that
+  // cannot release a hold, even after all confirmed usage has aged out.
+  const room = Math.max(0, limits.daily - s.held)
+  const protectedRoom = Math.min(room, Math.max(0, limits.reserve - s.protectedHeld))
+  const afterReset = Math.min(limits.burst, room - protectedRoom) + (review ? protectedRoom : 0)
+  if (tokens > afterReset)
+    return {
+      ok: false,
+      protected: 0,
+      reason: 'Pending receipts block this turn across midnight. Wait for usage or adjust the limits.',
+    }
   const insufficient = cost > s.remaining - s.reserve
   const needed = cost * period(limits) - s.credit
   const rate = ordinary(limits)
@@ -171,10 +207,12 @@ export function admission(s: ReturnType<typeof budgetState>, tokens: number, rev
   return { ok: false, protected: 0, reason, eligibleAt }
 }
 
-export function allowsWork(c: Company, j: Job, at: number) {
+export function allowsWork(c: Company, j: Job, budget: () => ReturnType<typeof budgetState>) {
   const review = j.stage === 'review'
   const employee = person(c, review ? j.reviewer : j.owner)
-  return employee.model === offline || admission(budgetState(c, at), sizeOf(j, employee.model), review).ok
+  return (
+    employee.model === offline || admission(budget(), sizeOf(j, employee.model), review, employee.model).ok
+  )
 }
 
 export function configureBudget(c: Company, x: Controls, at: number) {
@@ -190,13 +228,14 @@ export function configureBudget(c: Company, x: Controls, at: number) {
     burst,
     hours,
     managerHires,
+    ...(x.apiOnly && { apiOnly: true }),
     ...(apiRates && { apiRates }),
     from: c.turns.length,
     at: clock(c, at),
   }
   c.budget ??= []
   c.budget.push(change)
-  return `Token limits · ${daily} per UTC day · ${reserve} for review · ${burst} burst · ${hours}h refill · ${managerHires} manager hires total`
+  return `Token limits · ${x.apiOnly ? 'billed APIs' : 'all models'} · ${daily} per UTC day · ${reserve} for review · ${burst} burst · ${hours}h refill · ${managerHires} manager hires total`
 }
 
 /** Called after advance(), before the same transaction stores the new turn. */
@@ -225,7 +264,7 @@ export function applyBudget(c: Company, x: WorkerCommand, at: number) {
   const j = c.jobs.find((job) => job.id === t.work)
   const tokens = x.type === 'answer' ? replyTokens(c.memos.find((m) => m.id === t.work)) : sizeOf(j, t.model)
   const state = budgetState({ ...c, turns: c.turns.slice(0, -1) }, at)
-  const result = admission(state, tokens, j?.stage === 'review')
+  const result = admission(state, tokens, j?.stage === 'review', t.model)
   check(result.ok, result.reason)
   t.hold = { tokens, protected: result.protected, at: state.now }
 }

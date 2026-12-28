@@ -70,9 +70,10 @@ export function report(f: ReturnType<typeof inventory>) {
     '\n',
   )
 }
+export const stockLifetime = 86_400_000
 export function readEvidence(c: Company, j: Job, at: number) {
   const src = file(c, j.source)
-  check(at - src.at <= 86_400_000, 'Inventory is over 24 hours old. Upload a fresh count.')
+  check(at - src.at <= stockLifetime, 'Inventory is over 24 hours old. Upload a fresh count.')
   check(j.target !== undefined, 'Supply the target first.')
   const facts = inventory(src.body, j.target, c.example && j.id !== 'W-42' ? c.incoming : 0)
   if (j.report) {

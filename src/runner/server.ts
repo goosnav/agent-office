@@ -66,16 +66,16 @@ function sourceInput(req: IncomingMessage) {
   })
 }
 function control(action: string, res: ServerResponse) {
-  if (action === 'stop') {
-    store.pauseAll()
-    scheduler.fence()
-  }
+  if (action === 'stop') scheduler.stopAll()
   if (action === 'quit') {
     clearInterval(timer)
     store.cancelReviews()
-    scheduler.shutdown()
-    server.close()
-    setTimeout(() => process.exit(), 300).unref()
+    try {
+      scheduler.shutdown()
+    } finally {
+      server.close()
+      setTimeout(() => process.exit(), 300).unref()
+    }
   }
   json(res, { active: store.all().filter((c) => !c.paused && !c.allHands && !c.reviewOnly).length })
 }

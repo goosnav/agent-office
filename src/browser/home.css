@@ -80,6 +80,7 @@
 }
 .companyHome [role="alert"] {
   color: #8c2d27;
+  overflow-wrap: anywhere;
 }
 dialog.deleteCompany {
   width: min(410px, 96vw);

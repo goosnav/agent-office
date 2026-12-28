@@ -45,7 +45,7 @@ async function installation(source: PlanSource, model: string, dir: string, sign
         'model_provider="openai"',
       ].flatMap((c) => ['-c', c]),
     ]
-    const transcript = await run(
+    const { stdout } = await run(
       app.path,
       args,
       environment(source, app.prefix, dir, 0),
@@ -54,7 +54,7 @@ async function installation(source: PlanSource, model: string, dir: string, sign
       AbortSignal.any([signal, AbortSignal.timeout(12000)]),
       () => {},
     )
-    identity = planIdentity(transcript)
+    identity = planIdentity(stdout)
   }
   check(identity, 'Sign in to the CLI with a verifiable plan account.')
   const name = `${source}+plan/${model}`
@@ -78,9 +78,11 @@ export function codexResult(stdout: string): Result {
       Number.isSafeInteger(inputTokens) &&
         inputTokens > 0 &&
         Number.isSafeInteger(outputTokens) &&
-        outputTokens > 0,
+        outputTokens >= 0 &&
+        Number.isSafeInteger(inputTokens + outputTokens),
       invalid,
     )
+    if (!outputTokens) return { inputTokens, outputTokens, error: invalid }
     let output: string | undefined
     for (const e of events) {
       if (e.type === 'item.completed' && e.item?.type === 'reasoning') continue
@@ -209,7 +211,7 @@ function run(
   prompt: string | undefined,
   signal: AbortSignal,
   begin: () => void,
-): Promise<string> {
+): Promise<{ stdout: string; failed: boolean }> {
   check(!signal.aborted, 'CLI request canceled.')
   return new Promise((resolve, reject) => {
     const group = process.platform !== 'win32'
@@ -248,9 +250,16 @@ function run(
     })
     child.once('close', (code) => {
       signal.removeEventListener('abort', abort)
-      if (code !== 0 || stopped || signal.aborted)
+      // A completed CLI invocation can exit nonzero with an intact, billable
+      // failure envelope. Never trust partial output or failed account probes.
+      if (
+        code === null ||
+        stopped ||
+        signal.aborted ||
+        (code !== 0 && (prompt === undefined || !chunks.length))
+      )
         reject(Error(signal.aborted ? 'CLI request canceled or timed out.' : unavailable))
-      else resolve(Buffer.concat(chunks).toString('utf8'))
+      else resolve({ stdout: Buffer.concat(chunks).toString('utf8'), failed: code !== 0 })
     })
     child.once('spawn', () => {
       if (signal.aborted) return abort()
@@ -295,7 +304,7 @@ export async function planInfer(
       source === 'claude' && structured
         ? `${prompt}\nReturn only JSON conforming to this schema: ${JSON.stringify(structured.schema)}`
         : prompt
-    const stdout = await run(
+    const { stdout, failed } = await run(
       app.path,
       args,
       environment(source, app.prefix, dir, limit),
@@ -307,6 +316,7 @@ export async function planInfer(
     const maxCharacters = limit > writingLimits.output ? taskLimits.characters : 6000
     const result: Result = source === 'codex' ? codexResult(stdout) : claudeResult(stdout, maxCharacters)
     const { inputTokens, outputTokens, output } = result
+    if (failed) return { id: app.id, result: { inputTokens, outputTokens, error: unavailable } }
     let valid =
       !result.error &&
       !!output?.trim() &&
