@@ -98,6 +98,7 @@ const job = z.strictObject({
 const artifact = z.strictObject({
   id,
   name: text,
+  taskFile: z.string().min(1).max(64).optional(),
   body: source,
   digest: text,
   at: count,

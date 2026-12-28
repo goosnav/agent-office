@@ -702,3 +702,28 @@ test('manager cannot convene a meeting without consent or continue one once it i
   assert.equal(revoked.meetings?.[0].state, 'canceled')
   validateSnapshot(revoked)
 })
+
+test('A task review includes only the delivered revisions and pins them during delegated analysis', () => {
+  let c = send(enabled(), { type: 'task', owner, brief: 'Prepare a plain checklist and floor notes.' })
+  c = delivered(c, '@tools/save notes.txt\nSuperseded details')
+  assert(!c.dispatches?.length)
+  c = delivered(c, '@tools/save notes.txt\nBlue hall')
+  c = delivered(c, '@tools/save checklist.md\nCheck the left door')
+  c = delivered(c, 'Both files are ready.')
+  const review = c.dispatches?.[0]
+  assert(review)
+  assert.deepEqual(review.evidence, ['F-1', 'F-5', 'F-3', 'F-4'])
+  const prompt = dispatchPrompt(c, review.id)
+  assert(prompt.includes('Blue hall') && prompt.includes('Check the left door'))
+  assert(!prompt.includes('Superseded details'))
+  validateSnapshot(c)
+  c = finish(start(c), action('delegate', reviewer, 'Which room needs a check?'))
+  const child = c.dispatches?.[1]
+  assert(child)
+  assert.deepEqual(child.evidence, review.evidence)
+  assert(dispatchPrompt(c, child.id).includes('Blue hall'))
+  validateSnapshot(c)
+  child.evidence[2] = 'F-2'
+  child.digest = dispatchDigest(c, child)
+  assert.throws(() => validateSnapshot(c))
+})

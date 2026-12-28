@@ -62,6 +62,8 @@ During **Assign**, employees can [ask a colleague for input](dev/assignments.md#
 
 The employee gets the company purpose, role, personality, reporting relationships, the request, relevant desk context and approved tools. For material they can consult independently, put ordinary Markdown, text and CSV documents in their own `desks/E-101/files/`. During **Assign** they can search by keyword and request pages as needed. Excerpts go to their configured model. Keep sensitive material separate. Edit `prompts/task.md`, `desks/E-101/job.md`, `context.md` and `role.md` in a text editor. For a headless assignment save a request as `inbox/E-101 Welcome.task.md` while the company is active. See [task context, tools and limits](dev/assignments.md).
 
+An employee can [save several files](dev/assignments.md#deliver-files) on one assignment. Try “Create a welcome note in welcome.txt and a matching entry list in guests.json from @library/reference/visitors.md.” When the task finishes, review each version under **My work** or **Progress** and choose **Download files (.zip)**. Source code stays text on the employee’s desk. Check the contents before running or sharing anything.
+
 For an independent editorial review of a draft, select **Request a review** and choose the reviewer. To give several employees the same independent task, select them together on the 2D office plan.
 
 ### Manage companies and usage

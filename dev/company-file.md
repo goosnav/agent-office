@@ -106,6 +106,8 @@ For coding employees, capture permitted uncommitted changes as patches and requi
 
 ## Opening and activating
 
+**Employee files.** A working ZIP retains the original [task files](assignments.md#deliver-files), revision history and turn receipts. Verify each save or append against its author, assignment, time, original bytes and ledger. Restore numbered desk copies from these records. Local edits to a generated copy are separate from the company's history. Store new work under a different working filename to include it in the editable notes. A download from Progress is an unencrypted ZIP of the final author's latest files only. It carries no company state. Review the contents before using them.
+
 **Desktop event sources.** A working ZIP retains accepted event IDs, receipts and linked assignments. Local [source permissions](integrations.md#signed-local-events) stay on the original machine. Check blocked pending work before retrying it. For new deliveries review the company ID, employees and profiles, then bind the sender to the copy. Reposting a previously accepted event under the same source and ID cannot reassign it. Shut down the original input route before switching.
 
 **Desktop calendar tasks.** A working ZIP copy preserves [schedules](assignments.md#repeat-a-task) and their assignment history. Stop the original before moving work. The copy starts stopped with disconnected models and all schedules paused. Reconnecting and activating the company leaves each schedule paused until you choose **Resume** or **Save and resume**. Review any previously queued scheduled task and retry it explicitly if still needed. A pending question to you stays in **My work** until you act on it. These controls do not stop the original machine.

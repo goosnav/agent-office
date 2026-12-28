@@ -22,6 +22,7 @@ import { checkOrganization, policySlot } from './organization'
 import { seats } from './seats'
 import { sameItem } from './targets'
 import { finishTask, validateConsultAnswer } from './task'
+import { isTaskFileCommand, latestTaskFiles, taskFileReceipt } from './taskFiles'
 import { checkTeam, human, offline, walkingOwner } from './team'
 import { type Artifact, type Company, CompanySchema, type Employee, type Job } from './types'
 import { confirmedPreflight } from './usage'
@@ -69,6 +70,7 @@ function index(c: Company) {
   const files = new Map(c.files.map((f) => [f.id, f]))
   for (const [i, f] of c.files.entries()) {
     valid(f.id === `F-${i + 1}` && time(f.at) && digest(f.body) === f.digest && (!f.work || jobs.has(f.work)))
+    if (f.taskFile) valid(f.work && jobs.get(f.work)?.kind === 'task' && f.author !== owner.id)
     if (f.name === 'inventory.csv' || f.name === 'brief.txt' || f.name === 'task.txt') {
       valid(
         f.author === owner.id &&
@@ -335,6 +337,13 @@ function management(c: Company, ix: Index) {
       )
     } else valid(!d.participants)
     unique(d.evidence)
+    if (job.kind === 'task') {
+      const expected =
+        d.stage === 'blocked'
+          ? [job.source]
+          : [job.source, job.report, ...latestTaskFiles(c, job).map((f) => f.id)]
+      valid(d.evidence.join('/') === expected.join('/'))
+    } else valid(d.evidence.length <= 5)
     for (const [k, id] of d.evidence.entries()) {
       const f = files.get(id)
       valid(
@@ -784,10 +793,11 @@ function verifyTask(c: Company, j: Job, src: Artifact, attempts: Turn[], outputs
       src.body.isWellFormed() &&
       !src.body.includes('\0') &&
       !!j.report === complete &&
-      outputs.length === Number(complete),
+      outputs.filter((f) => !f.taskFile).length === Number(complete),
   )
   const task: Job = { ...j, stage: 'prepare', report: undefined, consult: undefined }
   const history: Turn[] = []
+  const saved: Artifact[] = []
   const last = attempts.at(-1)
   if (j.consult) {
     const { request } = pendingConsult(c, j)
@@ -855,29 +865,53 @@ function verifyTask(c: Company, j: Job, src: Artifact, attempts: Turn[], outputs
     const shadow: Company = {
       ...c,
       jobs: [task],
-      files: [src],
+      files: [src, ...saved],
       turns: history,
       employees: [ix.owner, { ...actor, model: t.model, archived: false }],
       models: [t.model],
     }
     const turn: Turn = { ...t, status: 'running', observation: undefined }
-    finishTask(shadow, task, turn, t.ended, t.observation)
+    // Single-line calls to earlier custom tools called save or append
+    // produced plain tool observations and never created company artifacts.
+    const legacyTool =
+      t.observation &&
+      /^\{"tool":"(?:save|append)",/.test(t.observation) &&
+      !/[\r\n]/.test(t.response?.trim() ?? '')
+    const writing = t.response && isTaskFileCommand(t.response) && !legacyTool
+    if (writing) valid(t.hold && !t.contact)
+    finishTask(shadow, task, turn, t.ended, writing ? undefined : t.observation)
     history.push(turn)
-    if (t.observation === undefined) {
-      const result = outputs[0]
+    if (writing && shadow.files.length === saved.length + 1) {
+      valid(t.observation && t.observation === turn.observation)
+    } else if (writing) {
+      const f = outputs[saved.length]
+      const replay = shadow.files.at(-1)
+      valid(
+        f?.taskFile &&
+          f.taskFile === replay?.taskFile &&
+          f.name === replay.name &&
+          f.author === actor.id &&
+          f.at === t.ended &&
+          f.body === replay.body &&
+          t.observation === taskFileReceipt(f),
+      )
+      saved.push(f)
+    } else if (t.observation === undefined) {
+      const result = outputs[saved.length]
       valid(
         complete &&
           t === last &&
           actor.id === j.owner &&
+          !result.taskFile &&
           result.id === j.report &&
           result.name === 'result.md' &&
           result.author === j.owner &&
           result.at === t.ended &&
-          result.body === shadow.files[1]?.body,
+          result.body === shadow.files.at(-1)?.body,
       )
     }
   }
-  valid((task.stage === 'complete') === complete)
+  valid((task.stage === 'complete') === complete && saved.length + Number(complete) === outputs.length)
 }
 
 function assignments(c: Company, ix: Index) {

@@ -45,7 +45,8 @@ const dispatch = z.strictObject({
   created: count,
   updated: count,
   digest: z.string().regex(/^[a-f0-9]{64}$/),
-  evidence: z.array(id).min(1).max(5),
+  // At most the request, the final reply and six named task outputs.
+  evidence: z.array(id).min(1).max(8),
   participants: z.array(id).min(1).max(65).optional(),
   parent: id.optional(),
   action: z.enum(managementActions).optional(),

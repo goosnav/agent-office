@@ -11,6 +11,21 @@ A task starts with a request and a named person. A connected employee can work a
 
 For unattended work choose **Activate** on Home, keep the local runner on and save a UTF-8 request as `inbox/E-101 Opening copy.task.md`. The runner waits for two consistent reads and writes an intake receipt under `receipts/`. A repeated filename and body identify the same submission. Use a different filename for a new run. A plain `.md` addressed to one desk is a message. Treat write access to the inbox as owner access. The hosted browser edition has no desktop runner, local model or workspace access.
 
+## Deliver files
+
+Ask for the work in ordinary language. An employee can respond directly or save named files during an assignment. Each save becomes an immutable company record, a numbered text copy at the employee’s desk and a short receipt for the next turn. No extra model reviews or external actions start from a save.
+
+In **Progress** or **My work**, expand any version to inspect its contents, author and digest. Once the employee returns a final answer, **Download files (.zip)** includes the current author’s latest version of each saved file at its original name. The result message stays separate. A reassigned employee starts with their own files. Earlier versions and previous authors remain visible in the history. An enabled manager review receives bounded excerpts of the delivered revisions alongside the final answer. A blocked assignment leaves unfinished drafts out of that review.
+
+For a small local model, specify the output filename if you want a file. Use a reference such as `@library/brief.md` to identify an input. Local models see optional save syntax when a filename appears outside a citation or the desk or request mentions the file commands. The hint falls away after the named files are saved. It never turns a filename into an instruction to write. The model can still answer in prose. Check the actual files.
+
+### Employee protocol
+
+- A file turn starts with `@tools/save name.ext`. The following lines are the exact UTF-8 contents. Use one file per turn without wrapper text. Saving again creates a replacement revision. `@tools/append name.ext` adds exactly the supplied text to the most recent recorded revision, without inserting a separator. The employee can read a desk page if the short receipt is insufficient.
+- [The filename rules](../src/core/taskFiles.ts) accept one simple basename of up to 64 characters and common text, data and source extensions. No folder paths, hidden names, devices or executables. Task outputs share the six tool calls with lookups and questions. Each continuation is metered. The normal per-turn limit applies and the assembled file can reach at most 96 KiB. A name or command format mistake returns a correction within that allowance. Suspected credentials stop the task. Keep secrets out of the workspace.
+- Content stays inert. For example, a file named `index.html` appears at `desks/E-101/files/F-2-output-index.html.txt` if it is the second record. The runner does not execute code, expand commands inside a file, grant a tool, send a message or upload an attachment. The downloaded archive restores the original extensions. Treat files as untrusted until reviewed.
+- A company backup retains the versions and receipts. Append uses recorded bytes even after a manual edit to a desk copy. To incorporate edits, put the revised material in a separate working file and cite it in a new task. A restart recovers missing copies and preserves local edits. Local edits to generated copies stay outside the backup.
+
 ## Repeat a task
 
 1. On desktop, select one employee with a connected model. Open **Assign** and describe what they should do each time. For example, put the current shift details in `library/reference/loadout.md` and ask “Read @library/reference/loadout.md and write a one-sentence handoff with the current van number and crate tag.”
@@ -63,6 +78,8 @@ An assignment accepts up to 4,000 characters. The runner checks bytes against th
 Confirmed failures before generation use zero tokens and preserve the retry allowance for writing and inventory. They remain visible in history. Unknown calls count as attempts. A CLI process that exits unsuccessfully with a valid terminal usage receipt records usage and discards the answer. A failed call with a provider receipt counts actual usage. A missing receipt holds its reservation. Pausing interrupts the current lease and prevents late results from being applied. An in-progress model call can delay a message or meeting. Profiles wait during the initial startup grace period and after chat. There is no guaranteed first-reply latency. Check **Usage and reports** for the ledger and [company metrics](metrics.md) for separately maintained figures.
 
 ## Reproduce the checks
+
+- `node --import tsx scripts/task-files.ts` after a build checks the browser, disk and ZIP against controlled provider responses. `node --import tsx scripts/live-local-files.ts` uses installed Ollama llama3.2:1b for a one-file test with a random venue and up to four turns. `npm run test:task-files-live` uses a signed-in Terra plan for one probe and up to seven turns. It checks a new guest code and venue against both the generated welcome note and the JSON record, with a runner restart between saves.
 
 - `npm run check` exercises task independence, missing inputs, tool grants, revocation, changed profiles, budget rules, late output, restore, management follow-up, deletion, existing specialist workflows and the specification examples.
 - `npm run test:consult` runs a separate signed-in Codex Terra trial with two employees, a random reference available only at the second desk, one connection check and at most six work turns. It reopens the store between turns and checks the final file and author.

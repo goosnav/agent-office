@@ -162,6 +162,19 @@ Look in desks/E-101/messages/ for answers and files/ for drafts. Edits
 to those copies leave the official evidence unchanged. Back up your local
 edits and repositories separately from the app's company backup.
 
+## Assignment files
+
+Employees can save named text files during a direct assignment. Each save
+or append creates a separate F-numbered copy in the employee's files/
+folder. Source code and data get a .txt suffix here. Editing your local
+copy leaves the recorded revision unchanged. Save your own changes under
+a different name and reference that copy for new work.
+
+For completed tasks, Progress and My work offer Download files (.zip).
+It contains the final author's latest version of each named file under its
+original name. Review code, spreadsheets and links before opening them.
+The runner never starts a program or publishes a file just because it was saved.
+
 ## Use local tools
 
 In Assign, an employee can find coworkers with @tools/directory designer

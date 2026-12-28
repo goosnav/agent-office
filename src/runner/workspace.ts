@@ -1,6 +1,7 @@
 import { questionText } from '../core/consult'
 import { ranks, rankLabel } from '../core/ranks'
 import { check } from '../core/records'
+import { taskFileName } from '../core/taskFiles'
 import { meetingTranscript } from '../core/meetings'
 import {
   noteExtension,
@@ -169,7 +170,8 @@ export class Workspace {
     }
     for (const f of c.files.slice(previous?.files.length ?? 0)) {
       check(/^F-\d+$/.test(f.id), 'Invalid workspace file ID.')
-      disk.seed([...desk(f.author), 'files', `${f.id}-${documentName(f.name)}`], f.body)
+      const name = f.taskFile ? taskFileName(f.taskFile) : documentName(f.name)
+      disk.seed([...desk(f.author), 'files', `${f.id}-${name}`], f.body)
     }
     function deliver(
       id: string,

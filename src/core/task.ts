@@ -2,7 +2,8 @@ import { contactFor, contactMatches, pendingConsult, previousAnswer } from './co
 import { privateContent } from './portable'
 import { addFile, check, file } from './records'
 import { human, offline, person } from './team'
-import type { Company, Job } from './types'
+import { isTaskFileCommand, saveTaskFile, TaskFileProblem, taskFileReceipt } from './taskFiles'
+import type { Artifact, Company, Job } from './types'
 export const taskLimits = { context: 8192, output: 2048, seconds: 90, characters: 16000 } as const
 
 // A task has a requester and an assignee. It needs neither a particular type
@@ -77,6 +78,26 @@ export function finishTask(
   }
   const answer = validateTaskAnswer(t, at)
   check(!t.replyTo && t.employee === j.owner, 'This employee cannot complete the task.')
+  if (isTaskFileCommand(answer) && observation === undefined) {
+    check(
+      !contact && c.turns.filter((p) => p.work === j.id && p.observation).length < toolLimit,
+      'No more tool calls on this assignment.',
+    )
+    let saved: Artifact
+    try {
+      saved = saveTaskFile(c, j, t.response ?? '', at)
+    } catch (error) {
+      if (!(error instanceof TaskFileProblem)) throw error
+      t.observation = `File not saved. ${error.message}`
+      t.status = 'verified'
+      j.reason = t.observation
+      return `File not saved · ${j.id}`
+    }
+    t.observation = taskFileReceipt(saved)
+    t.status = 'verified'
+    j.reason = `Saved ${saved.taskFile}. Continuing the task.`
+    return `Saved ${saved.id} · ${j.id}`
+  }
   let pending: Turn['contact']
   if (contact) {
     check(!observation, 'Use one tool at a time.')

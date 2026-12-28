@@ -11,6 +11,7 @@ import { currentMandate, mandates, policyFor, policySlot } from './organization'
 import { staffChoices } from './staffing'
 import { rankOf, rankLabel, teamAllowance } from './ranks'
 import { budgetBrief, hireAllowance } from './staffingBudget'
+import { latestTaskFiles } from './taskFiles'
 import { availableForInternalWork as isAvailable, human, offline, person } from './team'
 import type { Company, Employee, Job } from './types'
 import { writingLimits } from './writing'
@@ -22,8 +23,13 @@ export const judgment = z.strictObject({
   recipient: z.string().trim().max(80),
   body: z.string().trim().min(1).max(1600),
 })
-const evidence = (j: Job) =>
-  [j.source, j.firstDraft, j.feedback, j.report, j.result].filter((id): id is string => !!id)
+function evidence(c: Company, j: Job) {
+  const ids = [j.source, j.firstDraft, j.feedback, j.report, j.result].filter((id): id is string => !!id)
+  if (j.kind === 'task' && j.stage === 'complete') {
+    for (const f of latestTaskFiles(c, j)) ids.push(f.id)
+  }
+  return ids
+}
 const participants = (j: Job) => [...new Set([j.owner, j.reviewer, ...j.collaborators])]
 export const participant = (j: Job, id: string) => participants(j).includes(id)
 const attempts = (c: Company, d: Dispatch) => c.turns.filter((t) => t.work === d.id).length
@@ -108,7 +114,7 @@ export function dispatchDigest(c: Company, d: Dispatch, proposedParent?: Dispatc
   check(p?.revision === d.policy, 'Missing management policy.')
   const files = d.evidence.map((id) => {
     const f = file(c, id)
-    return [id, f.name, f.author, f.digest]
+    return [id, f.name, f.author, f.digest, ...(f.taskFile ? [f.taskFile] : [])]
   })
   const parent = proposedParent ?? (d.parent ? lookup(c, d.parent) : undefined)
   return digest(
@@ -160,7 +166,7 @@ function build(c: Company, p: Policy, j: Job, e: Employee, at: number, parent?: 
     stage: j.stage,
     observed: j.updated,
     outcome: j.reason,
-    evidence: evidence(j),
+    evidence: evidence(c, j),
     digest: '',
     employee: e.id,
     profile: e.revision,
@@ -228,7 +234,7 @@ export function authorized(c: Company, d: Dispatch) {
       j.updated === d.observed &&
       j.stage === d.stage &&
       j.reason === d.outcome &&
-      JSON.stringify(evidence(j)) === JSON.stringify(d.evidence) &&
+      JSON.stringify(evidence(c, j)) === JSON.stringify(d.evidence) &&
       dispatchDigest(c, d) === d.digest,
     'Work or source records changed.',
   )
@@ -751,7 +757,7 @@ export function dispatchPrompt(c: Company, id: string, room = 7350): string {
       f.name === 'review.txt' || f.name === 'changes.txt'
         ? f.body.split('\n').slice(0, -2).join('\n')
         : f.body
-    return [{ file: f.name, id: f.id, author: f.author, text }]
+    return [{ file: f.taskFile ?? f.name, id: f.id, author: f.author, text }]
   })
   for (const size of [1100, 600, 320, 130, 60]) {
     const context = {
@@ -775,7 +781,7 @@ export function dispatchPrompt(c: Company, id: string, room = 7350): string {
         : staff.map((m) =>
             size < 130 ? m.id : `${m.id} ${m.name.slice(0, 32)} · ${m.roles.join(', ').slice(0, 40)}`,
           ),
-      extracts: extracts.map((f) => ({ ...f, text: f.text.slice(0, size) })),
+      extracts: extracts.map((f) => ({ ...f, text: excerpt(f.text, size) })),
     }
     const text = `${instructions}\nScoped records (excerpts):\n${JSON.stringify(context)}\n${request}`
     if (new TextEncoder().encode(text).length <= Math.min(room, 7350)) return text

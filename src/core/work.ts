@@ -1,6 +1,7 @@
 import { allowsWork, budgetState } from './budget'
 import { pendingConsult } from './consult'
 import { privateContent } from './portable'
+import { isTaskFileCommand } from './taskFiles'
 import { cancelQuestions, finishQuestion, startQuestion } from './conversation'
 import { addFile, check, file, readEvidence, report, stockLifetime } from './inventory'
 import { cancelDispatches, finishDispatch, startDispatch } from './management'
@@ -353,7 +354,9 @@ export function advance(
   } catch (err) {
     t.status = t.model !== offline && t.input === undefined ? 'unknown' : 'failed'
     if (t.status === 'unknown') t.interrupted = true
-    if (t.replyTo) delete t.response
+    // A rejected save can include a credential, even across an append
+    // boundary. Retain usage and the reason but never cache that payload.
+    if (t.replyTo || (j.kind === 'task' && t.response && isTaskFileCommand(t.response))) delete t.response
     delete j.consult
     j.reason = (err as Error).message
     j.stage = 'blocked'

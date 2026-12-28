@@ -5,6 +5,7 @@ import { schedules } from '../core/schedule'
 import { CalendarFields, RunTime, ScheduledTasks, useCalendar } from './Schedules'
 import { file } from '../core/records'
 import { citation, item, savedTarget } from '../core/targets'
+import { taskFileName, validTaskFile } from '../core/taskFiles'
 import { offline, roster } from '../core/team'
 import type { Artifact, Command, Job } from '../core/types'
 import { isOpen } from '../core/work'
@@ -16,6 +17,7 @@ import { desktop, workspace } from './client'
 import { Glyph } from './Glyph'
 import InventoryAssignment from './InventoryAssignment'
 import { ReportLink } from './Performance'
+import { bundleFiles, taskBundle } from './taskBundle'
 import {
   attempt,
   Heading,
@@ -31,23 +33,42 @@ import {
 
 const hasContent = (f: Artifact) => f.name !== 'inventory.csv' || !!f.body
 
-function Document({ item }: { item: Artifact }) {
+function Document({ item, label }: { item: Artifact; label: string }) {
   const { c } = useOffice()
+  const name =
+    item.taskFile && (!validTaskFile(item.taskFile) || item.name !== taskFileName(item.taskFile))
+      ? 'output.txt'
+      : item.name
   return (
     <details className="file">
       <summary>
-        <Icon name="file" /> {item.name} · {item.id}
+        <Icon name="file" /> {label} · {item.id}
       </summary>
       <p>
         {c.employees.find((e) => e.id === item.author)?.name} · {when(item.at)}
       </p>
       <pre>{item.body}</pre>
       <p className="digest">SHA-256 · {item.digest}</p>
-      <button type="button" onClick={() => download(item.name, item.body)}>
-        <Icon name="download" /> Download {item.name}
+      <button type="button" onClick={() => download(name, item.body)}>
+        <Icon name="download" /> Download {name}
       </button>
     </details>
   )
+}
+function documents(items: Artifact[], bundled: Artifact[] = []) {
+  const versions = new Map<string, number>()
+  return items
+    .map((f) => {
+      let label = f.name
+      if (f.taskFile) {
+        const key = `${f.work}/${f.author}/${f.taskFile}`
+        const version = (versions.get(key) ?? 0) + 1
+        versions.set(key, version)
+        label = `${f.taskFile} · v${version}${bundled.includes(f) ? ' · in ZIP' : ''}`
+      }
+      return <Document item={f} label={label} key={f.id} />
+    })
+    .reverse()
 }
 function DeskFolder({ company, employee }: { company: string; employee: string }) {
   const [folder, setFolder] = useState<Awaited<ReturnType<typeof workspace>>>()
@@ -103,12 +124,7 @@ export function Files() {
             <strong>Assignment files</strong>
           </>
         )}
-        {list.length === 0
-          ? 'No files yet.'
-          : list
-              .slice()
-              .reverse()
-              .map((f) => <Document item={f} key={f.id} />)}
+        {list.length === 0 ? 'No files yet.' : documents(list)}
       </section>
     </>
   )
@@ -142,6 +158,7 @@ function Report({ j }: { j: Job }) {
   const source = file(c, j.source)
   const incoming = eventFor(c, j)
   const result = j.kind === 'task' && j.report ? file(c, j.report) : undefined
+  const outputs = bundleFiles(c, j)
   const [csv, change] = useState(source.body)
   const [remember, saveDefault] = useState(false)
   const [observed, confirmCount] = useState(false)
@@ -187,9 +204,24 @@ function Report({ j }: { j: Job }) {
         {result && (
           <>
             <pre>{result.body}</pre>
-            <button type="button" onClick={() => download(result.name, result.body)}>
-              <Icon name="download" /> Download {result.name}
-            </button>
+            <div className="row">
+              <button type="button" onClick={() => download(result.name, result.body)}>
+                <Icon name="download" /> Download {result.name}
+              </button>
+              {!!outputs.length && (
+                <button
+                  type="button"
+                  onClick={() => attempt(async () => download(`${j.id}-files.zip`, taskBundle(c, j)), error)}
+                >
+                  <Icon name="download" /> Download files (.zip)
+                </button>
+              )}
+            </div>
+            {!!outputs.length && (
+              <small>
+                {outputs.length} {outputs.length === 1 ? 'file' : 'files'} · Review before running any code.
+              </small>
+            )}
           </>
         )}
         {!j.kind && j.report && file(c, j.report).name === 'stock.csv' && (
@@ -202,12 +234,12 @@ function Report({ j }: { j: Job }) {
             ))}
           </dl>
         )}
-        {c.files
-          .filter((f) => hasContent(f) && f.id !== result?.id && (f.work === j.id || f.id === j.source))
-          .reverse()
-          .map((f) => (
-            <Document key={f.id} item={f} />
-          ))}
+        {documents(
+          c.files.filter(
+            (f) => hasContent(f) && f.id !== result?.id && (f.work === j.id || f.id === j.source),
+          ),
+          outputs,
+        )}
         {j.stage === 'target' && (
           <form
             onSubmit={(ev) => {
