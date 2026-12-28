@@ -35,7 +35,11 @@ import './office.css'
 
 const Office = lazy(() => import('./views/Office'))
 const Logic = lazy(() => import('./views/Logic'))
-const modes = ['Office', 'Floor', 'Logic']
+const modes = [
+  { label: '3D office', icon: 'building' },
+  { label: '2D office', icon: 'grid' },
+  { label: 'Logic', icon: 'circuit' },
+]
 class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false }
   static getDerivedStateFromError() {
@@ -70,7 +74,10 @@ function App({
     window.addEventListener('focus', refresh)
     return () => window.removeEventListener('focus', refresh)
   }, [])
-  const [mode, switchMode] = useState(Number(tabPreference('view') ?? 1))
+  const [mode, switchMode] = useState(() => {
+    const saved = Number(tabPreference('view') ?? 1)
+    return modes[saved] ? saved : 1
+  })
   const [meetingVisit, visitMeeting] = useState<{ room: string; key: number; id: string }>()
   const leaveMeeting = useCallback(() => visitMeeting(undefined), [])
   const [selected, choose] = useState(
@@ -369,9 +376,7 @@ function App({
       'Floor plan': () => open('plan'),
     },
     View: {
-      Office: () => change(0),
-      Floor: () => change(1),
-      Logic: () => change(2),
+      ...Object.fromEntries(modes.map(({ label }, i) => [label, () => change(i)])),
       Directory: () => open('directory'),
       'Open in new tab': () => {
         const next = window.open(location.href, '_blank')
@@ -432,7 +437,7 @@ function App({
       >
         <header className="menus">
           <div className="brand">
-            <Icon name="home" />
+            <Icon name="chimera" />
             Agent Office
           </div>
           {Object.entries(menus).map(([name, actions]) => (
@@ -516,9 +521,9 @@ function App({
           </button>
           <span className="rule" />
           <div className="tabs">
-            {modes.map((label, i) => (
+            {modes.map(({ label, icon }, i) => (
               <button type="button" key={label} aria-pressed={i === mode} onClick={() => change(i)}>
-                <Icon name={['monitor', 'grid', 'tree'][i]} />
+                <Icon name={icon} />
                 {label}
               </button>
             ))}
@@ -602,8 +607,8 @@ function App({
           {dialog !== 'Office commands' && <Rail inOffice={mode === 0} />}
           <div className="panel canvas" inert={mode === 0 && panel !== 'canvas'}>
             <Heading>
-              <Icon name={['monitor', 'grid', 'tree'][mode]} />
-              {c.name} / {modes[mode]}
+              <Icon name={modes[mode].icon} />
+              {c.name} / {modes[mode].label}
               <span className="space" />
               {c.reviewOnly
                 ? 'Read-only backup'
@@ -727,7 +732,7 @@ function Welcome({ list, issues, open }: { list: Summary[]; issues: Issues; open
       {!dialog && (
         <section className="window welcome">
           <h1>
-            <Icon name="home" /> Agent Office
+            <Icon name="chimera" /> Agent Office
           </h1>
           <button type="button" className="primary" onClick={() => show('New company')}>
             <Glyph name="add" /> New company…

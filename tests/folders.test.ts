@@ -175,7 +175,7 @@ test('Referenced data stays within a single company and desk and never causes re
   assert.throws(() => f.store.resources(other, 'E-101').references('@library/notes.md'))
   assert.deepEqual(
     f.store.catalog(other, 'library', []).entries,
-    ['branding', 'policies', 'reference', 'templates'].map((name) => ({ name, kind: 'folder' })),
+    ['art', 'branding', 'policies', 'reference', 'templates'].map((name) => ({ name, kind: 'folder' })),
   )
   const backup = randomUUID()
   f.store.apply({

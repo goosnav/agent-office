@@ -85,7 +85,7 @@ async function exercise(browser, orientation, viewport) {
       assert.equal(await frames(), initial, 'Office kept rendering after touch ended')
     }
     async function office() {
-      await button('Office').tap()
+      await button('3D office').tap()
       await canvas.waitFor()
       await thumb.waitFor()
       await page.locator('.ao-loading').waitFor({ state: 'hidden' })
@@ -107,7 +107,7 @@ async function exercise(browser, orientation, viewport) {
       await office()
     }
     async function pose() {
-      await button('Floor').tap()
+      await button('2D office').tap()
       await canvas.waitFor({ state: 'detached' })
       await page.locator('.ao-plan').waitFor({ state: 'attached' })
       const saved = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)), camera)

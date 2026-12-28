@@ -629,7 +629,7 @@ function MapView({
           role="listbox"
           aria-multiselectable="true"
           tabIndex={0}
-          aria-label="Floor plan. Arrow keys pan. Plus and minus zoom. Shift-click to select a group."
+          aria-label="2D office. Arrow keys pan. Plus and minus zoom. Shift-click to select a group."
           onKeyDown={keyboard}
         >
           <svg

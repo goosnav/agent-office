@@ -62,7 +62,8 @@ function Room(props: OfficeProps) {
     .join('/')
   const files = company.files?.length
   // Keep the same camera through data changes. Only rebuild when visible scene inputs change.
-  const revision = `${staffRevision}:${files}:${retry}:${company.allHands}`
+  const picture = company.memos.findLast((m) => m.pin)?.id
+  const revision = `${picture}:${staffRevision}:${files}:${retry}:${company.allHands}`
   useEffect(() => {
     const node = canvas.current
     if (!node || !stick.current || !revision) return
@@ -80,7 +81,7 @@ function Room(props: OfficeProps) {
         () => state.current.onCommands(true),
       )
     } catch {
-      setError('WebGL unavailable. Use Floor or Logic to continue without 3D.')
+      setError('WebGL unavailable. Use 2D office or Logic to continue.')
     }
     return () => {
       controls.current?.dispose()
@@ -221,7 +222,7 @@ function Room(props: OfficeProps) {
           key={retry}
           ref={canvas}
           tabIndex={0}
-          aria-label="Office. Walk with the joystick, WASD or arrow keys. Click the room and move the mouse to look. Tap or press E to interact. Escape opens commands."
+          aria-label="3D office. Walk with the joystick, WASD or arrow keys. Click the room and move the mouse to look. Tap or press E to interact. Escape opens commands."
         />
         <fieldset
           ref={stick}
@@ -241,7 +242,7 @@ function Room(props: OfficeProps) {
         ) : (
           <>
             <div className="ao-crosshair" />
-            {!hud.ready && <span className="ao-loading">Opening office…</span>}
+            {!hud.ready && <span className="ao-loading">Opening 3D office…</span>}
             {hud.label && (
               <button type="button" className="ao-identify" onClick={() => controls.current?.interact()}>
                 {hud.label}

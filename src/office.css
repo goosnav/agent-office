@@ -137,6 +137,12 @@ button.danger {
 }
 .tabs {
   gap: 0;
+  white-space: nowrap;
+}
+@media (forced-colors: none) {
+  .shell :is(.tabs, .canvas > .fw-heading) img[src="/icons/grid.svg"] {
+    filter: saturate(2) contrast(1.12);
+  }
 }
 .tabs button + button {
   margin-left: -1px;
@@ -456,6 +462,24 @@ html[data-size="large"] .staff .entry {
     display: none;
   }
 }
+@media (min-width: 600px) and (max-width: 800px) {
+  /* Let the company name shrink before splitting the view switches from their controls. */
+  html[data-layout="desktop"] .mainbar {
+    flex-wrap: nowrap;
+    gap: 2px;
+    white-space: nowrap;
+  }
+  html[data-layout="desktop"] .mainbar select {
+    min-width: 0;
+  }
+  html[data-layout="desktop"] .mainbar .rule {
+    display: none;
+  }
+  html[data-layout="desktop"] .mainbar button {
+    padding-inline: 4px;
+    gap: 3px;
+  }
+}
 @media (max-width: 800px) {
   html[data-layout="desktop"] .workbench {
     grid-template-columns: minmax(0, 1fr) 245px;
@@ -505,6 +529,10 @@ html[data-layout="mobile"] .mainbar {
 html[data-layout="mobile"] .mainbar button {
   padding-inline: 6px;
 }
+html[data-layout="mobile"] .menus .danger {
+  padding-inline: 4px;
+  margin-left: 0;
+}
 html[data-layout="mobile"] .menu {
   position: fixed;
   left: 6px;
@@ -531,8 +559,15 @@ html[data-layout="mobile"] .mainbar > .mobileOnly {
 html[data-layout="mobile"] .mainbar > .tabs {
   flex: 1 1 210px;
 }
+@media (max-width: 580px) {
+  html[data-layout="mobile"] .mainbar > .tabs {
+    flex-basis: calc(100% - 72px);
+  }
+}
 html[data-layout="mobile"] .mainbar > .tabs button {
-  flex: 1;
+  flex: 1 0 auto;
+  padding-inline: 4px;
+  gap: 3px;
 }
 html[data-layout="mobile"] .mainbar {
   justify-content: space-between;

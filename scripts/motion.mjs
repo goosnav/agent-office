@@ -39,9 +39,9 @@ try {
   const side = page.getByRole('complementary')
   const seen = (text) => side.getByText(text, { exact: false }).first().waitFor()
   const office = async () => {
-    await click('Office')
+    await click('3D office')
     await page.locator('.ao-spatial canvas').waitFor()
-    await page.getByText('Opening office…').waitFor({ state: 'hidden' })
+    await page.locator('.ao-loading').waitFor({ state: 'hidden' })
   }
 
   // Count only frames on the walkable canvas, excluding offscreen employee portraits.
@@ -62,7 +62,7 @@ try {
   await page.goto(url.href)
   await click('Demo')
   await seen('Awaiting approval')
-  await click('Floor')
+  await click('2D office')
   await page.locator('[data-seat=C16]').click()
   await seen('Miles')
   await office()
@@ -95,7 +95,7 @@ try {
   await verifyMotion()
 
   // The same trip continues on Floor. The employee keeps the pending assignment.
-  await click('Floor')
+  await click('2D office')
   const walker = page.locator('[data-walking=E-17]')
   await walker.waitFor()
   assert.equal(await walker.getAttribute('data-home'), 'C09')
@@ -126,14 +126,14 @@ try {
   await adjourn.waitFor({ state: 'hidden' })
   await page.keyboard.press('Escape')
   await commands.waitFor({ state: 'hidden' })
-  await click('Floor')
+  await click('2D office')
   await walkers.first().waitFor({ state: 'hidden', timeout: 30000 })
   await newSeat.locator('[data-seated=E-17]').waitFor()
   await newSeat.click()
   await seen('Miles')
   await seen('Awaiting approval')
   assert.deepEqual(errors, [])
-  console.log('Desk move, Office and Floor motion, all hands, return and pending work passed.')
+  console.log('Desk move, 3D and 2D office motion, all hands, return and pending work passed.')
 } finally {
   runner.kill()
   await closed

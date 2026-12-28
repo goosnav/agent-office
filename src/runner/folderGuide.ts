@@ -65,12 +65,31 @@ the adjacent Browse arrow to stay in Agent Office. In My work, a response
 can include a text, CSV or Markdown file up to 128 KiB. The recipient's
 files/ directory gets an M-numbered copy. The original stays in the message.
 
+## Furnish the office
+
+Ask an AI employee in Talk to choose furnishings with "@decor Choose a layout
+with plants". To set it yourself, post "@decor plants=lush cubicles=mixed
+prints=on" on the Corkboard. Post "@decor default" to reset furnishings.
+
+Try "@art desk Draw a sunrise" or "@art wall Design an aviation poster".
+Use "@art desk auto Choose freely" to let this employee also change their
+drawing in later replies. A successful one-time desk request ends that option.
+Use "@art desk remove" or "@art wall remove" with the original employee.
+
+Add JPEG or non-interlaced PNG files to library/art/ and ask "@art desk
+photos Pick a favorite". Each image can be up to 2 MiB, 2048 pixels per
+side and 3 megapixels. For online choices, put one caption and direct
+image URL per line in library/art/sources.txt, separated by |. Use simple
+Wikimedia Commons or images.unsplash.com HTTPS image links. Only an
+explicit request like "@art wall web Choose a landscape" can fetch a
+listed picture. The model sees titles only. Each pin saves a small copy.
+
 ## Add reference material
 
 Clone a repository into library/brain, add a folder of notes to library/,
 or put a file directly in desks/E-101/files/. Use ordinary, non-secret UTF-8
-text. A text file containing paths or URLs is a note. The runner never
-opens its links. Hidden files, links and common secret files are excluded.
+text. Ordinary reference files containing paths or URLs are notes. The
+runner does not open those links. Hidden files, links and common secret files are excluded.
 
 In a question, a writing brief or one of the four instruction files, refer
 to @library/brain/README.md or @desk/notes.txt. Quote paths with spaces

@@ -199,7 +199,7 @@ try {
   await click(wizard(again), 'Demo')
   await sameCompany(again, demo)
   first = again
-  await click(first, 'Floor')
+  await click(first, '2D office')
   const inventory = await create(first, {
     name: 'Mosaic Supply',
     owner: 'Ari',
@@ -207,15 +207,15 @@ try {
     team: true,
     size: 16,
   })
-  const second = await openTab(first, inventory, 'Floor')
+  const second = await openTab(first, inventory, '2D office')
   await click(second, 'Logic')
   // The originating tab still uses Floor even if the last view preference is Logic.
-  const third = await openTab(first, inventory, 'Floor')
-  await click(third, 'Office')
+  const third = await openTab(first, inventory, '2D office')
+  await click(third, '3D office')
   const tabs = [first, second, third]
   assert.equal(context.pages().length, 3)
   const verify = (company) =>
-    Promise.all(tabs.map((page, i) => sameCompany(page, company, ['Floor', 'Logic', 'Office'][i])))
+    Promise.all(tabs.map((page, i) => sameCompany(page, company, ['2D office', 'Logic', '3D office'][i])))
   await verify(inventory)
   await click(second, 'Pause company')
   await verify({ ...inventory, revision: 2, paused: true })
@@ -231,7 +231,7 @@ try {
   })
   assert.notEqual(blank.id, inventory.id)
   await sameCompany(second, resumed, 'Logic')
-  await sameCompany(third, resumed, 'Office')
+  await sameCompany(third, resumed, '3D office')
   // The demo stays out of a real company's controls and saved-company list.
   assert.equal(
     await picker(first)

@@ -1,6 +1,6 @@
 # The office as a working floor plan
 
-[Specification](README.md) / Office, Floor and Logic · AO-33–38, AO-42–43
+[Specification](README.md) / 3D office, 2D office and Logic · AO-33–38, AO-42–43
 
 **New company → Choose office size** offers exactly **16**, **32** and **64** positions before the first hire. Choose one to preview its layout, eligible seats and free capacity. The selection is required. No size is silently applied. Keep the choice when navigating back in setup. Save it with the new company in the same transaction as the human’s station.
 
@@ -22,7 +22,7 @@ All three plans use a square footprint, four conference rooms and the same servi
 - Reserve enclosed offices for the CEO, executives and managers by default. Keep reception available for a customer-service role. Managers may work from cubicles. If no suitable seat remains, show the available **eligible** count and the reason. The user can explicitly release a reserved seat for general use. A vacant front desk still routes cases. Seat restrictions apply to new placements. An incumbent may keep an occupied office after a role change until it is vacated. A CEO transfer at full capacity needs no extra desk. Offer an optional atomic seat swap with a preview. Changing seats never changes access or authority.
 - Each island has a stable identity. On the illustrated plan A covers C01–12, B covers C13–24, C covers C25–36 and D covers C37–48. In the [stock example](examples/stock-check.json), Miles’s familiar B4 label is the fourth seat in island B, C16. Store stable station IDs, allow local display names and search both. Preserve employee IDs when moving.
 - The cross aisles link all four conference rooms. A continuous outer aisle serves the offices. Keep the southern entrance, Library, poster, service counters and door swings clear. Validate walking routes to every seat and interaction point, including with the largest supported character bounds. Provide keyboard and search alternatives to walking.
-- **Company → Floor plan** shows staffed, reserved and available positions by class. Preview edits in Floor and validate reachability before publishing. Changes update 3D geometry and 2D coordinates together. Logic shows seat IDs and capacity as information. A desk move has no workflow effect.
+- **Company → Floor plan** shows staffed, reserved and available positions by class. Preview edits in **2D office** and validate reachability before publishing. Changes update 3D geometry and 2D coordinates together. Logic shows seat IDs and capacity as information. A desk move has no workflow effect.
 - Reserve all required seats transactionally with the [hire](runtime.md). Two managers competing for the last seat cannot both succeed. If a plan cannot fit, preserve it as **Needs space** with **Reassign**, **Change plan** and **Cancel**. No ghost worker may start billing. The user can later select another of the three plans with an explicit seat map, preview and rollback. Import restores the saved plan. A new company made from a template still offers all three sizes and checks any proposed staffing. Reject a smaller plan while anyone lacks a station. Never silently terminate, duplicate or reset staff.
 
 ## A short walk from the entrance
@@ -57,6 +57,16 @@ The Library is a curated index of approved [File Room](communications.md) revisi
 3. **Use during work.** Resolve the current applicable versions at planning and before relevant actions. Load only required sections and relevant examples. Reuse cached extracts by content digest and authorization scope. Cite the source, revision and section in consequential decisions and artifact checks. A brand task can load the approved mark and typography guidance without copying the entire handbook into each prompt.
 4. **Handle changes.** Supersession invalidates affected extracts, plans and checks. Revalidate unfinished work at its next checkpoint. Require an immediate recheck for revoked access, changed external commitments or sensitive data. Preserve historical references. Do not republish old output automatically. Flag conflicting authoritative documents to their owners. The recorded company policy and role grants remain the enforcement boundary.
 5. **Display the essentials.** Let the publisher pin a short ordered selection of company-visible principles on one wall. Each line links to its authoritative section. Edits to that edition update the poster without regenerating text. Hide withdrawn or restricted material. If a source is unavailable, mark it stale and provide a repair link. Post an announcement to the board or call an all-hands for a material change.
+
+## Furnishings and personal art in the current build
+
+The pixel chimera marks the application. The three view buttons use a building, a saturated four-pane grid and a circuit. Keep the same keyboard shortcuts and saved view IDs. The [3D office](../docs/screenshots/office-desk.png) and 2D plan share seat identifiers and collision rectangles. Plants occupy designated footprints. Changes to dividers, signs and art cannot narrow the route. The [wall finish](../docs/screenshots/office-finish.png) uses a single 256 × 256 matte texture with a small brightness change near the top and bottom. No repeating edge shadows.
+
+Use the [existing Talk, Messages and Corkboard controls](../README.md#decorate-the-office). The latest valid decor instructions determine the layout. A furnishings request is a single metered decision. A pin is a validated reply attributed to its employee. The latest pin in each scope follows that author, with one personal and one shared picture at most. Archived employees leave no active pins. A move, reload or simultaneous view must not invoke another model. The shared print switch leaves desk pictures alone.
+
+An explicit desk auto request lets an employee append a drawing to a later direct reply. Only that employee can update that desk. A successful one-time desk request ends this permission. Model output cannot grant itself access to images or the network. Drawing data has up to 16 bounded shapes. The desktop gallery exposes titles only, reads a single choice and stores a fresh JPEG of at most 96 × 72 pixels. The web option permits one selected direct image from the owner's list. Visiting a room never contacts the source. Keep a copy under the desk's files and retain the pin in the operating record. Failures preserve the previous picture.
+
+The renderer packs artwork into one texture for the room. Missing optional art must leave walking, meetings and picking available. Verify the real model path separately from browser fixtures. Scheduled creative time below is still a separate requirement.
 
 ## Creative time
 

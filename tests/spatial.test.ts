@@ -71,7 +71,7 @@ for (const positions of [16, 32, 64] as const) {
   })
 }
 
-// Exact kit from goosnav/goosnav-3D-assets@bc7e02a, docs/agent-office.json.
+// Exact kit from goosnav/goosnav-3D-assets@64e6b03, docs/agent-office.json.
 test('The shipped kit uses self-contained Goosnav GLBs with independently tintable clothing', () => {
   const hashes = {
     walk: '625cb26e4c2850be0463f945e6d7d80ae790f31ff39202994efd80963be0928c',
@@ -86,7 +86,7 @@ test('The shipped kit uses self-contained Goosnav GLBs with independently tintab
     table: '943452c052a922808c21189be4b591b3e731f3b7d267f26afeb30be55f800fde',
     standing: 'c75ad969261f8e6ff6c8ebfb1f83b67017ace9453d8546cfa7c7b3a95630a969',
     open: '9bb1f5cddef4f7975f09020d529984e1c5188d01a6a8dd0bda0c48490bbbd984',
-    walled: 'd1a1865ad76ffd48b949151526238277e6e53a5fe8ad1f9dfb06401d2161d9cc',
+    walled: '4be076d839a60e4cc2cf8edbb91f8169f382f9a3d8a4036bfe9250cbd6a0a5d3',
     planter: 'ded42e4f672ab7a4d47ef6b8982b0fda8adae9ecafce22f8efdd20757389f9f3',
   }
   const art = readFileSync(new URL('../public/models/ao-prints.svg', import.meta.url))

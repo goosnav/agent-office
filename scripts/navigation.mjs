@@ -81,10 +81,10 @@ try{
      localStorage.setItem(camera,JSON.stringify(initial))
      localStorage.setItem(camera+'/focus',owner)
    },{camera,initial,owner:snapshot.employees.find(e=>e.kind==='human').id})
-   await click('Office')
+   await click('3D office')
    const canvas=page.locator('.ao-spatial canvas')
    await canvas.waitFor()
-   await page.getByText('Opening office…').waitFor({state:'hidden'})
+   await page.locator('.ao-loading').waitFor({state:'hidden'})
    console.log('Renderer',await canvas.evaluate(el=>{
      const gl=el.getContext('webgl2'), ext=gl.getExtension('WEBGL_debug_renderer_info')
      return ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):'unavailable'
@@ -107,7 +107,7 @@ try{
    assert.equal(await page.getByText('Path blocked.',{exact:false}).count(),0)
    await canvas.evaluate(el=>el.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext())
    await page.getByText('Reload room').waitFor()
-   await click('Floor')
+   await click('2D office')
    await page.locator('[data-seat=C48]').waitFor()
    const pose=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),camera)
    assert(pose.z<initial.z-0.1,'Walking did not advance down the aisle')

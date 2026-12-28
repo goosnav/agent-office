@@ -200,7 +200,7 @@ export function advance(c: Company, x: WorkerCommand, at: number) {
       cancelQuestions(c, at, t.employee)
       return `Interrupted ${t.work}`
     }
-    return finishQuestion(c, t, at, x.output, x.error)
+    return finishQuestion(c, t, at, x.output, x.error, x.pin)
   }
   const j = c.jobs.find((j) => j.id === t.work)
   check(j, 'Missing job.')

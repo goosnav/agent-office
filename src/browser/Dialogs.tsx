@@ -61,7 +61,7 @@ export function Dialogs({ dialog, close }: { dialog: string; close: () => void }
       onClose={close}
     >
       <div className="titlebar">
-        <Icon name="home" />
+        <Icon name="chimera" />
         {dialog}
         <button
           className="fw-close"
@@ -142,9 +142,9 @@ export function Dialogs({ dialog, close }: { dialog: string; close: () => void }
           <>
             <h2>Agent Office</h2>
             <p>
-              Use 1 for Office, 2 for Floor and 3 for Logic. Select a desk or find someone by name or role. In
-              Office, click the room for mouse look. Press E to interact and Esc for commands. Shift+F10 opens
-              employee actions.
+              Press 1 for 3D office, 2 for 2D office or 3 for Logic. Select a desk or find someone by name or
+              role. In the 3D office, click the room for mouse look. Press E to interact and Esc for commands.
+              Shift+F10 opens employee actions.
             </p>
             <p>
               Northstar runs offline. Select {analysts[0].name} to inspect stock.csv and review a simulated

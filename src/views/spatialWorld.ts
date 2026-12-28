@@ -1,9 +1,10 @@
+import { officeArt } from '../core/art'
 import * as T from 'three'
 import { seats } from '../core/seats'
 import { character, disposeScene, loadModel, type Model, personalModel } from './spatialModels'
 import { type Actor, movement, positions } from './spatialMovement'
 import type { Plan, Rect, ViewProps } from './spatialPlan'
-import { wallPrints } from './spatialPrints'
+import { officePrints } from './spatialPrints'
 
 // A texture atlas per surface keeps the draw count independent of the number of desks.
 function paint(size: number, fill: (c: CanvasRenderingContext2D) => void) {
@@ -226,31 +227,28 @@ function signage(scene: T.Scene, labels: Label[]) {
 
 type Placement = { x: number; z: number; yaw: number; color?: string; seated?: string }
 type Crate = { x: number; y: number; z: number; w: number; h: number; d: number; color: number }
-// The light falloff and paper grain are baked once. Only two draws for all
-// the trim, blinds and wallpaper, regardless of the number of private offices.
+// Each span gets the same sheet, so a horizontal gradient would outline
+// every segment like a panel. Keep the light falloff at the rails only.
 function plaster() {
   return paint(256, (c) => {
-    const wash = c.createLinearGradient(0, 20, 0, 184)
-    wash.addColorStop(0, '#c6ab7a')
-    wash.addColorStop(0.14, '#f7eab2')
-    wash.addColorStop(0.48, '#fff3bd')
-    wash.addColorStop(0.93, '#ead89d')
-    wash.addColorStop(1, '#cfb888')
+    const wash = c.createLinearGradient(0, 26, 0, 182)
+    wash.addColorStop(0, '#dfd3b6')
+    wash.addColorStop(0.09, '#f4e9c8')
+    wash.addColorStop(0.55, '#f6ebc9')
+    wash.addColorStop(0.94, '#f1e5c5')
+    wash.addColorStop(1, '#dbcfb2')
     c.fillStyle = wash
     c.fillRect(0, 0, 256, 256)
-    const edges = c.createLinearGradient(0, 0, 256, 0)
-    edges.addColorStop(0, '#51271426')
-    edges.addColorStop(0.23, '#51271400')
-    edges.addColorStop(0.77, '#51271400')
-    edges.addColorStop(1, '#51271426')
-    c.fillStyle = edges
-    c.fillRect(0, 0, 256, 256)
-    for (let x = 0; x < 256; x += 8) {
-      c.fillStyle = '#88652514'
-      c.fillRect(x, 0, 1, 256)
-      c.fillStyle = '#fffbdc30'
-      c.fillRect(x + 1, 0, 1, 256)
+
+    // A fine matte stipple, baked once and averaged away by distant mipmaps.
+    const sheet = c.getImageData(0, 0, 256, 256)
+    let seed = 251
+    for (let i = 0; i < sheet.data.length; i += 4) {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+      const grain = (seed >>> 29) - 3
+      for (let k = 0; k < 3; k++) sheet.data[i + k] += grain
     }
+    c.putImageData(sheet, 0, 0)
   })
 }
 
@@ -262,11 +260,11 @@ function architecture(scene: T.Scene, plan: Plan, labels: Label[]) {
   const panels: Crate[] = []
   for (const r of walls(plan)) {
     panels.push({ ...r, y: 1.7, h: 3.4, color: 0xffffff })
-    wall(r, 0.47, 0.94, 0xaa927d, 0.015)
+    wall(r, 0.47, 0.94, 0xb0a395, 0.015)
     wall(r, 0.96, 0.07, 0x6b4536, 0.04)
     wall(r, 0.916, 0.018, 0xd69b5e, 0.035)
     wall(r, 0.08, 0.16, 0x473638, 0.04)
-    wall(r, 3.22, 0.32, 0xe4d3ab, 0.025)
+    wall(r, 3.22, 0.32, 0xe4dac2, 0.025)
     wall(r, 3.04, 0.045, 0x886a51, 0.03)
   }
   for (const room of plan.rooms) {
@@ -276,7 +274,7 @@ function architecture(scene: T.Scene, plan: Plan, labels: Label[]) {
     const x = room.x + dx * 2,
       z = room.z + dz * 2
     const span = { x, z, w: Math.abs(dx) > 0.5 ? 0.16 : doorway, d: Math.abs(dx) > 0.5 ? doorway : 0.16 }
-    wall(span, 2.935, 0.93, 0xeddba9)
+    wall(span, 2.935, 0.93, 0xf3e8c9)
     wall(span, 2.445, 0.08, 0x6b4637, 0.05)
     for (const sign of [-1, 1]) {
       const jamb = sign * (doorway / 2 + 0.095)
@@ -636,14 +634,17 @@ export function world(scene: T.Scene, plan: Plan, props: ViewProps, refresh: () 
     refresh()
   }
   async function setup() {
-    if (plan.decor.prints === 'on') {
-      // Optional wall art loads independently of the working room.
-      new T.TextureLoader().load(`${import.meta.env.BASE_URL}models/ao-prints.svg`, (atlas) => {
-        if (!active) return atlas.dispose()
-        scene.add(wallPrints(plan, atlas))
+    // A late optional picture must never block the room or outlive its scene.
+    void officePrints(plan, officeArt(props.company))
+      .then((prints) => {
+        if (!prints) return
+        if (!active) return disposeScene(prints)
+        scene.add(prints)
         refresh()
       })
-    }
+      .catch(() => {
+        if (active) props.onError('Office art is unavailable. Your office remains usable.')
+      })
     await Promise.all(
       [...places.entries()].map(async ([name, entries]) => {
         // Optional furnishings must never prevent the working office from loading.

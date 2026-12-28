@@ -1,6 +1,7 @@
 import { check, digest } from '../core/inventory'
 import { checkReference, readReference, readTool } from './catalog'
 import { type DeskDisk, visibleName } from './disk'
+import { artGallery } from './artGallery'
 import { runLocalTool } from './localTool'
 
 const citation = /(?:^|[\s(])@(?:"((?:library|desk|guide)\/[^"\r\n]+)"|((?:library|desk|guide)\/[^\s"<>]+))/g
@@ -47,6 +48,14 @@ export class Resources {
       lines.push(JSON.stringify({ path, text, ...(partial ? { partial: true } : {}) }))
     }
     return `${lines.join('\n')}\n`
+  }
+
+  pictures(web: boolean) {
+    check(
+      this.disk.read([this.folder, '.company-id'], 64).trim() === this.company,
+      'Company workspace identity mismatch.',
+    )
+    return artGallery(this.disk, this.folder, web)
   }
 
   private approvals() {

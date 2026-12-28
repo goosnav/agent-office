@@ -27,7 +27,7 @@ On return, restore the last view and selection. A compact **Since you left** lis
 | Always available | Behavior |
 |---|---|
 | Company switcher | Company name, Live / Example / Paused / Disconnected, runner and last successful sync. Switching keeps other companies’ schedules intact and clears the prior inspector and drafts from the screen. |
-| Office · Floor · Logic | Click or use configurable shortcuts 1 / 2 / 3 outside text entry. Restore each camera independently. Focus a selected employee in the destination without issuing a command. |
+| 3D office · 2D office · Logic | Click or use configurable shortcuts 1 / 2 / 3 outside text entry. Restore each camera independently. Focus a selected employee in the destination without issuing a command. |
 | Find | Search name, role, project, task, evidence or decision ID. Enter opens the inspector. **Locate** reveals the desk or node. A hidden selection offers **Reveal** instead of silently changing filters. |
 | My work · top right | Open personal assignments, questions, reviews and decisions across your roles. Show a single item for a shared blocker. Open its brief, attach a deliverable, complete the task or veto it. [View the interaction](figures/my-work.svg). |
 | Directory | Look up any colleague by name, role, service or output. Inspect coverage, availability and handoff requirements. Open their workspace or route a request. |
@@ -55,7 +55,7 @@ In **Management → Organization**, select a colleague to review **Reports to** 
 
 ## One employee menu in all three views
 
-Approach the person in **Office** and press **E** or click. Right-click a cubicle or sprite in **Floor**. Open the context menu on a named employee node in **Logic**. Keyboard users can open the same menu with Shift+F10. In Office, interacting with a person or their occupied station opens Talk. Select Progress for work details. A single click on a Floor desk or a Logic node opens progress directly. Each entry resolves the same employee ID and command set.
+Approach the person in **3D office** and press **E** or click. Right-click a cubicle or sprite in **2D office**. Open the context menu on a named employee node in **Logic**. Keyboard users can open the same menu with Shift+F10. In Office, interacting with a person or their occupied station opens Talk. Select Progress for work details. A single click on a Floor desk or a Logic node opens progress directly. Each entry resolves the same employee ID and command set.
 
 Use a small dialogue panel anchored to the employee with their name, role, one current status line and at most five choices. Never cover the thing being inspected. Arrow keys or the pointer select an action. Escape backs out. No nested administration console appears during a conversation.
 
@@ -89,7 +89,7 @@ Keep the five employee actions. Room controls belong at the corresponding object
 
 ### Attend a discussion
 
-From **Office**, press **Escape** and choose **Meetings**. Choose the chair, guest list, agenda, optional assignment and turn limit. **Start meeting** sends the invitation and walks you to the room. For a discussion already in progress, open **Meetings** and choose **Join at** the named location. From **Floor** this frames the same gathering overhead. From **Logic** it takes you to Office. You can also stay in the panel to follow the exchange.
+From **3D office**, press **Escape** and choose **Meetings**. Choose the chair, guest list, agenda, optional assignment and turn limit. **Start meeting** sends the invitation and walks you to the room. For a discussion already in progress, open **Meetings** and choose **Join at** the named location. From **2D office** this frames the same gathering overhead. From **Logic** it takes you to Office. You can also stay in the panel to follow the exchange.
 
 Only invited staff leave their desks. Each conference table has space for five AI employees and the owner’s place. The owner faces the table on arrival. Larger groups gather in the open hall by the lobby. Office and Floor use the same [routes and timing](../src/views/spatialMovement.ts). An attendee appears in one place at a time. An imported standing model uses the employee’s standard character and shirt color while away and returns to the imported appearance at the desk. Reduced motion skips employee travel. The discussion can continue in any view. Enable **File → Keep working after close** for work to continue after all views close, with the runner still active.
 
@@ -99,7 +99,7 @@ Click the caption above the scene to open **Meetings**. Type a **Meeting message
 
 These goals extend the current text meetings and room controls.
 
-| Place | Office | Floor | Logic |
+| Place | 3D office | 2D office | Logic |
 |---|---|---|---|
 | **Server Rack** | Walk to a rack with an exposed motherboard, slot labels and health lights. Press E to open a scrolling list. | Click the rack in the equipment room. | Settings → Connections |
 | **Supply Corner** | Browse a cabinet of labeled cassette or CD cases. Select one to inspect its purpose, version and required access. | Click the shelves or a checked-out tool at a desk. | Settings → Tools, or inspect a duty’s tools |
@@ -117,8 +117,8 @@ An activity is visible because something happened. A handoff changes the receivi
 Northstar uses the 64-position plan. Station C16 is labeled B4. Other companies allocate an eligible seat on their chosen plan. In this example the human is still CEO and has chosen to review purchases. This walkthrough uses a simulated store and supplier, a USD 75.00 example daily limit and an owner authorized to approve simulated purchases. No real account is connected. In a live company the owner must enable spending, bind an authorized supplier and set limits first. Miles can propose a purchase. Only the action broker can submit it after the owner decides.
 
 1. In **Logic**, add an Employee named Miles, set the role to Inventory analyst and connect the weekday 09:00 trigger. His duty checks available cartons for one item and location, includes outstanding orders and proposes a replenishment up to twelve. Choose **Publish**. The preview shows one hire, one desk, one schedule, read access and no purchase authority.
-2. In **Floor**, select B4. At 09:12 Miles shows **Awaiting approval**. Open `stock.csv`. It records eight available, none incoming and a target of twelve. The shortfall is four. An attached supplier quote totals USD 48.00. Both the count and quote have times and sources.
-3. In **Office**, walk up to B4. The monitor shows the same report. Ask “Why four?” Miles links the three inputs and the calculation. Ask “What if I wait?” The response must distinguish the known quote expiry from any prediction of future demand. These questions cannot submit the order.
+2. In **2D office**, select B4. At 09:12 Miles shows **Awaiting approval**. Open `stock.csv`. It records eight available, none incoming and a target of twelve. The shortfall is four. An attached supplier quote totals USD 48.00. Both the count and quote have times and sources.
+3. In **3D office**, walk up to B4. The monitor shows the same report. Ask “Why four?” Miles links the three inputs and the calculation. Ask “What if I wait?” The response must distinguish the known quote expiry from any prediction of future demand. These questions cannot submit the order.
 4. Open **Review purchase**. The confirmation names the company, vendor, item, destination, total, payment alias, quote expiry, evidence and remaining limit. The example offers **Simulate approval**, **Reject** and **Request changes**. A live confirmation uses **Approve USD 48.00 once** and identifies the real account. Recheck price, available stock and outstanding orders before submission. A changed price invalidates this decision.
 5. Simulate approval once in any view. The others immediately show the same pending submission. If the supplier times out, show **Outcome unknown · Check supplier**. No second Buy button appears. When a verified receipt arrives, display **Ordered · Awaiting delivery**. The next check includes that open order. It must never turn the original eight into twelve simply because a purchase succeeded.
 
@@ -126,14 +126,14 @@ Northstar uses the 64-position plan. Station C16 is labeled B4. Other companies 
 
 The owner switches from Northstar to a studio, connects a repository and asks its engineering lead, “Keep the export feature working after every change. Prepare fixes. I handle releases.”
 
-1. In Floor, the lead proposes a maintainer to reproduce failures and prepare patches, plus a reviewer to run an independent export check. The owner sees the two charters, approved paths, test commands, model limits and zero deployment access before hiring. A shared login supplies inference. The workers get separate sessions and workspaces.
+1. In 2D office, the lead proposes a maintainer to reproduce failures and prepare patches, plus a reviewer to run an independent export check. The owner sees the two charters, approved paths, test commands, model limits and zero deployment access before hiring. A shared login supplies inference. The workers get separate sessions and workspaces.
 2. In Logic, the owner connects a change event to the check. A passing test ends the duty without starting a model. A failure opens one job per failing revision. A maintainer may attempt two fixes before escalating. A reviewer receives the exact patch and a fixture with the expected output.
-3. At the maintainer’s desk in Office, the owner can open the failing output, inspect the diff and ask why the patch changed a particular file. The reviewer’s monitor shows the new export and the independent comparison. A green test against an obsolete revision is visibly stale.
+3. At the maintainer’s desk in 3D office, the owner can open the failing output, inspect the diff and ask why the patch changed a particular file. The reviewer’s monitor shows the new export and the independent comparison. A green test against an obsolete revision is visibly stale.
 4. **Review patch** shows the base revision, changed files, check evidence and whether the target has moved. **Open pull request** is a separate authorized action. The owner still controls merge and release. The next event can prove whether the fix reached the target. Northstar’s store connections remain inaccessible throughout.
 
 ## What each view is good at
 
-### Office · Visit a person
+### 3D office · Visit a person
 
 Use the full work area for the 3D scene. The directory and inspector stay closed while walking. Clicking an employee or pressing **E** opens a conversation over the room, with access to the same actions as Floor and Logic. Escape or the red **×** returns to the same camera pose. Keep directory search available through **Ctrl+F** and the View menu. Opening a conversation or switching views alone never calls a model.
 
@@ -141,7 +141,7 @@ Build a continuous, human-scale, first-person workplace. Use believable eye heig
 
 - On touchscreens use a circular joystick for proportional movement. A separate finger can drag to look while walking. A tap interacts. Ignore incidental movement near the center. Release movement on interruption, loss of capture, blur or a blocking panel.
 - Walk with WASD or the arrow keys. Click open space to engage free mouse look. Where supported the pointer locks to the room. Aim the crosshair and click or press **E**. A first click directly on a nearby person or service opens it immediately. Remappable keyboard controls are available under **Office commands → Controls**.
-- **Escape** releases mouse look and opens **Office commands**. Use movement controls to visit a desk or switch to Floor. While walking to a meeting, open commands to choose **Stop walking** or move manually to take control.
+- **Escape** releases mouse look and opens **Office commands**. Use movement controls to visit a desk or switch to 2D office. While walking to a meeting, open commands to choose **Stop walking** or move manually to take control.
 - Walk past a desk without opening it. The nearest visible target receives a single outline and nameplate. Walls block interaction. Interact with the employee to open **Talk** or use **Progress** or **Workspace** to read a report.
 - The active display faces the employee. From the aisle the visitor sees the casing and vents. At the desk, a monitor shows the most recent authorized artifact, timestamp and check result. No artifact yet means **No report yet**. Inside report history, A/D or the on-screen controls step through dated results. Movement stops while inspecting. Escape backs out one layer and restores the previous view direction.
 - Select **Talk** to address this employee in their work context. Typing never moves the player. Use **Messages** to speak to a colleague remotely. No user has to walk to reach a time-sensitive decision.
@@ -149,7 +149,7 @@ Build a continuous, human-scale, first-person workplace. Use believable eye heig
 
 **Character import.** Ship an original generic pack. Let the owner select local self-contained GLB files, preview and save a private company pack. Preserve the original proportions of short, tall, humanoid and non-humanoid rigs. Validate size, mesh and texture budgets, orientation, scale, supported extensions, skeleton, clips and bounds in an isolated importer. Reject external resource loads and executable content. Offer a standing station for rigs without a seated pose. Map idle, walk, work, speak and wait clips explicitly. Apply root motion or locomotion once. Missing clips use a still pose. Bake or supply a matching top-down sprite and portrait. Replacing an asset leaves employee ID, desk, work, permissions and history unchanged. Test with owner-supplied game exports without requiring access to a private repository.
 
-### Floor · Direct a department
+### 2D office · Direct a department
 
 Present a fixed overhead, tile-based office with clear walls, doors, workstations and small directional sprites. **There is no controllable player.** Mirror the Office floor plan. At the widest zoom show department totals and blocked counts. Zoom in to see employee names, state symbols and task titles.
 

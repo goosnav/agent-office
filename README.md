@@ -1,6 +1,6 @@
 # Agent Office
 
-Give work to named employees, inspect the evidence they use and reopen a result after the browser closes. **Floor** is a walkable top-down plan. **Office** is a low-poly 3D view of the same building. **Logic** shows the selected workflow and the decisions it took. All three share the same employee, task and file records.
+Give work to named employees, inspect the evidence they use and reopen a result after the browser closes. **3D office** lets you walk up to someone and talk. **2D office** shows a top-down plan of the same building. **Logic** shows the selected workflow and the decisions it took. All three share the same employee, task and file records.
 
 **Development build** · [Launch and recovery](docs/launch.md) · [Build evidence](dev/progress.md) · [Roadmap](dev/roadmap.md) · [Requirements](dev/README.md) · [Acceptance](dev/acceptance.md)
 
@@ -58,7 +58,7 @@ With two connected employees, **Assign → AI writing** produces a text draft an
 
 ## Run the office
 
-- Press **1**, **2** or **3** to switch between Office, Floor and Logic. Click inside the room once to look with your mouse. Walk with WASD or arrows and interact with **E** or a click. On touchscreens, use the circular joystick and swipe the room to look around. **Esc** releases the pointer and opens Office commands. Select a workspace on the left. It opens on the right and is remembered per company. The red **×** closes the window. Work continues while it is open.
+- Press **1**, **2** or **3** to switch between **3D office**, **2D office** and **Logic**. Click inside the room once to look with your mouse. Walk with WASD or arrows and interact with **E** or a click. On touchscreens, use the circular joystick and swipe the room to look around. **Esc** releases the pointer and opens Office commands. Select a workspace on the left. It opens on the right and is remembered per company. The red **×** closes the window. Work continues while it is open.
 - **My work** is a scrollable checklist. Select a row to review the request, respond or attach a UTF-8 text, Markdown or CSV file up to 128 KiB. The green back arrow returns to the list. Checking, reopening or deleting a reminder sends a private notification to the active employee and preserves the original assignment. Approvals require their own decision.
 - **Talk** and **Messages** share a conversation. Ask about token usage, work or a document such as `@self/role.md`. **Mail** keeps separate correspondence with a subject, one primary recipient and optional CCs. Request a reply from the primary recipient to get a private answer. **Outside…** needs a configured sending account and approval under the company's rules.
 - Use **File → Save company** or **Ctrl+S** to save an encrypted ZIP. Keep its passphrase separately. **File → Open ZIP or backup…** creates a paused copy with a new identity. Reconnect before resuming. See [what moves](dev/company-file.md#copies-and-recovery).
@@ -66,9 +66,30 @@ With two connected employees, **Assign → AI writing** produces a text draft an
 - **Management → Organization** sets each employee’s supervisor and whether they may propose staffing changes. Set a standing **Team** objective for each manager who should act. On a new completed or blocked assignment, the nearest enabled supervisor acts. A **Company** objective can cover everyone else. Managers can choose to make a note, escalate, message, delegate, interview or, with permission, call a meeting. See [management and oversight](dev/people.md).
 - Staffing starts off. An authorized manager may propose a new direct report or the dismissal of an available direct AI report. Edit `PRL.csv` to require your own approval, an independent employee or several people together. For example, `hire,assistant,,E-104` lets E-104 alone review assistant hires. Use a real independent ID. Without changes, the owner reviews every request. See **My work → Approvals** for decisions and mail setup. Payment and standalone task entries record authorization only.
 - **Server Rack → Adjust token limits…** controls the daily allowance, protected review tokens, burst and cumulative manager hires. All managers share one hire by default. Pending requests hold a slot. Dismissal never restores it. A new hire also needs ordinary funding for one full writing turn per model employee and enough left for another turn. Owner hires remain manual and separate. API estimates use the company rates in effect at each turn. Set both rates to allow manager hiring on an API. Unpriced usage and CLI plan usage are identified separately. Provider billing and plan limits remain independent.
-- **Meetings** lets you choose a chair and 1–62 guests. Attendees walk to the meeting in Office and Floor. Join the group, speak or leave. Speakers choose who responds next. Listeners may stay silent, and the chair can close early. The default is eight turns, adjustable from 3 to 64. Only attendees receive desk copies. A completed one-on-one appears in the guest's performance report. Check draft minutes against the transcript. See [meeting controls](dev/meetings.md#desktop-meetings-today).
+- **Meetings** lets you choose a chair and 1–62 guests. Attendees walk to the meeting in both office views. Join the group, speak or leave. Speakers choose who responds next. Listeners may stay silent, and the chair can close early. The default is eight turns, adjustable from 3 to 64. Only attendees receive desk copies. A completed one-on-one appears in the guest's performance report. Check draft minutes against the transcript. See [meeting controls](dev/meetings.md#desktop-meetings-today).
 - The [manager](src/prompts/manager.json) and [interview](src/prompts/interview.json) prompts hold the optional management methods. Change the wording and rebuild to try a new approach. Each new management policy saves its guidance. The manager can leave someone fully independent from the start. See [employee reports and leadership](dev/leadership.md).
 - Browser-only hosting uses a separate IndexedDB store, local rules and the example. It has no desktop model connection or unattended runner. Browser site-data removal can erase its records. External mail, payments and supplier writes are disabled. See [native CLI evidence and limits](dev/codex.md).
+
+## Decorate the office
+
+The [main aisle](docs/screenshots/office.png) has open and walled desks, potted plants and [warm ivory walls](docs/screenshots/office-finish.png). Walk up to an AI employee in **3D office**, or open **Messages**. Try one request at a time.
+
+| Message | What the employee can do |
+| --- | --- |
+| `@decor Give people more privacy. Choose the plants and prints.` | Choose the company furnishings in one reply. |
+| `@art desk Draw a sunset over the mountains.` | Make a small original picture for their own desk. |
+| `@art desk auto Pick something you like.` | Also allow new drawings in later direct replies, with no background calls. |
+| `@art wall Design an aviation poster.` | Hang one shared picture. The most recent pictures get the available frames. |
+| `@art desk photos Pick a favorite.` | Pick from JPEGs and PNGs in the desktop company's `library/art/` folder. |
+| `@art wall web Choose a landscape.` | Include pictures from the owner's list of web sources. |
+
+A picture follows its employee when they move. To take it down, ask the same employee for `@art desk remove` or `@art wall remove`. A successful one-time desk request ends the automatic updates. Simple shapes keep the drawings small. A model can miss the subject or produce an invalid drawing. A failed request leaves the last picture in place.
+
+For an online choice, add a line such as `Caption | https://…` to `library/art/sources.txt`. Use direct HTTPS image links on Wikimedia Commons (upload or thumb) or images.unsplash.com. Choose files you can use. The model gets up to eight short titles. Only a selected online picture is fetched, without redirects. Local and web images must be JPEG or non-interlaced PNG, up to 2 MiB, 2048 pixels per side and 3 megapixels. The company saves a thumbnail. Keep your original files separately.
+
+See the [employee's drawing](docs/screenshots/employee-art.png), the [shared wall](docs/screenshots/office-wall.png) and [both replies](docs/screenshots/art-talk.png) from the local model trial. The wall photograph is NASA's [Blue Marble](https://commons.wikimedia.org/wiki/File:The_Blue_Marble_(remastered).jpg).
+
+To set the furnishings directly, open **Directory → Corkboard** from Office commands or use **Corkboard** in **2D office**. Post `@decor plants=lush cubicles=mixed prints=on` or just the settings you want to change. Plants accept `off`, `classic` (room pots) or `lush`. Cubicles accept `mixed`, `open` or `walled`. Turning shared prints `off` keeps personal art visible. Post `@decor default` to restore the furnishings without a model call.
 
 ## Edit a company folder
 
@@ -84,6 +105,7 @@ companies/company-001/
   library/
     templates/
     branding/
+    art/
     policies/
     reference/
   tools/
@@ -140,8 +162,10 @@ Open the one-use URL printed by the development runner. It uses a separate devel
 
 **Live subscription test** · `npm run test:plan` uses the signed-in Codex CLI and a disposable company. It runs one connection check and two real employee turns on synthetic stock data. `npm run test:plan -- claude` selects Claude Code. Both require a verified native login and use provider allowance. Neither runs during the ordinary suite. `npm run test:sources` checks the wizard and runs one local Ollama test.
 
+For live decoration checks, use `npm run test:decor` and `npm run test:art` with local `llama3:latest`. Adding `-- --web` to the art trial also requests one real Commons image and verifies the saved result after removing its source list and restarting.
+
 Other opt-in live checks use disposable companies and installed local models. After building, `npm run test:profiles` creates two employee briefs with `llama3.2:1b`, restarts and verifies a third call uses an edited desk file. `npm run test:live` exercises two inventory handoffs, a forced process kill, saved targets and a question on `llama3.2:1b`. `npm run test:manager` checks delegation and restraint. `npm run test:interview` checks a real manager and employee exchange. Both use `llama3:latest` unless `AO_MANAGER_MODEL` selects another installed model. `npm run test:budget` asks a local `qwen3:0.6b` employee for a fresh daily limit and checks that the ledger agrees with the Ollama response. Set `AO_BUDGET_MODEL` to try a different installed model. `npm run test:staffing` gives a manager a specific staffing need and asks an independent reviewer to decide. The two replies come from installed Ollama models. `npm run test:mail` checks internal replies and `npm run test:approvals` checks local decision records. After building, `npm run test:meetings` checks a one-on-one and a three-person discussion in at most eight calls using `llama3:latest` or the installed model named by `AO_MEETING_MODEL`. `npm run test:review` gives a manager permission to call a one-on-one after a blocked count and checks four local calls on `llama3:latest`. On a compatible Linux host, `npm run test:tools` checks a real model choosing from two approved tools. `npm run test:folders` checks live folder changes, two model answers after browser close and a sandbox receipt. `npm run test:headless` exercises the native terminal launcher, two AI employees, local Git delivery and a restart. See [packaging](docs/launch.md) for a frozen build. Test that ZIP on Linux with `python3 scripts/package-smoke.py "$archive"` followed by `node scripts/package-writing.mjs "$archive"`.
 
 For AI editing and meetings, select a model you have checked on representative work. In local trials the 1B model sometimes missed changed facts or added claims to minutes. The 8B model caught a changed destination in a controlled comparison. Always check proposals against the underlying brief or transcript.
 
-The interface uses [Goosnav Fieldwork](https://github.com/goosnav/goosnav-labs-design). The [Goosnav 3D kit](https://github.com/goosnav/goosnav-3D-assets/tree/main/environments/agent-office) contains the layouts, rig sources and supporting models. The application loads local GLBs and renders on demand.
+The [pixel chimera](https://github.com/goosnav/gsnv-paint/blob/a28cec60e4b0721af9d22ad9a41c936d14fef4de/src/shared/goosnav-mark-pixels.png) identifies the app and its setup wizard. The interface uses [Goosnav Fieldwork](https://github.com/goosnav/goosnav-labs-design). The [Goosnav 3D kit](https://github.com/goosnav/goosnav-3D-assets/tree/main/environments/agent-office) contains the layouts, rig sources and supporting models. The application loads local GLBs and renders on demand.

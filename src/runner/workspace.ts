@@ -113,7 +113,7 @@ export class Workspace {
       disk.seed([name, 'FOLDERS.md'], folderGuide)
       disk.seed([name, 'PRL.csv'], defaultPRL)
       for (const dir of ['tools', 'inbox', 'receipts']) disk.mkdir(name, dir)
-      for (const folder of ['templates', 'branding', 'policies', 'reference']) {
+      for (const folder of ['templates', 'branding', 'policies', 'reference', 'art']) {
         try {
           disk.seedLibraryFolder(name, folder)
         } catch {
@@ -193,6 +193,8 @@ export class Workspace {
         m.replyTo ? `Reply to ${m.replyTo}` : m.kind,
         m.mail,
       )
+      if (m.pin?.work)
+        disk.seed([...desk(m.author), 'files', `${m.id}-art.json`], JSON.stringify(m.pin, null, 2))
       if (m.attachment && m.recipient) {
         disk.seed([...desk(m.recipient), 'files', `${m.id}-${m.attachment.name}`], m.attachment.text)
       }

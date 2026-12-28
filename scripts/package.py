@@ -34,6 +34,7 @@ def read(path):
 def notices():
     parts = ['Agent Office / Third-party notices',
              'Design reference and interface assets from Goosnav Labs Fieldwork\nhttps://github.com/goosnav/goosnav-labs-design',
+             'Pixel chimera by Goosnav\nhttps://github.com/goosnav/gsnv-paint/blob/a28cec60e4b0721af9d22ad9a41c936d14fef4de/src/shared/goosnav-mark-pixels.png',
              '3D library by Goosnav\nhttps://github.com/goosnav/goosnav-3D-assets',
              'Fieldwork Screen\n' + read(WEB / 'fonts/LICENSE.txt').decode(),
              read(ROOT / 'launcher/TRAY-NOTICES.txt').decode(),

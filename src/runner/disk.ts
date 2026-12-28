@@ -331,6 +331,12 @@ export class DeskDisk {
   }
 
   read(parts: string[], maxBytes: number, portable = false): string {
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(
+      this.readBytes(parts, maxBytes, portable),
+    )
+  }
+
+  readBytes(parts: string[], maxBytes: number, portable = false): Buffer {
     const name = parts.at(-1)
     ensure(
       name && parts.length >= 2 && Number.isSafeInteger(maxBytes) && maxBytes >= 0,
@@ -367,7 +373,7 @@ export class DeskDisk {
           ensure(offset === Number(before.size))
           unchanged(fstatSync(fd, big))
           unchanged(lstatSync(path, big))
-          return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes.subarray(0, offset))
+          return bytes.subarray(0, offset)
         } finally {
           closeSync(fd)
         }

@@ -43,7 +43,7 @@ function setup(t: TestContext) {
 
 test('Library folders are empty on creation, restored at startup and leave existing files alone', (t) => {
   const { c, ws, file, read } = setup(t)
-  const dirs = ['branding', 'policies', 'reference', 'templates']
+  const dirs = ['art', 'branding', 'policies', 'reference', 'templates']
   ws.sync(c)
   assert.deepEqual(readdirSync(file('library')).sort(), dirs)
   for (const dir of dirs) assert.deepEqual(readdirSync(file('library', dir)), [])

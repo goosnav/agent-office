@@ -24,6 +24,9 @@ export function useOffice() {
   return data
 }
 export function Icon({ name }: { name: string }) {
+  // Preserve the original pixel grid even where Fieldwork sizes title bar icons to 16px.
+  if (name === 'chimera')
+    return <img alt="" style={{ width: 24, height: 24, verticalAlign: 'middle' }} src="/icons/chimera.svg" />
   return <img alt="" height="16" width="16" src={`/icons/${name}.svg`} />
 }
 export function ClosePanel({ inOffice }: { inOffice: boolean }) {

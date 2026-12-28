@@ -1,3 +1,4 @@
+import { artChoice, artPrompt, artRequest, canRedraw, type Pin } from './art'
 import { taskFeedback } from './checklist'
 import { bytes, excerpt } from './context'
 import { decorChoices, decorPrompt, isDecorRequest } from './decor'
@@ -104,7 +105,8 @@ export function startQuestion(c: Company, id: string, lease: string, at: number)
   }
   m.state = 'running'
   const assigned = c.jobs.findLast((j) => [j.owner, j.reviewer].includes(e.id))
-  if (!m.profile && !m.mail && !m.review && !isDecorRequest(m)) m.evidence = assigned?.report
+  if (!m.profile && !m.mail && !m.review && !isDecorRequest(m) && !artRequest(m))
+    m.evidence = assigned?.report
   c.turns.push({ lease, employee: e.id, model: e.model, started: at, status: 'running', work: id })
   return `Answering ${id} · ${e.name}`
 }
@@ -153,7 +155,14 @@ function emailPrompt(c: Company, question: Message, desk: string) {
   return render()
 }
 
-export function questionPrompt(c: Company, id: string, desk = '', tools: string[] = [], room = 5800) {
+export function questionPrompt(
+  c: Company,
+  id: string,
+  desk = '',
+  tools: string[] = [],
+  room = 5800,
+  gallery: string[] = [],
+) {
   const question = c.memos.find((m) => m.id === id)
   check(question?.recipient && question.state === 'running', 'Question absent.')
   const at = c.turns.findLast((t) => t.work === id)?.started ?? question.at
@@ -194,6 +203,12 @@ export function questionPrompt(c: Company, id: string, desk = '', tools: string[
   if (question.profile) return profilePrompt(c, question.recipient, desk)
   const e = person(c, question.recipient)
   const opening = `You are ${excerpt(e.name, 60)}, ${excerpt(e.roles[0], 60)}. ${excerpt(e.personality, 96)}`
+  const art = artRequest(question)
+  if (art) {
+    const task = artPrompt(art, gallery)
+    check(bytes(opening) + bytes(task) + 1 <= room, 'Shorten the art request or picture titles.')
+    return `${opening}\n${task}`
+  }
   if (isDecorRequest(question)) return `${opening}\n${decorPrompt(c, question.body)}`
   const last = c.jobs.findLast((j) => [j.owner, j.reviewer].includes(e.id))
   const recent = dialogue(c, e.id)
@@ -271,6 +286,12 @@ export function questionPrompt(c: Company, id: string, desk = '', tools: string[
     .map((m) => `${m.author === e.id ? 'You' : 'Owner'}: ${excerpt(m.body, 155)}`)
     .join('\n')
   add(history, 360, true)
+  if (canRedraw(c, e.id))
+    add(
+      'Optional only: to change your desk art append a final line @pin {"title":"name","paper":"#225588","shapes":[["circle","#ffaa33",60,45,22]]} with your own 120x90 design.',
+      remaining,
+      true,
+    )
   return [opening, ...lines, ...budget, closing].join('\n')
 }
 export function finishQuestion(
@@ -279,6 +300,7 @@ export function finishQuestion(
   at: number,
   output?: string,
   error?: string,
+  pin?: Pin,
 ) {
   const m = c.memos.find((m) => m.id === t.work)
   check(
@@ -293,6 +315,17 @@ export function finishQuestion(
   t.ended = at
   if (isDecorRequest(m) && output && !error && !decorChoices(output.trim()))
     error = 'The reply did not specify valid office decor. The office is unchanged.'
+  const request = artRequest(m)
+  if (request && !error && pin?.slot !== request.slot)
+    error = 'No usable artwork. Your previous picture is unchanged.'
+  if (!request && !m.mail && !m.review && !m.profile && !isDecorRequest(m) && output && canRedraw(c, e.id)) {
+    const marker = /\n@pin ([^\n]+)$/.exec(output.trimEnd())
+    if (marker && marker.index > 0) {
+      const drawing = artChoice(marker[1])
+      if (drawing && 'shapes' in drawing) pin = { slot: 'desk', work: drawing }
+      output = output.slice(0, marker.index)
+    }
+  }
   if (m.profile && output && !error) {
     output = renderProfile(output)
     if (!output) error = 'Incomplete role brief. Your original profile is unchanged.'
@@ -321,6 +354,7 @@ export function finishQuestion(
     kind: 'message',
     id: `M-${c.memos.length + 1}`,
     replyTo: m.id,
+    ...(pin ? { pin } : {}),
     ...(m.review ? { review: m.review } : {}),
     ...(m.mail ? { mail: { cc: [], subject: m.mail.subject, parent: m.id } } : {}),
     evidence: m.evidence,

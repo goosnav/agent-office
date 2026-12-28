@@ -369,7 +369,7 @@ export function walk(
     } catch {
       active = false
       release()
-      fail('The 3D view stopped. Floor and Logic remain available.')
+      fail('The 3D office stopped. 2D office and Logic remain available.')
     }
   }
   // Limit fill rate while walking on slower GPUs, without changing the map or hit tests.
@@ -650,7 +650,7 @@ export function walk(
     .catch(() => {
       if (active) {
         release()
-        fail('A room model could not load. Reload the room or use Floor.')
+        fail('A room model could not load. Reload the room or use 2D office.')
       }
     })
 
@@ -667,7 +667,7 @@ export function walk(
   }
   function meetings() {
     building.meetings(getProps().company).catch(() => {
-      if (active) fail('A meeting model could not load. Reload the room or use Floor.')
+      if (active) fail('A meeting model could not load. Reload the room or use 2D office.')
     })
   }
   return {

@@ -1,3 +1,4 @@
+import { pinned, type Pin } from './art'
 import { z } from 'zod'
 import { ApprovalSchema } from './approvalTypes'
 import { ChecklistAttachment, ChecklistCommand, ChecklistRecord } from './checklist'
@@ -167,6 +168,7 @@ export const MailCommandSchema = z
   })
   .refine((m) => !m.reply || m.body.length <= 1200)
 const memo = z.strictObject({
+  pin: pinned.optional(),
   attachment: ChecklistAttachment.optional(),
   review: id.optional(),
   mail: z.strictObject(mailFields).optional(),
@@ -328,6 +330,7 @@ export type WorkerCommand =
       inputTokens?: number
       outputTokens?: number
       contextDigest?: string
+      pin?: Pin
       error?: string
     }
   | { type: 'due'; date: string }

@@ -60,7 +60,7 @@ The [square floor plan](figures/office-plan.svg) gives each department a place t
 |---|---|---|
 | AO-01 | Install on a clean supported computer, create or open a company and finish a guided first task without a terminal. | T01 |
 | AO-02 | Connect a provider once per account and runner, reuse it across authorized employees, repair a lost connection once and see billing and capability limits. | T02, T03 |
-| AO-03 | Switch among Office, Floor and Logic during a live task while retaining identity, selection, drafts and progress. Every view uses identical commands and permissions. | T04, T05 |
+| AO-03 | Switch among 3D office, 2D office and Logic during a live task while retaining identity, selection, drafts and progress. Every view uses identical commands and permissions. | T04, T05 |
 | AO-04 | Walk a first-person 3D office, find a named employee, talk to them, inspect their actual work and use personally imported 3D characters. | T06 |
 | AO-05 | Manage a top-down 2D workplace by pointing, panning, zooming, selecting groups and assigning work, with no player character. | T07 |
 | AO-06 | Build, validate, simulate, publish and trace typed workflows in a purely informational graph. Creating an employee creates exactly one staffed position across the views. | T05, T08, T59 |

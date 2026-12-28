@@ -33,7 +33,7 @@ async function exercise(browser, denied) {
   const locked = () => page.waitForFunction(() => document.pointerLockElement?.matches('.ao-map canvas'))
   const unlocked = () => page.waitForFunction(() => !document.pointerLockElement)
   async function office() {
-    await click('Office')
+    await click('3D office')
     await canvas.waitFor()
     await page.locator('.ao-loading').waitFor({ state: 'hidden' })
     assert.equal(await page.locator('.ao-recover').count(), 0)
@@ -56,7 +56,7 @@ async function exercise(browser, denied) {
   const company = await page.getByLabel('Company', { exact: true }).inputValue()
   // A normal view change saves the actual camera. Do not inject a starting pose.
   async function pose() {
-    await click('Floor')
+    await click('2D office')
     await canvas.waitFor({ state: 'detached' })
     return page.evaluate((id) => JSON.parse(localStorage.getItem('ao/walk/' + id + '/64')), company)
   }

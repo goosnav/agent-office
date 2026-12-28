@@ -1,4 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
+import type { Art } from '../core/art'
+import { paintArt } from '../views/artCanvas'
 import { dialogue, type Message } from '../core/conversation'
 import { callType } from '../core/source'
 import { human } from '../core/team'
@@ -15,6 +17,15 @@ const delivery = {
   answered: 'Sent',
   failed: 'Sent · Reply failed',
   canceled: 'Sent · Reply canceled',
+}
+
+function Picture({ work }: { work: Art }) {
+  const ref = useRef<HTMLCanvasElement>(null)
+  useLayoutEffect(() => {
+    const ctx = ref.current?.getContext('2d')
+    if (ctx) void paintArt(ctx, work)
+  }, [work])
+  return <canvas ref={ref} role="img" aria-label={work.title} width={120} height={90} />
 }
 
 function Thread({ messages }: { messages: Message[] }) {
@@ -63,6 +74,7 @@ function Thread({ messages }: { messages: Message[] }) {
                     <time dateTime={new Date(m.at).toISOString()}>{clock.format(m.at)}</time>
                     {own && <span>{m.state ? delivery[m.state] : 'Saved'}</span>}
                   </small>
+                  {m.pin?.work && <Picture work={m.pin.work} />}
                   <p dir="auto">{m.body}</p>
                   {attachment && (
                     <button type="button" onClick={() => download(attachment.name, attachment.text)}>

@@ -4,6 +4,7 @@
  * No model, scheduler, storage or external connector participates in this check.
  */
 import { DecisionSchema } from './approvalTypes'
+import { artRequest, canRedraw } from './art'
 import { replyTokens, sizeOf } from './budget'
 import { validateChecklist } from './checklist'
 import { includesEmployee } from './conversation'
@@ -534,6 +535,19 @@ function messages(c: Company, { employees, owner, turns, memos, files, jobs }: I
         (!m.recipient || employees.has(m.recipient)),
     )
     if (m.kind === 'message') valid(m.recipient)
+    if (m.pin) {
+      const q = m.replyTo && memos.get(m.replyTo)
+      valid(q && !q.mail && !q.profile && !q.review)
+      const request = artRequest(q)
+      valid(
+        request
+          ? request.slot === m.pin.slot
+          : m.pin.slot === 'desk' &&
+              m.pin.work &&
+              'shapes' in m.pin.work &&
+              canRedraw(c, m.author, Number(q.id.slice(2)) - 1),
+      )
+    }
     if (m.mail) {
       valid(
         m.kind === 'message' &&

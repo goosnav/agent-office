@@ -198,7 +198,7 @@ export function Setup({
       }}
     >
       <div className="titlebar">
-        <Icon name={choosing ? 'folder-open' : 'home'} />
+        <Icon name={choosing ? 'folder-open' : 'chimera'} />
         <strong>{creating ? steps[step] : choosing ? mode : 'Open ZIP or backup'}</strong>
         {creating && (
           <span>

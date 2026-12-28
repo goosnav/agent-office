@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { reviewFieldsPRL } from '../core/approvalTypes'
+import { artChoice, artRequest, pinned, type Pin } from '../core/art'
 import { admission, budgetState, preflightFailure, replyTokens } from '../core/budget'
 import { chatWindow, excerpt } from '../core/context'
 import { nextQuestion, questionPrompt } from '../core/conversation'
@@ -134,11 +135,15 @@ export class Scheduler {
         const account = sources.credentials(c.id, model)
         const plan = planModel(model)
         const remote = plan || account
-        const decor = question && isDecorRequest(question)
+        const art = question && artRequest(question)
+        const decor = art || (question && isDecorRequest(question))
         const chat = question && !question.profile && !question.review && !question.mail
         const ordinaryTalk = chat && !decor ? question : undefined
         const notes = decor ? '' : this.store.context(c.id, turn.employee, activity)
         const resources = this.store.resources(c.id, turn.employee)
+        const pictures = art?.photos ? resources.pictures(art.web) : []
+        if (art?.photos)
+          check(pictures.length, 'Add an image to library/art or check the web source list first.')
         const objective =
           decision?.kind === 'judgment' ? claimed.management?.[decision.policy - 1]?.objective : ''
         if (remote && ordinaryTalk && /^\s*@"?tools\//m.test(ordinaryTalk.body))
@@ -174,7 +179,14 @@ export class Scheduler {
             ? desk + prompt(claimed, job, now)
             : dispatch
               ? desk + dispatchPrompt(claimed, dispatch.id, taskRoom)
-              : questionPrompt(claimed, candidate.id, desk, local?.tools, Math.min(room - 80, 5200))
+              : questionPrompt(
+                  claimed,
+                  candidate.id,
+                  desk,
+                  local?.tools,
+                  Math.min(room - 80, 5200),
+                  pictures.map((p) => p.title),
+                )
         const background =
           question?.mail || question?.review
             ? ''
@@ -213,15 +225,17 @@ export class Scheduler {
           generating = true
         }
         const stage = !job ? 'prepare' : job.kind === 'writing' ? job.stage : undefined
-        const structure = current
-          ? meetingFieldsFor(current)
-          : question?.review
-            ? reviewFieldsPRL
-            : question?.profile
-              ? profileFields
-              : dispatch
-                ? dispatchFields(claimed, dispatch.id)
-                : undefined
+        const structure = art?.photos
+          ? { photo: { type: 'integer', enum: pictures.map((_, index) => index + 1) } }
+          : current
+            ? meetingFieldsFor(current)
+            : question?.review
+              ? reviewFieldsPRL
+              : question?.profile
+                ? profileFields
+                : dispatch
+                  ? dispatchFields(claimed, dispatch.id)
+                  : undefined
         const limit = writing ? writingLimits.output : 200
         const fields =
           structure ?? (stage === 'prepare' ? undefined : stage === 'review' ? reviewFields : stockFields)
@@ -248,8 +262,9 @@ export class Scheduler {
                 job?.kind === 'writing' && job.stage === 'prepare',
                 window,
               )
+        let pin: Pin | undefined
         if (
-          local &&
+          (local || art) &&
           'output' in result &&
           result.output &&
           !signal.aborted &&
@@ -261,7 +276,24 @@ export class Scheduler {
           this.store.get(c.id).turns.some((t) => t.lease === lease && t.status === 'running')
         ) {
           try {
-            result.output = await local.reply(result.output)
+            if (art) {
+              const choice = artChoice(result.output)
+              check(
+                choice && (art.photos ? 'photo' in choice : !('photo' in choice)),
+                'No usable artwork. Your previous picture is unchanged.',
+              )
+              const photo = 'photo' in choice ? pictures[choice.photo - 1] : undefined
+              check(!('photo' in choice) || photo, 'This photo is unavailable. Check Library/art.')
+              const work = photo
+                ? { title: photo.title, image: await photo.read(bounded) }
+                : 'shapes' in choice
+                  ? choice
+                  : null
+              pin = pinned.parse({ slot: art.slot, work })
+              result.output = work
+                ? `${work.title} · ${art.slot === 'wall' ? 'Office wall' : 'My desk'}`
+                : 'Picture removed.'
+            } else if (local) result.output = await local.reply(result.output)
           } catch (error) {
             // Keep the original token counts even when a chosen tool fails.
             this.store.step(c.id, {
@@ -278,6 +310,7 @@ export class Scheduler {
           type: 'finish',
           lease,
           ...result,
+          ...(pin ? { pin } : {}),
           ...(context ? { contextDigest: digest(context) } : {}),
         })
       } catch (e) {
