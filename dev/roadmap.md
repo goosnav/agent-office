@@ -130,4 +130,4 @@ Package and test clean install, update, rollback, offline inspection, one-file t
 
 - [x] Load four editable companies in the existing wizard, with role-specific duties, teams and safe setup defaults. Retain the five existing choices and older template files.
 - [x] Seed useful working documents, preserve reporting lines through roster edits, export and restore, and validate isolation and authorization.
-- [ ] Exercise every company through the wizard and desktop folders. Verify an actual model handoff, run release checks and publish the runnable build on main.
+- [x] Exercise every company through the wizard and desktop folders. Verify an actual model handoff, run release checks and publish the runnable build on main.
