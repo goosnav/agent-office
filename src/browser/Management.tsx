@@ -26,6 +26,7 @@ function Mandate() {
     (e) => e.kind === 'ai' && !e.paused && e.model !== offline && c.models.includes(e.model),
   )
   const choices = managers.filter((e) => !scoped || !latest.get(e.id)?.enabled)
+  const selectedLead = scoped && choices.some((e) => e.id === lead) ? lead : ''
   return (
     <>
       <Heading>Management · {active.length ? 'On' : 'Off'}</Heading>
@@ -123,7 +124,11 @@ function Mandate() {
                         onChange={(ev) => selectLead(ev.target.value)}
                         required
                         defaultValue={
-                          !scoped && choices.some((e) => e.id === company?.manager) ? company?.manager : ''
+                          scoped
+                            ? selectedLead
+                            : choices.some((e) => e.id === company?.manager)
+                              ? company?.manager
+                              : ''
                         }
                       >
                         <option value="" disabled>
@@ -139,12 +144,13 @@ function Mandate() {
                     <label>
                       Standing objective
                       <textarea
-                        key={scoped ? lead : 'company'}
+                        key={scoped ? selectedLead : 'company'}
+                        aria-label="Standing objective"
                         name="objective"
                         rows={3}
                         maxLength={1200}
                         required
-                        defaultValue={scoped ? (c.teamBriefs?.[lead] ?? '') : company?.objective}
+                        defaultValue={scoped ? (c.teamBriefs?.[selectedLead] ?? '') : company?.objective}
                         placeholder="Keep West stocked. Ask a teammate to investigate missing figures."
                       />
                     </label>

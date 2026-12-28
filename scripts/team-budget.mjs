@@ -41,6 +41,7 @@ async function run() {
     assert(r.ok, result.error)
     return result
   }
+  const suggestion = 'Compare pickup orders to the packing list.'
   async function create(name) {
     const company = randomUUID()
     const people = [
@@ -54,6 +55,7 @@ async function run() {
       model,
       personality: 'Practical and precise.',
       charter: 'Coordinate pickup orders.',
+      ...(name === 'Robert' && { objective: suggestion }),
     }))
     await call('command', {
       company,
@@ -151,10 +153,15 @@ async function run() {
     await save()
     await label('Scope').selectOption('team')
     await label('Manager').selectOption('E-101')
+    assert.equal(await label('Standing objective').inputValue(), suggestion)
+    await label('Manager').selectOption('E-102')
+    assert.equal(await label('Standing objective').inputValue(), '')
+    await label('Manager').selectOption('E-101')
     await label('Standing objective').fill(objective)
     await click('Enable management')
     await seen('Team · Robert · E-101')
     await seen(objective)
+    assert.equal(await label('Standing objective').inputValue(), '')
 
     await budget()
     for (const [name, value] of Object.entries(limits)) {
