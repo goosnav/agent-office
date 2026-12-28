@@ -135,7 +135,19 @@ export function People({ hire }: { hire: boolean }) {
         </label>
         <label>
           Roles, separated by commas
-          <input required value={roles} onChange={(ev) => R(ev.target.value)} />
+          <input
+            required
+            value={roles}
+            onChange={(ev) => R(ev.target.value)}
+            title={
+              !hire && e.kind === 'human'
+                ? 'Add a business role to receive questions in My work.'
+                : 'The first job after CEO is primary. Other jobs provide backup coverage.'
+            }
+          />
+          {!hire && e.kind === 'human' && (
+            <small>Additional job titles accept employee questions in My work.</small>
+          )}
         </label>
         <label>
           Job description

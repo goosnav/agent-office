@@ -1,4 +1,14 @@
-import { Component, lazy, type ReactNode, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import {
+  Component,
+  lazy,
+  type ReactNode,
+  Suspense,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 import { createRoot } from 'react-dom/client'
 import { download } from './browser/backup'
 import { Rail, savedWorkspace } from './browser/CommandDesk'
@@ -60,8 +70,10 @@ function App({
   list,
   issues: initialIssues,
   home,
+  openCompany,
 }: {
   home: () => void
+  openCompany: OpenCompany
   initial: Company
   list: Summary[]
   issues: Awaited<ReturnType<typeof companyIssues>>
@@ -101,6 +113,15 @@ function App({
   const busy = useRef(false),
     active = useRef(c.id),
     selection = useRef(0)
+  // Revoke this view's outstanding selections and callbacks when it leaves
+  // the screen. Requests already sent still belong to their original office.
+  useLayoutEffect(() => {
+    active.current = initial.id
+    return () => {
+      active.current = ''
+      selection.current++
+    }
+  }, [initial.id])
   const e = roster(c).find((p) => p.id === selected) ?? human(c)
   const count = checklist(c).filter((x) => !x.done && x.stage !== 'unknown').length
   const locationKey = useRef('')
@@ -162,19 +183,6 @@ function App({
     switchMode(index)
     show('canvas')
   }
-  function load(next: Company) {
-    visitMeeting(undefined)
-    selection.current++
-    active.current = next.id
-    tabPreference('company', next.id)
-    choose(tabPreference(`${next.id}/selection`) ?? (next.example ? 'E-17' : human(next).id))
-    setCompany(next)
-    inspect('progress')
-    show('canvas')
-    error('')
-    setConnectionError('')
-    setGroup([])
-  }
   function modal(name: string) {
     selection.current++
     if (name === 'Office commands') inspect(savedWorkspace(c.id))
@@ -185,7 +193,10 @@ function App({
     setSwitching(token)
     try {
       const next = await snapshot(id)
-      if (next && token === selection.current) load(next)
+      if (next && token === selection.current) {
+        if (next.id === c.id) update(next)
+        else openCompany(next, all)
+      }
     } catch (err) {
       if (token === selection.current) error((err as Error).message)
     } finally {
@@ -193,6 +204,7 @@ function App({
     }
   }
   async function write(command: Command) {
+    if (active.current !== c.id) return false
     if (c.reviewOnly || !connected) {
       error(
         c.reviewOnly
@@ -629,7 +641,7 @@ function App({
             </button>
           </div>
         )}
-        <main className="fw-canvas workbench" key={c.id}>
+        <main className="fw-canvas workbench">
           {dialog !== 'Office commands' && <Rail inOffice={mode === 0} />}
           <div className="panel canvas" inert={mode === 0 && panel !== 'canvas'}>
             <Heading>
@@ -716,16 +728,7 @@ function App({
           </span>
         </footer>
         {dialog === 'New company' || dialog === 'Open backup' ? (
-          <Setup
-            start={dialog}
-            list={all}
-            close={() => modal('')}
-            open={(next, updated) => {
-              setAll(updated)
-              load(next)
-              modal('')
-            }}
-          />
+          <Setup start={dialog} list={all} close={() => modal('')} open={openCompany} />
         ) : (
           dialog && dialog !== 'Office commands' && <Dialogs dialog={dialog} close={() => modal('')} />
         )}
@@ -752,7 +755,18 @@ async function start() {
     const open: OpenCompany = (initial, updated) => {
       tabPreference('company', initial.id)
       const unresolved = issues.filter((i) => !updated.some((item) => item.id === i.id))
-      root.render(<App home={home} initial={initial} list={updated} issues={unresolved} />)
+      // Scope the entire office, including alerts, dialogs and pending writes,
+      // to one company even when names and employee IDs are identical.
+      root.render(
+        <App
+          key={initial.id}
+          home={home}
+          openCompany={open}
+          initial={initial}
+          list={updated}
+          issues={unresolved}
+        />,
+      )
     }
     if (existing) {
       const initial = await snapshot(existing.id)

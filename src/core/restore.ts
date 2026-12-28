@@ -7,7 +7,8 @@ import { DecisionSchema } from './approvalTypes'
 import { artRequest, canRedraw } from './art'
 import { replyTokens, sizeOf } from './budget'
 import { validateChecklist } from './checklist'
-import { pendingConsult, questionText, sameChannel, verifiedReply } from './consult'
+import { sameChannel } from './coverage'
+import { matchesDesk, pendingConsult, previousAnswer, questionText } from './consult'
 import { includesEmployee } from './conversation'
 import { readInterview } from './interview'
 import { check, digest, inventory, report, sameObservation, sample } from './inventory'
@@ -799,6 +800,7 @@ function verifyTask(c: Company, j: Job, src: Artifact, attempts: Turn[], outputs
       valid(
         asked?.lease === t.replyTo &&
           asked.contact &&
+          asked.contact.route !== 'human' &&
           asked.ended !== undefined &&
           asked.ended <= t.started &&
           !t.contact &&
@@ -820,14 +822,16 @@ function verifyTask(c: Company, j: Job, src: Artifact, attempts: Turn[], outputs
       valid(
         t.status === 'verified' &&
           t.response &&
-          questionText(t.response, t.contact.recipient) &&
+          questionText(t.response, t.contact) &&
           t.observation === `Asked ${t.contact.recipient}.` &&
-          peer?.kind === 'ai' &&
+          peer &&
+          (peer.kind === 'human') === (t.contact.route === 'human') &&
           peer.id !== t.employee &&
           peer.revision >= t.contact.profile &&
-          (peer.revision !== t.contact.profile || peer.model === t.contact.model) &&
-          t.contact.model !== offline &&
-          sameChannel(t.model, t.contact.model),
+          (peer.revision !== t.contact.profile || matchesDesk(peer, t.contact)) &&
+          (peer.kind === 'human'
+            ? t.contact.model === offline
+            : t.contact.model !== offline && sameChannel(t.model, t.contact.model)),
       )
     } else if (t.observation && t.response?.trim().startsWith('@tools/ask ')) {
       // Repeat questions may reuse only the answer actually returned on
@@ -836,15 +840,7 @@ function verifyTask(c: Company, j: Job, src: Artifact, attempts: Turn[], outputs
         !t.observation.startsWith('{"tool":"ask",') &&
         !t.observation.startsWith('Question not delivered.')
       ) {
-        const prior = history.findLast(
-          (p) =>
-            p.contact &&
-            p.employee === t.employee &&
-            p.taskProfile === t.taskProfile &&
-            p.model === t.model &&
-            p.response?.trim() === t.response?.trim(),
-        )
-        valid(t.hold && prior && verifiedReply(history, prior) === t.observation)
+        valid(t.hold && previousAnswer(c, history, t) === t.observation)
       }
     }
     if (t.status !== 'verified') continue

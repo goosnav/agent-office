@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { test } from 'node:test'
+import { checklist } from '../src/core/checklist'
 import { digest, sample } from '../src/core/inventory'
 import { analysts } from '../src/core/team'
 import { transact } from '../src/core/transaction'
@@ -256,4 +257,41 @@ test('SQLite write failure rolls back event, evidence, receipt and snapshot. The
   f.reopen()
   assert(f.store.apply(work).replay)
   assert.equal(f.store.get(f.id).jobs.length, 1)
+})
+
+test('T20 · a My work journal survives nested field reordering but rejects changed message evidence', () => {
+  for (const change of ['event', 'reply', 'duplicate']) {
+    using f = fixture()
+    const c = f.store.apply(request(f.id, 0, { type: 'example' })).snapshot
+    const key = checklist(c)[0].key
+    const respond = request(f.id, 1, {
+      type: 'checklist',
+      action: 'respond',
+      key,
+      body: 'Ask the supplier for dates.',
+      attachment: { name: 'note.txt', text: 'Before Friday.' },
+    })
+    const saved = f.store.apply(respond)
+    // The historical writer emits hash before memo. The schema reads memo
+    // first. Both sequences occur after a company has been transferred.
+    f.reopen()
+    assert.deepEqual(f.store.issues(), [])
+    assert.deepEqual(f.store.replay(respond)?.receipt, saved.receipt)
+    f.store.apply(request(f.id, 2, { type: 'checklist', action: 'complete', key }))
+    f.reopen()
+    assert(checklist(f.store.get(f.id))[0].done)
+    f.reopen(() =>
+      f.edit((db) => {
+        if (change === 'event')
+          db.exec("UPDATE events SET body=json_set(body,'$.checklist.memo','M-91') WHERE seq=2")
+        else if (change === 'reply')
+          db.exec(
+            "UPDATE state SET snapshot=json_set(snapshot,'$.memos[0].attachment.text','After Friday.') WHERE k=1",
+          )
+        else db.exec(`UPDATE events SET body=replace(body, '"seq":2,', '"seq":1,"seq":2,') WHERE seq=2`)
+      }),
+    )
+    assert.equal(f.store.issues().length, 1, change)
+    assert.throws(() => f.store.get(f.id))
+  }
 })

@@ -15,11 +15,13 @@ const reminders: Record<string, string> = {
   blocked: 'Blocked',
   complete: 'Review result',
   escalate: 'Decision requested',
+  question: 'Question for you',
   pending: 'Approval needed',
   unknown: 'Review delivery',
 }
 
 function reminderTitle(item: ChecklistItem) {
+  if (item.kind === 'question') return 'Continue without an answer and notify the employee.'
   const action = item.done ? 'Reopen' : 'Mark complete'
   const recipient = item.employee ? ` and notify ${item.employee}` : ''
   return `${action}${recipient}. The request stays unchanged.`
@@ -90,7 +92,11 @@ function Reply({ item, sent }: { item: ChecklistItem; sent: () => void }) {
           }}
         />
       </label>
-      <small>One .txt, .md or .csv up to 128 KiB. This note can guide future work. Keep secrets out.</small>
+      <small>
+        {item.kind === 'question'
+          ? 'Your answer and a file excerpt go to this employee’s model. Keep secrets out.'
+          : 'One .txt, .md or .csv up to 128 KiB. This note can guide future work. Keep secrets out.'}
+      </small>
       {issue && <p role="alert">{issue}</p>}
       <button type="submit" className="primary" disabled={busy || (!body.trim() && !file)}>
         <Glyph name="mail" /> Send response
@@ -143,36 +149,47 @@ function Details({ item, close, jobView }: { item: ChecklistItem; close: () => v
             <button
               type="button"
               className="checkToggle"
-              aria-label={item.done ? 'Reopen' : 'Mark complete'}
+              aria-label={item.kind === 'question' ? 'Skip' : item.done ? 'Reopen' : 'Mark complete'}
               title={reminderTitle(item)}
               onClick={() =>
                 send({ type: 'checklist', key: item.key, action: item.done ? 'reopen' : 'complete' })
               }
             >
               {item.done ? <Glyph name="refresh" /> : <Icon name="check" />}
-              <span>{item.done ? 'Reopen' : 'Mark complete'}</span>
+              <span>{item.kind === 'question' ? 'Skip' : item.done ? 'Reopen' : 'Mark complete'}</span>
             </button>
-            <button
-              type="button"
-              className="iconButton"
-              aria-label="Delete"
-              title="Delete from My work"
-              onClick={() => {
-                if (
-                  confirm(
-                    `Delete this reminder${item.employee ? ` and notify ${item.employee}` : ''}? The request and its history will stay available.`,
+            {item.kind !== 'question' && (
+              <button
+                type="button"
+                className="iconButton"
+                aria-label="Delete"
+                title="Delete from My work"
+                onClick={() => {
+                  if (
+                    confirm(
+                      `Delete this reminder${item.employee ? ` and notify ${item.employee}` : ''}? The request and its history will stay available.`,
+                    )
                   )
-                )
-                  void send({ type: 'checklist', key: item.key, action: 'remove' })
-              }}
-            >
-              <Icon name="trash" />
-            </button>
+                    void send({ type: 'checklist', key: item.key, action: 'remove' })
+                }}
+              >
+                <Icon name="trash" />
+              </button>
+            )}
           </>
         )}
         {approval && <strong>Approval · {item.id}</strong>}
       </div>
       <div className="checkContent" ref={content}>
+        {item.kind === 'question' && (
+          <section>
+            <strong>{item.title}</strong>
+            <p>{item.body}</p>
+            <button type="button" onClick={() => open(`assignment:${item.work}`)}>
+              Inspect {item.work}
+            </button>
+          </section>
+        )}
         {responding && <Reply item={item} sent={() => toggle(false)} />}
         {!!item.replies.length && (
           <section>
@@ -257,7 +274,9 @@ export default function Checklist({ children }: { children: JobView }) {
             )}
             {rows.map((item) => (
               <div className="checkRow" key={item.key} data-done={item.done} data-selected={current === item}>
-                {item.kind === 'approval' ? (
+                {item.kind === 'question' ? (
+                  <Glyph name="mail" />
+                ) : item.kind === 'approval' ? (
                   <Icon name="file" />
                 ) : (
                   <input

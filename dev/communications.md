@@ -12,6 +12,8 @@ Ask about “my token usage today” to include the employee’s usage and compa
 
 Use **Mail → New** for company email. Pick one employee in **To**, optional colleagues in **Cc**, a subject and a message. **Request a reply** asks the primary recipient for one metered response. Copies create no reply request. The original goes to the sender and named recipients. An automatic reply goes to the owner alone. Look in **Inbox** and **Sent** for the thread. The desktop runner also writes participant copies under `desks/<employee>/messages/`. Filesystem access to these folders can expose message contents.
 
+An employee can ask for a human business role by its title. A [question for you](people.md#finding-colleagues-today) reaches **My work** and your desk. Responding or skipping records a single internal message linked to the question. The runner includes the answer in that assignment and leaves it out of general owner feedback in Talk.
+
 A manager’s escalation appears in the owner’s inbox and **My work**. The owner can answer it once. A reply gives the manager context and confers no approval. A first escalation on a direct task can return the reply to that manager for [one final decision](runtime.md#delegated-management). Use [Approvals](actions.md#desktop-approvals-today) for decisions that require a vote.
 
 ### Outside email today

@@ -92,6 +92,7 @@ export function ready(c: Company, at = c.events.at(-1)?.at ?? 0) {
       (j) =>
         ['prepare', 'review'].includes(j.stage) &&
         !j.lease &&
+        (!j.consult || j.consult.recipient !== human(c).id) &&
         !person(c, assignee(j)).paused &&
         allowsWork(c, j, budget),
     )

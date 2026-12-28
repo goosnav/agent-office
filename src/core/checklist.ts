@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { humanQuestion, pendingConsult } from './consult'
 import { bytes, excerpt } from './context'
 import { check, digest } from './records'
 import { noteExtension, notePart, portableLimits, privateContent } from './portable'
@@ -19,7 +20,7 @@ export const ChecklistAttachment = z.strictObject({
 const key = z
   .string()
   .max(140)
-  .regex(/^(?:W-\d+:(?:target|approval|blocked|complete)|D-\d+:escalate):\d+:E-\d+$/)
+  .regex(/^(?:W-\d+:(?:target|approval|blocked|complete)|D-\d+:escalate|Q-[1-9]\d*:question):\d+:E-\d+$/)
 const action = z.enum(['complete', 'reopen', 'remove', 'respond'])
 export const ChecklistCommand = z
   .strictObject({
@@ -46,7 +47,7 @@ type Reply = { body: string; at: number; memo: string }
 export type ChecklistItem = {
   id: string
   key: string
-  kind: 'job' | 'escalation' | 'approval'
+  kind: 'job' | 'escalation' | 'approval' | 'question'
   stage: string
   at: number
   title: string
@@ -104,6 +105,21 @@ export function checklist(c: Company) {
         employee: j.owner,
         work: j.id,
       })
+  for (const j of c.jobs) {
+    if (j.consult?.recipient !== owner) continue
+    const { request, question, owner: sender } = pendingConsult(c, j)
+    const { id } = humanQuestion(c, request)
+    add({
+      id,
+      kind: 'question',
+      stage: 'question',
+      at: request.ended ?? j.updated,
+      title: `${sender.name} asks · ${request.contact?.role}`,
+      body: question,
+      employee: sender.id,
+      work: j.id,
+    })
+  }
   for (const d of c.dispatches ?? [])
     if (d.state === 'complete' && d.action === 'escalate' && d.recipient === owner && !answered.has(d.id))
       add({
@@ -144,6 +160,17 @@ export function updateChecklist(c: Company, input: Update, at: number) {
   check(x.action !== 'complete' || !item.done, 'Already marked complete.')
   check(x.action !== 'reopen' || item.done, 'Already open.')
   if (x.action === 'respond') check(item.employee, 'This employee is no longer active.')
+  if (item.kind === 'question') {
+    check(x.action !== 'reopen' && !privateContent(x.body ?? ''), 'Keep credentials out of employee replies.')
+    const j = c.jobs.find((job) => job.id === item.work)
+    check(j && j.consult?.recipient === human(c).id, 'This question has closed.')
+    delete j.consult
+    j.updated = at
+    j.reason =
+      x.action === 'respond'
+        ? 'Human reply received. Continuing the task.'
+        : 'Question closed without an answer.'
+  }
   const author = human(c).id
   const memo = `M-${c.memos.length + 1}`
   // The message owns the file. Refer to its desk copy without changing
@@ -176,6 +203,8 @@ function reference(id: string, file: z.infer<typeof ChecklistAttachment>) {
 }
 
 function notice(id: string, action: Exclude<Update['action'], 'respond'>) {
+  if (id.startsWith('Q-'))
+    return `My work · ${id}\n\nThe owner skipped this question. Continue without an answer. No action is authorized.`
   const status = {
     complete: 'marked this reminder complete',
     reopen: 'reopened this reminder',
@@ -210,7 +239,7 @@ export function taskFeedback(c: Company, employee: string) {
   const notes: string[] = []
   for (let i = c.events.length - 1; i >= 0; i--) {
     const x = c.events[i].checklist
-    if (!x?.memo) continue
+    if (!x?.memo || x.key.startsWith('Q-')) continue
     const m = c.memos[Number(x.memo.slice(2)) - 1]
     if (m.recipient !== employee) continue
     // Keep a recent response alongside a later status notice.
@@ -243,7 +272,7 @@ export function validateChecklist(c: Company) {
     const x = event.checklist
     if (!x) {
       check(
-        !/^My work · [WD]-\d+ · (?:Marked complete|Reopened|Removed reminder|Sent response)$/.test(
+        !/^My work · [WDQ]-\d+ · (?:Marked complete|Reopened|Removed reminder|Sent response)$/.test(
           event.description,
         ),
         error,
@@ -263,7 +292,25 @@ export function validateChecklist(c: Company) {
         employees.has(recipient),
       error,
     )
-    if (j) check(j.created <= at && (j.owner === recipient || (reassigned.get(id) ?? 0) > event.seq), error)
+    const asked = id.startsWith('Q-') ? c.turns[Number(id.slice(2)) - 1] : undefined
+    if (asked) {
+      const parent = jobs.get(asked.work)
+      check(
+        asked.contact?.recipient === owner &&
+          asked.contact.route === 'human' &&
+          asked.status === 'verified' &&
+          asked.employee === recipient &&
+          asked.ended === at &&
+          parent?.kind === 'task' &&
+          parent.consult?.request !== asked.lease &&
+          !states.has(x.key) &&
+          x.action !== 'reopen' &&
+          x.memo,
+        error,
+      )
+      states.set(x.key, 'answered')
+    } else if (j)
+      check(j.created <= at && (j.owner === recipient || (reassigned.get(id) ?? 0) > event.seq), error)
     else
       check(
         d?.action === 'escalate' &&
@@ -296,6 +343,7 @@ export function validateChecklist(c: Company) {
           m.at === event.at &&
           m.recipient === recipient &&
           plain(m.body) &&
+          (!asked || !privateContent(m.body)) &&
           (x.action === 'respond'
             ? m.body.startsWith(`My work · ${id}\n\n`)
             : m.body === notice(id, x.action)),

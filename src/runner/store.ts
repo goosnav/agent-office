@@ -12,6 +12,9 @@ import {
 } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { isDeepStrictEqual } from 'node:util'
+import { validateChecklist } from '../core/checklist'
+import { pendingConsult } from '../core/consult'
 import { approvalStep } from '../core/approvals'
 import type { ApprovalStep } from '../core/approvalTypes'
 import type { CatalogRoot, CatalogView } from '../core/catalog'
@@ -92,7 +95,18 @@ function load(db: DatabaseSync, id: string): Company {
   const expected = new Map<string, number>()
   for (const event of db.prepare('SELECT seq,body FROM events ORDER BY seq').iterate()) {
     const saved = c.events[seq++]
-    check(saved && event.seq === seq && saved.seq === seq && JSON.stringify(saved) === event.body, damaged)
+    // Schema parsing can reorder nested fields, including checklist hashes
+    // and memo IDs in existing databases. Compare all names, values and
+    // array positions while still rejecting malformed or duplicate JSON.
+    const body = JSON.parse(String(event.body))
+    check(
+      saved &&
+        event.seq === seq &&
+        saved.seq === seq &&
+        JSON.stringify(body) === event.body &&
+        isDeepStrictEqual(saved, body),
+      damaged,
+    )
     if (saved.actor !== 'runner' && seq >= local) {
       check(!expected.has(saved.request), damaged)
       expected.set(saved.request, seq)
@@ -111,6 +125,8 @@ function load(db: DatabaseSync, id: string): Company {
   const evidence = db.prepare('SELECT body FROM evidence WHERE digest=?')
   for (const f of c.files)
     check(digest(f.body) === f.digest && evidence.get(f.digest)?.body === f.body, damaged)
+  validateChecklist(c)
+  for (const job of c.jobs) if (job.consult) pendingConsult(c, job)
   refreshExampleNames(c)
   return c
 }

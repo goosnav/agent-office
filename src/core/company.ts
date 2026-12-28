@@ -90,7 +90,7 @@ function northstar(id: string, at: number) {
   j.reason = '4 cartons short. Review the simulated purchase.'
   return c
 }
-function stop(c: Company, at: number, employee?: string) {
+function stop(c: Company, at: number, employee?: string, keepHuman = false) {
   for (const a of c.approvals ?? [])
     if (a.state === 'pending' && (!employee || a.approvers.some((v) => v.id === employee)))
       cancelReview(c, a, at, 'Work stopped. Request a fresh review.')
@@ -101,8 +101,9 @@ function stop(c: Company, at: number, employee?: string) {
     if (employee && ![j.owner, j.reviewer, j.consult?.recipient].includes(employee)) continue
     if (j.lease) interrupt(c, j, 'Interrupted. Check the last attempt before retrying.', at)
     else if (j.consult) {
+      if (keepHuman && j.consult.recipient === human(c).id) continue
       delete j.consult
-      j.reason = 'Question canceled before delivery.'
+      j.reason = 'Question canceled without an answer.'
       j.updated = at
     }
   }
@@ -214,7 +215,7 @@ function op(c: Company, x: Command, at: number, request: string, read?: StockRea
     }
     case 'pause': {
       const who = x.id ? person(c, x.id) : c
-      if (x.value) stop(c, at, x.id)
+      if (x.value) stop(c, at, x.id, !x.id)
       who.paused = x.value
       return (x.value ? 'Paused ' : 'Resumed ') + who.name
     }
@@ -565,7 +566,7 @@ export function commit(
         c.staffing = []
         for (const w of c.workflows) if (w.library) w.detached = true
       }
-      stop(c, at)
+      stop(c, at, undefined, true)
     } else throw Error('Company not found.')
     actor = human(c).id
     description = c.reviewOnly

@@ -1,4 +1,4 @@
-import { contactFor, contactMatches, pendingConsult, verifiedReply } from './consult'
+import { contactFor, contactMatches, pendingConsult, previousAnswer } from './consult'
 import { privateContent } from './portable'
 import { addFile, check, file } from './records'
 import { human, offline, person } from './team'
@@ -83,15 +83,7 @@ export function finishTask(
     if (!contactMatches(contactFor(c, j.owner, answer), contact))
       observation = 'Question not delivered. The colleague changed or is unavailable.'
     else {
-      const prior = c.turns.findLast(
-        (p) =>
-          p.work === j.id &&
-          p.employee === j.owner &&
-          p.taskProfile === t.taskProfile &&
-          contactMatches(p.contact, contact) &&
-          p.response?.trim() === answer,
-      )
-      if (prior) observation = verifiedReply(c.turns, prior)
+      observation = previousAnswer(c, c.turns, t, contact)
       if (!observation) {
         observation = `Asked ${contact.recipient}.`
         pending = contact

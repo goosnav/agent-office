@@ -3,7 +3,7 @@ import { reviewFieldsPRL } from '../core/approvalTypes'
 import { artChoice, artRequest, canRedraw, pinned, type Pin } from '../core/art'
 import { preflightFailure } from '../core/budget'
 import { chatWindow, excerpt } from '../core/context'
-import { contactFor } from '../core/consult'
+import { resolveQuestion } from '../core/coverage'
 import { isChat, nextQuestion, questionPrompt } from '../core/conversation'
 import { isDecorRequest } from '../core/decor'
 import { check, digest } from '../core/records'
@@ -97,7 +97,6 @@ export class Scheduler {
     // Give live conversations the next free slot, without interrupting a
     // metered turn. Return to ordinary round-robin after three direct turns.
     let order = rotate(this.cursor[lane])
-    if (now >= this.profilesAfter && !localOnly) this.chatTurns = 0
     const priority = this.chatTurns < 3
     const chats = new Set<number>()
     if (priority && !localOnly && companies.length > 1) {
@@ -356,7 +355,7 @@ export class Scheduler {
               })
         if (this.closing || this.store.stopPending(c.id)) return
         let observation: string | undefined
-        let contact: ReturnType<typeof contactFor>
+        let contact: ReturnType<typeof resolveQuestion>['contact']
         let pin: Pin | undefined
         if (
           (local || art || assignment) &&
@@ -376,10 +375,9 @@ export class Scheduler {
                 assignment.tools.names.includes('@tools/ask') &&
                 /^@tools\/ask(?: |$)/.test(result.output.trim())
               ) {
-                contact = contactFor(claimed, job.owner, result.output)
-                if (!contact)
-                  observation =
-                    'Question not delivered. Use one active colleague on the same connection, an exact employee ID and one short question without credentials.'
+                const route = resolveQuestion(claimed, job.owner, result.output)
+                contact = route.contact
+                observation = route.reason
               } else
                 observation = await resources.observe(job.id, lease, result.output, assignment.tools, bounded)
             } else if (art) {
@@ -436,6 +434,8 @@ export class Scheduler {
       }
       return
     }
+    // Only an idle scan ends a chat burst. A delayed poll can still have a backlog.
+    if (!localOnly && now >= this.profilesAfter) this.chatTurns = 0
   }
   shutdown() {
     this.closing = true

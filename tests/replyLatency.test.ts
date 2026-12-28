@@ -246,6 +246,47 @@ test('a question that cannot fit does not silence another employee, and runs aft
 
 const request = { type: 'task', owner: 'E-101', brief: 'Summarize the handoff.' } as const
 
+test('T11 · delayed polls still yield after three chats while other work is ready', async (t) => {
+  let now = Date.now()
+  t.mock.method(Date, 'now', () => now)
+  const { create, scheduler } = fixture(t, () => Response.json(receipt))
+  const waiting = create()
+  const chat = create()
+  for (const office of [waiting, chat]) office.send({ type: 'background', value: true })
+  waiting.send(request)
+  for (let i = 0; i < 4; i++) {
+    chat.send(ask)
+    // The message is queued throughout the gap, even as the profile delay expires.
+    now += 9000
+    await scheduler.tick()
+  }
+  assert.equal(waiting.get().jobs[0].stage, 'complete')
+  assert.equal(chat.get().turns.length, 3)
+  assert.equal(chat.get().memos.at(-1)?.state, 'waiting')
+  await scheduler.tick()
+  assert.equal(chat.get().turns.length, 4)
+})
+
+test('a genuinely idle scheduler gives a new conversation its first turn back', async (t) => {
+  let now = Date.now()
+  t.mock.method(Date, 'now', () => now)
+  const { create, scheduler } = fixture(t, () => Response.json(receipt))
+  const office = create()
+  office.send({ type: 'background', value: true })
+  for (let i = 0; i < 3; i++) {
+    office.send(ask)
+    await scheduler.tick()
+  }
+  now += 9000
+  await scheduler.tick()
+  office.send(request)
+  office.send(ask)
+  await scheduler.tick()
+  assert.equal(office.get().turns.at(-1)?.work, 'M-7')
+  await scheduler.tick()
+  assert.equal(office.get().jobs[0].stage, 'complete')
+})
+
 test('ready assignments and manager reviews alternate without consuming the turn reserved for chat', async (t) => {
   const response = JSON.stringify({ action: 'hold', recipient: '', body: 'The handoff is clear.' })
   const { create, scheduler } = fixture(t, () => Response.json({ ...receipt, response }))

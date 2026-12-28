@@ -1,4 +1,4 @@
-import { sameChannel } from '../core/consult'
+import { questionSlot, roleAt, sameChannel } from '../core/coverage'
 import { bytes, excerpt } from '../core/context'
 import { supervisor } from '../core/organization'
 import { availableForInternalWork, directory, person } from '../core/team'
@@ -27,6 +27,8 @@ function entry(c: Company, e: Employee, caller: string, query: string) {
     desk: e.station,
     reportsTo: supervisor(c, e.id) || undefined,
     status,
+    coverage: roleAt(e, role),
+    busy: status === 'active AI' && questionSlot(c, caller, e.id) ? true : undefined,
   }
 }
 

@@ -50,7 +50,13 @@ const employee = z.strictObject({
   revision: count,
 })
 const source = z.string().max(200000)
-const contact = z.strictObject({ recipient: id, profile: z.int().positive(), model: text })
+const contact = z.strictObject({
+  recipient: id,
+  profile: z.int().positive(),
+  model: text,
+  role: text.optional(),
+  route: z.enum(['primary', 'backup', 'human']).optional(),
+})
 const job = z.strictObject({
   consult: z.strictObject({ request: id, recipient: id }).optional(),
   kind: z.enum(['task', 'writing']).optional(),

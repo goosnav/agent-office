@@ -218,8 +218,26 @@ export class Workspace {
     // requests must not surface on another desk, even on startup or ZIP import.
     let indices: Map<string, number> | undefined
     for (const [i, turn] of c.turns.entries()) {
-      if (!turn.replyTo) continue
       const prior = previous?.turns[i]
+      if (
+        turn.contact?.route === 'human' &&
+        turn.status === 'verified' &&
+        prior?.status !== 'verified' &&
+        turn.response &&
+        turn.ended !== undefined
+      ) {
+        const question = questionText(turn.response, turn.contact)
+        if (question)
+          deliver(
+            `${turn.work}-Q-${i + 1}`,
+            turn.employee,
+            turn.contact.recipient,
+            turn.ended,
+            question,
+            `Question · ${turn.work} · ${turn.contact.role}`,
+          )
+      }
+      if (!turn.replyTo) continue
       if (prior && prior.status === turn.status) continue
       indices ??= new Map(c.turns.map((item, index) => [item.lease, index]))
       const at = indices.get(turn.replyTo)
@@ -228,7 +246,7 @@ export class Workspace {
       if (asked.work !== turn.work || asked.contact?.recipient !== turn.employee) continue
       const id = `${turn.work}-Q-${at + 1}`
       if (!prior && asked.response) {
-        const question = questionText(asked.response, turn.employee)
+        const question = questionText(asked.response, asked.contact)
         if (question)
           deliver(id, asked.employee, turn.employee, turn.started, question, `Question · ${turn.work}`)
       }

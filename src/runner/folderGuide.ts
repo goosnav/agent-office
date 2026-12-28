@@ -161,6 +161,11 @@ lines. It gives no access to another desk and commits no work.
 
 An employee can also ask a colleague for input during a task. For example,
 @tools/ask E-102 When can the crew unload on Friday?
+Use a quoted title to ask by role instead of choosing a specific colleague.
+@tools/ask "Designer" Which size should the cover be?
+The first AI job after excluding CEO is primary. Later jobs provide backup.
+If you add Designer to your own roles, those questions go to My work.
+Respond or skip there. Neither action grants approval.
 The recipient sees that question and answers from their own desk context.
 The assignment stays with its original employee. Both desks get copies
 under messages/ when the recipient takes the question and when they answer.

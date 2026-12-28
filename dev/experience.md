@@ -43,6 +43,8 @@ Use stable selection keys `company / employee / work / action`. Preserve the ope
 
 [My work](../docs/screenshots/my-work.png) lists requests for input, blocked assignments, results to review, escalations and approval decisions. Scroll and select a row for its details on the right. At narrow widths, details occupy the list area. A green back arrow or **Escape** returns to the list. The single red **×** closes the entire window. Respond with a note and optionally one UTF-8 `.txt`, `.md` or `.csv` up to 128 KiB. The assigned employee gets a durable message and the file in their own desk. Responding to an escalation answers the manager. A regular job reply leaves the reminder open.
 
+For **Question for you**, the employee and your job title identify the request. Inspect the linked assignment, then choose **Respond** or **Skip**. Either closes that question once. The employee can continue when the company is active. Skipping tells them they received no answer. Neither choice grants permission to take an outside action.
+
 A checkbox changes the owner's reminder. Marking it complete, reopening or deleting it notifies the active recipient without starting a model call. Delete removes the reminder from the list after confirmation. The original work, evidence and history remain inspectable. A later stage of the same job produces a separate reminder. Approval requests and uncertain deliveries never have reminder checkboxes. Use **Approvals** to inspect or decide them.
 
 ### Owner decisions in the desktop app

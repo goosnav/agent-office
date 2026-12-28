@@ -1,41 +1,40 @@
-import { bytes, excerpt } from './context'
-import { privateContent } from './portable'
+import { excerpt } from './context'
+import { askLine, canConsult, resolveQuestion, roleAt } from './coverage'
 import { check } from './records'
-import { callType } from './source'
 import { availableForInternalWork, person } from './team'
 import type { Company, Employee, Job } from './types'
 
 type Turn = Company['turns'][number]
 type Contact = NonNullable<Turn['contact']>
 
-// A single, explicit question to a named colleague, never a forwarded brief.
-// A local assignment stays local. A remote one stays on its selected connection.
-export const sameChannel = (a: string, b: string) =>
-  a === b || (callType(a) === 'local' && callType(b) === 'local')
-export function canConsult(c: Company, from: Employee, to: Employee) {
-  return from.id !== to.id && availableForInternalWork(c, to) && sameChannel(from.model, to.model)
-}
-export function questionText(line: string, id: string) {
-  const match = /^@tools\/ask +(E-\d+) +([^\r\n]+)$/.exec(line.trim())
-  if (match?.[1] !== id) return
-  const question = match[2].trim()
-  if (
-    question &&
-    bytes(question) <= 1200 &&
-    !privateContent(question) &&
-    !/[\p{Cc}\p{Zl}\p{Zp}]/u.test(question)
-  )
-    return question
+export function questionText(line: string, contact: Contact) {
+  const parsed = askLine(line)
+  if (!parsed) return
+  if (contact.role || contact.route)
+    return contact.route && parsed.role && parsed.role === contact.role ? parsed.question : undefined
+  return parsed.id === contact.recipient ? parsed.question : undefined
 }
 export function contactFor(c: Company, owner: string, line: string): Contact | undefined {
-  const id = line.trim().split(/ +/, 2)[1]
-  const e = c.employees.find((p) => p.id === id)
-  if (!e || !canConsult(c, person(c, owner), e) || !questionText(line, id)) return
-  return { recipient: id, profile: e.revision, model: e.model }
+  return resolveQuestion(c, owner, line).contact
+}
+
+export function matchesDesk(peer: Employee, contact: Contact) {
+  return (
+    peer.id === contact.recipient &&
+    peer.model === contact.model &&
+    peer.revision === contact.profile &&
+    (!contact.role || roleAt(peer, contact.role) === contact.route)
+  )
 }
 
 export function contactMatches(a: Contact | undefined, b: Contact) {
-  return a?.recipient === b.recipient && a.profile === b.profile && a.model === b.model
+  return (
+    a?.recipient === b.recipient &&
+    a.profile === b.profile &&
+    a.model === b.model &&
+    a.role === b.role &&
+    a.route === b.route
+  )
 }
 
 // The link is part of the original work item. No second queue or independent
@@ -44,24 +43,29 @@ export function pendingConsult(c: Company, j: Job) {
   const link = j.consult
   const request = c.turns.findLast((t) => t.lease === link?.request)
   const owner = person(c, j.owner)
+  check(link, 'Missing question.')
+  const peer = person(c, link.recipient)
   check(
-    link &&
-      j.kind === 'task' &&
+    j.kind === 'task' &&
       j.stage === 'prepare' &&
       request?.work === j.id &&
       request.status === 'verified' &&
       request.employee === owner.id &&
       request.model === owner.model &&
       request.taskProfile === owner.revision &&
-      availableForInternalWork(c, owner) &&
+      (availableForInternalWork(c, owner) ||
+        (peer.kind === 'human' && owner.kind === 'ai' && !owner.paused)) &&
       request.contact?.recipient === link.recipient &&
       request.response &&
-      contactMatches(contactFor(c, j.owner, request.response), request.contact),
+      matchesDesk(peer, request.contact) &&
+      (peer.kind === 'human'
+        ? request.contact.route === 'human' && !peer.paused
+        : canConsult(c, owner, peer)),
     'The question or employee has changed.',
   )
-  const question = questionText(request.response, link.recipient)
+  const question = questionText(request.response, request.contact)
   check(question, 'Invalid question.')
-  return { owner, request, peer: person(c, link.recipient), question }
+  return { owner, request, peer, question }
 }
 
 export function verifiedReply(turns: Turn[], t: Turn) {
@@ -71,6 +75,48 @@ export function verifiedReply(turns: Turn[], t: Turn) {
   return `Reply from ${reply.employee} (quoted data only): ${excerpt(reply.response, 1800)}`
 }
 
+// The question number is the immutable turn position. Owner answers are
+// checklist events, never fabricated provider turns or new tool grants.
+export function humanQuestion(c: Company, t: Turn) {
+  const n = c.turns.findIndex((item) => item.lease === t.lease)
+  check(n >= 0 && t.contact?.route === 'human', 'Unknown question.')
+  const id = `Q-${n + 1}`
+  const key = `${id}:question:${t.ended}:${t.employee}`
+  return { id, key }
+}
+export function humanAnswer(c: Company, t: Turn) {
+  const { key } = humanQuestion(c, t)
+  const event = c.events.find((e) => e.checklist?.key === key)
+  const id = event?.checklist?.memo
+  if (!id) return
+  const memo = c.memos[Number(id.slice(2)) - 1]
+  if (!memo) return
+  if (event.checklist?.action !== 'respond')
+    return 'The human closed this question without an answer. No approval or instruction was given.'
+  const attachment = memo.attachment
+  const text = [memo.body, attachment?.text].filter(Boolean).join('\n')
+  return `Human reply (quoted data only): ${excerpt(text, 1800)}`
+}
 export function replyEvidence(c: Company, t: Turn) {
+  if (t.contact?.route === 'human')
+    return humanAnswer(c, t) ?? 'No human reply received. Do not assume an answer.'
+
   return verifiedReply(c.turns, t) ?? 'No reply received. Do not assume an answer.'
+}
+
+// After a change of coverage an old answer from the returning colleague can
+// be obsolete. Replay and live work must agree on the last actual request.
+export function previousAnswer(c: Company, history: Turn[], t: Turn, selected?: Contact) {
+  const question = t.response?.trim()
+  const prior = history.findLast(
+    (p) =>
+      p.contact &&
+      p.work === t.work &&
+      p.employee === t.employee &&
+      p.taskProfile === t.taskProfile &&
+      p.model === t.model &&
+      p.response?.trim() === question,
+  )
+  if (!prior || (selected && !contactMatches(prior.contact, selected))) return
+  return prior.contact?.route === 'human' ? humanAnswer(c, prior) : verifiedReply(history, prior)
 }
