@@ -291,7 +291,7 @@ export function Setup({
                       setManageTeams(false)
                       const count = next.people.length
                       if (next.positions) setSize(next.positions)
-                      else if (count >= size) setSize(count < 32 ? 32 : 64)
+                      else if (count > size) setSize(count <= 32 ? 32 : 64)
                     }}
                   >
                     {teams.map((t, i) => (
@@ -359,13 +359,13 @@ export function Setup({
           )}
           {creating && step === 1 && (
             <>
-              <p>Choose capacity, including your desk.</p>
+              <p>Choose desks for your employees. You walk freely.</p>
               <div className="plans">
                 {([16, 32, 64] as const).map((n) => (
                   <button
                     type="button"
                     key={n}
-                    disabled={n <= people.length}
+                    disabled={n < people.length}
                     aria-pressed={size === n}
                     onClick={() => setSize(n)}
                   >
@@ -374,7 +374,7 @@ export function Setup({
                   </button>
                 ))}
               </div>
-              <p>{size - 1 - people.length} desks free after setup. You can change the plan later.</p>
+              <p>{size - people.length} desks free after setup. You can change the plan later.</p>
             </>
           )}
           {creating && step === 2 && (

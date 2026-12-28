@@ -2,7 +2,7 @@ import { join } from 'node:path'
 import { z } from 'zod'
 import { approved } from '../core/approvals'
 import { type Approval, type Proposal, ProposalSchema, type Review } from '../core/approvalTypes'
-import { check, digest } from '../core/inventory'
+import { check, digest } from '../core/records'
 import { routePRL } from '../core/prl'
 import { staffingReview } from '../core/staffing'
 import { human, offline, person } from '../core/team'
@@ -30,6 +30,10 @@ const sameMessage = (a: Approval, p: Proposal) =>
 // The backing file and sender are local. A saved company has historical decisions,
 // never a transferable permission to dispatch a proposal on another machine.
 export class Approvals {
+  private sending = new Map<string, number>()
+  isBusy(id: string) {
+    return this.sending.has(id)
+  }
   constructor(
     private store: Store,
     private smtp = new SMTP(),
@@ -126,7 +130,7 @@ export class Approvals {
         this.current(c, a)
         if (a.action === 'email' && approved(a)) {
           const item = this.smtp.prepare(c.id, a.id, { to: a.target, subject: a.subject, body: a.body })
-          void this.smtp
+          const delivery = this.smtp
             .send(c.id, a.id, item.token, (mail) => {
               const latest = this.store.get(c.id)
               this.current(latest, a)
@@ -149,6 +153,12 @@ export class Approvals {
                 this.cancel(c.id, a, changed)
             })
             .catch(() => {})
+          this.sending.set(c.id, (this.sending.get(c.id) ?? 0) + 1)
+          void delivery.finally(() => {
+            const left = (this.sending.get(c.id) ?? 1) - 1
+            if (left) this.sending.set(c.id, left)
+            else this.sending.delete(c.id)
+          })
           return this.store.get(c.id)
         }
         const ready = a.approvers.some(

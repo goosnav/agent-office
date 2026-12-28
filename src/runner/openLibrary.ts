@@ -1,7 +1,7 @@
 import { type ChildProcess, type SpawnOptions, spawn } from 'node:child_process'
 import { win32 } from 'node:path'
 import { z } from 'zod'
-import { check } from '../core/inventory'
+import { check } from '../core/records'
 import type { Store } from './store'
 
 const request = z.strictObject({ path: z.string().max(4096) })

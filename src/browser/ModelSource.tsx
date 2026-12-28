@@ -466,11 +466,11 @@ function ChooseModel({ source, value, onChange, onBusy, rack }: Props & { source
       {local ? (
         <p>
           {!desktop
-            ? 'Open the desktop app to use AI. Local rules check inventory.'
+            ? 'Open the desktop app to use AI.'
             : unavailable
               ? 'Choose an installed model or Local rules.'
               : value === offline
-                ? 'Local rules check inventory. Choose AI for writing, replies, meetings and management.'
+                ? 'Choose a model now or connect one later in Server Rack to enable tasks and replies.'
                 : 'Test sends one short prompt to Ollama on this computer.'}
         </p>
       ) : (

@@ -58,7 +58,7 @@ test('capacity, reservation and one human across all plans', () => {
     assert.equal(c.employees.length, 1)
     assert.equal(available(c, ['Analyst']).length, (positions * 3) / 4)
     assert.equal(seats(positions).length, positions)
-    assert.equal(c.employees[0].station, 'O01')
+    assert.equal(c.employees[0].station, 'visitor')
   }
   assert(!CommandSchema.safeParse({ ...create, positions: 24 }).success)
   const c = team()
@@ -74,7 +74,8 @@ test('capacity, reservation and one human across all plans', () => {
   })
   const transfer = run(moved, { type: 'transfer', id: 'E-102', swap: true })
   assert.equal(ceo(transfer).id, 'E-102')
-  assert.equal(transfer.employees[0].station, 'R01')
+  assert.equal(transfer.employees[0].station, 'visitor')
+  assert.equal(transfer.employees[2].station, 'R01')
   assert.equal(transfer.employees[2].personality, analysts[1].personality)
 })
 test('incoming orders deduplicated, no guesses on missing or conflicting values', () => {

@@ -1,0 +1,120 @@
+.companyHome {
+  width: min(680px, 96vw);
+  max-height: 96dvh;
+  display: flex;
+  flex-direction: column;
+}
+.companyHome .titlebar {
+  flex: none;
+  gap: 6px;
+}
+.homeBar,
+.homeInfo,
+.homeRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 12px;
+}
+.homeInfo,
+.homeBar {
+  flex-wrap: wrap;
+}
+.homeInfo div {
+  flex: 1 1 230px;
+}
+.homeInfo button {
+  margin-left: auto;
+}
+.companyHome small {
+  display: block;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.homeList {
+  overflow: auto;
+  margin: 0 12px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  box-shadow: inset 1px 1px 2px #0002;
+}
+.homeRow {
+  padding: 4px 8px 4px 4px;
+}
+.homeRow + .homeRow {
+  border-top: 1px solid var(--line);
+}
+.homeRow button.homeOpen {
+  text-align: left;
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 8px;
+  height: auto;
+  white-space: normal;
+  background: transparent;
+  box-shadow: none;
+  border: 1px solid transparent;
+}
+.homeOpen span {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.homeRow button.homeOpen:hover {
+  background: var(--chrome);
+  border-color: var(--line);
+}
+.homeRow b {
+  font-weight: normal;
+}
+.homeRow b[data-playing] {
+  color: #1b6735;
+  font-weight: bold;
+}
+.homeRun {
+  min-width: 75px;
+}
+.companyHome p {
+  margin: 8px 12px;
+}
+.companyHome [role="alert"] {
+  color: #8c2d27;
+}
+dialog.deleteCompany {
+  width: min(410px, 96vw);
+  overflow-wrap: anywhere;
+}
+.deleteCompany p {
+  margin: 0;
+}
+html[data-layout="mobile"] :is(.companyHome, .deleteCompany) button {
+  min-height: 44px;
+  min-width: 44px;
+}
+@media (max-width: 440px) {
+  .homeRow button.homeOpen {
+    padding: 5px;
+    gap: 4px;
+  }
+  .homeRow {
+    gap: 4px;
+    padding-right: 4px;
+  }
+  .homeOpen img {
+    display: none;
+  }
+  .homeBar,
+  .homeInfo {
+    padding: 6px;
+  }
+  .homeList {
+    margin-inline: 6px;
+  }
+}
+html[data-strip="off"] .window.companyHome:not(dialog) > .titlebar {
+  display: flex;
+  color: var(--ink);
+  background: var(--chrome);
+  border-color: var(--line);
+}

@@ -1,12 +1,9 @@
-import { sha256 } from '@noble/hashes/sha2.js'
-import { bytesToHex } from '@noble/hashes/utils.js'
 import Papa from 'papaparse'
-import type { Artifact, Company, Job } from './types'
+import type { Company, Job } from './types'
 
-export function check(condition: unknown, message: string): asserts condition {
-  if (!condition) throw new Error(message)
-}
-export const digest = (value: string) => bytesToHex(sha256(new TextEncoder().encode(value)))
+import { check, file } from './records'
+// Compatibility for existing integrations importing these shared helpers.
+export { addFile, check, digest, file } from './records'
 export const sample = 'sku,location,available,order_id,incoming\nCARTON-1,West,8,,0\n'
 export const reportHeader = 'sku,location,available,distinct_outstanding,target,shortfall'
 // Only fixed validation messages can be shared with a meeting. No filenames,
@@ -16,7 +13,7 @@ const unitErrors = {
   'incoming quantity': 'Missing or invalid incoming quantity. Supply a whole number of units.',
 }
 export function sharedBlocker(j: Job) {
-  if (j.kind !== 'writing' && j.stage === 'blocked')
+  if (!j.kind && j.stage === 'blocked')
     return Object.values(unitErrors).find((message) => message === j.reason)
 }
 function units(raw: string | undefined, label: keyof typeof unitErrors) {
@@ -72,16 +69,6 @@ export function report(f: ReturnType<typeof inventory>) {
   return [reportHeader, [f.sku, f.location, f.stock, f.incoming, f.target, f.shortage].join(','), ''].join(
     '\n',
   )
-}
-export function file(c: Company, id?: string) {
-  const f = c.files.find((item) => item.id === id)
-  check(f && digest(f.body) === f.digest, 'Missing or altered evidence. Restore a verified copy.')
-  return f
-}
-export function addFile(c: Company, name: string, body: string, author: string, at: number, work?: string) {
-  const f: Artifact = { id: `F-${c.files.length + 1}`, name, body, digest: digest(body), at, author, work }
-  c.files.push(f)
-  return f
 }
 export function readEvidence(c: Company, j: Job, at: number) {
   const src = file(c, j.source)

@@ -47,7 +47,7 @@ function Preview({ location, name }: { location: Location; name: string }) {
       {view?.text !== undefined ? (
         <>
           <small>
-            In Talk or a writing brief, use{' '}
+            In Talk or an assignment, use{' '}
             <code>{reference([root === 'tools' ? 'guide' : root, ...folders, name].join('/'))}</code>
           </small>
 

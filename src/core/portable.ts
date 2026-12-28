@@ -3,6 +3,7 @@ import type { Company } from './types'
 
 export const activities = [
   'profile',
+  'task',
   'inventory',
   'writing',
   'talk',

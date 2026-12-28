@@ -84,7 +84,7 @@ try {
   const staff = box(form, 'Name')
   const created = async () => {
     await form.waitFor({ state: 'hidden' })
-    await directory.getByText('Directory · 3/32').waitFor()
+    await directory.getByText('Directory · 2/32').waitFor()
     await page.getByText('Synced · Rev 1', { exact: true }).waitFor()
   }
 
@@ -218,7 +218,7 @@ try {
   await combo(inspector, 'Role template').selectOption({ label: 'Recruiter' })
   assert.equal(await box(inspector, 'Roles, separated by commas').inputValue(), 'Recruiter')
   await click(inspector, 'Hire employee')
-  await directory.getByText('Directory · 4/32').waitFor()
+  await directory.getByText('Directory · 3/32').waitFor()
   await menu('Edit', 'Manage employee')
   const managed = box(inspector, 'Name')
   assert.equal(await managed.inputValue(), 'Oliver')

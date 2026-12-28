@@ -27,10 +27,18 @@ test('T25/T26 · a full office transfers CEO by ID and the owner can recover aft
     profile('Robert', 'Sales manager'),
     ...Array.from({ length: 12 }, (_, i) => profile(`James ${i + 1}`, 'Clerk')),
     profile('Paul', 'Reception'),
+    profile('Owen', 'Office manager'),
   ]
   const hire = request(2, { type: 'hire', people })
   const full = store.apply(hire).snapshot
-  assert.equal(new Set(roster(full).map((e) => e.station)).size, 16)
+  assert.equal(
+    new Set(
+      roster(full)
+        .filter((e) => e.kind === 'ai')
+        .map((e) => e.station),
+    ).size,
+    16,
+  )
   assert.deepEqual(
     directory(full, 'Robert').map((e) => e.id),
     ['E-101', 'E-102'],
@@ -47,8 +55,8 @@ test('T25/T26 · a full office transfers CEO by ID and the owner can recover aft
   assert.equal(ceo(led).id, 'E-102')
   assert.deepEqual(ceo(led).roles, ['CEO', 'Sales manager'])
   assert.deepEqual(human(led).roles, ['Designer'])
-  assert.equal(human(led).station, person(full, 'E-102').station)
-  assert.equal(ceo(led).station, human(full).station)
+  assert.equal(human(led).station, 'visitor')
+  assert.equal(ceo(led).station, person(full, 'E-102').station)
   assert.deepEqual(person(led, 'E-101'), person(full, 'E-101'))
 
   store.apply(request(4, { type: 'pause', id: 'E-102', value: true }))

@@ -1,4 +1,4 @@
-import { check, digest, file } from '../core/inventory'
+import { check, digest, file } from '../core/records'
 import type { Company, Job } from '../core/types'
 import { checkReference } from './catalog'
 import { type DeskDisk, visibleName } from './disk'

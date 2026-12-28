@@ -1,6 +1,6 @@
 import { createHmac, randomBytes } from 'node:crypto'
 import { z } from 'zod'
-import { check } from '../core/inventory'
+import { check } from '../core/records'
 import { hostedModel, isHosted, isPlan } from '../core/source'
 import type { Envelope } from '../core/types'
 import { cloudInfer, cloudModels } from './cloud'
@@ -97,7 +97,7 @@ export class Sources {
         result = tested.result
       } else if (source === 'ollama') {
         check(!isHosted(model) && !isPlan(model) && !ticket, 'Select an installed local model.')
-        result = await infer(model, prompt, signal, () => {}, 'prepare', schema)
+        result = await infer(model, prompt, signal, () => {}, { fields: schema })
       } else {
         choice = this.pending.get(ticket ?? '')
         check(
@@ -171,6 +171,9 @@ export class Sources {
     return () => {
       if (choice.temporary) this.keys.set(link, choice.key)
     }
+  }
+  forget(company: string) {
+    for (const link of this.keys.keys()) if (link.startsWith(`${company}/`)) this.keys.delete(link)
   }
   credentials(company: string, model: string) {
     const api = hostedModel(model)

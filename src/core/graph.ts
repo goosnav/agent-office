@@ -14,7 +14,7 @@ export interface Block {
   employee?: string
 }
 export type Link = [from: string, when: string, to: string]
-export type Graph = { nodes: Block[]; links: Link[]; sample: boolean; writing?: boolean }
+export type Graph = { nodes: Block[]; links: Link[]; sample: boolean; writing?: boolean; task?: boolean }
 export interface Reading {
   id: string
   reason: string
@@ -61,6 +61,13 @@ const reviewLinks: Link[] = [
   ['review', 'veto', 'veto'],
 ]
 
+const taskLinks: Link[] = [
+  ['N-1', 'assigned', 'work'],
+  ['work', 'result', 'done'],
+  ['work', 'blocked', 'blocked'],
+  ['work', 'veto', 'veto'],
+]
+
 const writingLinks: Link[] = [
   ['N-1', 'brief', 'write'],
   ['write', 'draft', 'edit'],
@@ -88,13 +95,32 @@ export function workflowGraph(c: Company, assignment: Assignment): Graph {
     value: version?.weekdays ? c.zone : 'Run on demand',
   }
   const owner = human(c)
-  const units = effectiveTarget(c, assignment)
   const outcome = (id: string, title: string, value: string): Block => ({
     id,
     type: 'outcome',
     label: title,
     value,
   })
+  if (job?.kind === 'task') {
+    return {
+      sample: false,
+      task: true,
+      links: structuredClone(taskLinks),
+      nodes: [
+        { ...trigger, label: 'Task', value: job.title },
+        {
+          id: 'work',
+          type: 'employeeDuty',
+          label: label(job.owner),
+          employee: job.owner,
+          value: 'Work on task',
+        },
+        outcome('done', 'Complete', 'result.md'),
+        outcome('blocked', 'Blocked', 'Inspect the last attempt'),
+        outcome('veto', 'Vetoed', 'No further work'),
+      ],
+    }
+  }
   if (job?.kind === 'writing') {
     const duty = (id: string, employee: string, value: string): Block => ({
       id,
@@ -119,6 +145,7 @@ export function workflowGraph(c: Company, assignment: Assignment): Graph {
       ],
     }
   }
+  const units = effectiveTarget(c, assignment)
   if (c.example && job?.id === 'W-42')
     return {
       sample: true,
@@ -178,7 +205,7 @@ export function workflowGraph(c: Company, assignment: Assignment): Graph {
         employee: assignment.reviewer,
         value: 'Independent review',
       },
-      outcome('done', 'Verified note', 'review.txt'),
+      outcome('done', 'Figures checked', 'review.txt'),
       outcome('repair', 'Repair evidence', 'Check the source'),
       outcome('veto', 'Vetoed', 'No further work'),
     ],
@@ -205,7 +232,13 @@ export function validateGraph(graph: Graph) {
     seen.add(id)
   }
   visit('N-1')
-  const expected = graph.sample ? sampleLinks : graph.writing ? writingLinks : reviewLinks
+  const expected = graph.sample
+    ? sampleLinks
+    : graph.task
+      ? taskLinks
+      : graph.writing
+        ? writingLinks
+        : reviewLinks
   for (const [from, port, to] of expected) {
     check(
       graph.links.some((e) => e[0] === from && e[1] === port && e[2] === to),
@@ -223,6 +256,7 @@ function effectiveTarget(c: Company, a: Assignment) {
 }
 
 export function trialFor(c: Company, a: Assignment): Trial {
+  check(!('stage' in a && a.kind), 'Snapshots are only available for inventory workflows.')
   return {
     source: file(c, a.source).body,
     target: effectiveTarget(c, a)?.toString() ?? '',
@@ -249,12 +283,36 @@ export function traceWorkflow(c: Company, assignment: Assignment, graph: Graph, 
   }
   if (!job && !trial) {
     if ('revision' in assignment && assignment.library)
-      return stop(assignment.detached
-        ? 'Publish this Library source again on this computer.'
-        : `Recheck library/${assignment.library} on each run.`)
+      return stop(
+        assignment.detached
+          ? 'Publish this Library source again on this computer.'
+          : `Recheck library/${assignment.library} on each run.`,
+      )
     return trace
   }
   const source = file(c, assignment.source)
+  if (graph.task) {
+    check(
+      job?.kind === 'task' &&
+        !trial &&
+        source.work === job.id &&
+        source.author === human(c).id &&
+        source.name === 'task.txt',
+      'Missing or unrelated task.',
+    )
+    follow('assigned', `${source.name} · ${source.id}`)
+    if (job.stage === 'complete') {
+      check(job.report, 'Missing task result.')
+      const output = file(c, job.report)
+      check(
+        output.author === job.owner && output.work === job.id && output.name === 'result.md',
+        'Missing or unrelated result.',
+      )
+      follow('result', `${output.name} · ${output.id}`)
+    } else if (job.stage === 'blocked') follow('blocked', job.reason)
+    else if (job.stage === 'vetoed') follow('veto', job.reason)
+    return trace
+  }
   if (graph.writing && job) {
     check(source.work === job.id && source.author === human(c).id, 'Missing or unrelated brief.')
     follow('brief', `${source.name} · ${source.id}`)

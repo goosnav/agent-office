@@ -1,5 +1,6 @@
+import { usageSummary } from './usage'
 import { commit } from './company'
-import { check, digest } from './inventory'
+import { check, digest } from './records'
 import type { StockRead } from './stockFlow'
 import { ceo, human } from './team'
 import type { Company, Envelope } from './types'
@@ -23,6 +24,7 @@ function binding(c: Company, input: Envelope) {
       'rename',
       'bind',
       'background',
+      'play',
       'budget',
       'transfer',
       'supervision',
@@ -93,6 +95,8 @@ export function summary(c: Company) {
     example: c.example,
     reviewOnly: c.reviewOnly,
     paused: c.paused,
+    background: c.background,
+    usage: usageSummary(c),
   }
 }
 export type Summary = ReturnType<typeof summary> & { folder?: string }

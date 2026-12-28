@@ -57,6 +57,7 @@ async function run() {
       charter: 'Coordinate pickup orders.',
       ...(name === 'Robert' && { objective: suggestion }),
     }))
+    if (name === 'Warehouse supplies') people.push({ ...people[2] })
     await call('command', {
       company,
       request: randomUUID(),
@@ -135,17 +136,42 @@ async function run() {
       await panel.getByText('API planning rates', { exact: true }).click()
     }
 
+    const node = (tree, id) => tree.locator(`button[data-employee="${id}"]`)
+    const chart = panel.getByRole('list', { name: 'Reporting lines', exact: true })
+    const direct = (manager) =>
+      chart.getByRole('list', { name: 'Reports to ' + manager, exact: true })
+        .locator(':scope > li > button').evaluateAll((nodes) => nodes.map((n) => n.dataset.employee))
+    await click('Logic', page)
+    const logic = page.locator('.lg-team')
+    await node(logic, 'E-102').click()
+    assert.equal(await node(logic, 'E-102').getAttribute('aria-pressed'), 'true')
     await open('Management')
     await seen('Management · Off')
+    assert.deepEqual(await direct('Adam · E-01'), ['E-101', 'E-102', 'E-103'])
+    const [ceo, left, middle, right] = await chart.getByRole('button').evaluateAll((nodes) =>
+      nodes.map((n) => {
+        const { x, y, width } = n.getBoundingClientRect()
+        return { center: x + width / 2, y, line: getComputedStyle(n.parentElement, '::after').borderLeftWidth }
+      }),
+    )
+    assert(ceo.y < left.y && left.y === middle.y && middle.y === right.y)
+    assert(left.center < ceo.center && ceo.center < right.center)
+    for (const branch of [left, middle, right]) assert.equal(branch.line, '1px')
     for (const [id, manager] of [
       ['E-102', 'E-101'],
       ['E-103', 'E-102'],
     ]) {
-      await employee(id)
+      await node(chart, id).click()
+      assert.equal(await label('Employee').inputValue(), id)
       assert.equal(await boss.inputValue(), 'E-01')
       await boss.selectOption(manager)
       await save()
     }
+    assert.deepEqual(await direct('Adam · E-01'), ['E-101'])
+    assert.deepEqual(await direct('Robert · E-101'), ['E-102'])
+    assert.deepEqual(await direct('Julian · E-102'), ['E-103'])
+    await click('2D office', page)
+    await open('Management')
     await employee('E-101')
     // Neither a direct report nor a grandchild can supervise the manager.
     assert.deepEqual(await boss.locator('option').evaluateAll((rows) => rows.map((r) => r.value)), ['E-01'])
@@ -174,6 +200,12 @@ async function run() {
     await seen('Limits saved. Existing usage and holds still count.')
 
     const other = await create('Warehouse supplies')
+    await call('command', {
+      company: other,
+      request: randomUUID(),
+      expected: 1,
+      command: { type: 'pause', id: 'E-104', value: true },
+    })
     await page.reload()
     const company = page.getByLabel('Company', { exact: true })
     assert.equal(await company.inputValue(), id)
@@ -205,6 +237,9 @@ async function run() {
     await page.getByText('Warehouse supplies / 2D office', { exact: false }).waitFor()
     await open('Management')
     await seen('Management · Off')
+    assert.equal(await chart.getByRole('button', { name: /^Miles · / }).count(), 2)
+    await chart.getByRole('button', { name: /Miles · E-104 .*Paused/ }).click()
+    assert.equal(await label('Employee').inputValue(), 'E-104')
     await employee('E-101')
     assert.equal(await staffing.isChecked(), false)
     await employee('E-103')
@@ -226,7 +261,7 @@ async function run() {
     await click('Office commands',page)
     const popup=page.getByRole('dialog',{name:'Office commands'})
     await click('Library',popup)
-    const names=['branding','policies','reference','templates']
+    const names=['branding','metrics','policies','reference','templates']
     for (const name of names) await popup.getByRole('button',{name,exact:true}).waitFor()
     await click('templates',popup)
     await popup.getByRole('button',{name:'templates',exact:true,disabled:false}).waitFor()
@@ -248,9 +283,49 @@ async function run() {
     await page.getByText('School supplies / 3D office',{exact:false}).waitFor({ state:'attached' })
     await click('Office commands',page)
     await popup.getByRole('searchbox',{name:'Find'}).waitFor()
+    await page.keyboard.press('Escape')
+    await popup.waitFor({ state: 'hidden' })
+
+    // Queue work while paused to check routing without triggering a generation.
+    await click('Pause company', page)
+    await page.getByRole('button', { name: 'Resume company' }).waitFor()
+    await click('2D office', page)
+    await click('List', page)
+    await page.getByLabel('Select Miles', { exact: true }).check()
+    await page.getByLabel('Select Robert', { exact: true }).check()
+    await click('Assign to group', page)
+    assert.match(await panel.innerText(), /One task each/)
+    assert.equal(await label('Request a review').count(), 0)
+    const task = 'Suggest a new name for our chain.'
+    await label('Task').fill(task)
+    await click('Assign now')
+    await panel.getByText(/W-1/).waitFor()
+    const saved = await call('snapshot?company=' + id)
+    assert.deepEqual(saved.jobs.map(j => [j.kind, j.owner, j.reviewer, j.title]), [
+      ['task', 'E-103', 'E-01', task],
+      ['task', 'E-101', 'E-01', task],
+    ])
+    await click('Assign')
+    assert.equal(await label('Task').inputValue(), '')
+    await label('Task').fill('Write a sample announcement.')
+    await label('Request a review').check()
+    const submit = panel.getByRole('button', { name: 'Assign now' })
+    assert(await submit.isDisabled())
+    await label('Reviewer').selectOption('E-102')
+    await label('Assign to').selectOption('E-102')
+    assert(await submit.isDisabled(), 'The assignee must not review their own work')
+    await label('Reviewer').selectOption('E-101')
+    await click('Assign now')
+    await panel.getByText(/W-3/).waitFor()
+    const reviewed = await call('snapshot?company=' + id)
+    assert.equal(reviewed.jobs.length, 3)
+    assert.equal(reviewed.jobs[2].kind, 'writing')
+    assert.equal(reviewed.jobs[2].owner, 'E-102')
+    assert.equal(reviewed.jobs[2].reviewer, 'E-101')
+    assert.deepEqual(reviewed.turns, [])
     assert.deepEqual(errors, [])
     console.log(
-      'PASS · supervisor chain, cycle prevention, staffing grant, Team objective, hiring limit, token limits, paired API rates, reload, Library preview, isolated workspace memory and intercepted folder handoff. No inference.',
+      'PASS · supervisor chain, cycle prevention, staffing grant, Team objective, hiring limit, token limits, paired API rates, reload, Library preview, isolated workspace memory, intercepted folder handoff, group assignment and opt-in review. No inference.',
     )
   } catch (e) {
     if (page)

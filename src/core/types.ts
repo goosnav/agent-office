@@ -36,7 +36,7 @@ const profile = {
     .optional(),
 }
 const hire = z.strictObject({ ...profile, station: id.optional() })
-const hires = z.array(hire).max(63)
+const hires = z.array(hire).max(64)
 export const StarterSchema = hire.extend(starterFields)
 const employee = z.strictObject({
   ...profile,
@@ -49,7 +49,7 @@ const employee = z.strictObject({
 })
 const source = z.string().max(200000)
 const job = z.strictObject({
-  kind: z.literal('writing').optional(),
+  kind: z.enum(['task', 'writing']).optional(),
   firstDraft: id.optional(),
   feedback: id.optional(),
   id,
@@ -145,7 +145,9 @@ const turn = z.strictObject({
   ended: count.optional(),
   input: count.optional(),
   output: count.optional(),
-  response: z.string().max(6000).optional(),
+  response: z.string().max(16000).optional(),
+  observation: note.optional(),
+  taskProfile: count.optional(),
   status: z.enum(['running', 'verified', 'failed', 'unknown']),
 })
 const workflow = z.strictObject({
@@ -162,7 +164,7 @@ const workflow = z.strictObject({
   published: count,
 })
 const mailFields = {
-  cc: z.array(id).max(62),
+  cc: z.array(id).max(63),
   subject: text.refine((s) => s.isWellFormed() && !/[\p{Cc}\p{Zl}\p{Zp}]/u.test(s)),
   parent: id.optional(),
 }
@@ -212,7 +214,7 @@ export const CompanySchema = z.strictObject({
   reporting: z.record(id, id).optional(),
   handbook: handbook.optional(),
   teamBriefs: z.record(id, objective).optional(),
-  staffing: z.array(id).max(63).optional(),
+  staffing: z.array(id).max(64).optional(),
   released: z.array(id),
   jobs: z.array(job),
   targets: z
@@ -251,7 +253,7 @@ export const CreateSchema = z.strictObject({
   zone: text,
   purpose: PurposeSchema.optional(),
   model: text.regex(/^[^\s@]+@[a-f0-9]{64}$/).optional(),
-  people: z.array(StarterSchema).max(63).optional(),
+  people: z.array(StarterSchema).max(64).optional(),
   handbook: handbook.optional(),
   manageTeams: z.boolean().optional(),
   develop: z.boolean().optional(),
@@ -282,6 +284,7 @@ export const CommandSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('retire'), id }),
   z.strictObject({ type: z.literal('resize'), positions, mapping: z.record(id, id) }),
   z.strictObject({ type: z.literal('pause'), id: id.optional(), value: z.boolean() }),
+  z.strictObject({ type: z.literal('play') }),
   z.strictObject({ type: z.literal('background'), value: z.boolean() }),
   z.strictObject({
     type: z.literal('assign'),
@@ -296,6 +299,8 @@ export const CommandSchema = z.discriminatedUnion('type', [
     time: workflow.shape.time,
     weekdays: z.boolean(),
   }),
+  z.strictObject({ type: z.literal('task'), owner: id, brief: note, others: z.array(id).max(63).optional() }),
+  z.strictObject({ type: z.literal('retryTask'), id }),
   z.strictObject({ type: z.literal('write'), owner: id, reviewer: id, title: text, brief: note }),
   z.strictObject({ type: z.literal('retryWriting'), id }),
   z.strictObject({ type: z.literal('run'), revision: count }),
@@ -343,6 +348,7 @@ export type WorkerCommand =
       inputTokens?: number
       outputTokens?: number
       contextDigest?: string
+      observation?: string
       pin?: Pin
       error?: string
     }

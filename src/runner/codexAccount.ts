@@ -1,7 +1,7 @@
 import type { ChildProcessWithoutNullStreams } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { createInterface } from 'node:readline'
-import { check } from '../core/inventory'
+import { check } from '../core/records'
 
 // The app server sees no company input. Ask only for native account and
 // allowance metadata. Never fetch a token, purchase credits or reset limits.

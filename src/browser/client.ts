@@ -1,7 +1,7 @@
 import type { CatalogRoot, CatalogView } from '../core/catalog'
 import { commit } from '../core/company'
-import { check } from '../core/inventory'
-import { offline, person, refreshExampleNames } from '../core/team'
+import { check } from '../core/records'
+import { offline, person, refreshExampleNames, walkingOwner } from '../core/team'
 import { type Receipt, revisionConflict, type Summary, summary, transact } from '../core/transaction'
 import { type Company, type Envelope, EnvelopeSchema } from '../core/types'
 import { assignee, ready } from '../core/work'
@@ -65,6 +65,20 @@ export async function connect() {
     op.onsuccess = () => resolve(op.result)
     op.onerror = () => reject(Error('Browser storage unavailable. Allow site data or use the desktop app.'))
   })
+  // Browser-only work needs a live tab. Admission is rechecked in the
+  // writable transaction, even if a different tab paused or deleted a copy.
+  async function background() {
+    try {
+      const all = await companies()
+      for (const item of all)
+        if (item.background && !item.paused) await snapshot(item.id, item.revision, true)
+    } catch {
+      /* a later pass reloads the list */
+    } finally {
+      window.setTimeout(background, 3000)
+    }
+  }
+  window.setTimeout(background, 3000)
 }
 function get<T>(request: IDBRequest<T>) {
   return new Promise<T>((resolve, reject) => {
@@ -84,12 +98,14 @@ export async function companies(): Promise<Summary[]> {
   if (desktop) return rpc('list')
   return (await get<Company[]>(db.transaction('companies').objectStore('companies').getAll())).map(summary)
 }
-export async function snapshot(id: string, revision = -1): Promise<Company | null> {
+export async function snapshot(id: string, revision = -1, backgroundOnly = false): Promise<Company | null> {
   if (desktop) return rpc(`snapshot?company=${encodeURIComponent(id)}&revision=${revision}`)
   const tx = db.transaction('companies', 'readwrite')
   const table = tx.objectStore('companies')
   let c: Company = await get(table.get(id))
   check(c, 'This company no longer exists.')
+  if (backgroundOnly && (!c.background || c.paused || c.reviewOnly || c.example)) return null
+  walkingOwner(c)
   refreshExampleNames(c)
   const j = ready(c, Date.now())
   if (j && person(c, assignee(j)).model === offline) {
@@ -117,7 +133,7 @@ export async function send(input: Envelope): Promise<Company> {
       if (
         !(error instanceof Error) ||
         error.message !== revisionConflict ||
-        !['background', 'hire', 'assign', 'write', 'ask', 'mail'].includes(parsed.data.command.type)
+        !['background', 'hire', 'assign', 'task', 'write', 'ask', 'mail'].includes(parsed.data.command.type)
       )
         throw error
       const latest = await snapshot(parsed.data.company, parsed.data.expected)
@@ -136,7 +152,10 @@ export async function send(input: Envelope): Promise<Company> {
     receipts = tx.objectStore('receipts')
   const key = [input.company, input.request]
   const old: Company | undefined = await get(table.get(input.company))
-  if (old) refreshExampleNames(old)
+  if (old) {
+    walkingOwner(old)
+    refreshExampleNames(old)
+  } else check(!(await get(receipts.get([input.company, 'deleted', 1]))), 'This company no longer exists.')
   const prior: Receipt | undefined = await get(receipts.get(key))
   const result = transact(old, prior, parsed.data, Date.now())
   if (!result.replay) {
@@ -150,15 +169,58 @@ export async function send(input: Envelope): Promise<Company> {
   await done(tx)
   return result.snapshot
 }
+export const replyDraft = (company: string, message: string) =>
+  rpc<string>('reply-draft', { company, message })
+
+export async function removeCompany(item: Summary) {
+  const company = item.id
+  const expected =
+    item.paused || item.reviewOnly
+      ? item.revision
+      : (
+          await send({
+            company,
+            expected: item.revision,
+            request: uuid(),
+            command: { type: 'pause', value: true },
+          })
+        ).revision
+  let message = ''
+  if (desktop) message = await rpc<string>('delete', { company, expected })
+  else {
+    const tx = db.transaction(['companies', 'receipts'], 'readwrite')
+    const table = tx.objectStore('companies')
+    const current: Company | undefined = await get(table.get(company))
+    check(
+      current && current.revision === expected && (current.paused || current.reviewOnly),
+      revisionConflict,
+    )
+    table.delete(company)
+    const receipts = tx.objectStore('receipts')
+    receipts.delete(IDBKeyRange.bound([company], [company, []]))
+    receipts.add(true, [company, 'deleted', 1])
+    await done(tx)
+  }
+  try {
+    for (const storage of [localStorage, sessionStorage])
+      for (const key of Object.keys(storage))
+        if (key.startsWith(`ao/${company}/`) || key.startsWith(`ao/walk/${company}/`)) storage.removeItem(key)
+  } catch {}
+  return message
+}
 export async function stopAll() {
   if (desktop) return rpc('stop')
   const tx = db.transaction('companies', 'readwrite')
   const table = tx.objectStore('companies')
   for (const c of await get<Company[]>(table.getAll()))
-    if (!c.paused && !c.reviewOnly)
+    if (!c.paused && !c.reviewOnly) {
+      walkingOwner(c)
       table.put(commit(c, c.id, { type: 'pause', value: true }, Date.now(), uuid()), c.id)
+    }
   await done(tx)
 }
+export const metrics = (company: string) =>
+  rpc<import('../core/metrics').MetricsView>(`metrics?company=${encodeURIComponent(company)}`)
 export const listModels = () => rpc<{ model: string; bytes: number }[]>('models')
 export const workspace = (company: string) =>
   rpc<{ path?: string; error?: string }>(`workspace?company=${encodeURIComponent(company)}`)

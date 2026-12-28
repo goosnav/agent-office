@@ -27,14 +27,7 @@ export function Mini({ size }: { size: Positions }) {
         />
       ))}
       {layout.stations.map((s) => (
-        <rect
-          key={s.id}
-          x={s.x - 0.85}
-          y={s.z - 0.65}
-          width="1.7"
-          height="1.3"
-          fill={s.id === 'O01' ? '#ad3721' : '#5a6765'}
-        />
+        <rect key={s.id} x={s.x - 0.85} y={s.z - 0.65} width="1.7" height="1.3" fill="#5a6765" />
       ))}
     </svg>
   )

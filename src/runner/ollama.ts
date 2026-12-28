@@ -1,22 +1,85 @@
 import { z } from 'zod'
-import { check, file, readEvidence } from '../core/inventory'
-import { checkIn, moodField } from '../core/mood'
-import { person } from '../core/team'
-import type { Command, Company, Job } from '../core/types'
-import { assignee } from '../core/work'
+import { check } from '../core/records'
+import type { Command } from '../core/types'
 import { writingLimits } from '../core/writing'
-import { reviewFields, writingPrompt } from './writing'
 
 const endpoint = 'http://127.0.0.1:11434/api/'
-async function api(path: string, signal: AbortSignal, body?: unknown) {
-  const res = await fetch(endpoint + path, {
-    method: body ? 'POST' : 'GET',
-    body: body ? JSON.stringify(body) : undefined,
-    redirect: 'error',
-    signal,
-  })
-  check(res.ok, 'Local Ollama unavailable. Start Ollama and check the installed model.')
-  return res.json()
+type Preview = (text: string) => void
+
+// /generate streams newline-delimited JSON. Only expose response text. The
+// one terminal frame must pass the same receipt checks as an ordinary reply.
+async function readReply(res: Response, signal: AbortSignal, preview: Preview) {
+  const invalid = 'Incomplete local model reply. Check the model and try again.'
+  check(res.body, invalid)
+  const reader = res.body.getReader()
+  const cancel = () => {
+    preview('')
+    void reader.cancel().catch(() => {})
+  }
+  signal.addEventListener('abort', cancel, { once: true })
+  const decoder = new TextDecoder('utf-8', { fatal: true })
+  let pending = ''
+  let text = ''
+  let bytes = 0
+  let receipt: unknown
+  function frame(line: string) {
+    if (!line.trim()) return
+    const part = JSON.parse(line)
+    check(
+      !receipt && typeof part?.response === 'string' && typeof part.done === 'boolean' && !part.error,
+      invalid,
+    )
+    // Keep reading through a long reply for the usage receipt, but never show
+    // more than a message can hold or retain the provider's context array.
+    text = (text + part.response).slice(0, 6001)
+    if (part.done) receipt = { ...part, response: text }
+    else if (part.response && text.length <= 4000) preview(text)
+  }
+  try {
+    while (!signal.aborted) {
+      const { value, done } = await reader.read()
+      if (done) break
+      bytes += value.length
+      check(bytes <= 512 * 1024, invalid)
+      const lines = (pending + decoder.decode(value, { stream: true })).split('\n')
+      pending = lines.pop() ?? ''
+      for (const line of lines) frame(line)
+    }
+    signal.throwIfAborted()
+    frame(pending + decoder.decode())
+    check(receipt, invalid)
+    return receipt
+  } catch {
+    cancel()
+    signal.throwIfAborted()
+    throw Error(invalid)
+  } finally {
+    signal.removeEventListener('abort', cancel)
+    reader.releaseLock()
+  }
+}
+
+async function api(path: string, signal: AbortSignal, body?: unknown, preview?: Preview) {
+  const unavailable = 'Local Ollama unavailable. Start Ollama and check the installed model.'
+  try {
+    const res = await fetch(endpoint + path, {
+      method: body ? 'POST' : 'GET',
+      body: body ? JSON.stringify(body) : undefined,
+      redirect: 'error',
+      signal,
+    })
+    check(res.ok, unavailable)
+    return await (preview ? readReply(res, signal, preview) : res.json())
+  } catch (error) {
+    if (signal.reason?.name === 'TimeoutError' || (error instanceof Error && error.name === 'TimeoutError'))
+      throw Error(
+        body
+          ? 'Local model timed out. Try a shorter question or a smaller model.'
+          : 'Ollama model lookup timed out. Check the local service and try again.',
+      )
+    if (error instanceof TypeError) throw Error(unavailable)
+    throw error
+  }
 }
 export async function models(signal = AbortSignal.timeout(3000)) {
   const result = z
@@ -45,54 +108,50 @@ export async function validateModelSelection(command: Command) {
     )
 }
 
-const numberField = { type: 'integer', minimum: 0 }
-export const stockFields = {
-  available: numberField,
-  incoming: numberField,
-  target: numberField,
-  shortfall: numberField,
-  note: { type: 'string' },
-  mood: moodField,
-}
 export async function infer(
   model: string,
   prompt: string,
   signal: AbortSignal,
   beginGeneration: () => void,
-  writing?: Job['stage'],
-  structure?: Record<string, unknown>,
-  drafting = false,
-  window?: { context: number; output: number },
+  {
+    fields,
+    drafting,
+    window = writingLimits,
+    preview,
+  }: {
+    fields?: Record<string, unknown>
+    drafting?: boolean
+    window?: { context: number; output: number; characters?: number }
+    preview?: Preview
+  } = {},
 ) {
   check(
-    (await models(signal)).some((m) => m.model === model),
+    (await models(AbortSignal.any([signal, AbortSignal.timeout(5000)]))).some((m) => m.model === model),
     'This exact model is no longer installed. Rebind in Server Rack.',
   )
-  const properties = structure ?? (writing === 'review' ? reviewFields : stockFields)
   const body = {
     model: model.split('@')[0],
-    stream: false,
+    stream: !!preview,
     think: false,
-    format:
-      !structure && writing === 'prepare'
-        ? undefined
-        : {
-            type: 'object',
-            properties,
-            required: Object.keys(properties),
-            additionalProperties: false,
-          },
+    format: fields
+      ? {
+          type: 'object',
+          properties: fields,
+          required: Object.keys(fields),
+          additionalProperties: false,
+        }
+      : undefined,
     options: {
       temperature: 0,
-      num_predict: window?.output ?? (writing ? writingLimits.output : 200),
-      num_ctx: window?.context ?? (writing ? writingLimits.context : 2048),
+      num_predict: window.output,
+      num_ctx: window.context,
     },
     prompt,
   }
   // From this boundary onward even a transport failure can hide real usage.
   signal.throwIfAborted()
   beginGeneration()
-  const res = z
+  const parsed = z
     .object({
       done: z.literal(true),
       response: z.string(),
@@ -100,9 +159,11 @@ export async function infer(
       prompt_eval_count: z.int().nonnegative(),
       eval_count: z.int().nonnegative(),
     })
-    .parse(await api('generate', signal, body))
+    .safeParse(await api('generate', signal, body, preview))
+  check(parsed.success, 'Invalid local model response or usage receipt. Check Ollama and retry.')
+  const res = parsed.data
   const receipt = { inputTokens: res.prompt_eval_count, outputTokens: res.eval_count }
-  if (res.response.length > 6000 || res.done_reason === 'length')
+  if (res.response.length > (window.characters ?? 6000) || res.done_reason === 'length')
     return {
       ...receipt,
       error: 'Model output exceeded the turn limit. Shorten the brief or select another model.',
@@ -119,27 +180,4 @@ export async function infer(
       error: 'The model declined the writing request. Review the brief and employee profile.',
     }
   return { ...receipt, output: res.response }
-}
-export function prompt(c: Company, j: Job, at: number, background = '') {
-  if (j.kind === 'writing') return writingPrompt(c, j, background)
-  const e = person(c, assignee(j))
-  const f = readEvidence(c, j, at)
-  return [
-    `You are ${e.name}, ${e.roles.join(', ')}. ${e.personality.slice(0, 300)}`,
-    e.charter.slice(0, 300),
-    'Read this inventory observation. No orders or other actions are permitted.',
-    'Available = ' +
-      f.stock +
-      '. Incoming (distinct orders) = ' +
-      f.incoming +
-      '. Target = ' +
-      f.target +
-      '.',
-    `Stock calculator: max(0, target - available - incoming) gives shortfall = ${f.shortage}.`,
-    j.report
-      ? `Check this CSV against the observation and explain the exception: ${file(c, j.report).body}`
-      : 'Prepare the figures and recommend the next check.',
-    'Return JSON with available, incoming, target, shortfall and note. In note suggest one concrete follow-up check for a warehouse worker. Do not speculate or repeat numbers. No external actions.',
-    checkIn,
-  ].join('\n')
 }

@@ -3,7 +3,7 @@ import { CommandDesk } from '../browser/CommandDesk'
 import { Glyph } from '../browser/Glyph'
 import { Icon } from '../browser/shared'
 import { meetingRevision } from './spatialMovement'
-import type { ViewProps } from './spatialPlan'
+import { occupiesDesk, type ViewProps } from './spatialPlan'
 import { type Controls, type Keys, lookKeys, walk } from './spatialWalk'
 import { useOfficePlan } from './useOfficePlan'
 import './spatial.css'
@@ -34,7 +34,7 @@ function readKeys(): Keys {
 function Room(props: OfficeProps) {
   const { company, selected } = props
   const map = useOfficePlan(company)
-  const staff = company.employees.filter((e) => !e.archived)
+  const staff = company.employees.filter(occupiesDesk)
   const [hud, setHud] = useState(empty)
   const [error, setError] = useState('')
   const [retry, setRetry] = useState(0)
@@ -190,8 +190,8 @@ function Room(props: OfficeProps) {
             <div className="roomControls">
               <h2 className="fw-heading">Controls and sound</h2>
               <p>
-                Walk with WASD or the arrow keys. Hold Shift to run. Click the room for mouse look.
-                Press E to interact and Esc for commands.
+                Walk with WASD or the arrow keys. Hold Shift to run. Click the room for mouse look. Press E to
+                interact and Esc for commands.
               </p>
               <div className="roomKeys">
                 <button type="button" aria-pressed={sound} onClick={() => setSound(!sound)}>

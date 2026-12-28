@@ -1,4 +1,4 @@
-import { check, digest } from '../core/inventory'
+import { check, digest } from '../core/records'
 import { checkReference, readReference, readTool } from './catalog'
 import { type DeskDisk, visibleName } from './disk'
 import { artGallery } from './artGallery'
@@ -113,6 +113,80 @@ export class Resources {
     return { name, hash, output }
   }
 
+  // Take the capability snapshot before generation. Reading an approved
+  // reference is portable even when this host cannot sandbox custom scripts.
+  taskTools(enabled = true) {
+    const grants = this.approvals()
+    const documents = this.documents()
+    const names = enabled ? this.availableTools(grants) : []
+    if (enabled && documents.length) names.unshift('@tools/reference')
+    return { names, grants, documents }
+  }
+  private documents() {
+    try {
+      const lines = this.disk.read([this.folder, 'desks', this.employee, 'tools.txt'], 8192).split(/\r?\n/)
+      const rows = lines.flatMap((line) => {
+        const match = /^read ((?:library|desk|guide)\/[^"\r\n]{1,192})$/u.exec(line)
+        return match ? [match[1]] : []
+      })
+      return Array.from(new Set(rows)).slice(0, 12)
+    } catch {
+      return []
+    }
+  }
+  private availableTools(grants: Map<string, string>) {
+    const tools: string[] = []
+    for (const [name, hash] of grants) {
+      if (tools.length === 8) break
+      try {
+        this.approved(name, hash)
+        tools.push(
+          `@${name === 'reference' || /\s/.test(name) ? JSON.stringify(`tools/${name}`) : `tools/${name}`}`,
+        )
+      } catch {
+        /* An unapproved script is never a capability. */
+      }
+    }
+    return tools
+  }
+  async observe(
+    work: string,
+    lease: string,
+    text: string,
+    tools: ReturnType<Resources['taskTools']>,
+    signal: AbortSignal,
+  ) {
+    const line = text.trim()
+    if (!/^@"?tools\//.test(line)) return
+    check(
+      /^W-\d+$/.test(work) && /^[a-f0-9-]{36}$/.test(lease) && !/[\r\n]/.test(line),
+      'Use one approved tool on one line.',
+    )
+    check(
+      tools.names.some((t) => line === t || line.startsWith(`${t} `)),
+      'Only tools approved on this desk may be used, up to three per task.',
+    )
+    signal.throwIfAborted()
+    if (line.startsWith('@tools/reference ')) {
+      const path = line.slice('@tools/reference '.length).trim()
+      check(
+        tools.documents.includes(path) && this.documents().includes(path),
+        'Reference unavailable. Check the file grant in tools.txt.',
+      )
+      check(
+        this.disk.read([this.folder, '.company-id'], 64).trim() === this.company,
+        'Wrong company workspace.',
+      )
+      const data = this.references(`@"${path}"`)
+      check(data && data.length <= 4000, 'Reference unavailable or too large.')
+      return data.trim()
+    }
+    const result = await this.execute(`${work}-${lease}`, line, signal, tools.grants)
+    const observation = JSON.stringify({ tool: result.name, output: result.output })
+    check(observation.length <= 4000, 'Shorten the tool output to continue.')
+    return observation
+  }
+
   async question(work: string, body: string, signal: AbortSignal) {
     check(/^M-\d+$/.test(work), 'Unknown question.')
     const lines = body.split(/\r?\n/).map((line) => line.trim())
@@ -121,18 +195,7 @@ export class Resources {
     const refs = this.references(lines.filter((line) => !calls.includes(line)).join('\n'))
     const grants = this.approvals()
     const used = calls.length ? await this.execute(work, calls[0], signal, grants) : undefined
-    const tools: string[] = []
-    if (!used) {
-      for (const [name, hash] of grants) {
-        if (tools.length === 8) break
-        try {
-          this.approved(name, hash)
-          tools.push(`@${/\s/.test(name) ? JSON.stringify(`tools/${name}`) : `tools/${name}`}`)
-        } catch {
-          /* Stale approvals never advertise a capability. */
-        }
-      }
-    }
+    const tools = used ? [] : this.availableTools(grants)
     const notes =
       refs +
       (used

@@ -1,0 +1,209 @@
+.orgChart {
+  --edge: 1px solid #65756f;
+  --stem: 13px;
+  --gap: 5px;
+  container: organization / inline-size;
+  position: relative;
+  min-width: 0;
+  overflow: auto;
+  background:
+    radial-gradient(#b4bdb8 0.6px, transparent 0.8px) 0 0 / 12px 12px,
+    #eff1ec;
+}
+.orgCompact {
+  --stem: 9px;
+  --gap: 4px;
+  line-height: 14px;
+  border: 1px solid var(--line);
+  max-height: clamp(166px, 33dvh, 280px);
+}
+.orgChart ul,
+.orgChart li {
+  position: relative;
+  display: flex;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.orgChart > ul {
+  --node-width: clamp(120px, calc(25cqi - 48px), 175px);
+  --mid: calc(1.5lh + 9px);
+  width: max-content;
+  min-width: 100%;
+  justify-content: center;
+  padding: 18px 10px;
+}
+.orgCompact > ul {
+  --node-width: clamp(81px, calc(33cqi - 11px), 116px);
+  --mid: calc(1.5lh + 5px);
+  padding: 8px 2px;
+}
+.orgChart li {
+  flex-direction: column;
+  align-items: center;
+}
+.orgChart button {
+  width: var(--node-width);
+  height: calc(2 * var(--mid));
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  text-align: start;
+  background: var(--paper);
+  padding: 0;
+  gap: 0;
+  box-shadow: 2px 2px 0 #27342830;
+}
+.orgChart button[aria-pressed="true"] {
+  border-color: var(--deep);
+  box-shadow:
+    0 0 0 1px var(--deep),
+    2px 2px 0 #27342830;
+  text-decoration: none;
+}
+.orgChart .orgName {
+  background: var(--chrome);
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 5px;
+}
+.orgChart.orgCompact .orgName {
+  padding: 2px 3px;
+}
+.orgChart button[aria-pressed="true"] .orgName {
+  background: var(--accent);
+  color: #fff;
+}
+.orgName .glyph {
+  color: inherit;
+  margin-left: auto;
+}
+.orgName .shirt {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+.orgChart button span,
+.orgName strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.orgRole,
+.orgInfo {
+  padding: 2px 5px;
+}
+.orgInfo {
+  color: var(--muted);
+}
+.orgCompact .orgRole,
+.orgCompact .orgInfo {
+  padding: 1px 4px;
+}
+
+/* Each child group owns one stem. Sibling lines end at the two outermost children. */
+.orgChart ul ul,
+.orgChart ul ul > li {
+  padding-top: var(--stem);
+}
+.orgChart ul ul > li {
+  padding-inline: var(--gap);
+}
+.orgChart ul ul::before,
+.orgChart ul ul > li::after,
+.orgChart ul ul > li::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  height: var(--stem);
+  border-left: var(--edge);
+  pointer-events: none;
+}
+.orgChart ul ul > li::before {
+  border: none;
+  border-top: var(--edge);
+  left: 0;
+  right: 0;
+}
+.orgChart ul ul > li:where(:first-child)::before {
+  left: 50%;
+}
+.orgChart ul ul > li:where(:last-child)::before {
+  right: 50%;
+}
+
+/* Wide sibling groups share one line from their manager. */
+.orgChart ul.orgPairs {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  padding-inline: var(--gap);
+}
+.orgChart ul.orgPairs > li {
+  padding: 4px calc(2 * var(--gap));
+}
+.orgChart ul.orgPairs > li::before {
+  top: calc(var(--mid) + 4px);
+  right: auto;
+  left: 0;
+  width: calc((100% - var(--node-width)) / 2);
+}
+.orgChart ul.orgPairs > li:where(:nth-child(odd))::before {
+  left: auto;
+  right: 0;
+}
+.orgChart ul.orgPairs > li::after {
+  left: 100%;
+  height: 100%;
+}
+.orgChart ul.orgPairs > li:where(:nth-child(even))::after {
+  display: none;
+}
+.orgChart ul.orgPairs > li:where(:nth-last-child(2))::after {
+  height: calc(var(--mid) + 4px);
+}
+.orgChart ul.orgPairs > li:where(:nth-child(odd):last-child) {
+  grid-column: span 2;
+}
+.orgChart ul.orgPairs > li:where(:nth-child(odd):last-child)::before {
+  display: none;
+}
+.orgChart ul.orgPairs > li:where(:nth-child(odd):last-child)::after {
+  left: 50%;
+  height: 4px;
+}
+
+/* Narrow views keep managers side by side and stack their individual contributors. */
+@container organization (width < 620px) {
+  .orgChart ul.orgStack {
+    display: flex;
+    flex-direction: column;
+    padding-inline: var(--stem) 0;
+  }
+  .orgChart ul.orgStack::before {
+    left: 0;
+    width: 50%;
+    border: none;
+    border-bottom: var(--edge);
+    border-right: var(--edge);
+  }
+  .orgChart ul.orgStack > li {
+    padding: 4px 0;
+  }
+  .orgChart ul.orgStack > li::after {
+    display: block;
+    left: calc(0px - var(--stem));
+    height: 100%;
+  }
+  .orgChart ul.orgStack > li:last-child::after {
+    height: calc(var(--mid) + 4px);
+  }
+  .orgChart ul.orgStack > li::before {
+    display: block;
+    left: calc(0px - var(--stem));
+    width: var(--stem);
+    top: calc(var(--mid) + 4px);
+  }
+}

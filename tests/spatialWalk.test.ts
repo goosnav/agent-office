@@ -98,6 +98,37 @@ test('Unsupported or temporarily denied lock preserves focused free look, Escape
   assert.equal(unlocks(), 1)
 })
 
+test('Safari looks on mouse movement and reopens commands without asking to hide the pointer', () => {
+  const surface = new Surface()
+  Object.assign(surface.ownerDocument, {
+    defaultView: { navigator: { userAgent: 'AppleWebKit/605.1.15 Version/27.2 Safari/605.1.15' } },
+  })
+  Object.assign(surface, { clientWidth: 1000 })
+  let requests = 0
+  surface.requestPointerLock = () => {
+    requests++
+  }
+  const { control, turns, unlocks, dispose } = bind(surface)
+  const move = (offsetX: number, movementX: number) =>
+    surface.dispatchEvent(Object.assign(new Event('mousemove'), { offsetX, movementX, movementY: -3 }))
+  control.capture()
+  move(500, 10)
+  assert(control.escape())
+  move(500, 5)
+  control.capture()
+  move(999, 10)
+  move(989, -10)
+  assert(control.escape())
+  assert.equal(requests, 0)
+  assert.equal(unlocks(), 2)
+  assert.deepEqual(turns, [
+    [10, -3],
+    [30, -3],
+    [-10, -3],
+  ])
+  dispose()
+})
+
 test('A pending lock cannot steal the pointer from a popup or release a rebuilt scene', async () => {
   const surface = new Surface()
   const pending = Promise.withResolvers<void>()

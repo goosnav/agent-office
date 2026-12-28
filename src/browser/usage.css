@@ -1,0 +1,75 @@
+.status .usageButton {
+  min-height: 18px;
+  padding: 0 6px;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+  max-width: 100%;
+}
+.usageButton > span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+html[data-layout="mobile"] .status .usageButton {
+  flex: 1 1 100px;
+  max-width: max-content;
+  margin-left: auto;
+  padding-inline: 4px;
+}
+html[data-layout="mobile"] .status:has(.usageButton) > .space {
+  display: none;
+}
+html[data-layout="mobile"] .usageButton > span {
+  white-space: normal;
+  text-wrap: balance;
+  line-height: 14px;
+}
+dialog.usageDialog {
+  width: min(490px, 96vw);
+  max-height: 90dvh;
+  overflow-wrap: anywhere;
+}
+.usageDialog .titlebar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+html[data-layout="mobile"] .usageDialog button {
+  min-height: 44px;
+  min-width: 44px;
+}
+.usageDialog .dialogBody {
+  display: grid;
+  padding: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.usageTotals {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  font-variant-numeric: tabular-nums;
+}
+.usageTotals :is(td, th) {
+  text-align: right;
+  padding: 3px 7px;
+  border-bottom: 1px solid var(--pale);
+}
+.usageTotals th {
+  font-weight: 400;
+}
+.usageTotals th:first-child {
+  width: 36%;
+  text-align: left;
+}
+.usageTotals thead {
+  background: var(--fw-heading-bg);
+}
+.usageTotals tbody :is(tr:first-child, tr:last-child) > * {
+  font-weight: 700;
+}
+.usageNotes p {
+  margin: 6px 0;
+}

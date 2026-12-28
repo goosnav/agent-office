@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { bytes, excerpt } from './context'
-import { check, digest } from './inventory'
+import { check, digest } from './records'
 import { noteExtension, notePart, portableLimits, privateContent } from './portable'
 import { human } from './team'
 import type { Company } from './types'

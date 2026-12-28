@@ -32,7 +32,7 @@ For a team with working documents and an org chart, choose one of the [four busi
 | Goosnav Comics | 12 employees covering original artwork, editions, merchandise, the shop and reader service |
 | Goosnav Labs | 13 employees covering discovery, engineering, product trials, release and support |
 | Marketing firm | 14 employees covering client strategy, research, creative, acquisition, measurement and retention |
-| Blank company | Just your desk |
+| Blank company | Start without employees |
 | Inventory team | Analyst and independent reviewer |
 | Writing team | Writer and editor |
 | Small distributor | Inventory analyst, stock reviewer, operations manager and communications writer |
@@ -46,14 +46,29 @@ On desktop, **AI source** prefers **Codex CLI** signed in with ChatGPT, then **C
 
 CLI work uses the installed client and its signed-in account. Provider limits and any enabled paid extras still apply. The runner never falls back to an API key. OpenAI API and Anthropic API are separate choices with their own billing. [Connection setup and data sharing](docs/launch.md#choose-an-ai-source) covers existing companies, cost controls and reconnection.
 
-With a CLI plan or Ollama, **Develop profiles with AI** is on by default. With a billed API, opt in separately. Each new employee gets one budgeted call to describe responsibilities, a concrete objective, boundaries and working relationships. View the initial draft in **Manage → AI role brief**. Edit `desks/E-101/role.md` for that desk or empty the file to stop using the draft. It guides conversations, meetings and management. Writing and inventory rely on your approved job and source material. The employee keeps the original job instructions. Reopening a company does not repeat the calls. **Local rules** skips generation.
+With a CLI plan or Ollama, **Develop profiles with AI** is on by default. With a billed API, opt in separately. Each new employee gets one budgeted call to describe responsibilities, a concrete objective, boundaries and working relationships. View the initial draft in **Manage → AI role brief**. Edit `desks/E-101/role.md` for that desk or empty the file to stop using the draft. It guides open assignments, conversations, meetings and management. Writing and inventory rely on your approved job and source material. The employee keeps the original job instructions. Reopening a company does not repeat the calls. **Local rules** skips generation.
 
 Use **File → New company…** for another company. A fresh launch opens your only live company automatically or asks which to open when you have several. **View → Open in new tab** keeps you signed in to the same company. Each tab can show a different view. They share work and one owner. The small **Demo** link on first launch opens a separate offline example.
 
-1. Select **Inventory team**, enter your name and choose a 16, 32 or 64 position office.
-2. Test a signed-in CLI, choose an installed Ollama model or use **Local rules** for an offline stock calculation. You can connect models later in **Server Rack**. Change the purpose in **File → Company details…**.
-3. Click **Create company**. Miles and Julian have their own desks. Use **Manage** to edit an employee or the green plus in the Directory to hire someone else.
-4. Select Miles, choose **Assign**, and upload a read-only CSV or paste the rows below. Leave the target blank. In **My work**, enter 12 and optionally save it for this item and location. After the handoff, download the checked report and review from **File Room**.
+### Give someone a task
+
+Choose any employee with a connected model, open **Assign**, describe the work in **Task** and click **Assign now**. One employee can run it. The employee chooses how to respond. For example, ask a producer to draft a welcome note for an event, or ask an engineer to identify a risk in `@library/reference/design.md`. The file must exist in that company. Check the result under **Progress** or **My work**, or read `desks/E-101/files/F-…-result.md` for that employee. The app records what the employee returned. Check the substance before relying on it.
+
+The employee gets the company purpose, role, personality, reporting relationships, the request, relevant desk context and approved tools. Edit `prompts/task.md`, `desks/E-101/job.md`, `context.md` and `role.md` in a text editor. For a headless assignment save a request as `inbox/E-101 Welcome.task.md` while the company is active. See [task context, tools and limits](dev/assignments.md).
+
+For an independent editorial review of a draft, select **Request a review** and choose the reviewer. To give several employees the same independent task, select them together on the 2D office plan.
+
+### Manage companies and usage
+
+Click the **Agent Office** name or logo for **Home**. Choose a company to enter it. **Play** enables background work and resumes that company without opening it. The desktop runner must stay on. **Pause** interrupts work. **Delete** asks for confirmation and stops the company. On desktop its database and workspace move into a hidden `.deleted-…` folder under `companies/`. Browser-only deletion is permanent. Save a ZIP before deleting if you may need a portable copy.
+
+The bottom bar shows all-time confirmed employee tokens and estimated API spend when applicable. Click the count for **Usage and reports**, including company and global breakdowns. Rates are set in Server Rack. Plan and local tokens are counted separately from priced API traffic. Connection tests are outside company ledgers. Imported working copies retain their history, so opening a second working copy can count that history twice.
+
+For additional company figures, open **Metrics** there. A person or a scheduled export can supply CSV files in `library/metrics/`. Employees can prepare updates through the reviewed Library delivery feature. See [agent-maintained figures](dev/metrics.md).
+
+### Optional inventory calculation
+
+**Tools → Inventory…** opens a specialized two-employee calculator. To try it, choose an Inventory team and paste the following rows. Leave the target blank, assign the check and supply 12 in **My work**. This workflow also works with Local rules.
 
 ```csv
 sku,location,available,order_id,incoming
@@ -62,11 +77,11 @@ FILTER-87,East,8,,0
 
 This input is four units short. Try two identical rows with `PO22,4` in the last two columns. The checker counts that outstanding order once and finds zero shortfall. Supply one item and location per file. Counts expire after 24 hours. Correct reusable targets in **Library**.
 
-With two connected employees, **Assign → AI writing** produces a text draft and separate editorial review with at most one revision. **Talk** can request a metered answer about the employee’s work. Generated commentary can be wrong, including when the stock calculation is correct. Verify important claims against the source.
+**Talk** can request a metered answer about the employee’s work. Generated commentary can be wrong, including when the stock calculation is correct. Verify important claims against the source.
 
 ## Recheck inventory from a file
 
-On desktop, put a current UTF-8 CSV in the company’s Library, for example `library/reference/stock.csv`. In **Logic → Publish workflow** select **Read from Library on each run**, enter `reference/stock.csv`, choose the two employees, and preview the count. Select **Weekdays** and a local time for recurring work. Publish to approve this item and location. Use a regular file under 128 KiB outside repositories. The file modification time is the observation time. Replace the file with an actual fresh export at least daily.
+On desktop, put a current UTF-8 CSV in the company’s Library, for example `library/reference/stock.csv`. In **Tools → Inventory… → Publish inventory workflow…** select **Read from Library on each run**, enter `reference/stock.csv`, choose the two employees, and preview the count. Select **Weekdays** and a local time for recurring work. Publish to approve this item and location. Use a regular file under 128 KiB outside repositories. The file modification time is the observation time. Replace the file with an actual fresh export at least daily.
 
 Each run reads one snapshot. A missing, invalid or stale file produces one blocked task. Correct the file to continue. A weekday check with unchanged stock, order identities, quantities and target records the observation in Activity without waking either model again. Manual runs request a fresh review. After moving a company by ZIP, preview and publish again to reconnect its local file.
 
@@ -80,7 +95,7 @@ Each run reads one snapshot. A missing, invalid or stale file produces one block
 - **Management → Organization** sets each employee’s supervisor and whether they may propose staffing changes. Set a standing **Team** objective for each manager who should act. On a new completed or blocked assignment, the nearest enabled supervisor acts. A **Company** objective can cover everyone else. Managers can choose to make a note, escalate, message, delegate, interview or, with permission, call a meeting. See [management and oversight](dev/people.md).
 - Staffing starts off. An authorized manager may propose a new direct report or the dismissal of an available direct AI report. Edit `PRL.csv` to require your own approval, an independent employee or several people together. For example, `hire,assistant,,E-104` lets E-104 alone review assistant hires. Use a real independent ID. Without changes, the owner reviews every request. See **My work → Approvals** for decisions and mail setup. Payment and standalone task entries record authorization only.
 - **Server Rack → Adjust token limits…** controls the daily allowance, protected review tokens, burst and cumulative manager hires. All managers share one hire by default. Pending requests hold a slot. Dismissal never restores it. A new hire also needs ordinary funding for one full writing turn per model employee and enough left for another turn. Owner hires remain manual and separate. API estimates use the company rates in effect at each turn. Set both rates to allow manager hiring on an API. Unpriced usage and CLI plan usage are identified separately. Provider billing and plan limits remain independent.
-- **Meetings** lets you choose a chair and 1–62 guests. Attendees walk to the meeting in both office views. Join the group, speak or leave. Speakers choose who responds next. Listeners may stay silent, and the chair can close early. The default is eight turns, adjustable from 3 to 64. Only attendees receive desk copies. A completed one-on-one appears in the guest's performance report. Check draft minutes against the transcript. See [meeting controls](dev/meetings.md#desktop-meetings-today).
+- **Meetings** lets you choose a chair and 1–63 guests. Attendees walk to the meeting in both office views. Join the group, speak or leave. Speakers choose who responds next. Listeners may stay silent, and the chair can close early. The default is eight turns, adjustable from 3 to 64. Only attendees receive desk copies. A completed one-on-one appears in the guest's performance report. Check draft minutes against the transcript. See [meeting controls](dev/meetings.md#desktop-meetings-today).
 - The [manager](src/prompts/manager.json) and [interview](src/prompts/interview.json) prompts hold the optional management methods. Change the wording and rebuild to try a new approach. Each new management policy saves its guidance. The manager can leave someone fully independent from the start. See [employee reports and leadership](dev/leadership.md).
 - Browser-only hosting uses a separate IndexedDB store, local rules and the example. It has no desktop model connection or unattended runner. Browser site-data removal can erase its records. External mail, payments and supplier writes are disabled. See [native CLI evidence and limits](dev/codex.md).
 

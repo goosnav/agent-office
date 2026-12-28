@@ -1,6 +1,6 @@
 import type { Company, Employee, Profile } from './types'
 import { available, seats } from './seats'
-import { check } from './inventory'
+import { check } from './records'
 
 export const colors = ['#417692', '#b75132', '#438465', '#bd8829', '#785491', '#955074', '#31878d', '#536439']
 export const offline = 'Local rules'
@@ -77,6 +77,20 @@ export function hire(c: Company, p: Profile & { station?: string }, id: string) 
   c.employees.push(e)
   return e
 }
+// Before the walking view the account owner occupied a physical station.
+// Preserve their identity, roles and desk files, and release only their old seat.
+export function walkingOwner(c: Company) {
+  const owner = human(c)
+  if (owner.station !== 'visitor') {
+    check(
+      seats(c.positions).some((s) => s.id === owner.station) &&
+        !roster(c).some((e) => e.kind === 'ai' && e.station === owner.station),
+      'Invalid former owner station.',
+    )
+    owner.station = 'visitor'
+  }
+  delete owner.avatar
+}
 export function checkTeam(c: Company) {
   const active = roster(c)
   check(
@@ -85,7 +99,10 @@ export function checkTeam(c: Company) {
     'The company needs one human and one CEO.',
   )
   const plan = new Set(seats(c.positions).map((s) => s.id))
-  for (const e of active)
-    check(plan.delete(e.station), 'Every employee must have a unique station on this plan.')
+  for (const e of active) {
+    if (e.kind === 'human')
+      check(e.station === 'visitor' && !e.avatar, 'The owner walks the office without a desk or character.')
+    else check(plan.delete(e.station), 'Every AI employee must have a unique station on this plan.')
+  }
   check(new Set(c.employees.map((e) => e.id)).size === c.employees.length, 'Duplicate employee ID.')
 }

@@ -13,7 +13,7 @@ import type { Employee } from '../core/types'
 import { canJoinMeeting, meetingRoom } from '../views/meetingTravel'
 import { desktop } from './client'
 import { Glyph } from './Glyph'
-import { Heading, stages, useOffice, when } from './shared'
+import { Heading, jobStatus, useOffice, when } from './shared'
 
 function Invite({ people }: { people: Employee[] }) {
   const { c, e, open, send } = useOffice()
@@ -138,7 +138,7 @@ function Invite({ people }: { people: Employee[] }) {
           )}
           {jobs.map((j) => (
             <option key={j.id} value={j.id}>
-              {j.id} · {j.title} · {stages[j.stage]}
+              {j.id} · {j.title} · {jobStatus(j)}
             </option>
           ))}
         </select>
@@ -157,8 +157,10 @@ function Invite({ people }: { people: Employee[] }) {
       </label>
       <small>
         Guests and chair receive the agenda and excerpts from the discussion.
-        {linked &&
-          ' They also receive the assignment ID, title, status, owner and reviewer IDs, any count validation message and a review excerpt if available.'}
+        {linked?.kind === 'task'
+          ? ' They also receive the assignment ID, status, requester and assignee IDs, plus the first 240 characters of the result if complete.'
+          : linked &&
+            ' They also receive the assignment ID, title, status, participant IDs, any shared blocker and an excerpt of the review when available.'}
       </small>
       <small>
         {guests.length

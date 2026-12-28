@@ -5,6 +5,7 @@ import { lighting } from './spatialModels'
 import {
   canStand,
   entrance,
+  occupiesDesk,
   type Plan,
   type Point,
   type Rect,
@@ -42,6 +43,9 @@ export function mouseLook(
   onUnlock: () => void,
 ) {
   const doc = canvas.ownerDocument
+  // Safari puts a browser banner over the room on each pointer lock, including
+  // after dismissing a dialog. Keep its cursor free and use canvas deltas.
+  const safari = /\bVersion\/\S+.*\bSafari\//.test(doc.defaultView?.navigator.userAgent ?? '')
   owners.set(canvas, signal)
   let engaged = false
   let locked = false
@@ -71,7 +75,7 @@ export function mouseLook(
     canvas.focus({ preventScroll: true })
     engaged = true
     if (owns()) locked = true
-    else if (!pending && canvas.requestPointerLock) {
+    else if (!safari && !pending && canvas.requestPointerLock) {
       pending = true
       try {
         // Older browsers signal the result exclusively through document events.
@@ -98,7 +102,16 @@ export function mouseLook(
     'mousemove',
     (e) => {
       if (!engaged || doc.activeElement !== canvas || doc.hidden) return
-      if (e.movementX || e.movementY) turn(e.movementX, e.movementY)
+      let dx = e.movementX
+      if (safari && dx) {
+        // Give outward strokes extra reach near either edge. Returning toward
+        // the centre uses the usual sensitivity. A resting mouse never turns.
+        const width = canvas.clientWidth
+        const margin = dx > 0 ? width - e.offsetX : e.offsetX
+        const edge = Math.max(0, Math.min(100, width * 0.15) - margin)
+        dx += Math.sign(dx) * 2 * Math.min(Math.abs(dx), edge)
+      }
+      if (dx || e.movementY) turn(dx, e.movementY)
     },
     { signal },
   )
@@ -112,7 +125,7 @@ function colliders(plan: Plan, props: ViewProps) {
   const items: Target[] = plan.walls.map((r) => ({ bounds: bounds(r, 3.4), name: '' }))
   const lookup = new Map(seats(props.company.positions).map((s) => [s.id, s.label]))
   for (const s of plan.stations) {
-    const person = props.company.employees.find((e) => !e.archived && e.station === s.id)
+    const person = props.company.employees.find((e) => occupiesDesk(e) && e.station === s.id)
     const label = lookup.get(s.id)
     items.push({
       bounds: bounds(
@@ -161,9 +174,8 @@ export function walk(
   lighting(scene)
   const targets = colliders(plan, props)
   const fixed = targets.length
-  const walkers = new Map(
-    props.company.employees.map((e) => [e.id, { name: e.name, employee: e.id, bounds: new T.Box3() }]),
-  )
+  const staff = props.company.employees.filter(occupiesDesk)
+  const walkers = new Map(staff.map((e) => [e.id, { name: e.name, employee: e.id, bounds: new T.Box3() }]))
   const aim = new T.Vector2()
   const ray = new T.Raycaster()
   const hit = new T.Vector3()
@@ -409,25 +421,19 @@ export function walk(
     if (table) return { ...visitFixture(table, 1), yaw: table.yaw, pitch: -0.31 }
   }
   function visit(id: string) {
+    const employee = staff.find((e) => e.id === id)
+    if (!employee) return
     const room = building.roomFor(id)
     const view = room && meetingView(room)
     if (view) {
       location(view)
       return
     }
-    const employee = getProps().company.employees.find((e) => e.id === id && !e.archived)
-    if (
-      employee &&
-      getProps().company.allHands &&
-      employee.kind === 'ai' &&
-      !employee.paused &&
-      !employee.avatar
-    ) {
+    if (getProps().company.allHands && !employee.paused && !employee.avatar) {
       location({ ...initial })
       return
     }
-    const seat = employee?.station
-    const desk = plan.stations.find((s) => s.id === seat)
+    const desk = plan.stations.find((s) => s.id === employee.station)
     if (!desk) return
     location(visitDesk(plan, desk))
   }
@@ -437,7 +443,7 @@ export function walk(
     status()
   }
   function go(destination: string) {
-    const employee = getProps().company.employees.find((e) => e.station === destination && !e.archived)
+    const employee = staff.find((e) => e.station === destination)
     const room = meetingView((employee && building.roomFor(employee.id)) || destination)
     const desk = plan.stations.find((s) => s.id === destination)
     const fixture = plan.fixtures.find((f) => f.name === destination)

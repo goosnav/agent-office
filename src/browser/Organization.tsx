@@ -1,25 +1,9 @@
 import { useState } from 'react'
 import { supervisor } from '../core/organization'
-import { ceo, roster } from '../core/team'
-import type { Company, Employee } from '../core/types'
+import { roster } from '../core/team'
+import type { Employee } from '../core/types'
+import OrgChart, { hierarchy } from './OrgChart'
 import { Heading, useOffice } from './shared'
-
-function hierarchy(c: Company) {
-  const children = new Map<string, Employee[]>()
-  for (const employee of roster(c)) {
-    const boss = supervisor(c, employee.id)
-    const team = children.get(boss) ?? []
-    team.push(employee)
-    children.set(boss, team)
-  }
-  const rows: { employee: Employee; path: string[] }[] = []
-  function visit(employee: Employee, path: string[]) {
-    rows.push({ employee, path })
-    for (const report of children.get(employee.id) ?? []) visit(report, [...path, employee.id])
-  }
-  visit(ceo(c), [])
-  return rows
-}
 
 function Edit({ employee, choices }: { employee: Employee; choices: Employee[] }) {
   const { c, send } = useOffice()
@@ -83,7 +67,7 @@ function Edit({ employee, choices }: { employee: Employee; choices: Employee[] }
 
 export default function Organization() {
   const { c } = useOffice()
-  const rows = hierarchy(c)
+  const { rows } = hierarchy(c)
   const [selected, select] = useState(() => roster(c).find((e) => e.kind === 'ai')?.id ?? '')
   const employee =
     rows.find((r) => r.employee.id === selected)?.employee ??
@@ -97,18 +81,13 @@ export default function Organization() {
     <>
       <Heading>Organization</Heading>
       <section>
+        <OrgChart compact company={c} selected={employee.id} select={select} />
         <label>
           Employee
-          <select
-            aria-label="Employee"
-            size={Math.min(rows.length, 5)}
-            value={employee.id}
-            onChange={(ev) => select(ev.target.value)}
-          >
-            {rows.map(({ employee: e, path }) => (
+          <select aria-label="Employee" value={employee.id} onChange={(ev) => select(ev.target.value)}>
+            {rows.map(({ employee: e }) => (
               <option key={e.id} value={e.id}>
-                {path.length ? `${'\u00a0\u00a0'.repeat(Math.min(path.length, 5))}↳ ` : 'CEO · '}
-                {e.name} · {e.id}
+                {e.name} · {e.id} · {e.roles[0]}
               </option>
             ))}
           </select>

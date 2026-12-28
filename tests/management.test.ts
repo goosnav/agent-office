@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { test } from 'node:test'
 import { budgetState, writingTokens } from '../src/core/budget'
+import { checklist } from '../src/core/checklist'
 import { commit } from '../src/core/company'
 import { defaultGuide, observations, reviewedExamples } from '../src/core/guidance'
 import { interviewBrief, interviewFields, readInterview } from '../src/core/interview'
@@ -96,6 +97,132 @@ const question = 'What helped or hindered the carton count?'
 const answer = JSON.stringify({
   body: '  The scanner needed practice. My reviewer helped.  ',
   report: 'Task — new to the scanner. Relationships — my reviewer was supportive.',
+})
+
+function direct(c: Company = enabled()) {
+  return delivered(send(c, { type: 'task', owner, brief: 'Inspect the arrival log.' }), 'West arrived first.')
+}
+
+test('A direct task returns one verified analysis to the manager with the question and a new budget hold', () => {
+  const ask = 'Which entry came first?'
+  const analysis = 'West unloaded at 10am.'
+  let c = finish(start(direct()), action('delegate', reviewer, ask))
+  c = finish(start(c, 'answer'), analysis, 'answer')
+  const [first, child, follow] = c.dispatches ?? []
+  assert.equal(follow.parent, child.id)
+  assert.equal(follow.employee, first.employee)
+  assert.equal(follow.kind, 'judgment')
+  assert.equal(follow.state, 'waiting')
+  assert.equal(follow.created, child.updated)
+  assert.equal(follow.observed, first.observed)
+  assert.deepEqual(follow.evidence, first.evidence)
+  assert.equal(nextDispatch(c, now(c))?.id, follow.id)
+  const prompt = dispatchPrompt(c, follow.id)
+  assert(prompt.includes(ask) && prompt.includes(analysis) && prompt.includes(policy.objective))
+  assert(!prompt.includes('previousAnalysis'))
+  const fields = dispatchFields(c, follow.id)
+  assert(fields && 'action' in fields)
+  assert(!fields.action.enum.some((a) => a === 'delegate' || a === 'interview'))
+  validateSnapshot(c)
+  const limited = send(c, { type: 'budget', daily: 160_000, reserve: 20_000, hours: 8, burst: 4_096 })
+  assert(!nextDispatch(limited, now(limited)))
+  assert.throws(() => send(limited, { type: 'dispatch', id: follow.id, lease: 'early' }))
+  const running = start(c, 'closing')
+  assert.equal(running.turns.at(-1)?.hold?.tokens, writingTokens)
+  const final = finish(running, action('message', owner, 'Use the west log.'), 'closing')
+  assert.equal(final.dispatches?.[2].recipient, owner)
+  assert.equal(nextDispatch(final, now(final)), undefined)
+  assert.equal(final.dispatches?.length, 3)
+  validateSnapshot(final)
+  const recursive = finish(running, action('delegate', owner), 'closing')
+  assert.equal(recursive.dispatches?.length, 3)
+  assert.equal(recursive.dispatches?.[2].state, 'failed')
+  assert(!nextDispatch(recursive, now(recursive)))
+  const askedOwner = finish(running, action('escalate'), 'closing')
+  const answered = send(askedOwner, { type: 'respond', dispatch: follow.id, body: 'Use the west log.' })
+  assert(!nextDispatch(answered, now(answered)))
+  validateSnapshot(answered)
+  const tampered = structuredClone(c)
+  const substituted = tampered.dispatches?.[1]
+  assert(substituted)
+  substituted.body = tampered.turns[2].response = 'East unloaded first.'
+  assert.throws(() => validateSnapshot(tampered))
+  const duplicate = structuredClone(c)
+  const extra = { ...follow, id: 'D-4' }
+  extra.digest = dispatchDigest(duplicate, extra)
+  duplicate.dispatches?.push(extra)
+  assert.throws(() => validateSnapshot(duplicate))
+})
+
+test('Two identical direct tasks returning out of order bind answers to the requesting decision', () => {
+  let c = finish(start(direct()), action('escalate', '', 'First delivery?'))
+  c = finish(start(direct(c), 'second'), action('escalate', '', 'Second delivery?'), 'second')
+  c = send(c, { type: 'respond', dispatch: 'D-2', body: 'Load the blue truck.' })
+  c = send(c, { type: 'respond', dispatch: 'D-1', body: 'Load the red truck.' })
+  const first = dispatchPrompt(c, 'D-4')
+  const second = dispatchPrompt(c, 'D-3')
+  assert(first.includes('First delivery?') && first.includes('red truck') && !first.includes('blue truck'))
+  assert(
+    second.includes('Second delivery?') && second.includes('blue truck') && !second.includes('red truck'),
+  )
+  validateSnapshot(c)
+})
+
+test('A direct-task interview reaches only the manager and stops when the mandate changes', () => {
+  let c = finish(start(direct()), action('interview', owner, question))
+  c = finish(start(c, 'answer'), answer, 'answer')
+  const follow = dispatchPrompt(c, 'D-3')
+  assert(follow.includes(question) && follow.includes(JSON.parse(answer).report))
+  assert.deepEqual(c.memos, [])
+  const disabled = send(start(c, 'closing'), { ...policy, enabled: false })
+  assert.equal(disabled.dispatches?.[2].state, 'canceled')
+  assert.equal(disabled.turns.at(-1)?.status, 'unknown')
+  const late = finish(disabled, action('message', reviewer), 'closing')
+  assert.equal(late.dispatches?.[2].body, undefined)
+  assert(late.dispatches && !canRetryDispatch(late, late.dispatches[2]))
+  validateSnapshot(late)
+  const changed = structuredClone(c)
+  changed.turns[2].response = JSON.stringify({ ...JSON.parse(answer), report: 'Changed report.' })
+  assert.throws(() => validateSnapshot(changed))
+  const restored = commit(undefined, 'copy', { type: 'restore', snapshot: c }, now(c), randomUUID())
+  assert.equal(restored.dispatches?.[2].state, 'canceled')
+  assert.equal(nextDispatch(restored, now(c)), undefined)
+})
+
+test('Only a real answer to a current direct-task escalation returns to the manager', () => {
+  const c = finish(start(direct()), action('escalate', 'E-01', 'Which dock?'))
+  const item = checklist(c).find((x) => x.kind === 'escalation')
+  assert(item)
+  const response = { type: 'respond', dispatch: item.id, body: 'Use dock three.' } as const
+  const directReply = send(c, response)
+  const checklistReply = send(c, { type: 'checklist', action: 'respond', key: item.key, body: response.body })
+  for (const state of [directReply, checklistReply]) {
+    const prompt = dispatchPrompt(state, 'D-2')
+    assert(prompt.includes('Which dock?') && prompt.includes(response.body))
+    assert(!prompt.includes('previousOwnerAnswer'))
+    const fields = dispatchFields(state, 'D-2')
+    assert(fields && 'action' in fields && !fields.action.enum.includes('escalate'))
+    assert.throws(() => send(state, response))
+    validateSnapshot(state)
+    const closed = finish(start(state, 'closing'), action('hold'), 'closing')
+    assert.equal(nextDispatch(closed, now(closed)), undefined)
+    validateSnapshot(closed)
+    const repeat = finish(start(state, 'again'), action('escalate'), 'again')
+    assert.equal(repeat.dispatches?.[1].state, 'failed')
+  }
+  const altered = structuredClone(directReply)
+  assert(altered.responses)
+  altered.responses[0].body = 'Another answer.'
+  assert.throws(() => validateSnapshot(altered))
+  const removed = send(c, { type: 'checklist', action: 'remove', key: item.key })
+  const disabled = send(send(c, { ...policy, enabled: false }), response)
+  const paused = send(send(c, { type: 'pause', value: true }), response)
+  for (const stale of [removed, disabled, send(paused, { type: 'pause', value: false })]) {
+    assert.equal(stale.responses?.length, 1)
+    assert.equal(stale.dispatches?.length, 1)
+    assert.equal(nextDispatch(stale, now(stale)), undefined)
+    validateSnapshot(stale)
+  }
 })
 
 test('A manager can ask one participating employee and retain a dated answer only for related judgments', () => {

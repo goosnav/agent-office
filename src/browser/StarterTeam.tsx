@@ -67,7 +67,7 @@ export function StarterTeam({
         <div className="row">
           <button
             type="button"
-            disabled={people.length >= size - 1}
+            disabled={people.length >= size}
             onClick={() => {
               select(people.length)
               onChange([...people, newEmployee(people)])

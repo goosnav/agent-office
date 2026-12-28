@@ -88,7 +88,7 @@ test('Reporting survives resizing, removing a manager and changing a display nam
   const placed = planTemplatePeople(team, 16)
   assert.deepEqual(
     placed.map((e) => e.reportsTo),
-    [undefined, 'O02', 'O03'],
+    [undefined, 'O01', 'O02'],
   )
   const changed = planTemplatePeople(removeStarter(team, 1), 16)
   changed[0].name = 'Philip'

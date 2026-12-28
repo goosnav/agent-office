@@ -68,6 +68,9 @@ export function visibleName(name: string) {
 
 /** The companies directory is provisioned by the runner. Only its numbered children are addressable. */
 export class DeskDisk {
+  static numbered(name: string) {
+    return numbered.test(name)
+  }
   private readonly root: string
   private readonly anchors = new Map<string, BigIntStats>()
   private last = 0n

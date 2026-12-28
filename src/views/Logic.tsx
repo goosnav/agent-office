@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { preference } from '../browser/client'
-import { Icon, stages, status, when } from '../browser/shared'
+import OrgChart from '../browser/OrgChart'
+import { Icon, jobStatus, turnLabel, when } from '../browser/shared'
 import {
   type Assignment,
   type Block,
@@ -12,7 +13,7 @@ import {
   trialFor,
   workflowGraph,
 } from '../core/graph'
-import { ceo, roster } from '../core/team'
+import { roster } from '../core/team'
 import type { Command, Company, Job } from '../core/types'
 import type { ViewProps } from './spatialPlan'
 import './logic.css'
@@ -436,6 +437,7 @@ function WorkflowView(props: Props & { assignment: Assignment; showLatest: () =>
   const [focus, setFocus] = useState<Selection>()
   const graph = workflowGraph(c, a)
   const job: Job | undefined = 'stage' in a ? a : undefined
+  const inventory = !graph.writing && !graph.task
   const version = 'revision' in a ? a.revision : a.workflow
   const isCurrent = version !== 0 && version === c.workflows.at(-1)?.revision
   const [busy, wait] = useState(false)
@@ -450,7 +452,7 @@ function WorkflowView(props: Props & { assignment: Assignment; showLatest: () =>
     if (node.type === 'decision' && job?.stage === 'approval') open('decision')
     else if (node.type === 'request' && job?.stage === 'target') open('work')
     else if (node.employee) select(node.employee)
-    else if (node.type === 'trigger') open(graph.writing ? 'files' : 'publish')
+    else if (node.type === 'trigger') open(inventory ? 'publish' : 'files')
     else if (node.type === 'check' || node.type === 'outcome') open('files')
   }
   let trace: Reading[]
@@ -476,7 +478,7 @@ function WorkflowView(props: Props & { assignment: Assignment; showLatest: () =>
     pick: (node: string, port?: string) => setFocus({ node, port }),
     inspect,
   }
-  const heading = job ? (job.lease ? 'Working' : stages[job.stage]) : 'Published'
+  const heading = job ? jobStatus(job) : 'Published'
   const action = job?.stage === 'approval' ? 'decision' : job?.stage === 'target' ? 'work' : 'history'
   return (
     <>
@@ -502,7 +504,7 @@ function WorkflowView(props: Props & { assignment: Assignment; showLatest: () =>
         >
           Table
         </button>
-        {!graph.writing && (
+        {inventory && (
           <button
             type="button"
             aria-pressed={!!test}
@@ -538,10 +540,14 @@ function WorkflowView(props: Props & { assignment: Assignment; showLatest: () =>
         {!test && (
           <button
             type="button"
-            onClick={() => open(graph.writing ? 'assign' : 'publish')}
+            onClick={() => open(inventory ? 'publish' : 'assign')}
             disabled={c.reviewOnly}
           >
-            {graph.writing ? 'Assign work…' : isCurrent ? 'Revise…' : 'Publish workflow…'}
+            {!inventory
+              ? 'Assign work…'
+              : isCurrent
+                ? 'Revise inventory workflow…'
+                : 'Publish inventory workflow…'}
           </button>
         )}
       </div>
@@ -576,7 +582,7 @@ function WorkflowView(props: Props & { assignment: Assignment; showLatest: () =>
               .filter((t) => t.work === job.id)
               .map((t) => (
                 <p key={t.lease}>
-                  {when(t.started)} · {t.employee} · {t.status}
+                  {when(t.started)} · {t.employee} · {turnLabel(t)}
                 </p>
               ))}
         </details>
@@ -598,8 +604,7 @@ function LogicView(props: Props) {
     preference(key, value)
   }
   const a = options.find((a) => keyFor(a) === choice) ?? options[0]
-  const staff = roster(c)
-  const manager = ceo(c)
+  const occupied = roster(c).filter((e) => e.kind === 'ai').length
   const team = choice === 'team' || !a
   return (
     <div className="ao-logic">
@@ -618,7 +623,7 @@ function LogicView(props: Props) {
             </option>
           ))}
           <option value="team">
-            Employees · {staff.length}/{c.positions}
+            Employees · {occupied}/{c.positions}
           </option>
         </select>
         <button
@@ -629,44 +634,21 @@ function LogicView(props: Props) {
         >
           {team ? 'Workflow' : 'Employees'}
         </button>
-        <button
-          type="button"
-          onClick={() => open('hire')}
-          disabled={c.reviewOnly || staff.length === c.positions}
-        >
+        <button type="button" onClick={() => open('hire')} disabled={c.reviewOnly || occupied >= c.positions}>
           Add employee…
         </button>
       </div>
       {team ? (
-        <div className="lg-body">
+        <div className="lg-body lg-team">
           <div className="lg-summary">
             <strong>
-              {staff.length} of {c.positions} positions
+              {occupied} of {c.positions} positions
             </strong>
-            <button type="button" onClick={() => open('publish')} disabled={c.reviewOnly}>
-              Publish workflow…
+            <button type="button" onClick={() => open('assign')} disabled={c.reviewOnly}>
+              Assign work…
             </button>
           </div>
-          <div className="lg-team">
-            {[manager, ...staff.filter((e) => e !== manager)].map((e) => (
-              <button
-                type="button"
-                key={e.id}
-                aria-pressed={e.id === selected}
-                onClick={() => select(e.id)}
-                onContextMenu={(ev) => {
-                  ev.preventDefault()
-                  select(e.id)
-                }}
-              >
-                <strong>{e.name}</strong>
-                <span>{e.roles.join(' · ')}</span>
-                <span>
-                  {e.station} · {status(c, e)}
-                </span>
-              </button>
-            ))}
-          </div>
+          <OrgChart company={c} selected={selected} select={select} />
         </div>
       ) : (
         <WorkflowView key={keyFor(a)} assignment={a} showLatest={() => chooseView('')} {...props} />

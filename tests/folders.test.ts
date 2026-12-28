@@ -175,7 +175,10 @@ test('Referenced data stays within a single company and desk and never causes re
   assert.throws(() => f.store.resources(other, 'E-101').references('@library/notes.md'))
   assert.deepEqual(
     f.store.catalog(other, 'library', []).entries,
-    ['art', 'branding', 'policies', 'reference', 'templates'].map((name) => ({ name, kind: 'folder' })),
+    ['art', 'branding', 'metrics', 'policies', 'reference', 'templates'].map((name) => ({
+      name,
+      kind: 'folder',
+    })),
   )
   const backup = randomUUID()
   f.store.apply({
@@ -185,6 +188,105 @@ test('Referenced data stays within a single company and desk and never causes re
     request: randomUUID(),
   })
   assert.throws(() => f.store.catalog(backup, 'library', []))
+  assert.throws(() => f.store.metrics(backup), /working company/)
+})
+
+const header = 'period,metric,value,unit,source'
+const sales = '2026-11,Revenue,15231.56,USD,Shopify'
+
+test('Metrics follow manual edits and atomic export replacements without modifying the company', (t) => {
+  const f = setup(t)
+  const view = () => f.store.metrics(f.company)
+  const before = f.get().revision
+  assert.deepEqual(view(), { rows: [], errors: [] })
+  const path = 'library/metrics/sales.csv'
+  f.write(path, `\uFEFF${header}\r\n${sales}\r\n`)
+  const { rows, errors } = view()
+  assert.deepEqual(errors, [])
+  assert(rows[0].modified > 0)
+  assert.deepEqual(rows, [
+    {
+      file: 'metrics/sales.csv',
+      period: '2026-11',
+      metric: 'Revenue',
+      value: 15231.56,
+      unit: 'USD',
+      source: 'Shopify',
+      modified: rows[0].modified,
+    },
+  ])
+  f.write(
+    'library/metrics/.pending',
+    `${header}\n2026-10,"Refunds, net",-42,USD,Shopify\n2026-12-03,Sales,4,orders,Store`,
+  )
+  assert.deepEqual(view().rows, rows)
+  renameSync(f.path('library/metrics/.pending'), f.path(path))
+  assert.deepEqual(
+    view().rows.map((r) => [r.metric, r.value]),
+    [
+      ['Sales', 4],
+      ['Refunds, net', -42],
+    ],
+  )
+  const other = randomUUID()
+  f.store.apply({ company: other, command: create, expected: 0, request: randomUUID() })
+  assert.deepEqual(f.store.metrics(other), { rows: [], errors: [] })
+  assert.equal(f.get().revision, before)
+  assert.equal(f.get().turns.length, 0)
+})
+
+test('A reviewed CSV is attributed only to its matching employee, work and original bytes', (t) => {
+  for (const fenced of [true, false]) {
+    const f = setup(t)
+    const view = () => f.store.metrics(f.company)
+    const csv = `${header}\n${sales}`
+    f.send({ ...writing, brief: `@save/metrics\nWrite only CSV.\n${csv}` })
+    const text = fenced ? ['```csv', csv, '```'].join('\n') : csv
+    f.turn(text)
+    assert.deepEqual(view(), { rows: [], errors: [] })
+    f.turn(JSON.stringify({ decision: 'accept', reason: 'The November revenue matches the brief.' }))
+    f.reopen()
+    const target = 'metrics/agent-office/E-101-W-1.md'
+    assert.equal(f.read(`library/${target}`), text)
+    assert.deepEqual(view().errors, [])
+    assert.deepEqual(
+      view().rows.map((r) => [r.file, r.author, r.work, r.value]),
+      [[target, 'E-101', 'W-1', 15231.56]],
+    )
+    f.write(`library/${target}`, text.replace('15231.56', '1'))
+    f.write('library/metrics/agent-office/E-102-W-1.md', text)
+    assert.equal(view().rows.length, 0)
+    assert.equal(view().errors.length, 2)
+  }
+})
+
+test('Unreadable or malformed metrics never partially load or expose private content', (t) => {
+  const f = setup(t)
+  const view = () => f.store.metrics(f.company)
+  f.write('library/metrics/good.csv', `${header}\n${sales}`)
+  for (const row of [
+    '2026-02-29,Sales,10,USD,Store',
+    '2026-01,Sales,10,USD',
+    '2026-01,Sales,NaN,USD,Store',
+    '2026-01,Sales,1e99,USD,Store',
+    '2026-01,Sales,987654321012.3456,USD,Store',
+    '2026-01,=1+2,0,USD,Store',
+    '2026-01,Sales,1,USD,password=hidden',
+    sales.replace('15231.56', '1'),
+    'x'.repeat(32768),
+    Array(366).fill(sales).join('\n'),
+  ]) {
+    f.write('library/metrics/bad.csv', `${header}\n${sales}\n${row}`)
+    const result = view()
+    assert.deepEqual(
+      result.rows.map((r) => r.file),
+      ['metrics/good.csv'],
+    )
+    assert.equal(result.errors.length, 1)
+    assert(!JSON.stringify(result).includes('hidden'))
+  }
+  mkdirSync(f.path('library/metrics/.git'))
+  assert.equal(view().rows.length, 0)
 })
 
 test('Writing inbox freezes the source and only the accepted draft reaches the targeted checkout', (t) => {

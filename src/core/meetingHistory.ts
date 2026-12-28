@@ -1,10 +1,12 @@
-import { check } from './inventory'
+import { check } from './records'
 import {
   authorizeMeeting,
   defaultMeetingLimit,
   isMeetingOpen,
   meetingDeadline,
+  meetingEvidence,
   meetingLimit,
+  meetingReceipt,
   meetingSpeaker,
   noteReceipt,
   readSpeech,
@@ -65,7 +67,8 @@ export function checkMeetings(c: Company) {
     const job = m.work ? jobs.get(m.work) : undefined
     if (m.work) {
       valid(job && m.stage && m.observed !== undefined && m.observed <= m.created)
-      if (m.evidence)
+      if (job.kind === 'task') valid(m.evidence === meetingEvidence(job, m))
+      else if (m.evidence)
         valid(
           c.files.some(
             (f) =>
@@ -75,7 +78,7 @@ export function checkMeetings(c: Company) {
               f.name === 'review.txt',
           ),
         )
-      if (m.stage === 'complete') valid(job.stage === 'complete' && m.evidence === job.result)
+      if (m.stage === 'complete') valid(job.stage === 'complete' && m.evidence === meetingEvidence(job, m))
     } else valid(!m.stage && m.observed === undefined && !m.evidence)
     let recorded = 0
     if (m.origin) {
@@ -108,8 +111,7 @@ export function checkMeetings(c: Company) {
       )
       actions.delete(m.origin)
     } else {
-      const suffix = m.limit ? ` · ${m.limit} turns` : ''
-      recorded = receipt(`Called meeting · ${m.id} · ${members.length} participants${suffix}`, m.created)
+      recorded = receipt(meetingReceipt(c, m), m.created)
     }
     const turns = calls.get(m.id) ?? []
     const running = m.state === 'running'

@@ -23,7 +23,7 @@ export function sourceProblem(expected: string, read: StockRead | undefined, at:
 
 function reusable(c: Company, w: Workflow, csv: string) {
   const prior = c.jobs.findLast((j) => j.workflow === w.revision)
-  if (!prior || prior.stage !== 'complete' || prior.owner !== w.owner || prior.reviewer !== w.reviewer) return
+  if (prior?.stage !== 'complete' || prior.owner !== w.owner || prior.reviewer !== w.reviewer) return
   const target = w.target === undefined ? savedTarget(c, csv) : undefined
   if (prior.target !== (w.target ?? target?.units) || prior.targetVersion !== target?.version) return
   if (sameObservation(file(c, prior.source).body, csv)) return prior

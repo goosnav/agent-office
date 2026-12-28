@@ -7,6 +7,7 @@ import { type TestContext, test } from 'node:test'
 import { budgetState, preflightFailure, writingTokens } from '../src/core/budget'
 import { commit } from '../src/core/company'
 import {
+  authorizeMeeting,
   canInterject,
   meetingDeadline,
   meetingFieldsFor,
@@ -122,13 +123,17 @@ test('the chair opens and closes a metered discussion with constrained handoffs 
   assert(inputs[1].includes(replies[0].trim()) && inputs[1].includes(people[1].personality))
   assert(inputs[2].includes(replies[1]) && inputs[2].includes('minutes'))
   assert(inputs.every((input) => input.includes('Only people in priorRemarks have spoken.')))
-  assert(inputs[1].endsWith('Do not mention other speakers.'))
-  assert(inputs[1].includes('Do not echo the previous text.'))
+  assert.match(inputs[0], /present the shared evidence/)
+  assert.match(inputs[1], /disagree or pass/)
+  for (const input of inputs)
+    assert.doesNotMatch(
+      input,
+      /\d+ words|one (?:short )?sentence|Do not mention other speakers|first person|one short follow-up/i,
+    )
   assert(inputs[1].split('\n').at(-1)?.includes(people[1].roles[0]))
   assert(inputs[1].split('\n').at(-1)?.includes(`"${people[1].name}" (${guest})`))
   assert(inputs[2].includes('only the recorded priorRemarks'))
   assert(inputs[2].includes('No new decisions'))
-  assert(inputs[2].includes('Paraphrase the key proposal in neutral language.'))
   assert.deepEqual(
     inputs.map((input) => input.includes('I work afternoons.')),
     [false, true, false],
@@ -326,28 +331,157 @@ test('only explicit outcome facts reach the meeting, and reopened work cancels p
   assert(!meetingPrompt(apply(apply(c, meet), speak()), 'R-1').includes('Notice'))
 })
 
-test('a full office has 63 distinct speakers and 64 bounded contributions', () => {
+const assignment = {
+  type: 'task',
+  owner: 'E-103',
+  brief: 'Private request and title.\nRead the private tool data.',
+} as const
+const result = `Public recommendation.\nA second line.\n${'x'.repeat(240)}Hidden tail.`
+function completedTask(c: Company) {
+  c = apply(c, assignment)
+  c = apply(c, { type: 'claim', id: 'W-1', lease: 'tool' })
+  c = apply(c, {
+    ...finish('@tools/math 1+2', 'tool'),
+    observation: JSON.stringify({ tool: 'math', output: 'Private tool observation' }),
+  })
+  c = apply(c, { type: 'claim', id: 'W-1', lease: 'result' })
+  return apply(c, finish(result, 'result'))
+}
+
+test('Only an explicit owner link shares the first 240 characters of the final task result with the invited speakers', () => {
+  let c = completedTask(office())
+  c = apply(c, { type: 'memo', recipient: chair, kind: 'message', body: 'Private memo.' })
+  const unlinked = apply(c, meet)
+  assert.doesNotMatch(
+    meetingPrompt(apply(unlinked, speak()), 'R-1'),
+    /Public recommendation|Private|Hidden tail|@tools\/math/,
+  )
+  const booked = apply(c, { ...meet, work: 'W-1' })
+  const m = booked.meetings?.[0]
+  assert(m?.evidence && m.evidence === c.jobs[0].report)
+  validateSnapshot(booked)
+  c = apply(booked, speak())
+  for (const [i, next] of [guest, chair, ''].entries()) {
+    if (i) c = apply(c, speak(i, `line${i}`))
+    const prompt = meetingPrompt(c, 'R-1')
+    const { shared } = JSON.parse(prompt.split('\n')[1])
+    assert.deepEqual(shared, {
+      work: 'W-1',
+      title: 'Task',
+      status: 'complete',
+      owner: assignment.owner,
+      requester: c.jobs[0].reviewer,
+      excerpt: result.slice(0, 240),
+    })
+    assert.doesNotMatch(prompt, /Private|Hidden tail|@tools\/math/)
+    c = apply(c, finish(speech('Discuss the evidence.', next), i ? `line${i}` : 'turn'))
+  }
+  assert.equal(c.meetings?.[0].state, 'complete')
+  validateSnapshot(c)
+  const copy = commit(undefined, randomUUID(), { type: 'restore', snapshot: c }, Date.now(), randomUUID())
+  assert.equal(copy.meetings?.[0].evidence, m.evidence)
+  validateSnapshot(copy)
+  for (const tamper of [
+    { evidence: undefined },
+    { evidence: c.jobs[0].source },
+    { agenda: 'Different audience and subject.' },
+    { guests: ['E-103'] },
+    { guests: ['E-103'], profiles: [m.profiles[0], { ...m.profiles[1], employee: 'E-103' }] },
+  ]) {
+    const altered = { ...booked, meetings: [{ ...m, ...tamper }] }
+    assert(!authorizeMeeting(altered, altered.meetings[0]))
+    assert.throws(() => validateSnapshot(altered))
+  }
+  const addedLater = { ...unlinked, meetings: [m] }
+  assert(!authorizeMeeting(addedLater, m))
+  assert.throws(() => validateSnapshot(addedLater))
+  const altered = structuredClone(booked)
+  const file = altered.files.find((f) => f.id === m.evidence)
+  assert(file)
+  file.body = 'Substituted answer.'
+  assert(!authorizeMeeting(altered, m))
+  assert.throws(() => validateSnapshot(altered))
+})
+
+test('Manager meeting permission shares direct task status without granting access to the deliverable or personal notes', () => {
+  let c = completedTask(
+    apply(office(), {
+      type: 'management',
+      manager: chair,
+      objective: 'Arrange a review.',
+      allowMeetings: true,
+      enabled: true,
+    }),
+  )
+  c = apply(c, { type: 'dispatch', id: 'D-1', lease: 'decision' })
+  c = apply(
+    c,
+    finish(
+      JSON.stringify({
+        action: 'meeting',
+        recipient: assignment.owner,
+        body: 'How can we help?',
+        observation: 'Private manager note.',
+      }),
+      'decision',
+    ),
+  )
+  const m = c.meetings?.[0]
+  assert(m?.origin === 'D-1', c.dispatches?.[0]?.failure)
+  validateSnapshot(c)
+  assert.equal(m.evidence, undefined)
+  const prompt = meetingPrompt(apply(c, speak()), 'R-1')
+  assert.match(prompt, /"status":"complete"/)
+  assert.doesNotMatch(prompt, /Private|Public recommendation|@tools\/math|Hidden tail/)
+  const altered = { ...c, meetings: [{ ...m, evidence: c.jobs[0].report }] }
+  assert(!authorizeMeeting(altered, altered.meetings[0]))
+  assert.throws(() => validateSnapshot(altered))
+})
+
+test('Blocked task links omit the title, task brief and diagnostic text and are revoked on retry', () => {
+  let c = apply(office(), assignment)
+  c = apply(c, { type: 'claim', id: 'W-1', lease: 'task' })
+  c = apply(c, {
+    type: 'finish',
+    lease: 'task',
+    error: 'Private diagnostic.',
+    inputTokens: 20,
+    outputTokens: 4,
+  })
+  c = apply(c, { ...meet, work: 'W-1' })
+  validateSnapshot(c)
+  const prompt = meetingPrompt(apply(c, speak()), 'R-1')
+  assert.match(prompt, /"status":"blocked"/)
+  assert.doesNotMatch(prompt, /Private|excerpt/)
+  c = apply(c, { type: 'retryTask', id: 'W-1' })
+  assert.equal(c.meetings?.[0].state, 'canceled')
+  c = apply(c, { type: 'claim', id: 'W-1', lease: 'retry' })
+  c = apply(c, finish(result, 'retry'))
+  assert.equal(c.meetings?.[0].evidence, undefined)
+  validateSnapshot(c)
+})
+
+test('all 64 AI employees can attend with a listener, 63 speakers and 64 bounded contributions', () => {
   const create = { ...setup, positions: 64 as const, people: [] }
-  const team = Array.from({ length: 63 }, (_, i) => ({
+  const team = Array.from({ length: 64 }, (_, i) => ({
     ...people[0],
     name: `Robert ${i}`,
-    roles: [i < 14 ? 'Manager' : i === 62 ? 'Reception' : 'Analyst'],
+    roles: [i < 15 ? 'Manager' : i === 63 ? 'Reception' : 'Analyst'],
   }))
   let c = commit(undefined, randomUUID(), create, Date.now(), randomUUID())
   c = apply(c, { type: 'hire', people: team })
   const members = c.employees.slice(1).map((e) => e.id)
   c = apply(c, { ...meet, guests: members.slice(1), limit: 64 })
-  for (const [index, id] of [...members, chair].entries()) {
+  assert.equal(c.meetings?.[0].profiles.length, 64)
+  const speakers = [...members.slice(0, 63), chair]
+  for (const [index, id] of speakers.entries()) {
     const lease = `turn-${index}`
     c = apply(c, speak(index, lease))
     assert.equal(c.turns.at(-1)?.employee, id)
     const prompt = meetingPrompt(c, 'R-1')
     assert(Buffer.byteLength(prompt) <= 7300)
     if (index) assert(prompt.includes(`point-${index - 1} `))
-    c = apply(
-      c,
-      finish(speech(`point-${index} ${'索'.repeat(1980)}`, [...members, chair][index + 1] ?? ''), lease),
-    )
+    c = apply(c, finish(speech(`point-${index} ${'索'.repeat(1980)}`, speakers[index + 1] ?? ''), lease))
   }
   assert.equal(c.meetings?.[0].state, 'complete')
   assert.equal(c.turns.length, 64)

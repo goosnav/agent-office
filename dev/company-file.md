@@ -14,13 +14,13 @@
 
 ## Reusable company templates
 
-**File → Save as template** exports a versioned UTF-8 JSON file ending in `.office-template.json`. **New company → Load…** checks the file before changing the draft. Limit v1 to 24 MB and 63 AI employees plus the new owner. Review free text and embedded models before sharing. The file is unencrypted. Reject unknown fields, suspicious credentials or local paths, invalid or duplicate desks and external character references. Validate each distinct custom GLB in the character worker before accepting it.
+**File → Save as template** exports a versioned UTF-8 JSON file ending in `.office-template.json`. **New company → Load…** checks the file before changing the draft. Limit v1 to 24 MB and 64 AI employees plus the new owner. Review free text and embedded models before sharing. The file is unencrypted. Reject unknown fields, suspicious credentials or local paths, invalid or duplicate desks and external character references. Validate each distinct custom GLB in the character worker before accepting it.
 
-Include the company name, purpose, zone, capacity and active AI employees with their job descriptions, roles, personalities, shirts, optional characters and desk preferences. A model name is only a hint. The new owner starts in O01 as CEO. Retain other roles for an outgoing AI CEO or use Advisor when no other role remains. Reassign displaced seats on a smaller plan and prevent an undersized office. Reconfirm the model locally before any generation. Do not copy identities, permissions, work, conversation history, AI role drafts, workflows, connections or workspace contents.
+Include the company name, purpose, zone, capacity and active AI employees with their job descriptions, roles, personalities, shirts, optional characters and desk preferences. A model name is only a hint. The owner starts as CEO with no physical desk. On load, release an old human station only after checking its identity and uniqueness. Preserve the employee ID, files and previous journal. Retain other roles for an outgoing AI CEO or use Advisor when no other role remains. Reassign displaced seats on a smaller plan and prevent an undersized office. Reconfirm the model locally before any generation. Do not copy identities, permissions, work, conversation history, AI role drafts, workflows, connections or workspace contents.
 
 Three optional v1 fields support [business templates](../templates/README.md). Old templates leave them out.
 
-- Employee `reportsTo` references a station in the same roster. Omit it for the owner or use O01. Reject unresolved and cyclic links. Resolve the roster before reseating. Convert links into employee IDs on creation and back to the current roster's desk codes for export. Removing a supervisor during setup moves direct reports to that person's supervisor.
+- Employee `reportsTo` references a station in the same roster. Omit it for the owner. O01 refers to a real supervisor if assigned. In older templates with that office vacant, O01 still denotes the owner. Reject unresolved and cyclic links. Resolve the roster before reseating. Convert links into employee IDs on creation and back to the current roster's desk codes for export. Removing a supervisor during setup moves direct reports to that person's supervisor.
 - Employee `objective` holds a suggested team brief of up to 600 characters. Retain suggestions separately from live policies. With a connected model the owner can enable the team leads during setup or accept or edit an individual suggestion in Management. Never import a live grant.
 - Company `handbook` maps up to 16 distinct, simple Markdown filenames to nonempty text of up to 4,000 UTF-8 bytes per sheet. Reject nested paths, ambiguous case, private content and unsafe filenames. On desktop write the original sheets into `library/templates/` at new company creation only. Preserve edits and deletions on restart. Use the original sheets on template export. The encrypted company ZIP carries the current working files. Bundled sheets fit the 1,800-byte reference limit so employees can request a single sheet in a writing brief.
 
@@ -51,7 +51,11 @@ When a meeting finishes, write a transcript including minutes to `messages/R-<nu
 
 Ignore template comments. Bound the context by activity and remaining model space, shortening optional instructions at UTF-8 boundaries. A short local Talk turn uses a 2,048-token window and up to 800 bytes of instructions. Skip optional documents above 128 KiB. Retain the latest question in full. Explicit references must resolve safely. Never follow links or search unrelated folders. Desk text cannot expand authority, budgets or checked results. See [desk instructions](../docs/launch.md).
 
-### Copies and recovery
+### Home and deletion
+
+Home reads the company list without registering an office visit. Play enables the desktop background setting and resumes queued work in one recorded action. Delete requires the selected revision, stops the company and refuses to remove an active worker, publishing session or mismatched workspace. Desktop moves the SQLite file and its numbered folder to `.deleted-<identifier>-company-NNN/` under the companies directory. The runner reserves retired identities and folder numbers on restart. Deleted data remains on disk. The supported portable recovery path is a previously saved ZIP. Browser deletion clears the IndexedDB records, documents and receipts and retains a marker against stale recreation.
+
+## Copies and recovery
 
 Commit the business record before writing local copies. Place authored work under the author’s `files/`, for example `F-2-stock.csv`. Place correspondence in the participating desks’ `messages/`, keyed by message or decision ID. Keep private performance observations and raw model responses out of these copies. The owner can [download the employee’s report](performance.md#task-mood-and-follow-up) separately.
 

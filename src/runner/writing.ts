@@ -1,4 +1,4 @@
-import { check, file } from '../core/inventory'
+import { check, file } from '../core/records'
 import { checkIn, moodField } from '../core/mood'
 import { person } from '../core/team'
 import type { Company, Job } from '../core/types'

@@ -1,11 +1,11 @@
-import { digest } from '../core/inventory'
+import { digest } from '../core/records'
 import { CommandSchema, type Company, type Envelope } from '../core/types'
 import { checkReference } from './catalog'
 import type { DeskDisk } from './disk'
 
 // Only this dedicated, owner-controlled drop folder accepts work. A cloned
 // repository, tool output, draft or memo can never submit another request.
-const ticket = /^(E-\d+)(?:\+(E-\d+))? +(.{1,140})\.(md|txt)$/iu
+const ticket = /^(E-\d+)(?:\+(E-\d+))? +(.{1,140}?)\.(task\.md|md|txt)$/iu
 type Poll = { at: number; seen: Set<string>; closed: Set<string> }
 
 export class Inbox {
@@ -32,7 +32,8 @@ export class Inbox {
       if (entry.kind !== 'file') continue
       const match = ticket.exec(entry.name)
       if (!match) continue
-      const [, who, other, title] = match
+      const [, who, other, title, ext] = match
+      const task = !other && ext.toLowerCase() === 'task.md'
       const owner = who.toUpperCase()
       let text: string
       try {
@@ -69,16 +70,21 @@ export class Inbox {
       }
       if (
         !other &&
-        c.memos.some((m) => m.recipient === owner && (m.state === 'waiting' || m.state === 'running'))
+        !task &&
+        c.memos.some(
+          (m) => !m.profile && m.recipient === owner && (m.state === 'waiting' || m.state === 'running'),
+        )
       )
         continue
       const parsed = CommandSchema.safeParse(
         other
           ? { type: 'write', owner, reviewer: other.toUpperCase(), title, brief: text }
-          : { type: 'ask', recipient: owner, body: text },
+          : task
+            ? { type: 'task', owner, brief: text }
+            : { type: 'ask', recipient: owner, body: text },
       )
       if (!parsed.success) {
-        receipt('Rejected. Use 1–1,200 characters for questions or 1–4,000 for writing briefs.')
+        receipt('Rejected. Use 1–1,200 characters for questions or 1–4,000 for assignments.')
         continue
       }
       try {
@@ -90,7 +96,7 @@ export class Inbox {
         )
         continue
       }
-      receipt(`Accepted · ${other ? accepted.jobs.at(-1)?.id : accepted.memos.at(-1)?.id} · ${owner}`)
+      receipt(`Accepted · ${other || task ? accepted.jobs.at(-1)?.id : accepted.memos.at(-1)?.id} · ${owner}`)
     }
     return accepted
   }

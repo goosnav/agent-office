@@ -1,16 +1,16 @@
 import { randomUUID } from 'node:crypto'
-import { closeSync, lstatSync, mkdirSync, openSync, readdirSync } from 'node:fs'
+import { closeSync, lstatSync, mkdirSync, openSync, readdirSync, renameSync, rmdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { approvalStep } from '../core/approvals'
 import type { ApprovalStep } from '../core/approvalTypes'
 import type { CatalogRoot, CatalogView } from '../core/catalog'
 import { commit } from '../core/company'
-import { check, digest, file } from '../core/inventory'
+import { check, digest, file } from '../core/records'
 import { sourceProblem } from '../core/stockFlow'
 import { checkOrganization } from '../core/organization'
 import { staffingReview } from '../core/staffing'
-import { checkTeam, refreshExampleNames } from '../core/team'
+import { checkTeam, refreshExampleNames, walkingOwner } from '../core/team'
 import { type Receipt, summary, transact } from '../core/transaction'
 import { type Company, CompanySchema, type Envelope, type WorkerCommand } from '../core/types'
 import { catalog } from './catalog'
@@ -18,6 +18,7 @@ import { recall } from './deskRecall'
 import { DeskDisk } from './disk'
 import { Inbox } from './inbox'
 import { deliveryPath, destination } from './library'
+import { readMetrics } from './metrics'
 import { Resources } from './resources'
 import { Approval, deliverReview } from './reviewDelivery'
 import { readStock } from './stockSource'
@@ -61,6 +62,7 @@ function load(db: DatabaseSync, id: string): Company {
   const row = db.prepare('SELECT snapshot FROM state WHERE k=1').get()
   check(row, damaged)
   const c = CompanySchema.parse(JSON.parse(String(row.snapshot)))
+  walkingOwner(c)
   checkTeam(c)
   checkOrganization(c)
   check(c.id === id && c.revision === c.events.length && c.revision > 0, damaged)
@@ -180,6 +182,7 @@ class Database {
 }
 export class Store {
   private companies = new Map<string, Database>()
+  private deleted = new Set<string>()
   private failures = new Map<string, string>()
   private inbox = new Inbox()
   private publishing = new Map<string, AbortController>()
@@ -190,6 +193,12 @@ export class Store {
     mkdirSync(root, { recursive: true, mode: 0o700 })
     this.disk = new DeskDisk(root)
     for (const path of readdirSync(root)) {
+      const tomb = /^\.deleted-([a-f0-9-]{36})(?:-(company-\d{3,}))?$/.exec(path)
+      if (tomb && lstatSync(join(root, path)).isDirectory()) {
+        if (tomb[2] && DeskDisk.numbered(tomb[2])) this.disk.reserve(tomb[2])
+        if (lstatSync(join(root, path, `${tomb[1]}.sqlite`), { throwIfNoEntry: false })?.isFile())
+          this.deleted.add(tomb[1])
+      }
       if (!/^[a-f0-9-]{36}\.sqlite$/.test(path)) continue
       const id = path.slice(0, -7)
       let db: Database | undefined
@@ -320,6 +329,14 @@ export class Store {
     check(name === this.location(id), 'Company folder changed during export.')
     return files
   }
+  metrics(id: string) {
+    const c = this.get(id)
+    check(!c.reviewOnly && !c.example, 'Open a working company for business data.')
+    const folder = this.location(id)
+    const view = readMetrics(this.disk, folder, c)
+    check(this.location(id) === folder, 'Company workspace changed.')
+    return view
+  }
   catalog(id: string, root: CatalogRoot, parts: string[]): CatalogView {
     const c = this.get(id)
     check(!c.reviewOnly && !c.example, 'Open a working company for local files.')
@@ -355,13 +372,7 @@ export class Store {
   }
   role(id: string, employee: string) {
     const c = this.get(id)
-    if (
-      c.example ||
-      c.reviewOnly ||
-      !/^E-\d+$/.test(employee) ||
-      !c.memos.some((m) => m.profile && m.recipient === employee && m.state === 'answered')
-    )
-      return ''
+    if (c.example || c.reviewOnly || !/^E-\d+$/.test(employee)) return ''
     try {
       const brief = this.disk.read([this.location(id), 'desks', employee, 'role.md'], 2048).trim()
       return brief && !brief.includes('\0')
@@ -379,13 +390,14 @@ export class Store {
       this.get(id),
       employee,
       purpose,
-      purpose === 'inventory' ? 320 : purpose === 'meeting' ? 800 : undefined,
+      purpose === 'inventory' ? 320 : purpose === 'meeting' ? 800 : purpose === 'task' ? 1450 : undefined,
     )
   }
   issues() {
     return Array.from(this.failures, ([id, message]) => ({ id, message }))
   }
   private available(id: string) {
+    check(!this.deleted.has(id), 'This company no longer exists.')
     const message = this.failures.get(id)
     if (message) throw Error(message)
     return this.companies.get(id)
@@ -549,6 +561,59 @@ export class Store {
   }
   cancelReviews() {
     for (const controller of this.publishing.values()) controller.abort()
+  }
+  // Retire the database first. A crash can leave the old workspace in place,
+  // but a stale request can never recreate the company or start its workers.
+  remove(id: string, expected: number) {
+    const db = this.available(id)
+    const c = db?.current
+    check(db && c && c.revision === expected, 'Company changed. Review it before deleting.')
+    check(c.paused || c.reviewOnly, 'Pause the company before deleting.')
+    check(
+      !this.publishing.has(id) && !c.turns.some((t) => t.status === 'running'),
+      'Wait for active work to stop before deleting.',
+    )
+    const name = this.folders.get(id)
+    const workspace = name && this.disk.folder(this.location(id))
+    const file = `${id}.sqlite`
+    check(lstatSync(join(this.root, file)).isFile(), damaged)
+    const trash = join(this.root, `.deleted-${id}${name ? `-${name}` : ''}`)
+    // A crash after mkdir can leave an empty archive beside the live DB.
+    // Never follow a link or overwrite an existing archive on retry.
+    const previous = lstatSync(trash, { throwIfNoEntry: false })
+    if (previous)
+      check(
+        previous.isDirectory() && !readdirSync(trash).length,
+        'Check the existing deletion archive first.',
+      )
+    else mkdirSync(trash, { mode: 0o700 })
+    try {
+      db.db.close()
+      renameSync(join(this.root, file), join(trash, file))
+    } catch (err) {
+      if (!db.db.isOpen) {
+        this.companies.delete(id)
+        try {
+          this.companies.set(id, new Database(this.root, id))
+        } catch (error) {
+          this.failures.set(id, unavailable(error))
+        }
+      }
+      rmdirSync(trash)
+      throw err
+    }
+    this.deleted.add(id)
+    this.companies.delete(id)
+    this.folders.delete(id)
+    this.pendingProjection.delete(id)
+    if (name && workspace) {
+      try {
+        renameSync(workspace, join(trash, name))
+      } catch {
+        return `The database was removed. The workspace remains in ${name}.`
+      }
+    }
+    return ''
   }
   pauseAll() {
     this.cancelReviews()

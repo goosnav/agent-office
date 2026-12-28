@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { addFile, check, file } from './inventory'
+import { addFile, check, file } from './records'
 import { human, offline, person } from './team'
 import type { Company, Job } from './types'
 

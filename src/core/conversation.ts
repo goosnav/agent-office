@@ -1,4 +1,5 @@
 import { artChoice, artPrompt, artRequest, canRedraw, type Pin } from './art'
+import { admission, budgetState, replyTokens } from './budget'
 import { taskFeedback } from './checklist'
 import { bytes, excerpt } from './context'
 import { decorChoices, decorPrompt, isDecorRequest } from './decor'
@@ -14,10 +15,24 @@ export const dialogue = (c: Company, employee: string) =>
     (m) =>
       !m.mail && !m.review && m.kind === 'message' && (m.recipient === employee || m.author === employee),
   )
-export function nextQuestion(c: Company) {
+export const isChat = (m: Message) => !m.profile && !m.review && !m.mail
+export function nextQuestion(c: Company, at?: number) {
   if (c.paused || c.reviewOnly || c.example || c.allHands) return
-  const waiting = (m: Message) => m.state === 'waiting' && m.recipient && !person(c, m.recipient).paused
-  return c.memos.find((m) => !m.profile && waiting(m)) ?? c.memos.find(waiting)
+  let budget: ReturnType<typeof budgetState> | undefined
+  let mail: Message | undefined
+  let profile: Message | undefined
+  for (const m of c.memos) {
+    if (m.state !== 'waiting' || !m.recipient || person(c, m.recipient).paused) continue
+    // A large waiting request must not block a smaller eligible chat.
+    if (at !== undefined) {
+      budget ??= budgetState(c, at)
+      if (!admission(budget, replyTokens(m)).ok) continue
+    }
+    if (isChat(m)) return m
+    if (m.profile) profile ??= m
+    else mail ??= m
+  }
+  return mail ?? profile
 }
 
 export function developProfile(c: Company, recipient: string, at: number) {
@@ -96,7 +111,9 @@ export function ask(
   })
 }
 export function startQuestion(c: Company, id: string, lease: string, at: number) {
-  const m = nextQuestion(c)
+  // On a direct claim when nothing fits, let the transactional budget check
+  // return the actual limit instead of misreporting that the request vanished.
+  const m = nextQuestion(c, at) ?? nextQuestion(c)
   check(m?.id === id && m.recipient && !c.turns.some((t) => t.lease === lease), 'Question no longer waiting.')
   const e = person(c, m.recipient)
   if (m.model !== e.model || !c.models.includes(e.model)) {
@@ -330,21 +347,27 @@ export function finishQuestion(
     output = renderProfile(output)
     if (!output) error = 'Incomplete role brief. Your original profile is unchanged.'
   }
+  if (!error && output && output.length > 4000)
+    error = 'Reply exceeds the message limit. Ask for a shorter answer.'
+  if (!error && at - t.started > 90000)
+    error = 'The reply timed out. Try a shorter question or a faster model.'
   if (
     error ||
     !output?.trim() ||
-    output.length > 4000 ||
     (m.mail && (!output.isWellFormed() || output.includes('\0'))) ||
     !t.input ||
     !t.output ||
     t.output > 512 ||
-    t.input > 8192 ||
-    at - t.started > 90000
+    t.input > 8192
   ) {
     t.status = t.input === undefined ? 'unknown' : 'failed'
     if (t.status === 'unknown') t.interrupted = true
     m.state = 'failed'
-    m.failure = error?.slice(0, 400) || 'No bounded, metered reply. Check the selected model and try again.'
+    m.failure =
+      error?.slice(0, 400) ||
+      (!output?.trim()
+        ? 'The model returned an empty reply. Retry or select another model.'
+        : 'Invalid reply or usage receipt. Check the selected model and try again.')
     return `Question blocked · ${m.id}`
   }
   t.status = 'verified'

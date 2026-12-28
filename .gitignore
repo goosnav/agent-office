@@ -13,6 +13,7 @@ test-results/
 .agent-office/
 .agent-office-*
 companies/
+.deleted-*/
 company-[0-9]*/
 .company-id
 *.sqlite

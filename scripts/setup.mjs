@@ -132,7 +132,7 @@ async function create(page, { name, owner, purpose, team, size }) {
   await form.waitFor({ state: 'hidden' })
   await page
     .getByRole('navigation')
-    .getByText(`Directory · ${team ? 3 : 1}/${size}`)
+    .getByText(`Directory · ${team ? 2 : 0}/${size}`)
     .waitFor()
   const c = await current(page)
   assert.equal(c.name, name)

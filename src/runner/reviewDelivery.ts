@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
-import { check, file } from '../core/inventory'
+import { check, file } from '../core/records'
 import { person } from '../core/team'
 import type { Company } from '../core/types'
 import type { DeskDisk } from './disk'

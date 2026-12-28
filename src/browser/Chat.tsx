@@ -1,11 +1,12 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { admission, budgetState, replyTokens } from '../core/budget'
 import type { Art } from '../core/art'
 import { paintArt } from '../views/artCanvas'
 import { dialogue, type Message } from '../core/conversation'
 import { callType } from '../core/source'
 import { human } from '../core/team'
 import { download } from './backup'
-import { desktop } from './client'
+import { desktop, replyDraft } from './client'
 import { Heading, useDraft, useOffice, workFor } from './shared'
 import './chat.css'
 
@@ -28,7 +29,57 @@ function Picture({ work }: { work: Art }) {
   return <canvas ref={ref} role="img" aria-label={work.title} width={120} height={90} />
 }
 
-function Thread({ messages }: { messages: Message[] }) {
+function Draft({ message }: { message: Message }) {
+  const { c, e } = useOffice()
+  const [body, edit] = useState('')
+  useEffect(() => {
+    let stale = false
+    let timer: number
+    async function read() {
+      try {
+        const text = await replyDraft(c.id, message.id)
+        if (!stale && text) edit(text)
+      } catch {
+        /* The saved answer or error arrives in the company snapshot. */
+      }
+      if (!stale) timer = window.setTimeout(read, 180)
+    }
+    void read()
+    return () => {
+      stale = true
+      clearTimeout(timer)
+    }
+  }, [c.id, message.id])
+  return body ? (
+    <div className="chatLine" aria-live="off">
+      <small>
+        <b>{e.name}</b> Replying…
+      </small>
+      <p dir="auto">{body}</p>
+    </div>
+  ) : null
+}
+
+function Waiting({ message }: { message: Message }) {
+  const { c } = useOffice()
+  const [now, tick] = useState(Date.now)
+  useEffect(() => {
+    const id = window.setInterval(() => tick(Date.now()), 2000)
+    return () => clearInterval(id)
+  }, [])
+  const limit = admission(budgetState(c, now), replyTokens(message))
+  if (!limit.ok)
+    return (
+      <>
+        Token budget · {limit.reason}
+        {limit.eligibleAt ? ` Check again at ${clock.format(limit.eligibleAt)}.` : ''}
+      </>
+    )
+  if (c.turns.some((t) => t.status === 'running')) return <>Waiting for the current turn to finish.</>
+  return <>Waiting for the model…</>
+}
+
+function Thread({ messages, retry }: { messages: Message[]; retry?: (text: string) => void }) {
   const { c, e } = useOffice()
   const owner = human(c).id
   const log = useRef<HTMLDivElement>(null)
@@ -82,6 +133,14 @@ function Thread({ messages }: { messages: Message[] }) {
                     </button>
                   )}
                   {m.failure && <small role="alert">{m.failure}</small>}
+                  {own &&
+                    retry &&
+                    i === messages.length - 1 &&
+                    (m.state === 'failed' || m.state === 'canceled') && (
+                      <button type="button" onClick={() => retry(m.body)}>
+                        Retry
+                      </button>
+                    )}
                   {m.replyTo && m.evidence && (
                     <details>
                       <summary>Check the cited file · {m.evidence}</summary>
@@ -89,6 +148,9 @@ function Thread({ messages }: { messages: Message[] }) {
                     </details>
                   )}
                 </div>
+                {desktop && own && m.state === 'running' && callType(e.model) === 'local' && (
+                  <Draft message={m} />
+                )}
               </div>
             )
           })}
@@ -104,7 +166,7 @@ function Thread({ messages }: { messages: Message[] }) {
 }
 
 export default function Chat() {
-  const { c, e, send } = useOffice()
+  const { c, e, send, open } = useOffice()
   const [body, edit] = useDraft(`talk/${e.id}`)
   const input = useRef<HTMLTextAreaElement>(null)
   const [deliveryState, setDeliveryState] = useState<'sending' | 'failed'>()
@@ -123,32 +185,40 @@ export default function Chat() {
   )
   const tooLong = available && body.length > 1200
   const disabled = sending || !body.trim() || tooLong || (available && (paused || !!pending))
-  const hint = sending
-    ? 'Sending…'
-    : deliveryState === 'failed'
-      ? 'Send unconfirmed. Check messages.'
-      : tooLong
-        ? 'Use up to 1,200 characters.'
-        : !available
-          ? e.kind === 'human'
-            ? 'Saved to your desk.'
-            : 'Saved only. Connect a model for replies.'
-          : paused
-            ? 'Resume work for a reply.'
-            : pending?.mail
-              ? 'Waiting for an email reply.'
-              : pending?.review
-                ? 'Waiting for an approval review.'
-                : `One ${callType(e.model)} turn per reply.`
-  async function submit() {
-    if (disabled) return
+  const hint = sending ? (
+    'Sending…'
+  ) : deliveryState === 'failed' ? (
+    'Send unconfirmed. Check messages.'
+  ) : tooLong ? (
+    'Use up to 1,200 characters.'
+  ) : !available ? (
+    e.kind === 'human' ? (
+      'Saved to your desk.'
+    ) : c.example || !desktop ? (
+      'Notes only. AI replies need a desktop company.'
+    ) : (
+      'No AI connected. Notes won’t get a reply.'
+    )
+  ) : paused ? (
+    'Resume work for a reply.'
+  ) : pending?.mail ? (
+    'Waiting for an email reply.'
+  ) : pending?.review ? (
+    'Waiting for an approval review.'
+  ) : pending?.state === 'waiting' ? (
+    <Waiting key={pending.id} message={pending} />
+  ) : (
+    `One ${callType(e.model)} turn per reply.`
+  )
+  async function submit(retry?: string) {
+    if (sending || (!retry && disabled)) return
     setDeliveryState('sending')
     const ok = await send(
       available
-        ? { type: 'ask', recipient: e.id, body }
+        ? { type: 'ask', recipient: e.id, body: retry ?? body }
         : { type: 'memo', kind: 'message', recipient: e.id, body },
     )
-    if (ok && input.current?.value === body) edit('')
+    if (ok && !retry && input.current?.value === body) edit('')
     setDeliveryState(ok ? undefined : 'failed')
   }
   return (
@@ -161,7 +231,10 @@ export default function Chat() {
           {last.report && <pre>{c.files.find((f) => f.id === last.report)?.body}</pre>}
         </details>
       )}
-      <Thread messages={messages} />
+      <Thread
+        messages={messages}
+        retry={available && !paused && !pending && !sending && !c.reviewOnly ? submit : undefined}
+      />
       {c.reviewOnly ? (
         <small>Read-only backup</small>
       ) : (
@@ -173,7 +246,7 @@ export default function Chat() {
         >
           <textarea
             aria-label="Message"
-            placeholder="Write a message…"
+            placeholder={available ? 'Write a message…' : 'Write a note…'}
             ref={input}
             rows={2}
             value={body}
@@ -195,10 +268,15 @@ export default function Chat() {
             }}
           />
           <button className="primary" disabled={disabled} type="submit">
-            Send
+            {available ? 'Send' : 'Save note'}
           </button>
           <div className="chatHint">
             <small role="status">{hint}</small>
+            {!available && desktop && !c.example && e.kind === 'ai' && (
+              <button type="button" onClick={() => open(c.models.length ? 'manage' : 'connections')}>
+                {c.models.length ? 'Manage' : 'Server Rack'}
+              </button>
+            )}
             {pending && !pending.mail && !pending.review && (
               <button type="button" onClick={() => send({ type: 'cancelQuestion', id: pending.id })}>
                 Cancel reply

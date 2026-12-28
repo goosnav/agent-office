@@ -3,7 +3,7 @@ import * as T from 'three'
 import { seats } from '../core/seats'
 import { character, disposeScene, loadModel, type Model, personalModel } from './spatialModels'
 import { type Actor, movement, positions } from './spatialMovement'
-import type { Plan, Rect, ViewProps } from './spatialPlan'
+import { occupiesDesk, type Plan, type Rect, type ViewProps } from './spatialPlan'
 import { officePrints } from './spatialPrints'
 
 // A texture atlas per surface keeps the draw count independent of the number of desks.
@@ -534,7 +534,7 @@ export function world(scene: T.Scene, plan: Plan, props: ViewProps, refresh: () 
   let drawVisitors: ReturnType<typeof visitors> | undefined
   const heads = new Map<string, T.Mesh>()
   const labels: Label[] = []
-  const roster = props.company.employees.filter((e) => !e.archived)
+  const roster = props.company.employees.filter(occupiesDesk)
   const lookup = new Map(seats(props.company.positions).map((s) => [s.id, s.label]))
   const batches: Batch[] = []
   const places = new Map<Model, Placement[]>()
@@ -569,8 +569,7 @@ export function world(scene: T.Scene, plan: Plan, props: ViewProps, refresh: () 
     if (person?.avatar) personal.set(person.id, { uri: person.avatar, station: desk })
     // A private standing import has no reliable walk or seated pose. Use the staff
     // member's standard outfit for their trip and restore the import on return.
-    if (person && (!person.avatar || person.kind === 'ai'))
-      place(character(person), { ...desk, color: person.color, seated: person.id })
+    if (person) place(character(person), { ...desk, color: person.color, seated: person.id })
     const dx = Math.sin(desk.yaw),
       dz = Math.cos(desk.yaw)
     const rise = person?.avatar?.length ? 0.26 : 0

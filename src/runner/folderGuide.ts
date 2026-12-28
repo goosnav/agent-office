@@ -65,6 +65,13 @@ the adjacent Browse arrow to stay in Agent Office. In My work, a response
 can include a text, CSV or Markdown file up to 128 KiB. The recipient's
 files/ directory gets an M-numbered copy. The original stays in the message.
 
+For business data, put ordinary CSV files in library/metrics/. Use the
+header period,metric,value,unit,source and one observation per row such as
+2026-11,Revenue,15231.56,USD,Shopify. A scheduled export can replace the
+same file. To have employees prepare a report from known facts, start a
+writing brief with @save/metrics alone on its first line. Request only CSV
+in that format. The accepted draft appears under metrics/agent-office/.
+
 ## Furnish the office
 
 Ask an AI employee in Talk to choose furnishings with "@decor Choose a layout
@@ -104,6 +111,7 @@ Save a complete UTF-8 file in inbox/ using one of these example filenames.
 
 - E-101 Question.txt asks that employee a question of up to 1,200 characters.
   Try "What is the delivery day in @library/brain/README.md?"
+- E-101 Launch.task.md assigns an open-ended task to E-101. The employee chooses how to do it. Read the result in desks/E-101/files/.
 - E-101+E-102 Notice.md sends E-101 a writing brief with E-102 as editor.
   Allow 4,000 characters including source excerpts. To save the accepted
   draft in the existing library/brain folder, put @save/brain alone on
@@ -124,6 +132,13 @@ to those copies leave the official evidence unchanged. Back up your local
 edits and repositories separately from the app's company backup.
 
 ## Use local tools
+
+For a document an employee may consult as needed in Assign, put one line
+like read library/branding/voice.md in desks/E-101/tools.txt. The employee
+may request that exact file with @tools/reference library/branding/voice.md.
+This works on all desktop systems. Grant only documents that may be sent to
+the assigned model. Each tool result can start another metered turn.
+Custom JavaScript requires the sandbox described below.
 
 Add tools/upcase.js or clone a repository with office-tool.js at its root.
 For example, the entire file could be this JavaScript function body.

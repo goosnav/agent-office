@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import { check } from '../core/inventory'
+import { check } from '../core/records'
+import { taskLimits } from '../core/task'
 import { writingLimits } from '../core/writing'
 
 type Source = 'openai' | 'anthropic'
@@ -214,6 +215,7 @@ export async function cloudInfer(
   beginGeneration: () => void,
   limit: number,
   structure?: Record<string, unknown>,
+  directTask = false,
 ): Promise<Result> {
   check(
     (source === 'openai' || source === 'anthropic') && supported[source].test(model),
@@ -224,7 +226,7 @@ export async function cloudInfer(
       Buffer.byteLength(prompt) <= writingLimits.context &&
       Number.isInteger(limit) &&
       limit >= 16 &&
-      limit <= writingLimits.output,
+      limit <= (directTask ? taskLimits.output : writingLimits.output),
     'Check the provider turn limits.',
   )
   const structured = structure && format(structure)
@@ -253,7 +255,7 @@ export async function cloudInfer(
   const output = answer(source, value)
   if (
     !output.trim() ||
-    output.length > 6000 ||
+    output.length > (directTask ? taskLimits.characters : 6000) ||
     output.includes(key) ||
     !tokens.outputTokens ||
     tokens.outputTokens > limit ||

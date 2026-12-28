@@ -109,9 +109,9 @@ test('a portable roster contains no owner, account, prior work, permissions or d
   assert.equal(human(fresh).name, 'New owner')
 })
 
-test('all 63 AI staff can start together, including reserved offices and a former CEO with 12 other roles', () => {
+test('all 64 AI staff can start together, including reserved offices and a former CEO with 12 other roles', () => {
   const people = planTemplatePeople(
-    Array.from({ length: 63 }, (_, i) => ({
+    Array.from({ length: 64 }, (_, i) => ({
       ...analysts[0],
       name: `Robert ${i}`,
       roles: i === 0 ? Array.from({ length: 12 }, (_, j) => `Duty ${j}`) : ['Analyst'],
@@ -119,16 +119,16 @@ test('all 63 AI staff can start together, including reserved offices and a forme
     64,
   )
   let c = commit(undefined, randomUUID(), { ...create, positions: 64, people }, Date.now(), randomUUID())
-  assert.equal(c.employees.length, 64)
+  assert.equal(c.employees.length, 65)
   assert.deepEqual(c.released, [])
   c = apply(c, { type: 'transfer', id: 'E-101', swap: true })
   assert.equal(ceo(c).roles.length, 13)
   const text = exportCompanyTemplate(c)
   const fresh = open(text)
   assert.equal(ceo(fresh), human(fresh))
-  assert.equal(ceo(fresh).station, 'O01')
-  assert.equal(fresh.employees.length, 64)
-  assert.equal(new Set(fresh.employees.map((p) => p.station)).size, 64)
+  assert.equal(ceo(fresh).station, 'visitor')
+  assert.equal(fresh.employees.length, 65)
+  assert.equal(new Set(fresh.employees.map((p) => p.station)).size, 65)
   for (const [i, p] of people.entries()) {
     assert.equal(fresh.employees[i + 1].station, p.station)
     assert.deepEqual(fresh.employees[i + 1].roles, p.roles)
@@ -153,11 +153,11 @@ test('editing the plan keeps valid stations and seats new people according to th
   const planned = planTemplatePeople(current, 16)
   assert.deepEqual(
     planned.map((p) => p.station),
-    ['C02', 'C01', 'O02', 'R01'],
+    ['C02', 'C01', 'O01', 'R01'],
   )
   assert('station' in current[0] && current[0].station === 'C42')
   for (const people of [
-    [{ ...analysts[0], station: 'O01' }],
+    [{ ...analysts[0], station: 'O00' }],
     [{ ...analysts[0], station: 'R02' }],
     [planned[1], planned[1]],
   ])
@@ -192,7 +192,7 @@ test('only versioned, bounded, data-only templates are accepted', () => {
     { management: [] },
     { released: ['O02'] },
     { purpose: 'x'.repeat(801) },
-    { people: Array.from({ length: 16 }, () => base.people[0]) },
+    { people: Array.from({ length: 17 }, () => base.people[0]) },
   ])
     assert.throws(() => load({ ...base, ...invalid }))
   for (const invalid of [
@@ -205,7 +205,7 @@ test('only versioned, bounded, data-only templates are accepted', () => {
     { permissions: ['write'] },
     { model },
     { personality: '\0' },
-    { station: 'O01' },
+    { station: 'O00' },
     { station: 'C34' },
     { station: base.people[1].station },
     { color: 'red' },

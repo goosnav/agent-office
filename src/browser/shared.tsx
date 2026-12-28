@@ -1,5 +1,6 @@
 import { createContext, type ReactNode, useContext, useState } from 'react'
 import { hostedModel, planModel } from '../core/source'
+import { offline } from '../core/team'
 import type { Command, Company, Employee, Job } from '../core/types'
 import { preference } from './client'
 
@@ -56,12 +57,23 @@ export const stages: Record<Job['stage'], string> = {
   target: 'Needs a target',
   prepare: 'Preparing report',
   review: 'Awaiting review',
-  complete: 'Verified',
+  complete: 'Figures checked',
   blocked: 'Blocked',
   vetoed: 'Vetoed',
   approval: 'Awaiting approval',
   ordered: 'Ordered',
   declined: 'Declined',
+}
+// A valid turn receipt does not attest to the factual accuracy of model prose.
+export function turnLabel(turn: Company['turns'][number]) {
+  if (turn.status !== 'verified') return turn.status
+  return turn.model === offline ? 'completed' : 'response received'
+}
+export function jobStatus(j: Job) {
+  if (j.lease) return 'Working'
+  if (j.kind && j.stage === 'prepare') return 'Assigned'
+  if (j.kind && j.stage === 'complete') return j.kind === 'task' ? 'Complete' : 'Draft accepted by AI'
+  return stages[j.stage]
 }
 export function workFor(c: Company, id: string) {
   return c.jobs.filter((j) => [j.owner, j.reviewer, ...j.collaborators].includes(id)).reverse()
@@ -83,7 +95,7 @@ export function status(c: Company, e: Employee) {
   if (handling) return handling.kind === 'analysis' ? 'Preparing analysis' : 'Reviewing team work'
   const j = workFor(c, e.id)[0]
   if (!j) return e.kind === 'human' ? 'Owner' : 'Available'
-  return j.lease ? 'Working' : stages[j.stage]
+  return jobStatus(j)
 }
 export function modelName(s: string, connections?: string[]) {
   const plan = planModel(s)

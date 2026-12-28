@@ -251,6 +251,7 @@ for (const outcome of ['accepted', 'unknown'] as const) {
     await f.tick()
     assert.equal(f.latest?.state, 'unknown')
     const socket = await wire.received
+    assert(f.broker.isBusy(f.id))
     assert.equal(f.attempts.mock.callCount(), 1)
     const attempt = f.attempts.mock.calls[0]
     const [company, session, token] = attempt.arguments
@@ -269,6 +270,7 @@ for (const outcome of ['accepted', 'unknown'] as const) {
     else await assert.rejects(attempt.result, /unconfirmed/)
     await new Promise((resolve) => setImmediate(resolve))
     assert.equal(f.latest?.state, outcome)
+    assert(!f.broker.isBusy(f.id))
     const prior = structuredClone(f.latest)
     f.reopen()
     for (let i = 0; i < 3; i++) await f.tick()

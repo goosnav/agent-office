@@ -1,4 +1,4 @@
-import { check } from './inventory'
+import { check } from './records'
 import type { Company } from './types'
 
 import instructions from '../prompts/interview.json'

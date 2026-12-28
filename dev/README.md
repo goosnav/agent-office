@@ -10,7 +10,7 @@ Run a company as one of its employees. Start as CEO, add a hands-on job, or put 
 
 ## The first five minutes
 
-Choose **16, 32 or 64 positions** when you create a company. Your own desk counts. Empty positions cost nothing to operate. Every plan includes the same services.
+Choose **16, 32 or 64 positions** when you create a company. Each position is for an AI employee. You walk the office and keep your own account and desk files without occupying a seat. Empty positions cost nothing to operate. Every plan includes the same services.
 
 ![The new company setup offers 16, 32 or 64 positions](figures/choose-size.svg)
 

@@ -1,17 +1,28 @@
-import { useEffect, useRef, useState } from 'react'
-import { file, inventory, sample } from '../core/inventory'
-import { inventoryPath } from '../core/portable'
+import { useEffect, useState } from 'react'
+import { file } from '../core/records'
 import { citation, item, savedTarget } from '../core/targets'
-import { offline, person, roster } from '../core/team'
+import { offline, roster } from '../core/team'
 import type { Artifact, Command, Job } from '../core/types'
 import { isOpen } from '../core/work'
 import { download } from './backup'
 import Catalog from './Catalog'
 import Checklist from './Checklist'
-import { catalog, desktop, workspace } from './client'
+import { desktop, workspace } from './client'
 import { Glyph } from './Glyph'
+import InventoryAssignment from './InventoryAssignment'
 import { ReportLink } from './Performance'
-import { attempt, Heading, Icon, modelName, stages, useDraft, useOffice, when, workFor } from './shared'
+import {
+  attempt,
+  Heading,
+  Icon,
+  jobStatus,
+  modelName,
+  turnLabel,
+  useDraft,
+  useOffice,
+  when,
+  workFor,
+} from './shared'
 
 const hasContent = (f: Artifact) => f.name !== 'inventory.csv' || !!f.body
 
@@ -124,6 +135,7 @@ function Report({ j }: { j: Job }) {
   const { c, send, open, error } = useOffice()
   const [target, set] = useDraft(`${j.id}/target`)
   const source = file(c, j.source)
+  const result = j.kind === 'task' && j.report ? file(c, j.report) : undefined
   const [csv, change] = useState(source.body)
   const [remember, saveDefault] = useState(false)
   const [observed, confirmCount] = useState(false)
@@ -136,21 +148,16 @@ function Report({ j }: { j: Job }) {
       </Heading>
       <section>
         <p>
-          <strong>
-            {j.lease
-              ? 'Working'
-              : j.kind === 'writing' && j.stage === 'complete'
-                ? 'Draft accepted by AI'
-                : stages[j.stage]}
-          </strong>{' '}
-          · {when(j.updated)}
+          <strong>{jobStatus(j)}</strong> · {when(j.updated)}
         </p>
         <p>{j.reason}</p>
-        <p>
-          {c.employees.find((p) => p.id === j.owner)?.name} →{' '}
-          {c.employees.find((p) => p.id === j.reviewer)?.name}
-          {j.workflow ? ` · Workflow v${j.workflow}` : ''}
-        </p>
+        {!result && (
+          <p>
+            {c.employees.find((p) => p.id === j.owner)?.name}
+            {j.kind !== 'task' && <> → {c.employees.find((p) => p.id === j.reviewer)?.name}</>}
+            {j.workflow ? ` · Workflow v${j.workflow}` : ''}
+          </p>
+        )}
         {j.targetVersion && (
           <p>
             {citation(c, j)}{' '}
@@ -159,7 +166,15 @@ function Report({ j }: { j: Job }) {
             </button>
           </p>
         )}
-        {j.report && file(c, j.report).name === 'stock.csv' && (
+        {result && (
+          <>
+            <pre>{result.body}</pre>
+            <button type="button" onClick={() => download(result.name, result.body)}>
+              <Icon name="download" /> Download {result.name}
+            </button>
+          </>
+        )}
+        {!j.kind && j.report && file(c, j.report).name === 'stock.csv' && (
           <dl>
             {['Item', 'Location', 'Available', 'Incoming', 'Target', 'Shortfall'].map((label, i) => (
               <div key={label}>
@@ -170,7 +185,7 @@ function Report({ j }: { j: Job }) {
           </dl>
         )}
         {c.files
-          .filter((f) => hasContent(f) && (f.work === j.id || f.id === j.source))
+          .filter((f) => hasContent(f) && f.id !== result?.id && (f.work === j.id || f.id === j.source))
           .reverse()
           .map((f) => (
             <Document key={f.id} item={f} />
@@ -216,7 +231,12 @@ function Report({ j }: { j: Job }) {
               Retry writing
             </button>
           )}
-        {j.stage === 'blocked' && j.kind !== 'writing' && (
+        {j.stage === 'blocked' && j.kind === 'task' && !j.report && !c.reviewOnly && (
+          <button type="button" onClick={() => send({ type: 'retryTask', id: j.id })}>
+            Retry task
+          </button>
+        )}
+        {j.stage === 'blocked' && !j.kind && (
           <>
             {workflow && (
               <p>
@@ -261,7 +281,7 @@ function Report({ j }: { j: Job }) {
           <button
             type="button"
             onClick={() => {
-              const reason = prompt('Stop this request and its handoff? Enter a reason for the veto.')
+              const reason = prompt('Stop this assignment? Enter a reason for the veto.')
               if (reason) send({ type: 'veto', id: j.id, reason })
             }}
           >
@@ -273,7 +293,7 @@ function Report({ j }: { j: Job }) {
           .map((t) => (
             <details key={t.lease}>
               <summary>
-                {t.employee} · {modelName(t.model)} · {t.status}
+                {t.employee} · {modelName(t.model)} · {turnLabel(t)}
               </summary>
               <p>
                 {t.model === offline
@@ -285,8 +305,14 @@ function Report({ j }: { j: Job }) {
               </p>
               {t.response && (
                 <>
-                  <p>Model output · only figures are checked</p>
+                  <p>Model output{!j.kind && ' · only figures are checked'}</p>
                   <pre>{t.response}</pre>
+                </>
+              )}
+              {t.observation && (
+                <>
+                  <p>Tool result</p>
+                  <pre>{t.observation}</pre>
                 </>
               )}
             </details>
@@ -341,11 +367,7 @@ export function Progress() {
           <details>
             <summary>Personality and access</summary>
             <p>{e.personality}</p>
-            <p>
-              {e.kind === 'human'
-                ? 'Account owner'
-                : `${modelName(e.model)} · Assigned sources only. No external writes.`}
-            </p>
+            <p>{e.kind === 'human' ? 'Account owner' : modelName(e.model, c.models)}</p>
           </details>
           {e.kind === 'ai' && (
             <button type="button" onClick={() => send({ type: 'pause', id: e.id, value: !e.paused })}>
@@ -371,277 +393,166 @@ export function Progress() {
 }
 
 export function Assignment() {
-  const { c, e, section, send, select, error, group, copies, open } = useOffice()
-  const publish = section === 'publish'
-  const w = publish ? c.workflows.at(-1) : undefined
+  const { c, section, group } = useOffice()
+  if (section === 'assign' && !c.example) return <TaskAssignment key={group.join(',')} />
+  return <InventoryAssignment />
+}
+
+function TaskAssignment() {
+  const { c, e, send, select, group, open } = useOffice()
   const staff = roster(c).filter((p) => p.kind === 'ai')
-  const [mode, choose] = useState('stock')
-  const [owner, O] = useState(w?.owner ?? group[0] ?? (e.kind === 'ai' ? e.id : staff[0]?.id))
-  const [reviewer, R] = useState(
-    w?.reviewer ??
-      staff.find((p) => p.id !== owner && !group.includes(p.id))?.id ??
-      staff.find((p) => p.id !== owner)?.id ??
-      '',
-  )
-  const [csv, C] = useDraft(
-    `${section}/csv`,
-    w && !w.library ? file(c, w.source).body : c.example ? sample : '',
-  )
-  const [target, T] = useDraft(`${section}/units`, String(w?.target ?? (c.example ? 12 : '')))
-  const [title, N] = useDraft(`${section}/title`, w?.title ?? 'Stock check')
-  const [brief, B] = useDraft(`${section}/brief`)
-  const [time, H] = useState(w?.time ?? '09:00')
-  const [weekdays, W] = useState(w?.weekdays ?? false)
-  const canLink = publish && desktop && !c.example && !c.reviewOnly
-  const [linked, link] = useState(canLink && !!w?.library)
-  const [path, setPath] = useState(w?.library ?? '')
-  const [trial, setTrial] = useState<{ revision: number; csv: string; message: string }>()
-  const [reading, setReading] = useState(false)
-  const request = useRef(0)
-  const preview = trial?.revision === c.revision ? trial : undefined
-  // An earlier file read must not reinstate a preview after a form edit or a company switch.
-  useEffect(
-    () => () => {
-      request.current++
-    },
-    [],
-  )
-  function invalidate() {
-    request.current++
-    setTrial(undefined)
-    setReading(false)
-  }
-  if (staff.length < 2)
+  const [owner, choose] = useState(group[0] ?? (e.kind === 'ai' ? e.id : (staff[0]?.id ?? '')))
+  const [brief, edit] = useDraft('assign/task')
+  const [review, request] = useState(false)
+  const [reviewer, check] = useState('')
+  const [sending, busy] = useState(false)
+  const many = group.length > 1
+  const recipients = many ? group : review && reviewer ? [owner, reviewer] : [owner]
+  const people = recipients.map((id) => staff.find((p) => p.id === id))
+  const missing = people.some((p) => !p)
+  const offlineEmployee = people.find((p) => p && (p.model === offline || !c.models.includes(p.model)))
+  const ready = !missing && !offlineEmployee && (!review || !!reviewer)
+  if (c.reviewOnly) return <section>This backup is read-only.</section>
+  if (!staff.length)
     return (
       <section>
-        <p>Choose a preparer and a separate reviewer. Start by hiring two colleagues.</p>
+        <p>Hire an employee to assign work.</p>
         <button type="button" onClick={() => open('hire')}>
-          <Glyph name="add" /> Hire employees…
+          <Glyph name="add" /> Hire employee…
         </button>
       </section>
     )
-  const rows = linked ? (preview?.csv ?? '') : csv
-  const field = { owner, reviewer, title, csv: rows, target: target === '' ? undefined : Number(target) }
-  const inherited = target === '' && rows ? savedTarget(c, rows) : undefined
-  const writing = mode === 'write'
-  const participants = copies ? group.filter((id) => id !== reviewer) : [owner]
-  const models = [...participants, reviewer].map((id) => person(c, id).model)
-  const turns = models.filter((m) => m !== offline).length
-  const options = staff.map((p) => (
-    <option key={p.id} value={p.id}>
-      {p.name} · {p.id} · {modelName(p.model)}
-    </option>
-  ))
-  const command: Command = publish
-    ? { type: 'publish', ...field, time, weekdays, ...(linked && { library: path }) }
-    : writing
-      ? { type: 'write', title, owner, reviewer, brief }
-      : { type: 'assign', ...field, collaborators: group, copies }
-  async function dryRun() {
-    const token = ++request.current
-    error('')
-    try {
-      let text = csv
-      if (linked) {
-        if (!inventoryPath.safeParse(path).success)
-          throw Error('Enter a CSV path relative to Library, such as reference/stock.csv.')
-        setReading(true)
-        const result = await catalog(c.id, 'library', path.split('/'))
-        if (token !== request.current) return
-        if (result.text === undefined) throw Error(result.error || 'Choose a CSV file in Library.')
-        text = result.text
-      }
-      const units = field.target ?? savedTarget(c, text)?.units
-      const f = inventory(text, units ?? 0)
-      const counts = `${f.sku} at ${f.location} · ${f.stock} available · ${f.incoming} incoming`
-      const decision =
-        units === undefined
-          ? 'Request missing target in My work.'
-          : `${units} target · ${f.shortage} units short.`
-      setTrial({ revision: c.revision, csv: text, message: `${counts} · ${decision}` })
-    } catch (err) {
-      if (token === request.current) error((err as Error).message)
-    } finally {
-      if (token === request.current) setReading(false)
-    }
-  }
+  const choices = (exclude?: string) =>
+    staff
+      .filter((p) => p.id !== exclude)
+      .map((p) => (
+        <option key={p.id} value={p.id}>
+          {p.name} · {p.roles[0]} · {p.id}
+        </option>
+      ))
   return (
     <>
-      <Heading>{publish ? 'Publish workflow' : 'Assign work'}</Heading>
+      <Heading>Assign work</Heading>
       <form
         onSubmit={async (ev) => {
           ev.preventDefault()
-          if (reading) return
-          if (publish && !preview) {
-            await dryRun()
-            return
+          if (!desktop || !ready || sending || !brief.trim()) return
+          const command: Command = review
+            ? {
+                type: 'write',
+                owner,
+                reviewer,
+                brief,
+                title: brief
+                  .trim()
+                  .replace(/^@save\/[^\n]+\n/, '')
+                  .trim()
+                  .split(/\r?\n/)[0]
+                  .slice(0, 96)
+                  .toWellFormed(),
+              }
+            : { type: 'task', owner, brief, ...(many && { others: group.slice(1) }) }
+          busy(true)
+          try {
+            if (await send(command)) {
+              edit('')
+              select(owner, 'progress')
+            }
+          } finally {
+            busy(false)
           }
-          if (await send(command)) {
-            if (publish) open('history')
-            else select(owner)
-          } else invalidate()
         }}
-        onChangeCapture={invalidate}
       >
-        {!publish && desktop && !c.example && (
+        {many ? (
+          <p>
+            <strong>Assign to</strong>{' '}
+            {people.map((p) => (p ? `${p.name} (${p.id})` : 'Unavailable')).join(', ')} · One task each
+          </p>
+        ) : (
           <label>
-            Deliverable
+            Assign to
             <select
-              value={mode}
+              aria-label="Assign to"
+              value={owner}
+              required
               onChange={(ev) => {
                 choose(ev.target.value)
-                N(ev.target.value === 'write' ? 'Written brief' : 'Stock check')
+                check('')
               }}
             >
-              <option value="stock">Stock report · CSV</option>
-              <option value="write">AI writing · Text</option>
+              {!people[0] && (
+                <option value={owner} disabled>
+                  Choose an employee
+                </option>
+              )}
+              {choices()}
             </select>
           </label>
         )}
         <label>
-          Assignment
-          <input required value={title} onChange={(ev) => N(ev.target.value)} />
+          Task
+          <textarea
+            rows={7}
+            required
+            maxLength={4000}
+            value={brief}
+            onChange={(ev) => edit(ev.target.value)}
+          />
         </label>
-        <label>
-          Prepare
-          <select value={owner} onChange={(ev) => O(ev.target.value)}>
-            {options}
-          </select>
-        </label>
-        <label>
-          Check
-          <select value={reviewer} onChange={(ev) => R(ev.target.value)}>
-            {options}
-          </select>
-        </label>
-        {writing ? (
+        {!many && (staff.length > 1 || review) && (
           <>
             <label>
-              Brief and acceptance criteria
-              <textarea
-                required
-                maxLength={4000}
-                value={brief}
-                rows={7}
-                onChange={(ev) => B(ev.target.value)}
-              />
-            </label>
-            <p>Both colleagues need connected models. Review the draft before relying on it.</p>
-          </>
-        ) : (
-          <>
-            {canLink && (
-              <label>
-                <input type="checkbox" checked={linked} onChange={(ev) => link(ev.target.checked)} /> Read
-                from Library on each run
-              </label>
-            )}
-            {linked ? (
-              <>
-                {w?.detached && <p>Preview and publish again to reconnect the CSV on this computer.</p>}
-                <label>
-                  Library CSV path
-                  <input
-                    required
-                    placeholder="reference/stock.csv"
-                    value={path}
-                    onChange={(ev) => setPath(ev.target.value)}
-                  />
-                </label>
-                <small>
-                  Use a path inside this company’s library folder. Preview reads the current file.
-                </small>
-              </>
-            ) : (
-              <label>
-                Read-only inventory CSV
-                <input
-                  type="file"
-                  accept=".csv,text/csv"
-                  onChange={(ev) => {
-                    const f = ev.target.files?.[0]
-                    if (!f) return
-                    const token = request.current
-                    attempt(async () => {
-                      if (f.size > 200000) throw Error('Use a CSV under 200 KB.')
-                      const text = await f.text()
-                      if (token === request.current) C(text)
-                    }, error)
-                  }}
-                />
-              </label>
-            )}
-            {(!linked || preview) && (
-              <label>
-                Source rows
-                <textarea
-                  aria-label="Source rows"
-                  required={!linked}
-                  readOnly={linked}
-                  value={rows}
-                  rows={5}
-                  placeholder={sample}
-                  onChange={(ev) => C(ev.target.value)}
-                />
-              </label>
-            )}
-            <button type="button" onClick={() => download('inventory.csv', sample)}>
-              Download CSV example
-            </button>
-            <p>
-              One item and location per file. Repeat the count for each distinct order. Counts expire after 24
-              hours.
-            </p>
-            <label>
-              Target units
               <input
-                type="number"
-                value={target}
-                onChange={(ev) => T(ev.target.value)}
-                min={0}
-                max={999999999}
-                placeholder={inherited ? `Use saved target · ${inherited.units}` : 'Ask me in My work'}
-              />
+                type="checkbox"
+                checked={review}
+                onChange={(ev) => {
+                  request(ev.target.checked)
+                  check('')
+                }}
+              />{' '}
+              Request a review
             </label>
-            {inherited && (
-              <p>
-                Using {inherited.units} units for {inherited.sku} at {inherited.location} · Library v
-                {inherited.version}. Enter a number to override it{publish ? ' for this workflow' : ' once'}.
-              </p>
-            )}
-            {publish && (
-              <>
-                <label>
-                  <input
-                    type="checkbox"
-                    disabled={!desktop || c.example}
-                    checked={weekdays}
-                    onChange={(ev) => W(ev.target.checked)}
-                  />{' '}
-                  Weekdays
-                </label>
-                <label>
-                  Time · {c.zone}
-                  <input type="time" required value={time} onChange={(ev) => H(ev.target.value)} />
-                </label>
-              </>
+            {review && (
+              <label>
+                Reviewer
+                <select
+                  aria-label="Reviewer"
+                  required
+                  value={people[1] ? reviewer : ''}
+                  onChange={(ev) => check(ev.target.value)}
+                >
+                  <option disabled value="">
+                    Choose a reviewer
+                  </option>
+                  {choices(owner)}
+                </select>
+              </label>
             )}
           </>
         )}
-        {group.length > 1 && (
-          <p>{copies ? `${participants.length} copies` : `One job with ${group.length} participants`}</p>
+        {!desktop ? (
+          <p>Open the desktop app to connect a model and assign work.</p>
+        ) : missing ? (
+          <p>Select an active employee.</p>
+        ) : (
+          offlineEmployee && (
+            <div>
+              <p>{offlineEmployee.name} needs a model to work on this task.</p>
+              {c.models.length ? (
+                <button type="button" onClick={() => select(offlineEmployee.id, 'manage')}>
+                  Manage {offlineEmployee.name}…
+                </button>
+              ) : (
+                <button type="button" onClick={() => open('connections')}>
+                  Server Rack…
+                </button>
+              )}
+            </div>
+          )
         )}
-        <p>{turns ? `${turns} model steps per pass` : 'Local rules only · no AI'} · No purchases</p>
-        {preview && (
-          <p>
-            Dry run · {preview.message} Publishing creates a new version. Existing jobs keep their version.
-          </p>
-        )}
-        <button type="submit" className="primary" disabled={reading || owner === reviewer}>
-          {!publish && <Glyph name="assign" />}{' '}
-          {publish ? (preview ? 'Publish' : 'Preview workflow') : 'Assign now'}
+        <button type="submit" className="primary" disabled={!desktop || !ready || !brief.trim() || sending}>
+          <Glyph name="assign" /> Assign now
         </button>
-        {owner === reviewer && <p>Choose a separate reviewer.</p>}
       </form>
     </>
   )

@@ -7,9 +7,10 @@ import { type TestContext, test } from 'node:test'
 import { sample } from '../src/core/inventory'
 import { supervisor } from '../src/core/organization'
 import { validateSnapshot } from '../src/core/restore'
+import { newEmployee, options, templates } from '../src/core/rosterTemplates'
 import { staffChoices } from '../src/core/staffing'
 import { analysts, person } from '../src/core/team'
-import type { Command } from '../src/core/types'
+import type { Command, Profile } from '../src/core/types'
 import { Scheduler } from '../src/runner/scheduler'
 import { Store } from '../src/runner/store'
 
@@ -266,3 +267,39 @@ test('An owner-set budget and prices still verify after a restart between review
   assert.equal(f.poll().revision, result.revision)
   assert.deepEqual(staffChoices(f.current(), manager).hire, [])
 })
+
+test('automatic desk profiles stay general while specialist templates remain selectable', () => {
+  const people: Profile[] = []
+  for (let index = 0; index < 64; index++) people.push(newEmployee(people))
+  const manager = newEmployee([], 'O01')
+  assert.equal(manager.roles[0], 'Operations manager')
+  for (const p of [...people, manager]) {
+    assert.doesNotMatch(
+      [p.roles[0], p.charter, p.personality].join(' '),
+      /inventory|stock|shortage|warehouse|missing counts/i,
+    )
+  }
+  assert(options.some((r) => r.roles[0] === 'Stock clerk'))
+  const distributor = templates.find((t) => t.name === 'Small distributor')
+  assert(
+    distributor?.people.some((e) => e.roles[0] === 'Operations manager' && e.charter.includes('shortages')),
+  )
+})
+
+for (const key of ['operations-manager', 'communications-writer']) {
+  test(`a manager hiring ${key} gets a general role, independent of the distributor template`, async (t) => {
+    const f = await setup(t)
+    const review = f.propose('hire', key).approvals?.[0]
+    assert.equal(review?.state, 'pending')
+    f.vote('approve')
+    const done = f.poll()
+    const staff = person(done, 'E-105')
+    assert.equal(staff.roles[0].toLowerCase().replace(' ', '-'), key)
+    assert.doesNotMatch(
+      `${staff.charter} ${staff.personality}`,
+      /stock|inventory|shortage|missing counts|warehouse/i,
+    )
+    assert(review.body.includes(staff.charter))
+    validateSnapshot(done)
+  })
+}

@@ -1,4 +1,4 @@
-import { check } from '../core/inventory'
+import { check } from '../core/records'
 import { meetingTranscript } from '../core/meetings'
 import {
   noteExtension,
@@ -47,7 +47,7 @@ Use separate files in your desk's files/ folder for longer references.
   It informs conversations, meetings and management. Edit it or empty the file
   to remove it from those turns. Use up to 2048 UTF-8 bytes. It never grants tools or loads references.
 - One file in prompts/ applies to the current activity. Use inventory.md for
-  stock checks, writing.md for drafts and reviews, talk.md for questions,
+  stock checks, task.md for open assignments, writing.md for reviewed drafts, talk.md for questions,
   manager.md for decisions, interview.md for answers, analysis.md for
   delegated work and meeting.md for meetings. Manager and analysis prompts
   start with guidance on people, resource use and profit. Edit or clear
@@ -114,7 +114,7 @@ export class Workspace {
       disk.seed([name, 'FOLDERS.md'], folderGuide)
       disk.seed([name, 'PRL.csv'], defaultPRL)
       for (const dir of ['tools', 'inbox', 'receipts']) disk.mkdir(name, dir)
-      for (const folder of ['templates', 'branding', 'policies', 'reference', 'art']) {
+      for (const folder of ['templates', 'branding', 'metrics', 'policies', 'reference', 'art']) {
         try {
           disk.seedLibraryFolder(name, folder)
         } catch {
@@ -148,7 +148,7 @@ export class Workspace {
       if (e.kind === 'ai')
         disk.seed(
           [...parts, 'tools.txt'],
-          '# Approved tools for this desk. One SHA-256 and tool name per line.\n',
+          '# One SHA-256 and tool name per line. To grant task access to one document use a line like read library/branding/voice.md\n',
         )
       disk.seed([...parts, 'job.md'], hint(`${e.name} · ${e.roles[0]} at setup. Add job instructions below.`))
       disk.seed([...parts, 'context.md'], hint('Add background for this employee below.'))

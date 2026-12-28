@@ -16,7 +16,8 @@ import {
 } from '../src/core/types'
 import { ready } from '../src/core/work'
 import { writingLimits } from '../src/core/writing'
-import { models, prompt } from '../src/runner/ollama'
+import { models } from '../src/runner/ollama'
+import { writingPrompt } from '../src/runner/writing'
 import { Scheduler } from '../src/runner/scheduler'
 import { Store } from '../src/runner/store'
 
@@ -101,12 +102,12 @@ test('the editor reads the exact metered draft and can request one evidenced rev
   assert.equal(j.kind, 'writing')
   assert.equal(j.stage, 'prepare')
   assert.equal(file(c, j.source).body, brief)
-  assert.match(prompt(c, j, now), /Friendly, concise and warm/)
+  assert.match(writingPrompt(c, j), /Friendly, concise and warm/)
   c = turn(c, 'Join our Wednesday coffee tasting at 10 am in the Willow room.')
   const v1 = file(c, c.jobs[0].report)
   assert.equal(v1.author, write.owner)
   assert.equal(c.jobs[0].stage, 'review')
-  const reviewPrompt = prompt(c, c.jobs[0], now)
+  const reviewPrompt = writingPrompt(c, c.jobs[0])
   assert(reviewPrompt.includes(v1.body) && reviewPrompt.includes(brief))
   assert(!reviewPrompt.includes('Friendly, concise and warm'))
   assert(reviewPrompt.includes('"Marco" wrote the draft. You are the independent reviewer.'))
@@ -116,7 +117,7 @@ test('the editor reads the exact metered draft and can request one evidenced rev
   assert(changes.body.includes(v1.digest))
   assert.equal(c.jobs[0].stage, 'prepare')
   assert.equal(c.jobs[0].report, undefined)
-  assert.match(prompt(c, c.jobs[0], now), /Please include the request/)
+  assert.match(writingPrompt(c, c.jobs[0]), /Please include the request/)
   c = turn(c, draft)
   c = turn(c, accept)
   const approved = c.jobs[0]

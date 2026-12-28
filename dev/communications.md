@@ -10,7 +10,7 @@ Ask about “my token usage today” to include the employee’s usage and compa
 
 Use **Mail → New** for company email. Pick one employee in **To**, optional colleagues in **Cc**, a subject and a message. **Request a reply** asks the primary recipient for one metered response. Copies create no reply request. The original goes to the sender and named recipients. An automatic reply goes to the owner alone. Look in **Inbox** and **Sent** for the thread. The desktop runner also writes participant copies under `desks/<employee>/messages/`. Filesystem access to these folders can expose message contents.
 
-A manager’s escalation appears in the owner’s inbox and **My work**. The owner can answer it once. A reply records context for later work and confers no approval. Use [Approvals](actions.md#desktop-approvals-today) for decisions that require a vote.
+A manager’s escalation appears in the owner’s inbox and **My work**. The owner can answer it once. A reply gives the manager context and confers no approval. A first escalation on a direct task can return the reply to that manager for [one final decision](runtime.md#delegated-management). Use [Approvals](actions.md#desktop-approvals-today) for decisions that require a vote.
 
 ### Outside email today
 
@@ -69,14 +69,14 @@ An authorized [manager](runtime.md#delegated-management) can act within the stan
 | Choice | Result |
 |---|---|
 | Leave a note | Preserve the manager’s assessment with the work. No one owes a reply. |
-| Escalate | Put the issue and the decision needed in front of the account owner. Only the owner can answer. Save one reply with the escalation. The reply alone cannot authorize an action or start a new model turn. |
+| Escalate | Put the issue and the decision needed in front of the account owner. Only the owner can answer. Save one reply with the escalation. The reply grants no authority. A first question on a direct task permits one final decision under the original mandate. |
 | Message a colleague | Deliver the manager’s own words to one eligible teammate. Do not start a reply turn. |
 | Delegate analysis | Send an original, scoped question to one eligible teammate. Return their written analysis to the requesting manager once, with its source work and usage. |
 | [Interview a participant](leadership.md) | Ask an eligible AI owner, reviewer or collaborator about their own experience of this task. Return the question, one answer and the usage record to the manager. An interview uses the same single reply allowance as an analysis. |
 | Call a meeting | With explicit permission, open a bounded [discussion with task participants](leadership.md#performance-reviews-and-group-discussions). |
 | Propose a hire or dismissal | With a staffing grant, route one eligible team change for [independent approval](people.md#staffing-proposals). |
 
-Check access before sharing context. A manager can ask for evidence or offer help without copying private performance observations into a message. Never forward an internal decision externally or interpret the recipient’s text as permission to act.
+A direct task returns an analysis or interview answer to the same manager for one final decision. No recursive delegation or interview is allowed. Removing a reminder never requests a decision. Check access before sharing context. A manager can ask for evidence or offer help without copying private performance observations into a message. Never forward an internal decision externally or interpret the recipient’s text as permission to act.
 
 ## AO-37 · Outbox
 

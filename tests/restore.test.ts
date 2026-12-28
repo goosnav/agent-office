@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { backup, unlock } from '../src/browser/backup'
+import { backup, openZip, saveZip, unlock } from '../src/browser/backup'
 import { commit } from '../src/core/company'
 import { nextQuestion } from '../src/core/conversation'
 import { observations } from '../src/core/guidance'
@@ -209,6 +209,106 @@ test('writing revisions retain exact draft, feedback, bounded responses and deci
       b.files[2].digest = digest(b.files[2].body)
     },
   )
+})
+
+const task = { type: 'task', owner: pair.owner, brief: 'Compare the two routes.' } as const
+function observe(c: Company, output = '@tools/route west') {
+  const lease = randomUUID()
+  return send(send(c, { type: 'claim', id: 'W-1', lease }), {
+    type: 'finish',
+    lease,
+    inputTokens: 160,
+    outputTokens: 24,
+    output,
+    observation: 'Four stops',
+  })
+}
+
+test('Task transfers preserve the requester and the sole completed response, including later discussion', () => {
+  const open = send(company(local), task)
+  assert.equal(restore(open).jobs[0].stage, 'prepare')
+  const done = complete(open, '  The west route has fewer stops.  ')
+  assert.equal(restore(done).jobs[0].stage, 'complete')
+  const long = send(send(open, { type: 'claim', id: 'W-1', lease: 'long' }), {
+    type: 'finish',
+    lease: 'long',
+    output: 'Travel log. '.repeat(1000),
+    inputTokens: 473,
+    outputTokens: 2048,
+  })
+  assert.equal(restore(long).files[1].body.length, 11999)
+  const asking = send(done, { type: 'ask', recipient: pair.owner, body: 'Which route?' })
+  const topic = send(asking, { type: 'answer', id: 'M-1', lease: 'question' })
+  assert.equal(restore(topic).memos[0].evidence, done.jobs[0].report)
+  reject(
+    done,
+    (b) => (b.jobs[0].reviewer = pair.reviewer),
+    (b) => (b.jobs[0].result = b.jobs[0].report),
+    (b) => (b.jobs[0].target = 1),
+    (b) => (b.jobs[0].workflow = 1),
+    (b) => b.jobs[0].collaborators.push(pair.reviewer),
+    (b) => (b.jobs[0].stage = 'review'),
+    (b) => (b.files[0].name = 'brief.txt'),
+    (b) => (b.files[1].author = pair.reviewer),
+    (b) => (b.files[1].name = 'stock.csv'),
+    (b) => (b.turns[0].input = 8193),
+    (b) => (b.turns[0].output = 2049),
+    (b) => (b.turns[0].taskProfile = 999),
+    (b) => (b.turns[0].observation = 'New request'),
+    (b) => (b.turns[0].response = 'Different answer.'),
+    (b) => {
+      b.files[1].body = 'Changed'
+      b.files[1].digest = digest(b.files[1].body)
+    },
+  )
+})
+
+test('A ZIP preserves observations as data, cancels a running lease and carries no tool permissions', async () => {
+  const one = observe(send(company(local), task))
+  const two = observe(one, '@"tools/route helper" east')
+  const three = observe(two)
+  const running = send(three, { type: 'claim', id: 'W-1', lease: 'old' })
+  const password = randomUUID()
+  const bundle = await openZip(await saveZip(running, password), password)
+  const copy = send(undefined, {
+    type: 'importCompany',
+    ...bundle,
+    snapshot: { ...bundle.snapshot, id: 'old' },
+  })
+  assert.equal(copy.jobs[0].stage, 'blocked')
+  assert.equal(copy.paused, true)
+  assert.deepEqual(copy.models, [])
+  assert.equal(ready(copy), undefined)
+  assert.equal(copy.turns.at(-1)?.status, 'unknown')
+  assert.equal(copy.turns.filter((t) => t.observation).length, 3)
+  assert.throws(() => send(copy, { type: 'finish', lease: 'old', output: 'late answer' }))
+  const done = complete(three, 'The west route has four stops.')
+  assert.deepEqual(restore(done).files, done.files)
+  reject(
+    done,
+    (b) => (b.turns[0].observation = undefined),
+    (b) => (b.turns[0].observation = '\0'),
+    (b) => (b.turns[0].response = 'An ordinary answer'),
+    (b) => (b.turns[0].status = 'failed'),
+    (b) => b.turns.unshift({ ...b.turns[0], lease: 'extra' }),
+  )
+  reject(complete(complete(send(company(), assign))), (b) => (b.turns[0].observation = 'Unexpected'))
+})
+
+test('Reassignment, retries and manager interviews remain valid for an unreviewed task', () => {
+  const managed = send(company(local), delegation)
+  let c = send(managed, task)
+  c = send(c, { type: 'reassign', id: 'W-1', owner: pair.reviewer })
+  c = complete(c, 'West has four stops.')
+  const waiting = decision(c, 'interview', pair.reviewer)
+  assert.equal(waiting.dispatches?.[1].kind, 'interview')
+  const closed = answerInterview(send(waiting, interviewTurn))
+  assert.equal(interviews(restore(closed))[0].employee, pair.reviewer)
+  const blocked = complete(send(company(local), task))
+  assert.equal(restore(blocked).jobs[0].stage, 'blocked')
+  const retry = send(blocked, { type: 'retryTask', id: 'W-1' })
+  assert.equal(restore(complete(retry, 'West.')).jobs[0].stage, 'complete')
+  assert.equal(restore(send(retry, { type: 'veto', id: 'W-1', reason: 'Canceled' })).jobs[0].stage, 'vetoed')
 })
 
 test('running work and questions are fenced, pending charges retained, orphan attempts rejected', () => {

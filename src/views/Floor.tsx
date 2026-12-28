@@ -4,7 +4,15 @@ import { Glyph } from '../browser/Glyph'
 import { seats } from '../core/seats'
 import { box, Desk, Furniture, Sprite, Symbols, translate } from './spatialArt'
 import { movement, positions } from './spatialMovement'
-import { contains, type Point, type Rect, readCamera, saveCamera, type ViewProps } from './spatialPlan'
+import {
+  contains,
+  occupiesDesk,
+  type Point,
+  type Rect,
+  readCamera,
+  saveCamera,
+  type ViewProps,
+} from './spatialPlan'
 import { useOfficePlan } from './useOfficePlan'
 import './spatial.css'
 
@@ -44,7 +52,7 @@ function MapView({
     () => new Map(seats(company.positions).map((s) => [s.id, s.label])),
     [company.positions],
   )
-  const roster = useMemo(() => company.employees.filter((p) => !p.archived), [company.employees])
+  const roster = useMemo(() => company.employees.filter(occupiesDesk), [company.employees])
   const occupied = useMemo(() => new Map(roster.map((p) => [p.station, p])), [roster])
   const key = `ao/floor/${company.id}/${company.positions}`
   const [camera, setCamera] = useState(() => {
@@ -562,23 +570,21 @@ function MapView({
                 <Furniture key={`${f.x}/${f.z}`} item={f} />
               ))}
           </g>
-          {roster
-            .filter((p) => p.kind === 'ai')
-            .map((p) => (
-              <g
-                key={p.id}
-                data-walking={p.id}
-                data-home={p.station}
-                className="ao-hit"
-                onPointerEnter={() => setHint(`${p.name} · ${p.roles[0]}`)}
-              >
-                <title>{p.name}</title>
-                <ellipse rx=".39" ry=".35" fill="#23383247" />
-                <g transform="scale(.57) translate(0 .38)">
-                  <Sprite person={p} />
-                </g>
+          {roster.map((p) => (
+            <g
+              key={p.id}
+              data-walking={p.id}
+              data-home={p.station}
+              className="ao-hit"
+              onPointerEnter={() => setHint(`${p.name} · ${p.roles[0]}`)}
+            >
+              <title>{p.name}</title>
+              <ellipse rx=".39" ry=".35" fill="#23383247" />
+              <g transform="scale(.57) translate(0 .38)">
+                <Sprite person={p} />
               </g>
-            ))}
+            </g>
+          ))}
         </g>
       </>
     ),
@@ -726,11 +732,17 @@ function MapView({
           {picked.length} selected
           {assign && (
             <>
-              <button type="button" onClick={() => assign(picked, false)}>
-                Assign once
-              </button>
+              {company.example && (
+                <button type="button" onClick={() => assign(picked, false)}>
+                  Assign once
+                </button>
+              )}
               <button type="button" onClick={() => assign(picked, true)}>
-                Give each a copy ({picked.length})
+                {company.example
+                  ? `Give each a copy (${picked.length})`
+                  : picked.length > 1
+                    ? 'Assign to group'
+                    : 'Assign work…'}
               </button>
             </>
           )}

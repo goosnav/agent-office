@@ -1,7 +1,7 @@
 import { z } from 'zod'
-import { check } from './inventory'
+import { check } from './records'
 import { available, seats } from './seats'
-import { human, offline, roster } from './team'
+import { offline, roster } from './team'
 import { handbook, type Starter, starterFields, teamLinks } from './starter'
 import { type Company, CompanySchema, type Positions, PurposeSchema } from './types'
 
@@ -40,7 +40,7 @@ const template = z.strictObject({
           .optional(),
       }),
     )
-    .max(63),
+    .max(64),
 })
 
 // Templates are plain text. Inspect individual decoded fields, including GLB
@@ -112,7 +112,7 @@ function checkAvatar(uri: string) {
 function validate(data: unknown) {
   // Bound collections before asking the schema to report per-element errors.
   if (data && typeof data === 'object' && 'people' in data && Array.isArray(data.people)) {
-    check(data.people.length <= 63, 'Use up to 63 employees in a company template.')
+    check(data.people.length <= 64, 'Use up to 64 employees in a company template.')
     for (const p of data.people)
       check(!Array.isArray(p?.roles) || p.roles.length <= 12, 'Use up to 12 roles per employee.')
   }
@@ -125,7 +125,7 @@ function validate(data: unknown) {
         `Check template employee ${path[1] + 1}. Use a name, 1–12 roles, job description, personality, shirt color and optional local character and desk.`,
       )
     throw Error(
-      'Invalid company template. Check the company details and use up to 63 employees with no extra fields.',
+      'Invalid company template. Check the company details and use up to 64 employees with no extra fields.',
     )
   }
   const value = parsed.data
@@ -135,9 +135,8 @@ function validate(data: unknown) {
   } catch {
     throw Error('Use a valid time zone such as UTC or Europe/London.')
   }
-  check(value.people.length < value.positions, 'Choose enough positions for every employee and the owner.')
+  check(value.people.length <= value.positions, 'Choose enough positions for every employee.')
   const open = new Set(seats(value.positions).map((s) => s.id))
-  open.delete('O01')
   for (const body of Object.values(value.handbook ?? {})) checkText(body)
   teamLinks(value.people)
   for (const p of value.people) {
@@ -147,10 +146,7 @@ function validate(data: unknown) {
       !p.roles.some((r) => r.toUpperCase() === 'CEO'),
       'The new owner starts as CEO. Remove CEO from AI roles.',
     )
-    check(
-      !p.station || open.delete(p.station),
-      'Choose distinct desks on this plan and leave O01 to the owner.',
-    )
+    check(!p.station || open.delete(p.station), 'Choose distinct desks on this plan.')
     if (p.avatar) checkAvatar(p.avatar)
   }
   return value
@@ -159,10 +155,9 @@ function validate(data: unknown) {
 // Keep valid choices first, even if the wizard changes plan or roster. Try
 // role-appropriate seats for unplaced employees before using spare offices.
 export function planTemplatePeople(people: Starter[], positions: Positions) {
-  check(people.length < positions, 'Choose enough positions for every employee and the owner.')
+  check(people.length <= positions, 'Choose enough positions for every employee.')
   const managers = teamLinks(people)
   const free = new Set(seats(positions).map((s) => s.id))
-  free.delete('O01')
   const assigned = people.map((p) => (p.station && free.delete(p.station) ? p.station : undefined))
   const empty = { positions, employees: [], released: [] }
   for (const [i, p] of people.entries()) {
@@ -185,12 +180,11 @@ export function planTemplatePeople(people: Starter[], positions: Positions) {
 }
 
 export function exportCompanyTemplate(c: Company): string {
-  const owner = human(c)
   const staff = roster(c).filter((e) => e.kind === 'ai')
   check(staff.reduce((total, e) => total + (e.avatar?.length ?? 0), 0) <= templateByteLimit, sizeError)
   const models = new Set(staff.map((e) => e.model).filter((m) => m !== offline))
   const hint = models.size === 1 ? [...models][0].match(/^([^@]+)@[a-f0-9]{64}$/)?.[1] : undefined
-  const desks = new Map(staff.map((e) => [e.id, e.station === 'O01' ? owner.station : e.station]))
+  const desks = new Map(staff.map((e) => [e.id, e.station]))
   const people = staff.map(({ id, name, roles, charter, personality, color, avatar }) => {
     const ordinary = roles.filter((role) => role.toUpperCase() !== 'CEO')
     return {

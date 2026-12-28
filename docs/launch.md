@@ -53,7 +53,7 @@ If you enable team leads during setup they can review and delegate work using th
 
 **File → Save as template** downloads a reusable `.office-template.json` up to 24 MB. Choose **Load…** beside **Company template** in setup, enter the new owner's name and review the settings. The file is unencrypted. Inspect free text and any embedded characters before sharing. It includes setup details, active AI profiles, the current org chart, proposed objectives and the original handbook. Permissions, accounts, activities, local edits and conversation history remain in the original company. Use an encrypted backup for history.
 
-The app opens the only live company automatically. For several companies it shows a picker. Use **File → New company…** to run setup again or **View → Open in new tab** for a separate view of the current company.
+The app opens the only live company automatically. Click **Agent Office** to open Home, play or pause any company, start another, open a backup or confirm deletion. See [company storage](../dev/company-file.md#home-and-deletion). For several companies it shows a picker. Use **File → New company…** to run setup again or **View → Open in new tab** for a separate view of the current company.
 
 ## Choose an AI source
 
@@ -63,7 +63,7 @@ On desktop use **Review company → AI source** or **Server Rack**. The wizard c
 | --- | --- |
 | Codex CLI | Install [Codex](https://developers.openai.com/codex/cli/), run `codex login` and choose ChatGPT. The office checks the account and reported allowance before each request. A reported full window blocks generation. |
 | Claude Code | Install [Claude Code](https://code.claude.com/docs/en/quickstart) and run `claude auth login` using your own Claude plan. Sign in directly in the original client. The office verifies the login before use. |
-| Local rules & Ollama | Select **Local rules** for offline stock checks or choose a downloaded local model. Refresh after installing. Local code tools require a local model. |
+| Local rules & Ollama | Select **Local rules** for offline stock checks or choose a downloaded local model. Refresh after installing. Direct tool commands in chat require Ollama. In Assign, any connected model can request tools approved for its desk. Custom JavaScript runs only on a supported Linux host. |
 | OpenAI API or Anthropic API | Select the runner environment (`OPENAI_API_KEY` or `ANTHROPIC_API_KEY`) or enter a session key. Choose **List models**, select one, then **Test and use**. Tests and work use API billing. |
 
 For either CLI, click **Check again** after signing in. Leave the model empty for the native default or enter a model name your account supports. Click **Test and use** to run one short synthetic request. Complete setup within ten minutes. In Server Rack, click **Connect**, then choose the execution profile in each employee’s **Manage** panel. Existing employees keep their current selection. After changing the CLI, account or model, retest and select the new profile. A pasted key stays in runner memory. After quitting, reconnect with the same key and model. Disconnect removes access for that company.
@@ -86,7 +86,7 @@ When two companies share a name, the switcher shows the folder first, such as **
 | Background for that employee | `context.md` inside the desk |
 | Shared instructions | `prompts/company.md` inside the company folder |
 | Optional AI role brief | `role.md` in that desk after generation. Keep it under 2,048 UTF-8 bytes. Edit to guide conversations, meetings and management or empty to omit. |
-| One activity | `profile.md`, `inventory.md`, `writing.md`, `talk.md`, `manager.md`, `interview.md`, `analysis.md` or `meeting.md` in `prompts/` |
+| One activity | `profile.md`, `task.md`, `inventory.md`, `writing.md`, `talk.md`, `manager.md`, `interview.md`, `analysis.md` or `meeting.md` in `prompts/` |
 | Local copies of authored work and correspondence | `files/` and `messages/` inside the desk. For personal performance reports use **Performance → Download report**. |
 
 Edit the instruction files in a text editor and save as UTF-8 Markdown. For example, add “Double-check deliveries with repeated order IDs” to `prompts/inventory.md`. The next relevant model turn reads the company and activity instructions plus the employee’s job and context. Keep key instructions first. The runner trims optional text to fit the activity. Short local Talk questions start at 2,048 context tokens with a 320-token output limit. Longer messages and explicit references get more room. Ask about `@self/profile.md`, `@self/job.md`, `@self/context.md` or `@self/role.md` for a short passage. Local rules ignore these files. Saving a file never starts a model call.

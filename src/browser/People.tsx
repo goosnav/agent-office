@@ -1,12 +1,12 @@
 import { lazy, Suspense, useState } from 'react'
 import { available, seats } from '../core/seats'
 import { callType, isHosted, isPlan } from '../core/source'
-import { analysts, ceo, colors, offline, roster } from '../core/team'
+import { ceo, colors, offline, roster } from '../core/team'
 import type { Positions, Profile } from '../core/types'
 import { desktop } from './client'
 import { EmployeePicker } from './EmployeePicker'
 import { Glyph } from './Glyph'
-import { freeColor, newEmployee, RoleTemplate } from './StarterTeam'
+import { newEmployee, RoleTemplate } from './StarterTeam'
 import { attempt, Heading, modelName, useOffice } from './shared'
 
 const Preview = lazy(() => import('../views/spatialPreview'))
@@ -100,7 +100,7 @@ export function People({ hire }: { hire: boolean }) {
           people={people}
           index={hire ? -1 : people.indexOf(e)}
           disabled={busy}
-          allowHire={hire || people.length < c.positions}
+          allowHire={hire || people.length <= c.positions}
           pick={(index) => {
             if (!leave()) return
             if (index < 0) open('hire')
@@ -116,11 +116,7 @@ export function People({ hire }: { hire: boolean }) {
             P(job.personality)
           }}
         />
-        {request && !brief && (
-          <small role="status">
-            AI role brief · {request.failure || request.state}
-          </small>
-        )}
+        {request && !brief && <small role="status">AI role brief · {request.failure || request.state}</small>}
         {brief && (
           <details>
             <summary>AI role brief</summary>
@@ -158,52 +154,52 @@ export function People({ hire }: { hire: boolean }) {
             onChange={(ev) => P(ev.target.value)}
           />
         </label>
-        <Suspense fallback={<span aria-busy="true">Loading preview…</span>}>
-          <Preview employee={{ ...e, ...field }} />
-        </Suspense>
-        <label>
-          Clothing color
-          <input type="color" value={color} onChange={(ev) => setColor(ev.target.value)} />
-        </label>
-        <div className="row">
-          {colors.map((v) => (
-            <button
-              type="button"
-              aria-label={`Wear ${v}`}
-              aria-pressed={v === color}
-              key={v}
-              className="swatch"
-              style={{ backgroundColor: v }}
-              onClick={() => setColor(v)}
-            />
-          ))}
-        </div>
-        <label>
-          Custom character · GLB
-          <input
-            type="file"
-            accept=".glb"
-            onChange={(ev) => {
-              const f = ev.target.files?.[0]
-              if (!f) return
-              setBusy(true)
-              attempt(async () => {
-                if (f.size > 8500000) throw Error('Use a GLB smaller than 8.5 MB.')
-                const data = await avatarURI(f)
-                const { validateAvatar } = await import('../views/spatialAvatar')
-                await validateAvatar(data)
-                A(data)
-              }, error).finally(() => setBusy(false))
-            }}
-          />
-        </label>
-        {avatar && (
-          <button type="button" onClick={() => A(undefined)}>
-            Use office character
-          </button>
-        )}
         {(hire || e.kind === 'ai') && (
           <>
+            <Suspense fallback={<span aria-busy="true">Loading preview…</span>}>
+              <Preview employee={{ ...e, ...field }} />
+            </Suspense>
+            <label>
+              Clothing color
+              <input type="color" value={color} onChange={(ev) => setColor(ev.target.value)} />
+            </label>
+            <div className="row">
+              {colors.map((v) => (
+                <button
+                  type="button"
+                  aria-label={`Wear ${v}`}
+                  aria-pressed={v === color}
+                  key={v}
+                  className="swatch"
+                  style={{ backgroundColor: v }}
+                  onClick={() => setColor(v)}
+                />
+              ))}
+            </div>
+            <label>
+              Custom character · GLB
+              <input
+                type="file"
+                accept=".glb"
+                onChange={(ev) => {
+                  const f = ev.target.files?.[0]
+                  if (!f) return
+                  setBusy(true)
+                  attempt(async () => {
+                    if (f.size > 8500000) throw Error('Use a GLB smaller than 8.5 MB.')
+                    const data = await avatarURI(f)
+                    const { validateAvatar } = await import('../views/spatialAvatar')
+                    await validateAvatar(data)
+                    A(data)
+                  }, error).finally(() => setBusy(false))
+                }}
+              />
+            </label>
+            {avatar && (
+              <button type="button" onClick={() => A(undefined)}>
+                Use office character
+              </button>
+            )}
             <label>
               Execution profile
               <select
@@ -274,57 +270,39 @@ export function People({ hire }: { hire: boolean }) {
           {hire && !busy && <Glyph name="add" />}{' '}
           {busy ? 'Checking GLB…' : hire ? 'Hire employee' : 'Save profile'}
         </button>
-        {hire && people.length === 1 && (
-          <>
-            <p>
-              For stock checks, {analysts[0].name} prepares the file and {analysts[1].name} reviews it.
-            </p>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => {
-                if (!leave()) return
-                const used = people.map((p) => p.color)
-                void add(
-                  analysts.map((p) => {
-                    const shade = used.includes(p.color) ? freeColor(used) : p.color
-                    used.push(shade)
-                    return { ...p, model, color: shade }
-                  }),
-                )
-              }}
-            >
-              <Glyph name="add" /> Hire {analysts[0].name} and {analysts[1].name}
-            </button>
-          </>
-        )}
       </form>
-      {!hire && (
+      {!hire && (e.kind === 'ai' || manager !== e) && (
         <>
-          <Heading>Placement and authority</Heading>
+          <Heading>{e.kind === 'ai' ? 'Placement and authority' : 'Leadership'}</Heading>
           <section>
-            <label>
-              Move desk
-              <select value={station} onChange={(ev) => S(ev.target.value)}>
-                {[e.station, ...available(c, e.roles).map((s) => s.id)].map((id) => (
-                  <option key={id}>{id}</option>
-                ))}
-              </select>
-            </label>
-            <button
-              type="button"
-              disabled={station === e.station}
-              onClick={() => send({ type: 'move', id: e.id, station })}
-            >
-              Move to {station}
-            </button>
+            {e.kind === 'ai' && (
+              <>
+                <label>
+                  Move desk
+                  <select value={station} onChange={(ev) => S(ev.target.value)}>
+                    {[e.station, ...available(c, e.roles).map((s) => s.id)].map((id) => (
+                      <option key={id}>{id}</option>
+                    ))}
+                  </select>
+                </label>
+                <button
+                  type="button"
+                  disabled={station === e.station}
+                  onClick={() => send({ type: 'move', id: e.id, station })}
+                >
+                  Move to {station}
+                </button>
+              </>
+            )}
             {manager !== e && (
               <>
                 <p>{manager.name} will give up the CEO role. The human owner keeps account control.</p>
-                <label>
-                  <input type="checkbox" checked={swap} onChange={(ev) => setSwap(ev.target.checked)} /> Swap{' '}
-                  {manager.station} and {e.station}
-                </label>
+                {manager.kind === 'ai' && e.kind === 'ai' && (
+                  <label>
+                    <input type="checkbox" checked={swap} onChange={(ev) => setSwap(ev.target.checked)} />{' '}
+                    Swap {manager.station} and {e.station}
+                  </label>
+                )}
                 <button type="button" onClick={() => send({ type: 'transfer', id: e.id, swap })}>
                   Transfer CEO to {e.name}
                 </button>
@@ -353,15 +331,16 @@ export function People({ hire }: { hire: boolean }) {
 export function Plan() {
   const { c, send } = useOffice()
   const [size, setSize] = useState<Positions>(c.positions)
-  const [mapping, map] = useState(Object.fromEntries(roster(c).map((e) => [e.id, e.station])))
+  const seated = roster(c).filter((p) => p.kind === 'ai')
+  const [mapping, map] = useState(Object.fromEntries(seated.map((e) => [e.id, e.station])))
   const options = seats(size)
   return (
     <>
       <Heading>Floor plan</Heading>
       <section>
         <p>
-          {roster(c).length} staffed · {c.positions - roster(c).length} vacant · {available(c, []).length}{' '}
-          general seats
+          {seated.length} staffed · {c.positions - seated.length} vacant · {available(c, []).length} general
+          seats
         </p>
         <label>
           Preview plan
@@ -371,7 +350,7 @@ export function Plan() {
             ))}
           </select>
         </label>
-        {roster(c).map((e) => (
+        {seated.map((e) => (
           <label key={e.id}>
             {e.name}
             <select value={mapping[e.id]} onChange={(ev) => map({ ...mapping, [e.id]: ev.target.value })}>

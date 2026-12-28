@@ -119,7 +119,9 @@ export function artPrompt(request: NonNullable<ReturnType<typeof artRequest>>, g
 export function officeArt(c: Company): ArtCollection {
   const desks = new Map<string, Art>()
   const walls = new Map<string, Art>()
-  const staff = new Map(c.employees.filter((e) => !e.archived).map((e) => [e.id, e.station]))
+  const staff = new Map(
+    c.employees.filter((e) => !e.archived && e.kind === 'ai').map((e) => [e.id, e.station]),
+  )
   for (const m of c.memos) {
     if (!m.pin) continue
     const station = staff.get(m.author)

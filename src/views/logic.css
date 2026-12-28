@@ -265,26 +265,15 @@
   background: #f4e5bb;
 }
 .lg-team {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(158px, 1fr));
-  gap: 8px;
-  padding: 14px;
-  background: var(--fw-rail);
-}
-.lg-team button {
-  min-width: 0;
-  text-align: left;
-  align-items: stretch;
+  display: flex;
   flex-direction: column;
-  padding: 7px;
-  gap: 2px;
 }
-.lg-team button:first-child {
-  grid-column: 1 / -1;
-  border-left: 4px solid var(--accent);
+.lg-team .lg-summary {
+  flex: none;
 }
-.lg-team button[aria-pressed="true"] strong {
-  text-decoration: underline;
+.lg-team .orgChart {
+  flex: 1;
+  min-height: 100px;
 }
 @media (max-width: 600px), (pointer: coarse) {
   .ao-logic :is(select, textarea, input) {

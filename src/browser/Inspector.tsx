@@ -15,7 +15,7 @@ import Meetings from './Meetings'
 import { ModelSource } from './ModelSource'
 import { People, Plan } from './People'
 import { Performance } from './Performance'
-import { ClosePanel, Heading, modelName, status, useDraft, useOffice, when } from './shared'
+import { ClosePanel, Heading, modelName, status, turnLabel, useDraft, useOffice, when } from './shared'
 import Targets from './Targets'
 import { Assignment, Files, JobDetail, Progress } from './Work'
 
@@ -88,7 +88,7 @@ function Connections() {
           .reverse()
           .map((t) => (
             <p key={t.lease}>
-              {t.work} · {t.employee} · {modelName(t.model, c.models)} · {t.status}{' '}
+              {t.work} · {t.employee} · {modelName(t.model, c.models)} · {turnLabel(t)}{' '}
               {t.input !== undefined && ` · ${t.input} in ${t.output} out`}
             </p>
           ))}
@@ -126,7 +126,7 @@ function Notices() {
           ))}
         </section>
       )}
-      {kind === 'library' && <Targets />}
+      {kind === 'library' && (c.example || !!c.targets?.length) && <Targets />}
       {kind !== 'address' && <Heading>{kind === 'board' ? 'Corkboard' : 'Library · Principles'}</Heading>}
       <section>
         {kind === 'address' && (
@@ -206,6 +206,7 @@ function Content() {
     case 'manage':
       return <People hire={false} />
     case 'assign':
+    case 'inventory':
     case 'publish':
       return <Assignment />
     case 'plan':
@@ -263,9 +264,6 @@ function Content() {
           <Heading>Supply Corner</Heading>
           <section>
             <Catalog root="tools" />
-            <p>Inventory reader · One SKU per CSV. Counts distinct order IDs.</p>
-            <p>Stock checker · Verifies file structure, units and source calculations.</p>
-            <p>File Room · Saves output by content digest.</p>
           </section>
         </>
       )
@@ -281,7 +279,7 @@ export function Inspector({
   embedded?: boolean
 }) {
   const { c, e, section, open } = useOffice()
-  const seat = seats(c.positions).find((s) => s.id === e.station)
+  const seat = e.kind === 'ai' && seats(c.positions).find((s) => s.id === e.station)
   return (
     <aside className="panel inspector" aria-label="Inspector">
       {(!embedded || Object.hasOwn(labels, section)) && (
@@ -300,7 +298,7 @@ export function Inspector({
       >
         {Object.hasOwn(labels, section) && (
           <>
-            {section === 'progress' && !inOffice && (
+            {section === 'progress' && !inOffice && e.kind === 'ai' && (
               <div className="preview">
                 <Suspense fallback={<span aria-busy="true">Loading portrait…</span>}>
                   <Portrait employee={e} />
@@ -312,9 +310,9 @@ export function Inspector({
                 <>
                   <div className="row">
                     <strong>{e.name}</strong>
-                    <span>
-                      {seat?.label} · {e.station}
-                    </span>
+                    {seat && (
+                      <span>{seat.label === e.station ? seat.label : `${seat.label} · ${e.station}`}</span>
+                    )}
                   </div>
                   <p>
                     {e.roles.join(', ')} · {status(c, e)}

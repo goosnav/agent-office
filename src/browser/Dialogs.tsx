@@ -146,15 +146,19 @@ export function Dialogs({ dialog, close }: { dialog: string; close: () => void }
               role. In the 3D office, click the room for mouse look. Walk with WASD or the arrow keys and hold
               Shift to run. Press E to interact and Esc for commands. Shift+F10 opens employee actions.
             </p>
-            <p>
-              Northstar runs offline. Select {analysts[0].name} to inspect stock.csv and review a simulated
-              purchase. No supplier receives it.
-            </p>
-            <p>
-              Create a company, then connect a model in Server Rack for AI work on desktop. Hire{' '}
-              {analysts[0].name} and {analysts[1].name}, assign a stock check and upload inventory. Leave
-              Target empty to answer it in My work. Local rules require no model.
-            </p>
+            {c.example ? (
+              <p>
+                Northstar runs offline. Select {analysts[0].name} to inspect stock.csv and review a simulated
+                purchase. No supplier receives it.
+              </p>
+            ) : (
+              <p>
+                Choose a model during setup or connect one in Server Rack and select it in Manage. Choose an
+                employee, click Assign and describe the task. Request a review if you need a second opinion.
+                Check Progress for results. Shift-click desks in the 2D office to give each person the same
+                task.
+              </p>
+            )}
             <p>
               Changes save automatically. Ctrl+S saves a portable company ZIP. File → Back up company saves a
               read-only copy. Download individual files in the File Room.

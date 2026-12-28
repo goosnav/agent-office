@@ -107,7 +107,7 @@ export function Rail({ inOffice, embedded = false }: { inOffice: boolean; embedd
   return (
     <nav className="panel rail" aria-label="Directory">
       <Heading>
-        Directory · {roster(c).length}/{c.positions}
+        Directory · {roster(c).filter((p) => p.kind === 'ai').length}/{c.positions}
         {!embedded && <ClosePanel inOffice={inOffice} />}
       </Heading>
       <div className="find">
@@ -136,13 +136,17 @@ export function Rail({ inOffice, embedded = false }: { inOffice: boolean; embedd
             aria-current={p === e}
             onClick={() => select(p.id)}
           >
-            <span className="shirt" style={{ backgroundColor: p.color }} />
+            {p.kind === 'human' ? (
+              <Glyph name="locate" />
+            ) : (
+              <span className="shirt" style={{ backgroundColor: p.color }} />
+            )}
             <span>
               {p.name}
               {shown.some((other) => other !== p && other.name === p.name) && ` · ${p.id}`}
               <small>{p.roles.join(', ')}</small>
             </span>
-            <span>{p.station}</span>
+            <span>{p.kind === 'human' ? 'You' : p.station}</span>
           </button>
         ))}
         {!shown.length && <p>No employee found.</p>}

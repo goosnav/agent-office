@@ -1,6 +1,6 @@
 import { zipSync } from 'fflate'
 import { z } from 'zod'
-import { check } from '../core/inventory'
+import { check } from '../core/records'
 import { privateContent, validatePortable } from '../core/portable'
 import { validateSnapshot } from '../core/restore'
 import type { Company } from '../core/types'

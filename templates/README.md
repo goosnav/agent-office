@@ -4,7 +4,7 @@ In Agent Office choose **File → New company…** and select the company by nam
 
 Choose **GOOSNAV LLC** to run the two brands, client work and operations under one CEO. It has one managing director and five functional directors. The other three templates create independent companies with their own specialists, budgets and files. Creating all four would give you four separate businesses. They share no staff or work queues.
 
-| Company | AI staff | Seats including CEO | Working documents | First decision |
+| Company | AI staff | Employee desks | Working documents | First decision |
 | --- | ---: | ---: | ---: | --- |
 | [GOOSNAV LLC](goosnav-llc.office-template.json) | 24 | 32 | 12 | Eli and Arthur decide what to postpone when the founder has four hours and three teams need help. |
 | [Goosnav Comics](goosnav-comics.office-template.json) | 12 | 16 | 8 | Peter and Leon investigate a detail missing from a print proof without altering the original art. |
@@ -15,7 +15,7 @@ Choose **GOOSNAV LLC** to run the two brands, client work and operations under o
 
 1. Enter your name. Review the office size, employee charters, reporting lines and team objectives. The included names are fictional. If you rename someone, use their role to match them to the printed instructions.
 2. Choose a working AI source. The team has complete starting profiles. Uncheck **Develop profiles with AI** to skip one startup call per employee. Leave team reviews off for a writer and reviewer only. To involve a manager, enable the leads during setup or choose **Management → Scope → Team** later and review a single lead's objective.
-3. On desktop, open **Library**, use the browse arrow beside **templates** and open **START.md**. Open the named employee, choose **Assign → AI writing · Text** and follow the sheet. Keep the `@library/templates/…` reference in the brief. The named file supplies the facts for this assignment.
+3. On desktop, open **Library**, use the browse arrow beside **templates** and open **START.md**. Open the named employee, choose **Assign** and follow the sheet. Keep the `@library/templates/…` reference in the brief. The named file supplies the facts for this assignment.
 4. Compare the written decision and independent review with the checks in **START.md**. These examples use fictional information. Selecting a template gives nobody permission to hire, spend, publish or send external messages.
 
 ## Move to real work

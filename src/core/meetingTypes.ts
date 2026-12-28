@@ -13,7 +13,7 @@ export const contribution = z.strictObject({ body: prose(2000), next: z.string()
 export const meetingNote = z.strictObject({ after: count.max(64), body: prose(1200), at: count })
 const topic = {
   chair: id,
-  guests: z.array(id).min(1).max(62),
+  guests: z.array(id).min(1).max(63),
   agenda: prose(1200),
   limit: z.int().min(3).max(64).optional(),
   work: id.optional(),
@@ -32,7 +32,7 @@ const meeting = meetingRequest.extend({
   profiles: z
     .array(z.strictObject({ employee: id, profile: count, model: z.string().min(1).max(180) }))
     .min(2)
-    .max(63),
+    .max(64),
   lines: z
     .array(
       z.strictObject({

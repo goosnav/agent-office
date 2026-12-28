@@ -6,8 +6,8 @@
 
 In a working desktop company, use **Meetings** in the Directory. From **Office**, press **Escape** and choose **Meetings**, or interact with a conference table. Opening the panel, joining the room and reading a transcript cost no model turns.
 
-1. Choose an AI **Chair** and invite at least one other AI employee. For individual feedback, invite just that person. **Select all** adds every eligible guest. The largest office fits the human owner, a chair and 62 guests.
-2. Write an **Agenda** of up to 1,200 characters. Optionally link a completed or blocked **Related assignment**. Check that everyone invited may see the agenda and the shared outcome.
+1. Choose an AI **Chair** and invite at least one other AI employee. For individual feedback, invite just that person. **Select all** adds every eligible guest. The largest office fits the human owner, a chair and 63 guests.
+2. Write an **Agenda** of up to 1,200 characters. Optionally link a completed or blocked **Related assignment**. Linking a completed direct task shares the beginning of its result. Check that everyone invited may see the agenda and the shared outcome.
 3. Set **Turn limit** between 3 and 64. The default is 8. Choose **Start meeting**. The chair opens, passes the floor to a guest and writes the closing minutes when the discussion ends.
 
 Only active employees with connected models who are free of other open meetings can be invited. Employees may use different providers. Check the recipients and model routes before sharing sensitive information. **All hands** is a separate text broadcast available even in the example and browser-only edition.
@@ -24,7 +24,7 @@ The room caption shows the agenda and then the most recent contribution by time.
 
 ### Speakers and limits
 
-The current speaker chooses who speaks next from the eligible invitees. Employees can return to a previous speaker, disagree, say they have no input or listen throughout. Only the chair can close. The [runner](../src/core/meetings.ts) restricts handoffs to leave room for minutes and can stop a meeting if a response names an invalid next speaker. The turn limit covers the opening, discussion and closing together. A large roster does not require a turn from every guest.
+The chair can present evidence, ask a question or frame a decision. Each speaker chooses who speaks next from the eligible invitees. Employees can return to a previous speaker, disagree, say they have no input or listen throughout. The model returns its contribution and the next speaker’s ID. The prompt leaves wording and length up to the speaker within the turn budget. Only the chair can close. The [runner](../src/core/meetings.ts) restricts handoffs to leave room for minutes and can stop a meeting if a response names an invalid next speaker. The turn limit covers the opening, discussion and closing together. A large roster does not require a turn from every guest.
 
 | Turn limit | Example use | Deadline from creation |
 |---|---|---|
@@ -36,7 +36,12 @@ The deadline includes ten minutes plus two minutes per possible turn, including 
 
 ### Audience and record
 
-The shared record includes the agenda, invited roster and prior remarks. A linked assignment adds its ID, title, status, owner and reviewer IDs, any fixed validation message about a missing or invalid count, and up to 240 characters from an available review. The runner rechecks that outcome before each turn. Linking the work grants no access to its source files, drafts, private reports or raw error details. Each speaker uses their own profile, applicable [desk instructions](company-file.md#instructions-for-the-next-model-turn), including `prompts/meeting.md`, and any permitted references in those instructions.
+The shared record includes the agenda, invited roster and prior remarks. A linked assignment adds its ID, status and assignee. What else the speakers receive depends on the work.
+
+- **Direct tasks.** When the owner links a completed task in the invitation, each speaker can see up to the first 240 characters of `result.md` and the requester’s ID. Leave the link empty to discuss the agenda alone. A manager’s permission to call a meeting allows sharing the task’s status and participant IDs. It does not authorize sharing the result. The task title stays private because it can contain the first line of the request.
+- **Reviewed work.** Speakers receive the title, reviewer’s ID, any fixed validation message about a missing or invalid count, and up to 240 characters from an available review.
+
+The runner rechecks the outcome before each turn. For a direct result it checks the invitation against the recorded audience, agenda and file version, including when loading a backup. Linking work grants no access to the original brief, tool observations, source files, drafts, private reports or raw error details. Each speaker uses their own profile, applicable [desk instructions](company-file.md#instructions-for-the-next-model-turn), including `prompts/meeting.md`, and any permitted references in those instructions. Review the shared text first because a result or a speaker’s remarks may repeat sensitive information.
 
 When space is tight the runner shortens remarks. It can retain just excerpts of the opening, the latest owner comment and the four most recent remarks, and tells the speaker how many remarks it omitted. A long agenda or local instructions can still leave too little room. Read the attributed transcript before relying on **Draft minutes · AI**. A proposal in the discussion creates no assignment, approval or external message.
 

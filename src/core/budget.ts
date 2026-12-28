@@ -1,8 +1,10 @@
+import { taskLimits } from './task'
 import { chatWindow } from './context'
-import { check } from './inventory'
+import { check } from './records'
 import { isHosted, isPlan } from './source'
 import { offline, person } from './team'
 import type { Command, Company, Job, WorkerCommand } from './types'
+import { addReceipt, emptyReceipts } from './usage'
 import { writingLimits } from './writing'
 
 type Controls = Extract<Command, { type: 'budget' }>
@@ -21,7 +23,11 @@ export function replyTokens(m?: Company['memos'][number]) {
   return window ? window.context + window.output : writingTokens
 }
 export const sizeOf = (j?: Job, model = '') =>
-  !j || j.kind === 'writing' || isPlan(model) ? writingTokens : stockTokens
+  j?.kind === 'task'
+    ? taskLimits.context + taskLimits.output
+    : !j || j.kind || isPlan(model)
+      ? writingTokens
+      : stockTokens
 
 // Only the local runner can attest that generation was never attempted. This
 // marker is bound to the lease and cannot cross a JSON command or provider API.
@@ -64,13 +70,9 @@ export function budgetState(c: Company, at: number, employee?: string) {
   // The rate effective at each admission stays with the receipt, even if
   // today's planning rates have since changed. CLI plans are never priced as APIs.
   const usage = {
-    input: 0,
-    output: 0,
+    ...emptyReceipts(),
     ownInput: 0,
     ownOutput: 0,
-    estimatedUSD: 0,
-    unpriced: 0,
-    plan: 0,
     apiHeld: 0,
   }
   let limits = defaults
@@ -106,17 +108,11 @@ export function budgetState(c: Company, at: number, employee?: string) {
     essential += protectedUse
     if (known) {
       spent += tokens
-      usage.input += t.input ?? 0
-      usage.output += t.output ?? 0
+      addReceipt(usage, t.model, t.input ?? 0, t.output ?? 0, limits.apiRates)
       if (employee === t.employee) {
         usage.ownInput += t.input ?? 0
         usage.ownOutput += t.output ?? 0
       }
-      if (isHosted(t.model)) {
-        const rates = limits.apiRates
-        if (!rates) usage.unpriced += tokens
-        else usage.estimatedUSD += ((t.input ?? 0) * rates.input + (t.output ?? 0) * rates.output) / 1_000_000
-      } else if (isPlan(t.model)) usage.plan += tokens
     } else {
       if (isHosted(t.model)) usage.apiHeld += tokens
       pending += tokens

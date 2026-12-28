@@ -3,7 +3,7 @@ import { readFileSync, realpathSync, statSync } from 'node:fs'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { homedir } from 'node:os'
 import { extname, join, sep } from 'node:path'
-import { check } from '../core/inventory'
+import { check } from '../core/records'
 import { EnvelopeSchema } from '../core/types'
 import { probeCLI } from './cliSources'
 import { models } from './ollama'
@@ -202,8 +202,26 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     case '/api/open-library':
       await openLibraryFolder(store, q.get('company') ?? '', await body(req, 16384))
       return json(res, null)
+    case '/api/metrics':
+      return json(res, store.metrics(q.get('company') ?? ''))
     case '/api/workspace':
       return json(res, store.workspace(q.get('company') ?? ''))
+    case '/api/delete': {
+      const { company, expected } = await body(req, 1024)
+      check(typeof company === 'string' && Number.isSafeInteger(expected), 'Choose a company to delete.')
+      check(
+        !scheduler.isBusy(company),
+        'The company is paused. Wait for the active turn to stop and try again.',
+      )
+      const message = store.remove(company, expected)
+      sources.forget(company)
+      return json(res, message)
+    }
+    case '/api/reply-draft': {
+      const { company, message } = await body(req, 1024)
+      check(typeof company === 'string' && typeof message === 'string', 'Choose a message.')
+      return json(res, scheduler.draft(company, message))
+    }
     case '/api/list':
       return json(res, store.list())
     case '/api/snapshot': {
@@ -219,8 +237,11 @@ async function route(req: IncomingMessage, res: ServerResponse) {
       const publish = await sources.prepare(bearer.slice(7), parsed.data)
       const result = store.apply(parsed.data)
       if (!result.replay) publish?.()
-      scheduler.visit(result.snapshot.id)
+      const cmd = parsed.data.command
+      scheduler.visit(result.snapshot.id, (cmd.type === 'create' || cmd.type === 'hire') && !!cmd.develop)
       scheduler.fence()
+      if ((cmd.type === 'ask' || cmd.type === 'task') && !result.replay)
+        void scheduler.tick().catch(() => console.error('Could not start the reply. Check local storage.'))
       return json(res, result)
     }
     default:

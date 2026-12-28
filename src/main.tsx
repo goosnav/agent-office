@@ -17,13 +17,15 @@ import {
 } from './browser/client'
 import { Dialogs } from './browser/Dialogs'
 import { Glyph } from './browser/Glyph'
+import { Home } from './browser/Home'
+import UsageButton from './browser/UsageButton'
 import { Inspector } from './browser/Inspector'
 import { MeetingCaption } from './browser/Meetings'
 import { companyLabel, type OpenCompany, Setup, savedCompany } from './browser/Setup'
 import { attempt, Heading, Icon, OfficeContext, status, workFor } from './browser/shared'
 import { checklist } from './core/checklist'
 import { exportCompanyTemplate } from './core/companyTemplate'
-import { file } from './core/inventory'
+import { file } from './core/records'
 import { isHosted, isPlan } from './core/source'
 import { human, roster } from './core/team'
 import type { Summary } from './core/transaction'
@@ -57,7 +59,9 @@ function App({
   initial,
   list,
   issues,
+  home,
 }: {
+  home: () => void
   initial: Company
   list: Summary[]
   issues: Awaited<ReturnType<typeof companyIssues>>
@@ -242,25 +246,34 @@ function App({
     if (closed) return
     let stale = false,
       reading = false
-    const timer = setInterval(async () => {
-      if (reading || busy.current) return
-      reading = true
-      try {
-        const next = await snapshot(c.id, c.revision)
-        if (stale) return
-        if (next) update(next)
-        online(true)
-      } catch {
-        if (!stale) online(false)
-      } finally {
-        reading = false
-      }
-    }, 650)
+    const timer = setInterval(
+      async () => {
+        if (reading || busy.current) return
+        reading = true
+        try {
+          const next = await snapshot(c.id, c.revision)
+          if (stale) return
+          if (next) update(next)
+          online(true)
+        } catch (err) {
+          if (
+            !stale &&
+            err instanceof Error &&
+            ['This company no longer exists.', 'Company not found.'].includes(err.message)
+          )
+            return home()
+          if (!stale) online(false)
+        } finally {
+          reading = false
+        }
+      },
+      c.memos.some((m) => !m.profile && (m.state === 'waiting' || m.state === 'running')) ? 260 : 650,
+    )
     return () => {
       stale = true
       clearInterval(timer)
     }
-  }, [c.id, c.revision, closed, update])
+  }, [c.id, c.revision, c.memos, closed, update, home])
   useEffect(() => {
     function key(ev: KeyboardEvent) {
       if (dialog || closed) return
@@ -346,6 +359,7 @@ function App({
   }
   const menus: Record<string, Record<string, () => void>> = {
     File: {
+      'Company home': home,
       'New company…': () => modal('New company'),
       'Open company…': () => modal('Open company'),
       'Company details…': () => modal('Company details'),
@@ -386,6 +400,7 @@ function App({
       Appearance: () => modal('Appearance'),
     },
     Tools: {
+      'Inventory…': () => open('inventory'),
       'Server Rack': () => open('connections'),
       'Supply Corner': () => open('tools'),
       Activity: () => open('activity'),
@@ -436,10 +451,16 @@ function App({
         data-office={mode === 0 || undefined}
       >
         <header className="menus">
-          <div className="brand">
+          <button
+            type="button"
+            className="brand"
+            title="Company home"
+            aria-label="Agent Office home"
+            onClick={home}
+          >
             <Icon name="chimera" />
-            Agent Office
-          </div>
+            <span>Agent Office</span>
+          </button>
           {Object.entries(menus).map(([name, actions]) => (
             <div key={name}>
               <button
@@ -682,13 +703,7 @@ function App({
           </span>
           <span>{c.turns.filter((t) => t.status === 'running').length} working</span>
           <span className="space" />
-          <span>
-            {c.models.some(isHosted) || c.turns.some((t) => isHosted(t.model))
-              ? 'API costs billed separately'
-              : c.models.some(isPlan)
-                ? 'CLI plan'
-                : `${c.example ? 'Simulated spend' : 'Spent'} $${(c.spent / 100).toFixed(2)}`}
-          </span>
+          <UsageButton />
           <span className="wide">
             {c.models.some(isHosted) || c.models.some(isPlan) ? 'Hosted AI' : 'Local processing'}
           </span>
@@ -712,64 +727,6 @@ function App({
     </OfficeContext.Provider>
   )
 }
-type Issues = Awaited<ReturnType<typeof companyIssues>>
-function Welcome({ list, issues, open }: { list: Summary[]; issues: Issues; open: OpenCompany }) {
-  const [dialog, show] = useState<'New company' | 'Open company' | ''>(
-    list.some(savedCompany) ? 'Open company' : 'New company',
-  )
-  const [message, notice] = useState('')
-  const [closed, close] = useState(false)
-  if (closed) return <div className="window ended">Runner closed. Open Agent Office again to resume.</div>
-  function stop() {
-    void attempt(async () => {
-      await stopAll()
-      show('')
-      notice('All companies paused.')
-    }, notice)
-  }
-  return (
-    <>
-      {!dialog && (
-        <section className="window welcome">
-          <h1>
-            <Icon name="chimera" /> Agent Office
-          </h1>
-          <button type="button" className="primary" onClick={() => show('New company')}>
-            <Glyph name="add" /> New company…
-          </button>
-          {list.some(savedCompany) && (
-            <button type="button" onClick={() => show('Open company')}>
-              <Icon name="folder-open" /> Open company…
-            </button>
-          )}
-          {list.some(savedCompany) && (
-            <button type="button" className="danger" onClick={stop}>
-              <Glyph name="stop" /> Stop all
-            </button>
-          )}
-          {desktop && (
-            <button
-              type="button"
-              onClick={() =>
-                attempt(async () => {
-                  await quit()
-                  close(true)
-                }, notice)
-              }
-            >
-              Quit runner
-            </button>
-          )}
-          {issues.map((issue) => (
-            <p key={issue.id}>{issue.message}</p>
-          ))}
-          {message && <p role="alert">{message}</p>}
-        </section>
-      )}
-      {dialog && <Setup start={dialog} list={list} close={() => show('')} open={open} stop={stop} startup />}
-    </>
-  )
-}
 async function start() {
   const node = document.getElementById('root')
   if (!node) return
@@ -781,15 +738,26 @@ async function start() {
     const live = list.filter((a) => !a.example && !a.reviewOnly)
     const remembered = list.find((a) => a.id === tabPreference('company'))
     const existing = remembered ?? (live.length === 1 ? live[0] : undefined)
+    function home() {
+      tabPreference('company', '')
+      root.render(<Home issues={issues} open={open} />)
+    }
     const open: OpenCompany = (initial, updated) => {
       tabPreference('company', initial.id)
-      root.render(<App initial={initial} list={updated} issues={issues} />)
+      root.render(<App home={home} initial={initial} list={updated} issues={issues} />)
     }
     if (existing) {
       const initial = await snapshot(existing.id)
       if (!initial) throw Error('Company unavailable.')
       open(initial, list)
-    } else root.render(<Welcome list={list} issues={issues} open={open} />)
+    } else
+      root.render(
+        <Home
+          initial={list.some(savedCompany) ? 'Open company' : 'New company'}
+          issues={issues}
+          open={open}
+        />,
+      )
   } catch (err) {
     root.render(
       <section className="ended">

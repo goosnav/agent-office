@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { admission, budgetState, replyTokens, sizeOf, stockTokens, writingTokens } from '../core/budget'
 import { estimate, hireAllowance } from '../core/staffingBudget'
+import { taskLimits } from '../core/task'
 import { offline } from '../core/team'
 import { Heading, useOffice, when } from './shared'
 
@@ -177,8 +178,12 @@ export default function Budget() {
               independent reviews can use the protected reserve.
             </small>
             <p>
-              Each stock turn holds up to {stockTokens.toLocaleString()} tokens. Writing and questions hold up
-              to {writingTokens.toLocaleString()}. Confirmed receipts release unused capacity.
+              A task reserves up to {(taskLimits.context + taskLimits.output).toLocaleString()} tokens per
+              turn. Reviewed writing reserves up to {writingTokens.toLocaleString()}.
+              {(c.workflows.length > 0 || c.jobs.some((j) => !j.kind)) && (
+                <> Local inventory checks reserve up to {stockTokens.toLocaleString()}.</>
+              )}{' '}
+              Confirmed receipts release unused capacity.
             </p>
             {!c.reviewOnly && (
               <button type="submit" disabled={saving}>

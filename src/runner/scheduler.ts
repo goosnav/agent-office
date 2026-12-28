@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import { reviewFieldsPRL } from '../core/approvalTypes'
-import { artChoice, artRequest, pinned, type Pin } from '../core/art'
-import { admission, budgetState, preflightFailure, replyTokens } from '../core/budget'
+import { artChoice, artRequest, canRedraw, pinned, type Pin } from '../core/art'
+import { preflightFailure } from '../core/budget'
 import { chatWindow, excerpt } from '../core/context'
-import { nextQuestion, questionPrompt } from '../core/conversation'
+import { isChat, nextQuestion, questionPrompt } from '../core/conversation'
 import { isDecorRequest } from '../core/decor'
-import { check, digest } from '../core/inventory'
+import { check, digest } from '../core/records'
 import { dispatchFields, dispatchPrompt, nextDispatch } from '../core/management'
 import {
   isMeetingOpen,
@@ -16,16 +16,19 @@ import {
 } from '../core/meetings'
 import { profileFields } from '../core/profile'
 import { planModel } from '../core/source'
+import { taskLimits } from '../core/task'
 import { offline, person } from '../core/team'
 import { assignee, dueDate, ready } from '../core/work'
 import { writingLimits } from '../core/writing'
 import { Approvals } from './approvals'
 import { cloudInfer } from './cloud'
-import { infer, prompt, stockFields } from './ollama'
+import { infer } from './ollama'
+import { stockPrompt, stockFields } from './stockPrompt'
 import { planInfer } from './plan'
 import { sources } from './sources'
 import type { Store } from './store'
-import { reviewFields } from './writing'
+import { taskContext } from './task'
+import { reviewFields, writingPrompt } from './writing'
 
 // Give the assignment and required output rules priority over background.
 // Count the actual JSON bytes so Unicode and embedded quotes fit the same limit.
@@ -40,16 +43,30 @@ function companyContext(purpose: string | undefined, room: number) {
 }
 
 export class Scheduler {
-  private active = new Map<string, { lease: string; controller: AbortController }>()
+  private active = new Map<string, { lease: string; controller: AbortController; text: string }>()
   private seen = new Map<string, number>()
+  private profilesAfter = 0
+  private chatTurns = 0
   private cursor = 0
   private lastCheck = 0
   readonly approvals: Approvals
   constructor(private store: Store) {
     this.approvals = new Approvals(store)
   }
-  visit(id: string) {
-    this.seen.set(id, Date.now())
+  visit(id: string, developing = false) {
+    const now = Date.now()
+    this.seen.set(id, now)
+    if (developing) this.profilesAfter = now + 8000
+  }
+  isBusy(id: string) {
+    return this.active.has(id) || this.approvals.isBusy(id)
+  }
+  draft(id: string, message: string) {
+    const active = this.active.get(id)
+    if (!active?.text || active.controller.signal.aborted) return ''
+    const c = this.store.get(id)
+    const turn = c.turns.findLast((t) => t.lease === active.lease)
+    return turn?.status === 'running' && turn.work === message ? active.text : ''
   }
   fence() {
     for (const [id, { lease, controller }] of this.active)
@@ -61,9 +78,23 @@ export class Scheduler {
     const companies = this.store.all()
     const checkSchedule = now - this.lastCheck >= 10000
     if (checkSchedule) this.lastCheck = now
-    const first = this.cursor
-    for (let i = 0; i < companies.length; i++) {
-      const index = (first + i) % companies.length
+    // Give live conversations the next free slot, without interrupting a
+    // metered turn. Return to ordinary round-robin after three direct turns.
+    const order = companies.map((_, i) => (this.cursor + i) % companies.length)
+    if (now >= this.profilesAfter && !this.active.size) this.chatTurns = 0
+    const priority = this.chatTurns < 3
+    if (priority && !this.active.size && companies.length > 1) {
+      const waiting = new Set(
+        order.filter((i) => {
+          const c = companies[i]
+          if (!c.background && now - (this.seen.get(c.id) ?? 0) > 8000) return false
+          const queued = nextQuestion(c, now)
+          return queued && isChat(queued)
+        }),
+      )
+      order.sort((a, b) => Number(waiting.has(b)) - Number(waiting.has(a)))
+    }
+    for (const index of order) {
       // A checkpoint error must not starve every other company on the next tick.
       this.cursor = (index + 1) % companies.length
       let c = companies[index]
@@ -93,13 +124,16 @@ export class Scheduler {
         if (waiting) c = this.store.step(c.id, { type: 'refreshStock', id: waiting.id }, now)
         else if (date) c = this.store.step(c.id, { type: 'due', date }, now)
       }
-      const work = ready(c, now)
-      const queued = work ? undefined : nextQuestion(c)
-      const urgent = queued && !queued.profile
-      const meeting = work || urgent ? undefined : nextMeeting(c, now)
+      const queued = nextQuestion(c, now)
+      // Live discussion gets the next free generation slot. Never cancel a
+      // paid call to make room, or let the assignment backlog expire a meeting.
+      const direct = priority && queued && isChat(queued)
+      const meeting = direct ? undefined : nextMeeting(c, now)
+      const work = direct || meeting ? undefined : ready(c, now)
+      const urgent = queued && !queued.profile && (priority || !isChat(queued))
       const dispatch = work || urgent || meeting ? undefined : nextDispatch(c, now)
-      const question = meeting || dispatch ? undefined : queued
-      if (question && !admission(budgetState(c, now), replyTokens(question)).ok) continue
+      const question = work || meeting || dispatch ? undefined : queued
+      if (question?.profile && now < this.profilesAfter) continue
       const candidate = work || question || meeting || dispatch
       if (!candidate) continue
       const model = work
@@ -120,7 +154,10 @@ export class Scheduler {
       if (model !== offline && !claimed.turns.some((t) => t.lease === lease && t.hold))
         throw Error('Missing token reservation.')
       const controller = new AbortController()
-      this.active.set(c.id, { controller, lease })
+      const active = { controller, lease, text: '' }
+      this.active.set(c.id, active)
+      const chat = question && isChat(question)
+      this.chatTurns = chat ? (this.chatTurns + 1) % 4 : 0
       let generating = false
       try {
         if (model === offline) {
@@ -145,9 +182,9 @@ export class Scheduler {
         const remote = plan || account
         const art = question && artRequest(question)
         const decor = art || (question && isDecorRequest(question))
-        const chat = question && !question.profile && !question.review && !question.mail
         const ordinaryTalk = chat && !decor ? question : undefined
-        const notes = decor ? '' : this.store.context(c.id, turn.employee, activity)
+        const directTask = job?.kind === 'task'
+        const notes = decor || directTask ? '' : this.store.context(c.id, turn.employee, activity)
         const resources = this.store.resources(c.id, turn.employee)
         const pictures = art?.photos ? resources.pictures(art.web) : []
         if (art?.photos)
@@ -170,33 +207,36 @@ export class Scheduler {
             ? await resources.question(ordinaryTalk.id, ordinaryTalk.body, signal)
             : undefined
         controller.signal.throwIfAborted()
-        const window = chatWindow(question)
+        const window = directTask ? taskLimits : chatWindow(question)
         const recall = ordinaryTalk ? this.store.recall(c.id, turn.employee, ordinaryTalk.body) : ''
         const desk = chat ? [local?.notes, refs, recall, notes].filter(Boolean).join('\n') : notes + refs
-        const writing = !job || job.kind === 'writing'
+        const fullTurn = !job || !!job.kind
         // Assume up to one token per byte and reserve response and template space.
         const room = window
           ? window.context - window.output - 192
-          : writing
+          : fullTurn
             ? writingLimits.context - writingLimits.output - 256
             : 2048 - 200 - 160
         const taskRoom = room - Buffer.byteLength(desk) - (claimed.purpose ? 100 : 0)
-        const task = meeting
-          ? desk + meetingPrompt(claimed, meeting.id, taskRoom)
-          : job
-            ? desk + prompt(claimed, job, now)
-            : dispatch
-              ? desk + dispatchPrompt(claimed, dispatch.id, taskRoom)
-              : questionPrompt(
-                  claimed,
-                  candidate.id,
-                  desk,
-                  local?.tools,
-                  Math.min(room - 80, 5200),
-                  pictures.map((p) => p.title),
-                )
+        const assignment = directTask ? taskContext(this.store, claimed, job, room) : undefined
+        const task =
+          assignment?.input ??
+          (meeting
+            ? desk + meetingPrompt(claimed, meeting.id, taskRoom)
+            : job
+              ? desk + (job.kind === 'writing' ? writingPrompt(claimed, job) : stockPrompt(claimed, job, now))
+              : dispatch
+                ? desk + dispatchPrompt(claimed, dispatch.id, taskRoom)
+                : questionPrompt(
+                    claimed,
+                    candidate.id,
+                    desk,
+                    local?.tools,
+                    Math.min(room - 80, 5200),
+                    pictures.map((p) => p.title),
+                  ))
         const background =
-          question?.mail || question?.review
+          directTask || question?.mail || question?.review
             ? ''
             : companyContext(
                 chat ? excerpt(claimed.purpose ?? '', 120) : claimed.purpose,
@@ -213,9 +253,9 @@ export class Scheduler {
         const role = draft && Buffer.byteLength(background + task + draft) <= room ? draft : ''
         const input =
           job?.kind === 'writing' && background
-            ? desk + prompt(claimed, job, now, background)
+            ? desk + writingPrompt(claimed, job, background)
             : background + role + task
-        const context = chat ? input : background + role + desk
+        const context = chat || directTask ? input : background + role + desk
         if (context || question?.review) {
           check(
             Buffer.byteLength(input) <= room,
@@ -232,7 +272,6 @@ export class Scheduler {
         const started = () => {
           generating = true
         }
-        const stage = !job ? 'prepare' : job.kind === 'writing' ? job.stage : undefined
         const structure = art?.photos
           ? { photo: { type: 'integer', enum: pictures.map((_, index) => index + 1) } }
           : current
@@ -244,9 +283,28 @@ export class Scheduler {
                 : dispatch
                   ? dispatchFields(claimed, dispatch.id)
                   : undefined
-        const limit = writing ? writingLimits.output : 200
+        const limit = directTask ? taskLimits.output : fullTurn ? writingLimits.output : 200
         const fields =
-          structure ?? (stage === 'prepare' ? undefined : stage === 'review' ? reviewFields : stockFields)
+          structure ??
+          (job && !job.kind
+            ? stockFields
+            : job?.kind === 'writing' && job.stage === 'review'
+              ? reviewFields
+              : undefined)
+        // Never preview tool requests/results, private decisions, media
+        // instructions or structured output. The final reply still has to
+        // pass every lease, permission, content and usage check.
+        const preview =
+          ordinaryTalk &&
+          local &&
+          !local.tools.length &&
+          !local.notes &&
+          !refs &&
+          !canRedraw(claimed, turn.employee)
+            ? (text: string) => {
+                active.text = bounded.aborted ? '' : text
+              }
+            : undefined
         const result = plan
           ? (await planInfer(plan.source, plan.name, input, bounded, started, limit, fields, model)).result
           : account
@@ -259,32 +317,32 @@ export class Scheduler {
                 started,
                 limit,
                 fields,
+                directTask,
               )
-            : await infer(
-                model,
-                input,
-                bounded,
-                started,
-                stage,
-                structure,
-                job?.kind === 'writing' && job.stage === 'prepare',
-                window,
-              )
+            : await infer(model, input, bounded, started, {
+                fields,
+                drafting: job?.kind === 'writing' && job.stage === 'prepare',
+                window: window ?? (fullTurn ? writingLimits : { context: 2048, output: 200 }),
+                preview,
+              })
+        let observation: string | undefined
         let pin: Pin | undefined
         if (
-          (local || art) &&
+          (local || art || assignment) &&
           'output' in result &&
           result.output &&
           !signal.aborted &&
           result.inputTokens > 0 &&
           result.inputTokens <= writingLimits.context &&
           result.outputTokens > 0 &&
-          result.outputTokens <= writingLimits.output &&
+          result.outputTokens <= limit &&
           Date.now() - turn.started <= 90000 &&
           this.store.get(c.id).turns.some((t) => t.lease === lease && t.status === 'running')
         ) {
           try {
-            if (art) {
+            if (assignment && job)
+              observation = await resources.observe(job.id, lease, result.output, assignment.tools, bounded)
+            else if (art) {
               const choice = artChoice(result.output)
               check(
                 choice && (art.photos ? 'photo' in choice : !('photo' in choice)),
@@ -318,6 +376,7 @@ export class Scheduler {
           type: 'finish',
           lease,
           ...result,
+          ...(observation ? { observation } : {}),
           ...(pin ? { pin } : {}),
           ...(context ? { contextDigest: digest(context) } : {}),
         })
@@ -330,6 +389,7 @@ export class Scheduler {
           this.store.step(c.id, preflightFailure(lease, error))
         else if (turn?.status === 'running') this.store.step(c.id, { type: 'finish', lease, error })
       } finally {
+        if (chat) this.profilesAfter = Date.now() + 8000
         this.active.delete(c.id)
       }
       return

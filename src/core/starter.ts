@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { check } from './inventory'
+import { check } from './records'
 import { notePart, privateContent } from './portable'
 import type { Profile } from './types'
 
@@ -44,7 +44,7 @@ export const handbook = z.custom<Record<string, string>>((value) => {
 export function teamLinks(people: { station?: string; reportsTo?: string }[]) {
   const byDesk = new Map(people.map((p, index) => [p.station, index]))
   const links = people.map(({ reportsTo }) => {
-    if (!reportsTo || reportsTo === 'O01') return undefined
+    if (!reportsTo || (reportsTo === 'O01' && !byDesk.has(reportsTo))) return undefined
     const index = byDesk.get(reportsTo)
     check(index !== undefined, 'Choose a supervisor from the template roster.')
     return index

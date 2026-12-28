@@ -5,6 +5,7 @@ import { cancelDispatches, finishDispatch, startDispatch } from './management'
 import { endMeeting, expireMeeting, finishSpeech, startSpeech } from './meetings'
 import { reportedMood } from './mood'
 import { isPlan } from './source'
+import { admitTask, finishTask, taskEmployee } from './task'
 import { citation, savedTarget } from './targets'
 import { offline, person } from './team'
 import type { Company, Job, WorkerCommand } from './types'
@@ -26,13 +27,12 @@ export function createJob(
   collaborators: string[] = [],
   workflow = 0,
 ) {
-  pair(c, slot.owner, slot.reviewer)
+  if (slot.kind === 'task') taskEmployee(c, slot.owner)
+  else pair(c, slot.owner, slot.reviewer)
   check(!c.jobs.some((j) => j.occurrence === occurrence), 'This occurrence already exists.')
   const inherited =
-    slot.kind !== 'writing' && slot.target === undefined
-      ? savedTarget(c, file(c, slot.source).body)
-      : undefined
-  const needsTarget = slot.kind !== 'writing' && slot.target === undefined && !inherited
+    !slot.kind && slot.target === undefined ? savedTarget(c, file(c, slot.source).body) : undefined
+  const needsTarget = !slot.kind && slot.target === undefined && !inherited
   let number = c.jobs.length + 1
   while (c.jobs.some((j) => j.id === `W-${number}`)) number++
   const j: Job = {
@@ -138,7 +138,8 @@ export function advance(c: Company, x: Exclude<WorkerCommand, { type: 'due' | 'r
         e.model === offline || (!c.example && c.models.includes(e.model)),
         'Model disconnected. Reconnect or change the employee profile.',
       )
-      if (j.kind === 'writing') admitWriting(c, j)
+      if (j.kind === 'task') admitTask(c, j)
+      else if (j.kind === 'writing') admitWriting(c, j)
       else readEvidence(c, j, at)
     } catch (err) {
       j.stage = 'blocked'
@@ -152,6 +153,7 @@ export function advance(c: Company, x: Exclude<WorkerCommand, { type: 'due' | 'r
     c.turns.push({
       lease: x.lease,
       employee: e.id,
+      ...(j.kind === 'task' ? { taskProfile: e.revision } : {}),
       model: e.model,
       started: at,
       status: 'running',
@@ -216,6 +218,7 @@ export function advance(c: Company, x: Exclude<WorkerCommand, { type: 'due' | 'r
   j.updated = at
   try {
     check(!x.error, x.error || 'Execution failed.')
+    if (j.kind === 'task') return finishTask(c, j, t, at, x.observation)
     if (j.kind === 'writing') {
       check(t.input && t.output, 'Missing model usage receipt. Inspect the provider.')
       check(

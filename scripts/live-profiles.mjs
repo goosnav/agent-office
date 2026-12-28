@@ -199,7 +199,7 @@ async function run() {
     const team = await create(page)
     company = await label(page, 'Company').inputValue()
     try {
-      const end = Date.now() + 7000
+      const end = Date.now() + 15000
       while (!calls.length && Date.now() < end) await delay(50)
       assert.equal(calls.length, 1)
       await click(page.locator('header.menus'), 'File')

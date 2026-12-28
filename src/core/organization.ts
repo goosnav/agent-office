@@ -1,4 +1,4 @@
-import { check } from './inventory'
+import { check } from './records'
 import type { Dispatch, Policy } from './managementTypes'
 import { ceo, person, roster } from './team'
 import type { Command, Company } from './types'

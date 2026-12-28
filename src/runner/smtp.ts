@@ -2,7 +2,7 @@ import { createHash, createHmac, randomBytes } from 'node:crypto'
 import { isIP } from 'node:net'
 import { createTransport } from 'nodemailer'
 import { z } from 'zod'
-import { check } from '../core/inventory'
+import { check } from '../core/records'
 
 const address = z
   .email()

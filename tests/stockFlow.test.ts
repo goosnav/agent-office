@@ -81,7 +81,7 @@ test('Weekday reads preserve the evidence used at intake. Unchanged stock does n
   assert.equal(mondayJob.reason, '4 units short. No order placed.')
   assert.equal(file(x.state(), mondayJob.source).body, sample)
   assert.equal(file(x.state(), mondayJob.source).at, monday - 1000)
-  x.update(sample + sample.split('\n')[1] + '\n', monday + day)
+  x.update(`${sample + sample.split('\n')[1]}\n`, monday + day)
   await x.tick(monday + day)
   const c = x.restart()
   assert.equal(c.jobs.length, 1)

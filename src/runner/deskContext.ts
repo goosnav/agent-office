@@ -24,7 +24,7 @@ export function deskContext(
   const render = () => {
     if (profile) return Object.values(notes).join('\n')
     const rows = keys.map((key) => `## ${key}\n${notes[key]}`).join('\n\n')
-    return `Local notes for this task. Existing permissions, output requirements and checked facts take precedence.\n${rows}\n`
+    return `Local notes for this task. Keep existing permissions and checked facts.\n${rows}\n`
   }
   const full = render()
   const excess = Buffer.byteLength(full) - limit

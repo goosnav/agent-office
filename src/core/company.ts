@@ -4,8 +4,14 @@ import { applyBudget, configureBudget } from './budget'
 import { checklistRecord, updateChecklist } from './checklist'
 import { ask, cancelQuestions, developProfile, sendMail } from './conversation'
 import { addFile, check, digest, file, inventory, report, sample } from './inventory'
-import { cancelDispatches, configureManagement, observeOutcome, reconcileManagement } from './management'
-import { cancelMeetings, endMeeting, interject, startMeeting } from './meetings'
+import {
+  cancelDispatches,
+  configureManagement,
+  observeAnswer,
+  observeOutcome,
+  reconcileManagement,
+} from './management'
+import { cancelMeetings, endMeeting, interject, meetingReceipt, startMeeting } from './meetings'
 import { checkOrganization, configureSupervision, retireReporting, transferReporting } from './organization'
 import { recordFollowUp } from './performance'
 import { validatePortable } from './portable'
@@ -13,6 +19,7 @@ import { validateSnapshot } from './restore'
 import { available, seats } from './seats'
 import { teamLinks } from './starter'
 import { acceptSource, runStock, sourceProblem, type StockRead } from './stockFlow'
+import { taskEmployee } from './task'
 import { item, recordTarget, reviseTarget, sameItem } from './targets'
 import { analysts, ceo, checkTeam, colors, exampleOwner, hire, human, offline, person, roster } from './team'
 import { type Command, type Company, CreateSchema, PurposeSchema, type WorkerCommand } from './types'
@@ -47,7 +54,7 @@ function start(
         roles: ['CEO'],
         personality: 'Direct and thoughtful',
         charter: 'Set company objectives and resolve exceptions.',
-        station: 'O01',
+        station: 'visitor',
         color: colors[0],
         paused: false,
         archived: false,
@@ -131,6 +138,11 @@ function op(c: Company, x: Command, at: number, request: string, read?: StockRea
       c.name = x.name
       return changed ? `Updated company and purpose · ${x.name}` : `Renamed company to ${x.name}`
     }
+    case 'play':
+      check(!c.example, 'Examples run only while open.')
+      c.background = true
+      c.paused = false
+      return 'Started background work'
     case 'background':
       c.background = x.value
       return `Background work ${x.value ? 'enabled' : 'disabled'}`
@@ -174,7 +186,8 @@ function op(c: Company, x: Command, at: number, request: string, read?: StockRea
       prev.roles = prev.roles.filter((r) => r !== 'CEO')
       if (!prev.roles.length) prev.roles = [prev === owner ? 'Owner' : 'Advisor']
       next.roles.unshift('CEO')
-      if (x.swap) [next.station, prev.station] = [prev.station, next.station]
+      if (x.swap && next.kind === 'ai' && prev.kind === 'ai')
+        [next.station, prev.station] = [prev.station, next.station]
       prev.revision++
       next.revision++
       transferReporting(c, prev.id, next.id)
@@ -214,6 +227,7 @@ function op(c: Company, x: Command, at: number, request: string, read?: StockRea
       c.positions = x.positions
       c.released = c.released.filter((id) => seats(c.positions).some((s) => s.id === id))
       for (const e of roster(c)) {
+        if (e.kind === 'human') continue
         const station = x.mapping[e.id]
         check(
           station === e.station || available({ ...c, employees: [] }, e.roles).some((s) => s.id === station),
@@ -224,12 +238,36 @@ function op(c: Company, x: Command, at: number, request: string, read?: StockRea
       return `Changed plan to ${x.positions} positions`
     case 'move': {
       const e = person(c, x.id)
+      check(e.kind === 'ai', 'You move freely without a desk.')
       check(
         available(c, e.roles).some((s) => s.id === x.station),
         'Choose a vacant eligible station.',
       )
       e.station = x.station
       return `Moved ${e.name} to ${e.station}`
+    }
+    case 'task': {
+      const team = [x.owner, ...(x.others ?? [])]
+      check(new Set(team).size === team.length, 'Choose each person once.')
+      check(
+        x.brief.trim() && x.brief.length <= 4000 && x.brief.isWellFormed() && !x.brief.includes('\0'),
+        'Enter a task of up to 4,000 characters.',
+      )
+      const title = x.brief.trim().split(/\r?\n/)[0].slice(0, 96).toWellFormed().trim()
+      const assigned = team.map((id, i) => {
+        taskEmployee(c, id)
+        const source = addFile(c, 'task.txt', x.brief, owner.id, at)
+        const j = createJob(
+          c,
+          { owner: id, reviewer: owner.id, source: source.id, kind: 'task' },
+          at,
+          i ? `${request}-${i}` : request,
+          title,
+        )
+        source.work = j.id
+        return j.id
+      })
+      return `Assigned task · ${assigned.join(', ')}`
     }
     case 'write': {
       checkWriters(c, x)
@@ -314,7 +352,7 @@ function op(c: Company, x: Command, at: number, request: string, read?: StockRea
         { chair: x.chair, guests: x.guests, limit: x.limit, agenda: x.agenda, work: x.work },
         at,
       )
-      return `Called meeting · ${m.id} · ${m.profiles.length} participants · ${m.limit} turns`
+      return meetingReceipt(c, m)
     }
     case 'interject':
       return interject(c, x.id, x.body, at)
@@ -356,7 +394,7 @@ function op(c: Company, x: Command, at: number, request: string, read?: StockRea
     default: {
       const j = c.jobs.find((j) => j.id === x.id)
       check(j && isOpen(j), 'This job has already closed or is unavailable.')
-      if (['veto', 'repair', 'reassign', 'retryWriting'].includes(x.type)) {
+      if (['veto', 'repair', 'reassign', 'retryTask', 'retryWriting'].includes(x.type)) {
         cancelDispatches(c, at, undefined, j.id)
         cancelMeetings(c, at, undefined, j.id)
       }
@@ -374,6 +412,15 @@ function op(c: Company, x: Command, at: number, request: string, read?: StockRea
           j.stage = 'vetoed'
           j.reason = x.reason
           return `Vetoed ${j.id}`
+        case 'retryTask':
+          check(
+            j.kind === 'task' && j.stage === 'blocked' && !j.report,
+            'Only an unfinished, blocked task can be retried.',
+          )
+          taskEmployee(c, j.owner)
+          j.stage = 'prepare'
+          j.reason = ''
+          return `Retrying ${j.id}`
         case 'retryWriting':
           check(j.kind === 'writing' && j.stage === 'blocked', 'Only a blocked writing job can be retried.')
           j.stage = j.report ? 'review' : 'prepare'
@@ -381,7 +428,7 @@ function op(c: Company, x: Command, at: number, request: string, read?: StockRea
           j.reason = ''
           return `Reopened writing · ${j.id}`
         case 'repair':
-          check(j.kind !== 'writing', 'Use Retry for a writing job.')
+          check(!j.kind, 'Use Retry for this assignment.')
           check(j.stage === 'blocked', 'Only blocked work can be repaired.')
           if (j.awaitingSource) return acceptSource(c, j, { csv: x.csv, modified: at }, at)
           check(
@@ -408,7 +455,8 @@ function op(c: Company, x: Command, at: number, request: string, read?: StockRea
         case 'reassign':
           check(!j.report && !j.firstDraft, 'A checked report retains its author.')
           if (j.kind === 'writing') checkWriters(c, { owner: x.owner, reviewer: j.reviewer })
-          pair(c, x.owner, j.reviewer)
+          if (j.kind === 'task') taskEmployee(c, x.owner)
+          else pair(c, x.owner, j.reviewer)
           interrupt(c, j, 'Reassigned', at)
           j.owner = x.owner
           return `Reassigned ${j.id} to ${person(c, j.owner).name}`
@@ -558,6 +606,13 @@ export function commit(
       default:
         actor = human(c).id
         description = op(c, x, at, request, read)
+        if (x.type === 'respond' || (x.type === 'checklist' && x.action === 'respond')) {
+          const reply = c.responses?.at(previous.responses?.length ?? 0)
+          if (reply) {
+            const skipped = observeAnswer(c, reply.dispatch, at)
+            if (skipped) description += ` · ${skipped}`
+          }
+        }
     }
   }
   checkTeam(c)

@@ -151,7 +151,7 @@ function Mandate() {
                         maxLength={1200}
                         required
                         defaultValue={scoped ? (c.teamBriefs?.[selectedLead] ?? '') : company?.objective}
-                        placeholder="Keep West stocked. Ask a teammate to investigate missing figures."
+                        placeholder="Review this week’s priorities and follow up on blockers."
                       />
                     </label>
                     <label>
@@ -173,8 +173,8 @@ function Mandate() {
               <summary>Permissions and usage</summary>
               <p>
                 Managers can write notes, ask for input or escalate. Check decisions against the evidence.
-                Staffing proposals follow PRL.csv. Each reviewer uses one turn. Each turn reserves{' '}
-                {writingTokens.toLocaleString()} tokens, including retries.
+                Staffing proposals follow PRL.csv. A direct task can return one answer to the manager for a
+                final decision. Each turn reserves {writingTokens.toLocaleString()} tokens, including retries.
               </p>
               <p>
                 Disabling an objective stops its pending reviews, replies and manager-called meetings. History
@@ -245,7 +245,9 @@ export default function Management() {
       .map((item) => item.id),
   )
   const decisions = entries.filter((d) => d.kind === 'judgment').reverse()
-  const responses = new Map(entries.filter((d) => d.parent).map((d) => [d.parent, d]))
+  const responses = new Map(
+    entries.filter((d) => d.kind !== 'judgment' && d.parent).map((d) => [d.parent, d]),
+  )
   return (
     <>
       <Organization />

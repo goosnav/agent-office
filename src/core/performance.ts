@@ -1,4 +1,4 @@
-import { check } from './inventory'
+import { check } from './records'
 import { human, offline } from './team'
 import type { Command, Company } from './types'
 import { isOpen } from './work'
@@ -45,7 +45,13 @@ export function performanceReport(c: Company, employee: string, at: number): Per
   check(person, 'Employee not found in this company.')
   const assigned = new Map(
     c.jobs
-      .filter((j) => j.created <= at && [j.owner, j.reviewer, ...j.collaborators].includes(employee))
+      .filter(
+        (j) =>
+          j.created <= at &&
+          (j.kind === 'task'
+            ? j.owner === employee
+            : [j.owner, j.reviewer, ...j.collaborators].includes(employee)),
+      )
       .map((j) => [j.id, j]),
   )
   const result: PerformanceReport = {

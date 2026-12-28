@@ -1,6 +1,6 @@
 import Papa from 'papaparse'
 import { z } from 'zod'
-import { check } from './inventory'
+import { check } from './records'
 import { human } from './team'
 import type { Company } from './types'
 

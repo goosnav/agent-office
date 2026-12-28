@@ -3,7 +3,7 @@ import type { Profile } from './types'
 export const templates: { name: string; description: string; purpose: string; people: Profile[] }[] = [
   {
     name: 'Blank company',
-    description: 'Start with your own desk. Add employees now or hire later.',
+    description: 'Add employees now or hire later.',
     purpose: '',
     people: [],
   },
@@ -124,7 +124,16 @@ const general = [
   ['Planner', 'Identify dependencies and suggest an order of work.', 'Patient and practical.'],
   ['Researcher', 'Compare the supplied sources and note uncertainties.', 'Inquisitive and candid.'],
   ['Support specialist', 'Draft clear replies to common questions.', 'Friendly and reassuring.'],
-  ['Stock clerk', 'Check quantities against inventory records.', 'Methodical and observant.'],
+  [
+    'Operations manager',
+    'Coordinate work across teams. Resolve bottlenecks and flag decisions that need the owner.',
+    'Practical and decisive. Checks priorities and follows up on handoffs.',
+  ],
+  [
+    'Communications writer',
+    'Write clear updates for the intended audience. Separate confirmed facts from open questions.',
+    'Plainspoken and considerate. Leads with what readers need to know.',
+  ],
   ['Technical writer', 'Turn process notes into step-by-step guides.', 'Logical and specific.'],
   ['Proofreader', 'Check names, dates and wording before review.', 'Attentive and tactful.'],
   [
@@ -169,7 +178,18 @@ const general = [
   ],
 ].map(([role, charter, personality]) => ({ roles: [role], charter, personality }))
 
-export const jobs: Job[] = [...templates.flatMap((t) => t.people), ...general]
+// Keep specialist profiles recognizable in existing teams. Where a company
+// template customizes a general role, use the general charter for new hires
+// from either the role picker or a manager's staffing proposal.
+export const jobs: Job[] = [
+  ...templates.flatMap((t) => t.people),
+  {
+    roles: ['Stock clerk'],
+    charter: 'Check quantities against inventory records.',
+    personality: 'Methodical and observant.',
+  },
+  ...general,
+]
 export const options = [...new Map(jobs.map((p) => [p.roles[0], p])).values()].sort((a, b) =>
   a.roles[0].localeCompare(b.roles[0]),
 )
@@ -201,7 +221,7 @@ export function newEmployee(people: Profile[], station = ''): Profile {
   const name = names[index] ?? `Ben ${people.length + 1}`
   const role = station.startsWith('O') ? 'Operations manager' : station.startsWith('R') ? 'Receptionist' : ''
   const { roles, charter, personality } =
-    jobs.find((job) => job.roles[0] === role) ?? general[Math.max(index, 0) % general.length]
+    general.find((job) => job.roles[0] === role) ?? general[Math.max(index, 0) % general.length]
   const color = freeColor([colors[0], ...people.map((p) => p.color)])
   return { name, roles: [...roles], charter, personality, color, model: offline }
 }

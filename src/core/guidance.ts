@@ -1,5 +1,5 @@
 import { offline } from './team'
-import { file } from './inventory'
+import { file } from './records'
 import guide from '../prompts/manager.json'
 import type { Company, Job } from './types'
 

@@ -145,3 +145,28 @@ test('a writing graph follows one correction, then acceptance or a bounded stop'
   file(accepted, accepted.jobs[0].feedback).author = 'E-101'
   assert.throws(() => stage(accepted), /Wrong author/)
 })
+
+test('a single employee task traces a result, retry or veto without inventory or reviewer branches', () => {
+  const model = 'local-test@digest'
+  let c = send(undefined, { type: 'create', name: 'Studio', owner: 'John', positions: 16, zone: 'UTC' })
+  c = send(c, { type: 'bind', model, enabled: true })
+  c = send(c, { type: 'hire', people: [{ ...analysts[0], model }] })
+  c = send(c, { type: 'task', owner: 'E-101', brief: 'Name our next story.' })
+  const task = c.jobs[0]
+  const graph = workflowGraph(c, task)
+  assert.equal(stage(c).id, 'work')
+  assert.deepEqual(
+    graph.nodes.filter((n) => n.employee).map((n) => n.employee),
+    ['E-101'],
+  )
+  assert.doesNotMatch(JSON.stringify(graph), /stock|inventory|review/i)
+  assert.throws(() => trialFor(c, task), /only available for inventory/)
+  const blocked = turn(c, '')
+  assert.equal(stage(blocked).id, 'blocked')
+  assert.equal(stage(send(blocked, { type: 'veto', id: task.id, reason: 'Cancelled' })).id, 'veto')
+  const complete = turn(send(blocked, { type: 'retryTask', id: task.id }), 'The Silent Atlas')
+  assert.equal(stage(complete).id, 'done')
+  assert.match(stage(complete).reason, /result.md/)
+  file(complete, complete.jobs[0].report).author = 'E-01'
+  assert.throws(() => stage(complete), /unrelated result/)
+})

@@ -94,6 +94,7 @@ html[data-workspace="computer"][data-layout="desktop"] .shell {
   border-left: 1px solid var(--line);
   padding-left: 7px;
 }
+.menus .brand,
 .menus > div button,
 .entry,
 .return {
@@ -399,6 +400,7 @@ textarea {
 .plans svg {
   max-width: 100%;
 }
+.menus .brand:hover,
 .menus > div button:hover,
 .entry:hover,
 .return:hover,
@@ -458,7 +460,7 @@ html[data-size="large"] .staff .entry {
   .workbench {
     grid-template-columns: 152px minmax(0, 1fr) 236px;
   }
-  .brand {
+  .brand span {
     display: none;
   }
 }
@@ -520,7 +522,7 @@ html[data-layout="mobile"] :is(input, select, textarea) {
   font-size: 16px;
 }
 html[data-layout="mobile"]
-  :is(.wide, .appearance, .brand, .rule, .mainbar > .space, .status span:nth-child(3)) {
+  :is(.wide, .appearance, .brand span, .rule, .mainbar > .space, .status span:nth-child(3)) {
   display: none;
 }
 html[data-layout="mobile"] .mainbar {
@@ -695,4 +697,11 @@ html[data-layout="mobile"] .mainbar .saveCompany {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
   overflow: hidden;
+}
+
+@media (max-width: 940px) {
+  .menus .brand {
+    margin-right: 0;
+    padding-inline: 2px;
+  }
 }

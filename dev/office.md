@@ -12,13 +12,13 @@ All three plans use a square footprint, four conference rooms and the same servi
 
 ## Seats and circulation
 
-| Plan | Leadership offices | Cubicles | Reception | Maximum roster |
+| Plan | Leadership offices | Cubicles | Reception | Maximum AI staff |
 |---|---|---|---|---|
 | 16 | 3, one each on north, west and east | 12, four islands of three | 1 | 16 |
 | 32 | 7, three north and two on each side | 24, four islands of six | 1 | 32 |
 | 64 | 15, five on each of the north, west and east walls | 48, four islands of twelve | 1 | 64 |
 
-- Count one home station per active employee including the human. Holding two roles does not require two desks. Draft hires, archived staff, temporary model attempts, conference chairs and tool copies do not count. A paused employee retains a seat. After placing the human, the three plans have 15, 31 or 63 unoccupied positions respectively. Show reserved positions separately from seats immediately available for a given role.
+- Count one home station per active AI employee. The human walks the office without a stationary duplicate, portrait or reserved office. Keep the owner’s desk files and reporting role. Holding two roles does not require two desks. Draft hires, archived staff, temporary model attempts, conference chairs and tool copies do not count. A paused employee retains a seat. After placing the human, the three plans have 15, 31 or 63 unoccupied positions respectively. Show reserved positions separately from seats immediately available for a given role.
 - Reserve enclosed offices for the CEO, executives and managers by default. Keep reception available for a customer-service role. Managers may work from cubicles. If no suitable seat remains, show the available **eligible** count and the reason. The user can explicitly release a reserved seat for general use. A vacant front desk still routes cases. Seat restrictions apply to new placements. An incumbent may keep an occupied office after a role change until it is vacated. A CEO transfer at full capacity needs no extra desk. Offer an optional atomic seat swap with a preview. Changing seats never changes access or authority.
 - Each island has a stable identity. On the illustrated plan A covers C01–12, B covers C13–24, C covers C25–36 and D covers C37–48. In the [stock example](examples/stock-check.json), Miles’s familiar B4 label is the fourth seat in island B, C16. Store stable station IDs, allow local display names and search both. Preserve employee IDs when moving.
 - The cross aisles link all four conference rooms. A continuous outer aisle serves the offices. Keep the southern entrance, Library, poster, service counters and door swings clear. Validate walking routes to every seat and interaction point, including with the largest supported character bounds. Provide keyboard and search alternatives to walking.

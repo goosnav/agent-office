@@ -1,5 +1,5 @@
 import type { Review } from './approvalTypes'
-import { check, digest } from './inventory'
+import { check, digest } from './records'
 import type { Dispatch } from './managementTypes'
 import { currentMandate, retireReporting, supervisor } from './organization'
 import { routePRL } from './prl'

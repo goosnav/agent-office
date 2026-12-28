@@ -30,13 +30,13 @@ try{
  const company=randomUUID()
  const send=(expected,command)=>call('command',{company,expected,request:randomUUID(),command})
  await send(0,{type:'create',name:'Navigation trial',owner:'Ari',positions:64,zone:'UTC'})
- const people=Array.from({length:63},(_,i)=>({
-   name:'Staff '+(i+1),roles:[i<14?'Manager':i<62?'Analyst':'Reception'],
+ const people=Array.from({length:64},(_,i)=>({
+   name:'Staff '+(i+1),roles:[i<15?'Manager':i<63?'Analyst':'Reception'],
    personality:'Cautious',charter:'Review numbers',model:'Local rules',
    color:'#'+((0x406080+i*0x167391)%0xe5bead).toString(16).padStart(6,'0')
  }))
  const {snapshot}=await send(1,{type:'hire',people})
- assert.equal(snapshot.employees.length,64)
+ assert.equal(snapshot.employees.length,65)
  assert.deepEqual(snapshot.turns,[])
  browser=await chromium.launch()
  const viewport={width:1920,height:1080}
@@ -57,6 +57,10 @@ try{
  await page.goto(url.origin)
  const click=name=>page.getByRole('button',{name,exact:true}).first().click()
  await page.locator('[data-seat=C48]').waitFor()
+ assert.match(await page.locator('[data-seat=O01]').getAttribute('aria-label'), /Staff 1 · Manager/)
+ assert.equal(await page.locator('[data-seated]').count(),64)
+ assert.equal(await page.locator('[data-seated="E-01"], [data-walking="E-01"]').count(),0)
+ assert.equal(await page.locator('[aria-label="Ari portrait"]').count(),0)
  console.log('Navigation',browser.version(),viewport,seconds,'seconds each, full office')
  async function stats(label,target,start) {
    const buckets=await page.evaluate(({start,seconds})=>{
@@ -73,14 +77,18 @@ try{
    assert(buckets.some(n=>n>0))
  }
  if(view!=='Floor'){
-   // Start in the clear central aisle and keep the owner selected on entry.
-   // The renderer saves the resulting pose itself when we leave Office.
+   // A first visit as owner starts at the entrance, even with O01 occupied.
    const camera='ao/walk/'+company+'/64'
+   await click('3D office')
+   await page.locator('.ao-spatial canvas').waitFor()
+   await page.locator('.ao-loading').waitFor({state:'hidden'})
+   await click('2D office')
+   await page.locator('[data-seat=C48]').waitFor()
+   const spawn=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),camera)
+   assert.deepEqual([spawn.x,spawn.z,spawn.yaw],[0,19.35,0])
+   // Start the timing sample clear of obstacles in the central aisle.
    const initial={x:-1.6,z:10,yaw:0,pitch:-0.14}
-   await page.evaluate(({camera,initial,owner})=>{
-     localStorage.setItem(camera,JSON.stringify(initial))
-     localStorage.setItem(camera+'/focus',owner)
-   },{camera,initial,owner:snapshot.employees.find(e=>e.kind==='human').id})
+   await page.evaluate(({camera,initial})=>localStorage.setItem(camera,JSON.stringify(initial)),{camera,initial})
    await click('3D office')
    const canvas=page.locator('.ao-spatial canvas')
    await canvas.waitFor()

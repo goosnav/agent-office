@@ -1,5 +1,5 @@
 import { type Decor, defaultDecor } from '../core/decor.ts'
-import type { Company } from '../core/types'
+import type { Company, Employee } from '../core/types'
 
 export interface ViewProps {
   company: Company
@@ -12,6 +12,12 @@ export interface ViewProps {
   assign?: (ids: string[], copies: boolean) => void
   task?: (employee: string) => { title: string; status: string; blocked: boolean; report?: string }
   reassign?: (from: string, to: string) => void
+}
+
+// The owner walks the building in first person, even in older snapshots
+// that still give them a desk. An AI promoted to CEO keeps its own desk.
+export function occupiesDesk(employee: Employee) {
+  return employee.kind === 'ai' && !employee.archived
 }
 
 export type Point = { x: number; z: number }

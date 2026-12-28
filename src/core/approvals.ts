@@ -1,6 +1,6 @@
 import { type Approval, ApprovalSchema, type ApprovalStep, DecisionSchema } from './approvalTypes'
 import { ask, cancelQuestions } from './conversation'
-import { check } from './inventory'
+import { check } from './records'
 import { enactStaffing } from './staffing'
 import { human, person } from './team'
 import type { Company } from './types'
