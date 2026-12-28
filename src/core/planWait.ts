@@ -15,7 +15,7 @@ export const PlanWait = z
       .min(1)
       .refine((models) => new Set(models).size === models.length),
     at: time,
-    reason: z.enum(['timeout', 'connection', 'quota', 'restricted']),
+    reason: z.enum(['timeout', 'connection', 'quota', 'restricted', 'limit', 'authentication', 'model']),
     until: time.optional(),
   })
   .refine(({ reason, at, until }) =>
@@ -47,6 +47,9 @@ export function planWaitMessage(wait: PlanWait) {
     connection: 'connection failed.',
     quota: 'usage limit reached.',
     restricted: 'access is restricted.',
+    limit: 'reported a limit without a verified reset.',
+    authentication: 'sign-in failed.',
+    model: 'rejected this model.',
   }[wait.reason]
   return `Codex plan ${reason}${wait.until === undefined ? ' Test and reconnect in Server Rack.' : ''}`
 }
@@ -60,7 +63,11 @@ export function clearPlanWaits(c: Company, models: string[]) {
 
 export function recordPlanWait(c: Company, { type: _type, ...fields }: PlanWaitStep, at: number) {
   const parsed = PlanWait.safeParse({ ...fields, at })
-  const active = activePlanWaits(c, at) ?? []
+  // A confirmed account check may supersede an unconfirmed limit on
+  // the same binding. Never clear a restriction on a different model.
+  const active = (activePlanWaits(c, at) ?? []).filter(
+    (w) => !(w.reason === 'limit' && (fields.reason === 'quota' || fields.reason === 'restricted')),
+  )
   check(
     parsed.success && validPlanWaits({ models: c.models, planWaits: [...active, parsed.data] }),
     'Invalid Codex plan wait.',

@@ -8,7 +8,7 @@ import { test } from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { hostedModel, isPlan, planModel } from '../src/core/source'
 import type { Envelope } from '../src/core/types'
-import { codexResult, planInfer } from '../src/runner/plan'
+import { CodexFailure, codexResult, planInfer } from '../src/runner/plan'
 import { Sources } from '../src/runner/sources'
 
 const message = { type: 'item.completed', item: { type: 'agent_message', text: '{"status":"ready"}' } }
@@ -87,6 +87,66 @@ test('Codex uses the verified last message and never dispatches progress text', 
     /usage limit(?! private)/,
   )
   assert.throws(() => codexResult('{"type":"turn.completed"}'), /token counts/)
+})
+
+test('Codex terminal failures expose only a typed hint and the single turn receipt', () => {
+  const pending = '@dismiss E-104 private'
+  const partial = { type: 'item.completed', item: { type: 'agent_message', text: pending } }
+  const raw = (...items: unknown[]) => items.map((item) => JSON.stringify(item)).join('\n')
+  const start = [{ type: 'thread.started' }, { type: 'turn.started' }, partial]
+  for (const [reason, failure] of [
+    ['limit', { type: 'turn.failed', error: { message: 'usage limit private' } }],
+    ['limit', { type: 'error', code: 'rate_limit_exceeded', message: 'private' }],
+    ['authentication', { type: 'turn.failed', error: { code: 'authentication_error', message: 'private' } }],
+    ['authentication', { type: 'error', message: 'Sign-in required private' }],
+    ['model', { type: 'turn.failed', error: { message: 'Model private not supported' } }],
+    ['model', { type: 'error', code: 'model_not_found', message: 'private' }],
+  ] as const) {
+    assert.throws(
+      () => codexResult(raw(...start, { ...failure, usage }), pending),
+      (error) => {
+        assert(error instanceof CodexFailure)
+        assert.equal(error.reason, reason)
+        assert.deepEqual(error.usage, { inputTokens: 3370, outputTokens: 21 })
+        assert.doesNotMatch(String(error) + JSON.stringify(error), /private|@dismiss/)
+        return true
+      },
+    )
+  }
+  const other = {
+    type: 'turn.failed',
+    error: { message: 'private' },
+    usage: { input_tokens: 52, output_tokens: 0 },
+  }
+  const rejected = codexResult(raw(...start, other), pending)
+  assert.equal(rejected.inputTokens, 52)
+  assert.equal(rejected.outputTokens, 0)
+  assert(rejected.error && !rejected.output && !rejected.error.includes('private'))
+  assert.throws(() => codexResult(raw({ type: 'error', code: 429 })), /failed turn without usage/)
+})
+
+test('Failed turns leave missing, invalid and ambiguous usage unresolved', () => {
+  const failed = { type: 'turn.failed', error: { message: 'quota' } }
+  const end = JSON.stringify({ ...failed, usage })
+  for (const transcript of [
+    ...[
+      undefined,
+      { input_tokens: 0, output_tokens: 0 },
+      { input_tokens: 1 },
+      { input_tokens: '1', output_tokens: 1 },
+      { input_tokens: 2, output_tokens: -1 },
+      { input_tokens: 2, output_tokens: 0.5 },
+      { input_tokens: Number.MAX_SAFE_INTEGER, output_tokens: 1 },
+    ].map((value) => JSON.stringify({ ...failed, usage: value })),
+    `${response(message)}\n${end}`,
+    `${end}\n${end}`,
+    `{"type":"thread.started"}\n{"type":"turn.started"}\n{"type":"turn.started"}\n${end}`,
+    `${JSON.stringify({ type: 'error', usage })}\n${end}`,
+  ])
+    assert.throws(
+      () => codexResult(transcript),
+      (error) => error instanceof CodexFailure && error.reason === 'limit' && error.usage === undefined,
+    )
 })
 
 test('CLI is a separate connection type and cannot be authorized by an API or crafted model', async () => {
@@ -179,6 +239,10 @@ const record={args:process.argv.slice(2),env:Object.keys(process.env),cwd:proces
 fs.writeFileSync(${JSON.stringify(marker)},JSON.stringify(record))
 if(input.startsWith('wait'))setInterval(()=>{},100)
 else if(input.startsWith('partial')){console.log('{"type":"thread.started"}'); process.exitCode=1}
+else if(input.startsWith('limit')){
+  console.log(JSON.stringify({type:'turn.failed',error:{message:'quota private'},usage:{input_tokens:7,output_tokens:0}}))
+  process.exitCode=1
+}
 else console.log(${JSON.stringify(response(message))})
 if(input.startsWith('billable failure'))process.exitCode=1
 }
@@ -251,6 +315,13 @@ if(input.startsWith('billable failure'))process.exitCode=1
   assert.equal(failed.inputTokens, usage.input_tokens)
   assert.equal(failed.outputTokens, usage.output_tokens)
   assert(failed.error && !('output' in failed))
+  await assert.rejects(processFailure('limit'), (error) => {
+    assert(error instanceof CodexFailure)
+    assert.equal(error.reason, 'limit')
+    assert.deepEqual(error.usage, { inputTokens: 7, outputTokens: 0 })
+    assert(!error.message.includes('private'))
+    return true
+  })
   await assert.rejects(
     processFailure('partial transcript'),
     /Codex (?:returned no events|stopped before|completed without valid token counts)/,

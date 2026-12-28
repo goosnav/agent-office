@@ -8,8 +8,8 @@ import { budgetState } from '../src/core/budget'
 import { planWaitFor } from '../src/core/planWait'
 import { validateSnapshot } from '../src/core/restore'
 import { analysts } from '../src/core/team'
-import type { Command } from '../src/core/types'
-import type { CodexCheck } from '../src/runner/plan'
+import type { Command, WorkerCommand } from '../src/core/types'
+import { type CodexCheck, CodexFailure } from '../src/runner/plan'
 import { Scheduler } from '../src/runner/scheduler'
 import { Store } from '../src/runner/store'
 
@@ -74,6 +74,7 @@ function office(
     apply,
     create,
     read: (id: string) => store.get(id),
+    finish: (id: string, x: Extract<WorkerCommand, { type: 'finish' }>) => store.step(id, x),
     tick: (at?: number) => scheduler.tick(at),
     stop: () => scheduler.stopAll(),
     restart() {
@@ -198,5 +199,140 @@ test('Stop while the CLI reads metadata fences a late successful probe without h
   await pending
   assert.equal(sends, 0)
   assert.equal(h.read(id).turns.length, 0)
+  assert(h.read(id).paused)
+})
+
+function refused(failure: CodexFailure, sent: (request: string) => void): CodexCheck {
+  return {
+    ready: true,
+    async infer(request, _signal, begin) {
+      begin()
+      sent(request)
+      throw failure
+    },
+  }
+}
+
+test('T39 · a mid-task limit stops shared aliases, preserves the checkpoint and charges late usage once', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() })
+  const reset = Date.now() + 80_000
+  const probes: string[] = []
+  const sent: string[] = []
+  const h = office(t, async (_, model) => {
+    probes.push(model)
+    if (model === separate || Date.now() >= reset)
+      return {
+        ready: true,
+        async infer(prompt, _signal, begin) {
+          begin()
+          sent.push(prompt)
+          return { inputTokens: 84, outputTokens: 6, output: 'Proof checked.' }
+        },
+      }
+    if (probes.length === 1)
+      return {
+        ready: true,
+        async infer(prompt, _signal, begin) {
+          begin()
+          sent.push(prompt)
+          return { inputTokens: 82, outputTokens: 12, output: '@tools/save proof.md\nFerry to Cobalt.' }
+        },
+      }
+    if (probes.length === 2) return refused(new CodexFailure('limit'), (p) => sent.push(p))
+    return { ready: false, reason: 'quota', until: reset, matches: (id) => id === plan || id === alias }
+  })
+  const a = h.create(plan, separate)
+  await h.tick()
+  const b = h.create(alias)
+  // Enqueue the second company only once the first work is underway.
+  await h.tick()
+  assert.equal(sent.length, 2)
+  assert(sent[1].includes('Ferry to Cobalt.'))
+  const failed = h.read(a)
+  assert.equal(failed.jobs[0].stage, 'blocked')
+  assert.equal(failed.turns[1].status, 'unknown')
+  assert(failed.turns[1].hold && failed.turns[1].input === undefined)
+  assert.equal(h.read(b).turns.length, 0)
+  for (const id of [a, b]) assert.equal(h.read(id).planWaits?.[0].until, reset)
+  h.apply(a, { type: 'retryTask', id: 'W-1' })
+  h.apply(a, { ...task, owner: 'E-102' })
+  h.restart()
+  await h.tick()
+  assert.equal(h.read(a).jobs[1].stage, 'complete')
+  for (let i = 0; i < 10; i++) await h.tick()
+  assert.deepEqual(probes, [plan, plan, plan, separate])
+  t.mock.timers.setTime(reset)
+  await h.tick()
+  await h.tick()
+  assert.equal(sent.length, 5)
+  const done = h.read(a)
+  assert.equal(done.jobs[0].stage, 'complete')
+  assert(done.turns[1].lease !== done.turns.at(-1)?.lease)
+  assert.equal(done.files.filter((f) => f.taskFile).length, 1)
+  assert.equal(sent.filter((p) => p.includes('Ferry to Cobalt.')).length, 2)
+  const late = {
+    type: 'finish',
+    lease: failed.turns[1].lease,
+    inputTokens: 99,
+    outputTokens: 3,
+    output: '@tools/save proof.md\nStale',
+  } as const
+  const settled = h.finish(a, late)
+  assert.equal(settled.turns[1].input, 99)
+  assert.deepEqual(settled.files, done.files)
+  assert.throws(() => h.finish(a, late))
+  for (const id of [a, b]) validateSnapshot(h.read(id))
+})
+
+for (const reason of ['authentication', 'model', 'limit'] as const) {
+  test(`T40 · ${reason} failure with usage stops just the rejected binding`, async (t) => {
+    let probes = 0,
+      sends = 0
+    const h = office(t, async () => {
+      if (++probes === 1)
+        return refused(new CodexFailure(reason, { inputTokens: 202, outputTokens: 0 }), () => sends++)
+      return available(() => sends++)
+    })
+    const a = h.create(plan),
+      b = h.create(plan),
+      other = h.create(alias)
+    await h.tick()
+    for (const id of [a, b]) assert.equal(planWaitFor(h.read(id), plan)?.reason, reason)
+    assert.equal(probes, reason === 'limit' ? 2 : 1)
+    h.restart()
+    for (let i = 0; i < 6; i++) await h.tick()
+    assert.equal(sends, 2)
+    assert.equal(h.read(other).jobs[0].stage, 'complete')
+    assert.equal(h.read(b).turns.length, 0)
+    const failed = h.read(a)
+    assert.equal(budgetState(failed, Date.now()).pending, 0)
+    assert.equal(failed.turns[0].input, 202)
+    assert.equal(failed.turns[0].status, 'failed')
+    assert(!failed.turns[0].response)
+    assert(!failed.planWaits?.[0].until)
+    validateSnapshot(failed)
+  })
+}
+
+test('Stop fences a late account recheck after dispatch, preserving the recorded failed turn', async (t) => {
+  const gate = Promise.withResolvers<CodexCheck>()
+  const entered = Promise.withResolvers<void>()
+  let probes = 0
+  const h = office(t, async () => {
+    if (++probes === 1) return refused(new CodexFailure('limit'), () => {})
+    entered.resolve()
+    return gate.promise
+  })
+  const id = h.create(plan)
+  const tick = h.tick()
+  await entered.promise
+  const saved = h.read(id)
+  assert.equal(saved.turns[0].status, 'unknown')
+  assert.equal(planWaitFor(saved, plan)?.reason, 'limit')
+  h.stop()
+  gate.resolve({ ready: false, reason: 'quota', matches: () => true })
+  await tick
+  h.restart()
+  assert.equal(planWaitFor(h.read(id), plan)?.reason, 'limit')
   assert(h.read(id).paused)
 })

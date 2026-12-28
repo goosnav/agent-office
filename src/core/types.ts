@@ -427,6 +427,7 @@ export type WorkerCommand =
   | {
       type: 'finish'
       lease: string
+      planFailure?: Extract<PlanWaitStep['reason'], 'limit' | 'authentication' | 'model'>
       output?: string
       inputTokens?: number
       outputTokens?: number

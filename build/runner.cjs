@@ -26926,7 +26926,7 @@ var codex = external_exports.string().refine((id6) => planModel(id6)?.source ===
 var PlanWait = external_exports.strictObject({
   models: external_exports.array(codex).min(1).refine((models2) => new Set(models2).size === models2.length),
   at: time3,
-  reason: external_exports.enum(["timeout", "connection", "quota", "restricted"]),
+  reason: external_exports.enum(["timeout", "connection", "quota", "restricted", "limit", "authentication", "model"]),
   until: time3.optional()
 }).refine(
   ({ reason, at, until }) => until === void 0 ? reason !== "timeout" : until > at && (reason === "timeout" || reason === "quota")
@@ -26947,7 +26947,10 @@ function planWaitMessage(wait) {
     timeout: "check timed out.",
     connection: "connection failed.",
     quota: "usage limit reached.",
-    restricted: "access is restricted."
+    restricted: "access is restricted.",
+    limit: "reported a limit without a verified reset.",
+    authentication: "sign-in failed.",
+    model: "rejected this model."
   }[wait.reason];
   return `Codex plan ${reason}${wait.until === void 0 ? " Test and reconnect in Server Rack." : ""}`;
 }
@@ -26959,7 +26962,9 @@ function clearPlanWaits(c, models2) {
 }
 function recordPlanWait(c, { type: _type, ...fields2 }, at) {
   const parsed = PlanWait.safeParse({ ...fields2, at });
-  const active = activePlanWaits(c, at) ?? [];
+  const active = (activePlanWaits(c, at) ?? []).filter(
+    (w) => !(w.reason === "limit" && (fields2.reason === "quota" || fields2.reason === "restricted"))
+  );
   check(
     parsed.success && validPlanWaits({ models: c.models, planWaits: [...active, parsed.data] }),
     "Invalid Codex plan wait."
@@ -33315,10 +33320,10 @@ function dispatchHistory(c, d, job2, ix) {
       readableEvidence(d, job2) && actor && (actor.revision !== d.profile || actor.model === d.model) && job2.updated === d.observed && job2.reason === d.outcome && job2.report && ix.files.get(job2.report)?.at === d.observed && d.evidence.every((id6) => (ix.files.get(id6)?.at ?? Infinity) <= d.observed) && d.created >= d.observed
     );
   }
-  let readCount = 0, failures = 0, sequence = 0, after = d.created;
+  let readCount = 0, failures2 = 0, sequence = 0, after = d.created;
   let answer2;
   for (const t of attempts2) {
-    valid3(t.employee === d.employee && t.model === d.model && t.hold && failures < 3);
+    valid3(t.employee === d.employee && t.model === d.model && t.hold && failures2 < 3);
     if (hasReads) {
       valid3(t.started >= after && t.hold.at >= t.started && (t.ended === void 0 || t.ended >= t.started));
       after = t.ended ?? t.started;
@@ -33326,7 +33331,7 @@ function dispatchHistory(c, d, job2, ix) {
     if (t.status !== "verified") {
       valid3(t.response === void 0);
       if (t.status === "running") valid3(t === last && t.started === d.updated);
-      else failures++;
+      else failures2++;
       continue;
     }
     const response2 = dispatchResponse(t);
@@ -33345,7 +33350,7 @@ function dispatchHistory(c, d, job2, ix) {
     readCount++;
   }
   valid3(
-    (!hasReads || d.updated >= after) && last?.status === "running" === (d.state === "running") && answer2 !== void 0 === (d.state === "complete") && (d.state !== "failed" || last?.status === "failed" || last?.status === "unknown") && (d.state !== "waiting" || failures < 3) && (d.state === "failed" || d.state === "canceled") === Boolean(d.failure) && (d.state === "running" ? d.lease === last?.lease : !d.lease)
+    (!hasReads || d.updated >= after) && last?.status === "running" === (d.state === "running") && answer2 !== void 0 === (d.state === "complete") && (d.state !== "failed" || last?.status === "failed" || last?.status === "unknown") && (d.state !== "waiting" || failures2 < 3) && (d.state === "failed" || d.state === "canceled") === Boolean(d.failure) && (d.state === "running" ? d.lease === last?.lease : !d.lease)
   );
   if (answer2 !== void 0) dispatchResult(d, answer2, ix);
   else valid3(!d.action && !d.body && (d.kind !== "judgment" || !d.recipient));
@@ -34579,6 +34584,14 @@ function commit(previous, id6, x, at, request5, read2) {
         actor = "runner";
         description2 = advance(c, x, at);
         applyBudget(c, x, at);
+        if (x.type === "finish" && x.planFailure) {
+          const failed3 = previous.turns.find((t) => t.lease === x.lease);
+          check(
+            failed3?.status === "running" && failed3.hold && x.error && !x.output && !x.observation,
+            "Invalid Codex failure."
+          );
+          recordPlanWait(c, { type: "planWait", reason: x.planFailure, models: [failed3.model] }, at);
+        }
         if (x.type === "finish" || x.type === "claim") {
           const updated = x.type === "claim" ? x.id : previous.jobs.find((j) => j.lease === x.lease)?.id;
           const job2 = updated && c.jobs.find((j) => j.id === updated);
@@ -48951,6 +48964,43 @@ function planAccount(transcript, now = Date.now()) {
 // src/runner/plan.ts
 var unavailable2 = "Check the CLI sign-in, model and remaining plan usage. No API fallback.";
 var changed3 = "CLI account or installation changed. Test it again in Server Rack and update the employee profile.";
+var failures = {
+  limit: "Codex reported a usage limit. Wait for the plan allowance to reset before retrying.",
+  authentication: "Codex sign-in failed. Reconnect the CLI in Server Rack.",
+  model: "Codex rejected this model. Refresh the model list in Server Rack."
+};
+var CodexFailure = class extends Error {
+  constructor(reason, usage3) {
+    super(failures[reason]);
+    this.reason = reason;
+    this.usage = usage3;
+    this.name = "CodexFailure";
+  }
+  reason;
+  usage;
+};
+function failureReason(code, message) {
+  if (typeof code === "string") {
+    if (/^(usage_limit_reached|rate_limit_reached|rate_limit_exceeded|insufficient_quota|quota_exceeded)$/i.test(
+      code
+    ))
+      return "limit";
+    if (/^(unauthorized|authentication_error|login_required|token_expired)$/i.test(code))
+      return "authentication";
+    if (/^(model_not_found|model_not_supported|unsupported_model|model_not_available)$/i.test(code))
+      return "model";
+  }
+  if (typeof message !== "string") return;
+  if (/usage limit|rate limit|quota|too many requests/i.test(message)) return "limit";
+  if (/unauthorized|authentication|sign[ -]in|login required/i.test(message)) return "authentication";
+  if (/model.*(not supported|not found|not available|does not exist)/i.test(message)) return "model";
+}
+function codexUsage(usage3) {
+  if (!usage3) return;
+  const { input_tokens: inputTokens, output_tokens: outputTokens } = usage3;
+  if (Number.isSafeInteger(inputTokens) && inputTokens > 0 && Number.isSafeInteger(outputTokens) && outputTokens >= 0 && Number.isSafeInteger(inputTokens + outputTokens))
+    return { inputTokens, outputTokens };
+}
 async function installation(source2, model, dir, signal) {
   check(
     (source2 === "codex" || source2 === "claude") && /^[A-Za-z0-9][A-Za-z0-9_.-]{0,89}$/.test(model),
@@ -49045,25 +49095,27 @@ function codexResult(stdout, finalText) {
   }
   if (!events.length) throw Error("Codex returned no events. Check the CLI connection in Server Rack.");
   const last = events.pop();
+  const usage3 = codexUsage(last?.usage);
   if (last?.type === "turn.failed" || last?.type === "error") {
-    const detail = String(last.error?.message ?? last.message ?? "");
-    if (/usage limit|rate limit|quota|too many requests/i.test(detail))
-      throw Error("Codex reported a usage limit. Wait for the plan allowance to reset before retrying.");
-    if (/unauthorized|authentication|sign in|login required/i.test(detail))
-      throw Error("Codex sign-in failed. Reconnect the CLI in Server Rack.");
-    if (/model.*(not supported|not found|not available|does not exist)/i.test(detail))
-      throw Error("Codex rejected this model. Refresh the model list in Server Rack.");
+    const single = events.every((event2, index4, stream) => {
+      if (!event2 || event2.usage != null) return false;
+      if (event2.type === "error") return true;
+      if (event2.type === "thread.started") return index4 === 0;
+      if (event2.type === "turn.started") return index4 === 1 && stream[0].type === "thread.started";
+      return index4 >= 2 && stream[1].type === "turn.started" && ["item.started", "item.updated", "item.completed"].includes(event2.type);
+    });
+    const receipt3 = single ? usage3 : void 0;
+    const reason = failureReason(last.error?.code ?? last.code, last.error?.message ?? last.message);
+    if (reason) throw new CodexFailure(reason, receipt3);
+    if (receipt3) return { ...receipt3, error: "Codex reported a failed turn. No action was applied." };
     throw Error("Codex reported a failed turn without usage. Test the plan in Server Rack before retrying.");
   }
   check(
     last?.type === "turn.completed",
     "Codex stopped before the completion event. Check the CLI connection and retry."
   );
-  const { input_tokens: inputTokens, output_tokens: outputTokens } = last.usage ?? {};
-  check(
-    Number.isSafeInteger(inputTokens) && inputTokens > 0 && Number.isSafeInteger(outputTokens) && outputTokens >= 0 && Number.isSafeInteger(inputTokens + outputTokens),
-    "Codex completed without valid token counts. Update or reconnect the CLI before retrying."
-  );
+  check(usage3, "Codex completed without valid token counts. Update or reconnect the CLI before retrying.");
+  const { inputTokens, outputTokens } = usage3;
   const reject = (error63) => ({ inputTokens, outputTokens, error: error63 });
   if (events.shift()?.type !== "thread.started" || events.shift()?.type !== "turn.started")
     return reject("Codex did not identify a single conversation and turn. Retry the assignment.");
@@ -52023,9 +52075,24 @@ var Scheduler = class {
       const models2 = company2.models.filter((id6) => {
         if (!issue3.matches(id6)) return false;
         const previous = planWaitFor(company2, id6);
-        return !previous || previous.until !== void 0 && previous.until <= at;
+        return !previous || previous.until !== void 0 && previous.until <= at || previous.reason === "limit" && (reason === "quota" || reason === "restricted");
       });
       if (models2.length) this.store.step(company2.id, { type: "planWait", models: models2, reason, until }, at);
+    }
+  }
+  // A terminal CLI error identifies only the exact failing binding. Ask
+  // for metadata once before sharing a quota or reset with other aliases.
+  // Do not use the generation capability returned by a healthy probe.
+  async confirmLimit(c, model, name3) {
+    const controller = new AbortController();
+    this.checking = { company: c, controller };
+    try {
+      const result2 = await this.inspectCodex(name3, model, controller.signal);
+      if (this.closing || controller.signal.aborted || !this.store.all().includes(c) || result2.ready || !result2.matches(model) || result2.reason !== "quota" && result2.reason !== "restricted")
+        return;
+      this.deferPlan(c, model, result2, Date.now());
+    } finally {
+      this.checking = void 0;
     }
   }
   async tick(now = Date.now()) {
@@ -52287,6 +52354,17 @@ var Scheduler = class {
         if (this.closing || this.store.stopPending(c.id)) return;
         const turn2 = this.store.get(c.id).turns.find((t) => t.lease === lease);
         const error63 = e instanceof Error ? e.message.slice(0, 400) : "Provider unavailable.";
+        if (generating && prepared && plan2 && e instanceof CodexFailure) {
+          if (turn2?.status === "unknown" && e.usage)
+            this.store.settle(c.id, { type: "finish", lease, ...e.usage });
+          if (turn2?.status !== "running") return;
+          this.store.settle(c.id, { type: "finish", lease, error: error63, planFailure: e.reason, ...e.usage });
+          const current2 = this.store.get(c.id);
+          this.deferPlan(current2, model, { reason: e.reason, matches: (id6) => id6 === model }, Date.now());
+          if (e.reason === "limit" && !this.store.pendingResult(c.id))
+            await this.confirmLimit(current2, model, plan2.name);
+          return;
+        }
         if (!generating && turn2?.hold && (turn2.status === "running" || turn2.status === "unknown"))
           this.store.settle(c.id, preflightFailure(lease, error63));
         else if (turn2?.status === "running")

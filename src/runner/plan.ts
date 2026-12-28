@@ -15,7 +15,58 @@ import { type CodexLimit, planAccount, readAccount } from './codexAccount'
 const unavailable = 'Check the CLI sign-in, model and remaining plan usage. No API fallback.'
 const changed =
   'CLI account or installation changed. Test it again in Server Rack and update the employee profile.'
-type Result = { inputTokens: number; outputTokens: number; output?: string; error?: string }
+type Usage = { inputTokens: number; outputTokens: number }
+type Result = Usage & { output?: string; error?: string }
+const failures = {
+  limit: 'Codex reported a usage limit. Wait for the plan allowance to reset before retrying.',
+  authentication: 'Codex sign-in failed. Reconnect the CLI in Server Rack.',
+  model: 'Codex rejected this model. Refresh the model list in Server Rack.',
+}
+
+// An error is a signal to check the connection, never proof of a shared
+// allowance or reset time. Keep private diagnostics out of the office.
+export class CodexFailure extends Error {
+  constructor(
+    readonly reason: keyof typeof failures,
+    readonly usage?: Usage,
+  ) {
+    super(failures[reason])
+    this.name = 'CodexFailure'
+  }
+}
+
+function failureReason(code: unknown, message: unknown): keyof typeof failures | undefined {
+  if (typeof code === 'string') {
+    if (
+      /^(usage_limit_reached|rate_limit_reached|rate_limit_exceeded|insufficient_quota|quota_exceeded)$/i.test(
+        code,
+      )
+    )
+      return 'limit'
+    if (/^(unauthorized|authentication_error|login_required|token_expired)$/i.test(code))
+      return 'authentication'
+    if (/^(model_not_found|model_not_supported|unsupported_model|model_not_available)$/i.test(code))
+      return 'model'
+  }
+  if (typeof message !== 'string') return
+  if (/usage limit|rate limit|quota|too many requests/i.test(message)) return 'limit'
+  if (/unauthorized|authentication|sign[ -]in|login required/i.test(message)) return 'authentication'
+  if (/model.*(not supported|not found|not available|does not exist)/i.test(message)) return 'model'
+}
+
+function codexUsage(usage: { input_tokens: number; output_tokens: number } | undefined): Usage | undefined {
+  if (!usage) return
+  const { input_tokens: inputTokens, output_tokens: outputTokens } = usage
+  if (
+    Number.isSafeInteger(inputTokens) &&
+    inputTokens > 0 &&
+    Number.isSafeInteger(outputTokens) &&
+    outputTokens >= 0 &&
+    Number.isSafeInteger(inputTokens + outputTokens)
+  )
+    return { inputTokens, outputTokens }
+}
+
 export type CodexCheck =
   | {
       ready: true
@@ -145,30 +196,33 @@ export function codexResult(stdout: string, finalText?: string): Result {
   }
   if (!events.length) throw Error('Codex returned no events. Check the CLI connection in Server Rack.')
   const last = events.pop()
+  const usage = codexUsage(last?.usage)
   if (last?.type === 'turn.failed' || last?.type === 'error') {
-    // Never forward raw provider diagnostics, which may include user content.
-    const detail = String(last.error?.message ?? last.message ?? '')
-    if (/usage limit|rate limit|quota|too many requests/i.test(detail))
-      throw Error('Codex reported a usage limit. Wait for the plan allowance to reset before retrying.')
-    if (/unauthorized|authentication|sign in|login required/i.test(detail))
-      throw Error('Codex sign-in failed. Reconnect the CLI in Server Rack.')
-    if (/model.*(not supported|not found|not available|does not exist)/i.test(detail))
-      throw Error('Codex rejected this model. Refresh the model list in Server Rack.')
+    // An early denial may have no start events. Accept only the terminal
+    // counters from a single attempt. Never take a receipt from an item.
+    const single = events.every((event, index, stream) => {
+      if (!event || event.usage != null) return false
+      if (event.type === 'error') return true
+      if (event.type === 'thread.started') return index === 0
+      if (event.type === 'turn.started') return index === 1 && stream[0].type === 'thread.started'
+      return (
+        index >= 2 &&
+        stream[1].type === 'turn.started' &&
+        ['item.started', 'item.updated', 'item.completed'].includes(event.type)
+      )
+    })
+    const receipt = single ? usage : undefined
+    const reason = failureReason(last.error?.code ?? last.code, last.error?.message ?? last.message)
+    if (reason) throw new CodexFailure(reason, receipt)
+    if (receipt) return { ...receipt, error: 'Codex reported a failed turn. No action was applied.' }
     throw Error('Codex reported a failed turn without usage. Test the plan in Server Rack before retrying.')
   }
   check(
     last?.type === 'turn.completed',
     'Codex stopped before the completion event. Check the CLI connection and retry.',
   )
-  const { input_tokens: inputTokens, output_tokens: outputTokens } = last.usage ?? {}
-  check(
-    Number.isSafeInteger(inputTokens) &&
-      inputTokens > 0 &&
-      Number.isSafeInteger(outputTokens) &&
-      outputTokens >= 0 &&
-      Number.isSafeInteger(inputTokens + outputTokens),
-    'Codex completed without valid token counts. Update or reconnect the CLI before retrying.',
-  )
+  check(usage, 'Codex completed without valid token counts. Update or reconnect the CLI before retrying.')
+  const { inputTokens, outputTokens } = usage
   const reject = (error: string) => ({ inputTokens, outputTokens, error })
   if (events.shift()?.type !== 'thread.started' || events.shift()?.type !== 'turn.started')
     return reject('Codex did not identify a single conversation and turn. Retry the assignment.')

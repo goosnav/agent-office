@@ -717,6 +717,16 @@ export function commit(
         actor = 'runner'
         description = advance(c, x, at)
         applyBudget(c, x, at)
+        if (x.type === 'finish' && x.planFailure) {
+          const failed = previous.turns.find((t) => t.lease === x.lease)
+          check(
+            failed?.status === 'running' && failed.hold && x.error && !x.output && !x.observation,
+            'Invalid Codex failure.',
+          )
+          // Fence the failing binding in the same transaction as the
+          // receipt, even if the runner quits before checking the account.
+          recordPlanWait(c, { type: 'planWait', reason: x.planFailure, models: [failed.model] }, at)
+        }
         if (x.type === 'finish' || x.type === 'claim') {
           const updated = x.type === 'claim' ? x.id : previous.jobs.find((j) => j.lease === x.lease)?.id
           const job = updated && c.jobs.find((j) => j.id === updated)

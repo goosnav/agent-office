@@ -18,7 +18,7 @@ import {
 } from '../core/meetings'
 import { profileFields } from '../core/profile'
 import { nextSchedule } from '../core/schedule'
-import { planWaitFor } from '../core/planWait'
+import { type PlanWait, planWaitFor } from '../core/planWait'
 import { planModel } from '../core/source'
 import { taskLimits } from '../core/task'
 import { offline, person } from '../core/team'
@@ -29,7 +29,7 @@ import { Approvals } from './approvals'
 import { cloudInfer } from './cloud'
 import { infer } from './ollama'
 import { stockPrompt, stockFields } from './stockPrompt'
-import { type CodexCheck, planInfer, prepareCodex } from './plan'
+import { type CodexCheck, CodexFailure, planInfer, prepareCodex } from './plan'
 import { sources } from './sources'
 import type { Store } from './store'
 import { consultation, taskContext } from './task'
@@ -112,7 +112,12 @@ export class Scheduler {
   // Serialize account checks with the runner's metered lane, before a
   // lease, prompt, tool or token hold exists. Only an exact binding can
   // share a wait. No account identifier or other company's work is copied.
-  private deferPlan(c: Company, model: string, issue: Extract<CodexCheck, { ready: false }>, at: number) {
+  private deferPlan(
+    c: Company,
+    model: string,
+    issue: Pick<PlanWait, 'reason' | 'until'> & { matches: (id: string) => boolean },
+    at: number,
+  ) {
     const repeated = planWaitFor(c, model)?.reason === 'timeout'
     const reason = issue.reason === 'timeout' && repeated ? 'connection' : issue.reason
     const until =
@@ -127,9 +132,35 @@ export class Scheduler {
       const models = company.models.filter((id) => {
         if (!issue.matches(id)) return false
         const previous = planWaitFor(company, id)
-        return !previous || (previous.until !== undefined && previous.until <= at)
+        return (
+          !previous ||
+          (previous.until !== undefined && previous.until <= at) ||
+          (previous.reason === 'limit' && (reason === 'quota' || reason === 'restricted'))
+        )
       })
       if (models.length) this.store.step(company.id, { type: 'planWait', models, reason, until }, at)
+    }
+  }
+  // A terminal CLI error identifies only the exact failing binding. Ask
+  // for metadata once before sharing a quota or reset with other aliases.
+  // Do not use the generation capability returned by a healthy probe.
+  private async confirmLimit(c: Company, model: string, name: string) {
+    const controller = new AbortController()
+    this.checking = { company: c, controller }
+    try {
+      const result = await this.inspectCodex(name, model, controller.signal)
+      if (
+        this.closing ||
+        controller.signal.aborted ||
+        !this.store.all().includes(c) ||
+        result.ready ||
+        !result.matches(model) ||
+        (result.reason !== 'quota' && result.reason !== 'restricted')
+      )
+        return
+      this.deferPlan(c, model, result, Date.now())
+    } finally {
+      this.checking = undefined
     }
   }
   async tick(now = Date.now()) {
@@ -545,6 +576,17 @@ export class Scheduler {
         if (this.closing || this.store.stopPending(c.id)) return
         const turn = this.store.get(c.id).turns.find((t) => t.lease === lease)
         const error = e instanceof Error ? e.message.slice(0, 400) : 'Provider unavailable.'
+        if (generating && prepared && plan && e instanceof CodexFailure) {
+          if (turn?.status === 'unknown' && e.usage)
+            this.store.settle(c.id, { type: 'finish', lease, ...e.usage })
+          if (turn?.status !== 'running') return
+          this.store.settle(c.id, { type: 'finish', lease, error, planFailure: e.reason, ...e.usage })
+          const current = this.store.get(c.id)
+          this.deferPlan(current, model, { reason: e.reason, matches: (id) => id === model }, Date.now())
+          if (e.reason === 'limit' && !this.store.pendingResult(c.id))
+            await this.confirmLimit(current, model, plan.name)
+          return
+        }
         // Cancellation during the model lookup may already have fenced this
         // turn. In that case only the original reservation can be settled.
         if (!generating && turn?.hold && (turn.status === 'running' || turn.status === 'unknown'))
