@@ -19,7 +19,8 @@ import {
 import { cancelMeetings, endMeeting, interject, meetingReceipt, startMeeting } from './meetings'
 import { checkOrganization, configureSupervision, retireReporting, transferReporting } from './organization'
 import { assignedRank, rankOf } from './ranks'
-import { carryLocalWork } from './localResume'
+import { carryLocalWork, localModelChange } from './localResume'
+import { outdatedAttempts, separateWork } from './taskHistory'
 import { startHistory } from './profileHistory'
 import { recordFollowUp } from './performance'
 import { clearPlanWaits, recordPlanWait } from './planWait'
@@ -253,10 +254,25 @@ function op(
         'Use Transfer CEO for leadership changes.',
       )
       check(x.model === offline || (e.kind === 'ai' && c.models.includes(x.model)), 'Model unavailable.')
+      const priorRank = rankOf(c, e.id)
       const line =
         x.supervision && configureSupervision(c, { type: 'supervision', id: e.id, ...x.supervision })
-      stop(c, at, e.id)
       const { name, roles, model, color, avatar, charter, personality } = x
+      // A shirt or character change has no effect on the employee's work.
+      if (
+        e.kind === 'ai' &&
+        (e.color !== color || e.avatar !== avatar) &&
+        name === e.name &&
+        model === e.model &&
+        personality === e.personality &&
+        charter === e.charter &&
+        JSON.stringify(e.roles) === JSON.stringify(roles) &&
+        rankOf(c, e.id) === priorRank
+      ) {
+        Object.assign(e, { color, avatar })
+        return `Updated appearance · ${e.id}${line ? ` · ${line}` : ''}`
+      }
+      stop(c, at, e.id)
       Object.assign(e, { name, roles, model, color, avatar, charter, personality, revision: e.revision + 1 })
       return `Updated ${e.name} · ${e.id} · profile ${e.revision}${line ? ` · ${line}` : ''}`
     }
@@ -492,6 +508,7 @@ function op(
             'Only an unfinished, blocked task can be retried.',
           )
           taskEmployee(c, j.owner)
+          if (outdatedAttempts(c, j)) separateWork(c, j, request)
           j.stage = 'prepare'
           j.reason = ''
           return `Retrying ${j.id}`
@@ -534,7 +551,7 @@ function op(
           interrupt(c, j, 'Reassigned', at)
           if (j.consult) j.reason = 'Question canceled after reassignment.'
           delete j.consult
-          delete j.localResume
+          separateWork(c, j, request)
           j.owner = x.owner
           return `Reassigned ${j.id} to ${person(c, j.owner).name}`
         case 'decide':
@@ -739,7 +756,12 @@ export function commit(
         if (x.type === 'finish' || x.type === 'claim') {
           const updated = x.type === 'claim' ? x.id : previous.jobs.find((j) => j.lease === x.lease)?.id
           const job = updated && c.jobs.find((j) => j.id === updated)
-          if (job && !job.awaitingSource && (job.stage === 'complete' || job.stage === 'blocked')) {
+          if (
+            job &&
+            !job.awaitingSource &&
+            (job.stage === 'complete' || job.stage === 'blocked') &&
+            !outdatedAttempts(c, job)
+          ) {
             const skipped = observeOutcome(c, job, at)
             if (skipped) description += ` · ${skipped}`
           }
@@ -764,8 +786,15 @@ export function commit(
   }
   if (previous && (x.type === 'edit' || x.type === 'supervision' || x.type === 'transfer')) {
     for (const j of c.jobs) {
-      if (j.stage !== 'prepare' || !isAutomaticTask(j)) continue
+      if (j.kind !== 'task' || (j.stage !== 'prepare' && j.stage !== 'blocked')) continue
       if (person(c, j.owner).revision === person(previous, j.owner).revision) continue
+      if (localModelChange(previous, c, j.owner)) {
+        // A local switch with only lookups has no transferable receipts.
+        // Leave those behind without treating it as an unknown old profile.
+        if (!j.localResume) separateWork(c, j, request)
+        if (!isAutomaticTask(j)) continue
+      } else separateWork(c, j, request)
+      if (j.stage === 'blocked') continue
       delete j.consult
       j.stage = 'blocked'
       j.reason = 'The employee profile changed. Review the assignment before retrying.'

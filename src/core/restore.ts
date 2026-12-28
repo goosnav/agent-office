@@ -1,6 +1,7 @@
 import { workCommand } from './workReader'
 import { validateLocalResume } from './localResume'
 import { validateHistory } from './profileHistory'
+import { validateBreaks } from './taskHistory'
 import { readReceipt, validateRead, canReadInChat } from './chatReads'
 import { planModel } from './source'
 import { taskWindow, recordedPlan } from './adaptivePlan'
@@ -932,12 +933,30 @@ function verifyTask(c: Company, j: Job, src: Artifact, attempts: Turn[], outputs
       !!j.report === complete &&
       outputs.filter((f) => !f.taskFile).length === Number(complete),
   )
-  const task: Job = { ...j, stage: 'prepare', report: undefined, consult: undefined }
+  const task: Job = {
+    ...j,
+    stage: 'prepare',
+    report: undefined,
+    consult: undefined,
+    contextBreaks: undefined,
+  }
   const history: Turn[] = []
   const saved: Artifact[] = []
   const last = attempts.at(-1)
   let asked: Turn | undefined
+  let start = 0
+  let split = 0
   for (const [index, t] of attempts.entries()) {
+    // Reconstruct each save against the drafts visible at the time. A
+    // later role change cannot retroactively disallow an earlier append.
+    const boundary = j.contextBreaks?.[split]
+    if (boundary?.after === index) {
+      valid(boundary.files === saved.length)
+      task.contextBreaks = [boundary]
+      start = history.length
+      asked = undefined
+      split++
+    }
     if (t.status === 'verified') recordedPlan(t)
     valid(t.model !== offline && (t === last || t.status !== 'running'))
     if (t.replyTo) {
@@ -990,7 +1009,7 @@ function verifyTask(c: Company, j: Job, src: Artifact, attempts: Turn[], outputs
         !t.observation.startsWith('{"tool":"ask",') &&
         !t.observation.startsWith('Question not delivered.')
       ) {
-        valid(t.hold && previousAnswer(c, history, t) === t.observation)
+        valid(t.hold && previousAnswer(c, history.slice(start), t) === t.observation)
       }
     }
     if (t.status !== 'verified') continue
@@ -1119,6 +1138,7 @@ function assignments(c: Company, ix: Index) {
     valid(src && src.author === (j.origin?.by ?? owner.id) && (!src.work || src.work === j.id))
     valid(!j.lease || attempts.some((t) => t.lease === j.lease && t.status === 'running'))
     valid(!j.consult || j.kind === 'task')
+    validateBreaks(c, j, attempts, outputs)
     if (j.localResume) validateLocalResume(c, j, writer, attempts, outputs)
     if (j.kind === 'task') {
       valid(!c.example && j.reviewer === owner.id && !j.awaitingSource)

@@ -31,15 +31,17 @@ export function isTaskFileCommand(text: string) {
   return /^@tools\/(?:save|append)(?:\s|$)/.test(text.trimStart())
 }
 
-// Compact models also return a single JSON string on the command line.
+// Compact models also return a single JSON string or bare word on the command line.
 // Normalize only an entire, unambiguous command at the provider boundary.
 // The journal and replay still use the original multiline file protocol.
 export function normalizeFileCommand(text: string) {
-  const m = /^(@tools\/(?:save|append)) +([^\s"]+) +("[^\r\n]*")$/u.exec(text.trim())
+  const m = /^(@tools\/(?:save|append)) +([^\s"]+) +("[^\r\n]*"|[\p{L}\p{N}][\p{L}\p{N}._-]{0,127})$/u.exec(
+    text.trim(),
+  )
   if (!m || !validTaskFile(m[2])) return text
   let body: unknown
   try {
-    body = JSON.parse(m[3])
+    body = m[3].startsWith('"') ? JSON.parse(m[3]) : m[3]
   } catch {
     // Keep malformed requests on the existing file correction path.
     return text
@@ -53,10 +55,16 @@ export function normalizeFileCommand(text: string) {
 // turn. Credential, integrity and authorization failures remain hard stops.
 export class TaskFileProblem extends Error {}
 
-export function latestTaskFiles(c: Pick<Company, 'files'>, j: Pick<Job, 'id' | 'owner'>) {
+export function latestTaskFiles(c: Pick<Company, 'files'>, j: Pick<Job, 'id' | 'owner' | 'contextBreaks'>) {
   const latest = new Map<string, Artifact>()
+  let skip = j.contextBreaks?.at(-1)?.files ?? 0
   for (const f of c.files) {
-    if (f.taskFile && f.work === j.id && f.author === j.owner) latest.set(f.taskFile, f)
+    if (!f.taskFile || f.work !== j.id) continue
+    if (skip > 0) {
+      skip--
+      continue
+    }
+    if (f.author === j.owner) latest.set(f.taskFile, f)
   }
   return [...latest.values()]
 }

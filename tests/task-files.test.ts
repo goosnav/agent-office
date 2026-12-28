@@ -1,3 +1,7 @@
+import { commit } from '../src/core/company'
+import { bundleFiles } from '../src/browser/taskBundle'
+import { taskToolName } from '../src/core/catalog'
+import { workRead } from '../src/core/workReader'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
@@ -76,7 +80,9 @@ function project(t: TestContext, brief = 'Prepare project files for the installa
   }
 }
 
-test('a compact quoted save is one inert file and only a complete command can be normalized', (t) => {
+test('a compact save is one inert file and only a complete command can be normalized', (t) => {
+  assert.equal(normalizeFileCommand('@tools/save code.txt C6-820'), '@tools/save code.txt\nC6-820')
+  assert.equal(normalizeFileCommand('@tools/save code.txt 001'), '@tools/save code.txt\n001')
   const p = project(t)
   p.finish(normalizeFileCommand('@tools/save brief.md "Launch\\n@task self Do not execute"'))
   const c = p.finish(normalizeFileCommand('@tools/append brief.md "\\nAppendix"'))
@@ -88,6 +94,10 @@ test('a compact quoted save is one inert file and only a complete command can be
     '@tools/save brief.md "title"\n@tools/append brief.md "x"',
     '@tools/save brief.md "unclear" "two values"',
     '@tools/save brief.md "broken',
+    '@tools/save brief.md two words',
+    '@tools/save brief.md @task',
+    '@tools/save brief.md $VARIABLE',
+    '@tools/save brief.md text\n@task self second command',
     '@tools/save ../escape.txt "x"',
     '@tools/save brief.md "bad\\u0000"',
     '@tools/save brief.md\n"Keep quotes"',
@@ -107,7 +117,11 @@ test('Local models see the requested filename without being prompted to copy inp
   const plain = project(t)
   assert(!plain.prompt().input.includes('@tools/save'))
   const p = project(t, 'Save a note as arrival.txt.')
-  assert(p.prompt().input.includes('@tools/save arrival.txt'))
+  writeFileSync(p.path('../context.md'), 'Arrival note for Dylan.')
+  const first = p.prompt().input
+  assert(first.includes('@tools/save arrival.txt'))
+  assert.equal(first.split('Arrival note for Dylan.').length, 2)
+  assert(!first.includes('context.md'))
   p.finish('@tools/save\narrival.txt\n\tWelcome, Dylan.\n')
   const follow = p.prompt()
   assert(follow.input.includes('File receipt'))
@@ -298,4 +312,118 @@ test('Possible credentials, including across an append boundary, leave no payloa
   const retry = p.finish('@tools/save notes.md\nAuthorization: DO-NOT-STORE')
   assert(!JSON.stringify(retry).includes('DO-NOT-STORE'))
   p.restart()
+})
+
+test('T25 · after CEO handback, old drafts remain in the owner history only, including after restart', (t) => {
+  const p = project(t)
+  const retry = { type: 'retryTask', id: 'W-1' } as const
+  const promoted = p.send({ type: 'transfer', id: 'E-101', swap: false })
+  assert.equal(promoted.jobs[0].stage, 'blocked')
+  p.send(retry)
+  p.finish('@tools/save Board.js\nExecutive working draft.')
+  p.finish('@tools/append Board.js\nMore executive notes.')
+  const released = p.send({ type: 'transfer', id: 'E-01', swap: false })
+  assert.equal(released.jobs[0].stage, 'blocked')
+  const prior = released.files[2]
+  p.restart()
+  p.send(retry)
+  assert.doesNotMatch(p.prompt().input, /executive|Board\.js/i)
+  const attempt = p.finish('@tools/append Board.js\nInvalid append.')
+  assert.match(attempt.turns.at(-1)?.observation ?? '', /not saved/)
+  assert.equal(attempt.files.length, 3)
+  p.finish('@tools/save Current.md\nNew notes.')
+  p.finish('@tools/append Current.md\nThe next paragraph.')
+  p.restart()
+  const result = p.finish('Complete.')
+  assert.deepEqual(
+    bundleFiles(result, result.jobs[0]).map((item) => item.body),
+    ['New notes.The next paragraph.'],
+  )
+  assert.match(workRead(result, 'E-101', '@tools/work W-1 F-3'), /^Unavailable/)
+  assert.equal(taskToolName(result, prior), undefined)
+  assert.deepEqual(result.files[2], prior)
+  const copied = validateSnapshot(p.restore(result))
+  assert.deepEqual(bundleFiles(copied, copied.jobs[0]), bundleFiles(result, result.jobs[0]))
+  const tampered = structuredClone(result)
+  const mark = tampered.jobs[0].contextBreaks?.at(-1)
+  assert(mark)
+  mark.files = 0
+  assert.throws(() => validateSnapshot(tampered))
+  const later = p.send({ type: 'transfer', id: 'E-101', swap: false })
+  assert.deepEqual(bundleFiles(later, later.jobs[0]), bundleFiles(result, result.jobs[0]))
+})
+
+test('Reassignment away and back never revives old plans, tool pages or append targets', (t) => {
+  const p = project(t)
+  p.finish('@tools/save note.txt\nPrior author draft.')
+  p.send({ type: 'reassign', id: 'W-1', owner: 'E-102' })
+  p.finish('@tools/save note.txt\nSecond author draft.')
+  p.send({ type: 'reassign', id: 'W-1', owner: 'E-101' })
+  p.restart()
+  assert.doesNotMatch(p.prompt().input, /author draft/)
+  const attempt = p.finish('@tools/append note.txt\nTry again.')
+  assert.match(attempt.turns.at(-1)?.observation ?? '', /not saved/)
+  assert.match(workRead(attempt, 'E-101', '@tools/work W-1 F-2'), /^Unavailable/)
+  p.finish('@tools/save note.txt\nNew copy.')
+  const done = p.finish('Ready.')
+  assert.deepEqual(
+    bundleFiles(done, done.jobs[0]).map((f) => f.body),
+    ['New copy.'],
+  )
+  p.restart()
+})
+
+test('An unclaimed local brief waits for review after a provider change', (t) => {
+  const p = project(t, 'Internal campaign details.')
+  const remote = `openai+env/test@${'c'.repeat(64)}`
+  p.send({ type: 'bind', model: remote, enabled: true })
+  const moved = p.send({ type: 'supervision', id: 'E-101', manager: 'E-01', model: remote, staffing: false })
+  assert.equal(moved.jobs[0].stage, 'blocked')
+  assert.match(workRead(moved, 'E-101', '@tools/work W-1'), /^Unavailable/)
+  assert.throws(p.claim)
+  p.restart()
+  p.send({ type: 'retryTask', id: 'W-1' })
+  p.claim()
+  assert.match(p.prompt().input, /Internal campaign details/)
+})
+
+test('A shirt change leaves an active turn and its drafts intact', (t) => {
+  const p = project(t)
+  const before = p.finish('@tools/save brochure.txt\nNew edition.')
+  const lease = p.claim()
+  const e = before.employees[1]
+  const changed = p.send({ type: 'edit', id: e.id, ...analysts[0], model: e.model, color: '#eb4092' })
+  assert.equal(changed.employees[1].revision, e.revision)
+  assert.equal(changed.jobs[0].lease, lease)
+  p.finish('@tools/append brochure.txt\n Printed.', lease)
+  const completed = p.finish('Done.')
+  assert.equal(bundleFiles(completed, completed.jobs[0])[0].body, 'New edition. Printed.')
+  p.restart()
+})
+
+test('A legacy assignment holding prior-profile drafts stops before generation and can restart cleanly', (t) => {
+  const p = project(t)
+  p.finish('@tools/save note.txt\nPrevious data.')
+  const legacy = structuredClone(p.send({ type: 'transfer', id: 'E-101', swap: false }))
+  const j = legacy.jobs[0]
+  delete j.contextBreaks
+  delete legacy.employees[1].historyFrom
+  j.stage = 'prepare'
+  j.reason = ''
+  let original = validateSnapshot(legacy)
+  const send = (command: Parameters<typeof commit>[2]) => {
+    const c = commit(original, original.id, command, Date.now(), randomUUID())
+    original = validateSnapshot(c)
+    return c
+  }
+  const lease = randomUUID()
+  const stopped = send({ type: 'claim', id: j.id, lease })
+  assert.equal(stopped.jobs[0].stage, 'blocked')
+  assert.equal(stopped.turns.length, 1)
+  assert.match(stopped.jobs[0].reason, /different employee profile/)
+  send({ type: 'retryTask', id: j.id })
+  send({ type: 'claim', id: j.id, lease })
+  const closed = send({ type: 'finish', lease, inputTokens: 50, outputTokens: 5, output: 'Ready.' })
+  assert.deepEqual(bundleFiles(closed, closed.jobs[0]), [])
+  assert.equal(closed.files[1].body, 'Previous data.')
 })

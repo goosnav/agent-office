@@ -4,6 +4,7 @@ import { bytes, excerpt } from './context'
 import { isDecorRequest } from './decor'
 import { supervisor } from './organization'
 import { privateContent } from './portable'
+import { historyFrom } from './profileHistory'
 import { canStaff, rankOf } from './ranks'
 import { check, digest, file } from './records'
 import { availableForInternalWork, human, person, roster } from './team'
@@ -425,16 +426,33 @@ export function verifyInitiatives(c: Company) {
 // its brief, without carrying an earlier employee's conversation or result.
 export function handoff(c: Company, j: Job) {
   if (!j.origin || j.owner !== j.origin.to) return ''
+  if (c.events.some((event) => event.description.startsWith(`Reassigned ${j.id} to `))) return ''
   const { work, by, to } = j.origin
+  const employee = person(c, to)
+  if (c.jobs.findIndex((job) => job.id === j.id) < historyFrom(c, employee).jobs) return ''
+  if (j.origin.access) {
+    if (
+      !c.employees.some((p) => p.id === by && !p.archived) ||
+      j.origin.access !== assignmentAccess(c, by, to, j.origin.lease)
+    )
+      return ''
+  }
   const parent = c.jobs.find((p) => p.id === work)
   if (parent?.report) {
+    if (
+      by === to &&
+      !c.turns.some(
+        (t) =>
+          t.lease === j.origin?.lease && t.taskProfile === employee.revision && t.model === employee.model,
+      )
+    )
+      return ''
     const answer = file(c, parent.report).body
     if (privateContent(answer)) return ''
     return `Prior result from ${by} on ${work} (quoted data${bytes(answer) > 1200 ? ', excerpt' : ''}): ${JSON.stringify(excerpt(answer, 1200))}`
   }
   const reading = c.memos.find((m) => m.id === work)
   if (!reading?.triage || to !== by || reading.recipient !== to) return ''
-  const employee = person(c, to)
   if (reading.model !== employee.model) return ''
   const message = c.memos.find((m) => m.id === reading.triage)
   if (!message?.mail || privateContent(message.body) || privateContent(message.mail.subject)) return ''

@@ -5,6 +5,7 @@ import { check, digest } from './records'
 import { callType } from './source'
 import { isTaskFileCommand, latestTaskFiles, taskFileReceipt } from './taskFiles'
 import { human, offline, person } from './team'
+import { currentAttempts } from './taskHistory'
 import type { Company, Employee, Job } from './types'
 
 type Turn = Company['turns'][number]
@@ -34,7 +35,7 @@ function transferable(t: Turn, receipts: Map<string, number>) {
   return isTaskFileCommand(t.response ?? '') && receipts.get(t.observation) === t.ended
 }
 
-function localModelChange(before: Company, after: Company, id: string) {
+export function localModelChange(before: Company, after: Company, id: string) {
   const a = person(before, id)
   const b = person(after, id)
   return (
@@ -75,7 +76,7 @@ export function carryLocalWork(before: Company, c: Company, id: string, request:
     delete j.localResume
     if (!compatible || prior?.id !== j.id) continue
     const receipts = new Map(latestTaskFiles(c, j).map((f) => [taskFileReceipt(f), f.at]))
-    const turns = before.turns.filter((t) => taskProfileMatches(prior, previous, t))
+    const turns = currentAttempts(before.turns, prior).filter((t) => taskProfileMatches(prior, previous, t))
     const plan = turns.findLast((t) => t.status === 'verified' && t.observation && recordedPlan(t))
     const leases = turns
       .filter((t) => transferable(t, receipts) && (t === plan || !recordedPlan(t)))
@@ -98,7 +99,7 @@ export function validateLocalResume(
   if (!j.localResume) return
   const { profile, seq, leases, binding } = j.localResume
   const event = c.events[seq - 1]
-  const selected = attempts.filter((t) => leases.includes(t.lease))
+  const selected = currentAttempts(attempts, j).filter((t) => leases.includes(t.lease))
   const receipts = new Map(
     files.filter((f) => f.taskFile && f.author === e.id).map((f) => [taskFileReceipt(f), f.at]),
   )

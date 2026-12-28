@@ -130,7 +130,9 @@ for (const changed of ['rank', 'charter', 'provider'] as const) {
       f.send({ type: 'bind', model, enabled: true })
       f.send({ ...change, model })
     }
-    f.reopen()
+    assert.equal(f.reopen().jobs[0].stage, 'blocked')
+    assert.throws(f.claim, /Stale claim/)
+    f.send({ type: 'retryTask', id: work })
     assert.doesNotMatch(f.prompt(), /Arctic station|November launch date/)
   })
 }

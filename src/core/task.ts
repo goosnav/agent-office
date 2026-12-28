@@ -4,6 +4,7 @@ import { privateContent } from './portable'
 import { consultationEvidence } from './reference'
 import { addFile, check, file } from './records'
 import { human, offline, person } from './team'
+import { currentAttempts } from './taskHistory'
 import { isTaskFileCommand, saveTaskFile, TaskFileProblem, taskFileReceipt } from './taskFiles'
 import type { Artifact, Company, Job } from './types'
 export const taskLimits = { context: 8192, output: 2048, seconds: 90, characters: 16000 } as const
@@ -113,7 +114,7 @@ export function finishTask(
     if (!contactMatches(contactFor(c, j.owner, answer), contact))
       observation = 'Question not delivered. The colleague changed or is unavailable.'
     else {
-      observation = previousAnswer(c, c.turns, t, contact)
+      observation = previousAnswer(c, currentAttempts(c.turns, j), t, contact)
       if (!observation) {
         observation = `Asked ${contact.recipient}.`
         pending = contact

@@ -494,7 +494,7 @@ export class Workspace {
       )
   }
 
-  context(c: Company, employee: string, purpose: Purpose, maxBytes = 4096): string {
+  context(c: Company, employee: string, purpose: Purpose, maxBytes = 4096, shortLabels = false): string {
     if (c.example || c.reviewOnly) return ''
     const e = c.employees.find((p) => p.id === employee)
     check(/^E-\d+$/.test(employee) && e?.kind === 'ai' && !e.archived, 'Invalid workspace employee.')
@@ -506,9 +506,10 @@ export class Workspace {
       ['desks', employee, 'context.md'],
     ]
     const notes: Record<string, string> = {}
-    const activity = `prompts/${purpose}.md`
+    const activity = shortLabels ? purpose : `prompts/${purpose}.md`
     for (const parts of inputs) {
-      const key = parts.join('/')
+      const path = parts.join('/')
+      const key = shortLabels ? parts[parts.length - 1].slice(0, -3) : path
       let text: string
       try {
         text = this.disk.read([this.name, ...parts], portableLimits.note)
@@ -516,7 +517,9 @@ export class Workspace {
       } catch (error) {
         // DeskDisk checks directory identity, links and file type before size.
         if (error instanceof Error && error.message === `File exceeds ${portableLimits.note} bytes.`) continue
-        throw Error(`Check ${this.name}/${key}. Use a regular UTF-8 file. Restart to restore a missing file.`)
+        throw Error(
+          `Check ${this.name}/${path}. Use a regular UTF-8 file. Restart to restore a missing file.`,
+        )
       }
       // Recognize only the untouched comment shipped before activity templates.
       // An edited or deliberately emptied file always wins, including on restart.

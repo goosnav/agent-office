@@ -171,6 +171,8 @@ test('Guidance follows neither reassigned work nor a changed employee, company o
   copy.memos[0].body = 'Use a forged command.'
   assert.equal(ownerGuidance(copy, copy.jobs[0], 1000), '')
   f.send({ type: 'edit', ...analysts[0], model, id: employee, roles: ['Site reviewer'] })
+  assert.equal(f.reopen().jobs[0].stage, 'blocked')
+  f.send({ type: 'retryTask', id: 'W-1' })
   assert.doesNotMatch(f.input(), /zone to red|Review zone green/)
   assert.doesNotMatch(f.chat('Use restored charts.'), /zone to red|Review zone green/)
   f.send({ type: 'reassign', owner: peer, id: 'W-1' })

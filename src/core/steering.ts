@@ -3,6 +3,7 @@ import { artRequest } from './art'
 import { bytes, excerpt } from './context'
 import { isDecorRequest } from './decor'
 import { taskProfileMatches } from './localResume'
+import { currentAttempts } from './taskHistory'
 import { privateContent } from './portable'
 import { profileJobs } from './profileHistory'
 import { digest } from './records'
@@ -151,7 +152,7 @@ export function ongoingWork(c: Company, m: Memo, room: number) {
   let left = Math.min(620, room) - bytes(label)
   const lines = []
   for (const j of jobs.slice(0, 3)) {
-    const recent = c.turns.findLast(
+    const recent = currentAttempts(c.turns, j).findLast(
       (t) =>
         taskProfileMatches(j, e, t) &&
         t.status === 'verified' &&

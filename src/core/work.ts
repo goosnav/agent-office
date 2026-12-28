@@ -15,6 +15,7 @@ import { privateContent } from './portable'
 import { isPlan } from './source'
 import { citation, savedTarget } from './targets'
 import { admitTask, finishTask, taskEmployee } from './task'
+import { outdatedAttempts } from './taskHistory'
 import { isTaskFileCommand } from './taskFiles'
 import { human, offline, person } from './team'
 import type { Company, Job, WorkerCommand } from './types'
@@ -236,6 +237,10 @@ export function advance(
         'Model disconnected. Reconnect or change the employee profile.',
       )
       if (j.kind === 'task') {
+        check(
+          !outdatedAttempts(c, j),
+          'The previous attempt belongs to a different employee profile. Review the assignment before retrying.',
+        )
         admitTask(c, j)
         if (j.consult) pendingConsult(c, j)
       } else if (j.kind === 'writing') admitWriting(c, j)

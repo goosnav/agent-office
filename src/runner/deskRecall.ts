@@ -6,7 +6,7 @@ import type { DeskDisk } from './disk'
 // Only this employee's four named text files, without expanding references
 // found in their contents. Never select other desks or credentials.
 const names = ['profile', 'role', 'job', 'context']
-export function recall(disk: DeskDisk, folder: string, e: Employee, question: string) {
+export function recall(disk: DeskDisk, folder: string, e: Employee, question: string, supplied?: string) {
   const terms = new Set(
     question
       .toLowerCase()
@@ -40,8 +40,10 @@ export function recall(disk: DeskDisk, folder: string, e: Employee, question: st
         score = hits
       }
     }
+    if (!explicit && supplied?.includes(best)) continue
+    const label = explicit || supplied === undefined ? name : key
     if (explicit || score || (key === 'role' && text.length <= 280))
-      choices.push({ score: score + (explicit ? 100 : 0), text: `${name}: ${JSON.stringify(best)}` })
+      choices.push({ score: score + (explicit ? 100 : 0), text: `${label}: ${JSON.stringify(best)}` })
   }
   return choices
     .sort((a, b) => b.score - a.score)

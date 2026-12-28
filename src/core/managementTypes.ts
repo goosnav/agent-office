@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { maximumSteps } from './adaptivePlan'
 
 const id = z.string().regex(/^[a-zA-Z0-9_-]{1,80}$/)
 const count = z.int().nonnegative()
@@ -45,8 +46,12 @@ const dispatch = z.strictObject({
   created: count,
   updated: count,
   digest: z.string().regex(/^[a-f0-9]{64}$/),
-  // At most the request, the final reply and six named task outputs.
-  evidence: z.array(id).min(1).max(8),
+  // One output per tool step, plus the brief and final reply. Restore
+  // separately checks the exact file IDs and latest revisions for this job.
+  evidence: z
+    .array(id)
+    .min(1)
+    .max(maximumSteps + 2),
   participants: z.array(id).min(1).max(65).optional(),
   parent: id.optional(),
   action: z.enum(managementActions).optional(),

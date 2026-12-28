@@ -487,3 +487,13 @@ test('Cold restore rejects reordered, missing, dangling, repeated or detached mu
   const moved = f.send({ type: 'supervision', id: designer, manager: 'E-01', staffing: false })
   assert.equal(validateSnapshot(moved).jobs.length, 4)
 })
+
+test('A reassigned task cannot recover the prior handoff by moving back to its original desk', () => {
+  const { send, turn } = office()
+  send({ type: 'task', owner: writer, brief: 'Check the price.' })
+  const original = turn('W-1', 'Private findings.\n@task E-102 Make a price card.')
+  assert.match(handoff(original, original.jobs[1]), /Private findings/)
+  send({ type: 'reassign', id: 'W-2', owner: writer })
+  const returned = send({ type: 'reassign', id: 'W-2', owner: designer })
+  assert.equal(handoff(returned, returned.jobs[1]), '')
+})

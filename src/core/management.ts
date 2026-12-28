@@ -808,7 +808,13 @@ export function dispatchPrompt(c: Company, id: string, room = 7350): string {
   // Keep the latest page intact even if optional context has to shrink.
   // Do not send an analyst's intermediate reads to the manager or vice versa.
   const recent = reads.slice(-1)
-  for (const size of [1100, 600, 320, 130, 60]) {
+  const windows: { size: number; nameBytes?: number }[] = [1100, 600, 320, 130, 60].map((size) => ({ size }))
+  // With many named outputs, keep excerpts of the brief and final answer,
+  // then list every delivered file for on-demand inspection by exact ID.
+  if (j.kind === 'task' && extracts.length > 2)
+    for (const nameBytes of [256, 36, 16, 0]) windows.push({ size: 60, nameBytes })
+  for (const { size, nameBytes } of windows) {
+    const indexOnly = nameBytes !== undefined
     const context = {
       work: j.id,
       title: j.title,
@@ -830,9 +836,16 @@ export function dispatchPrompt(c: Company, id: string, room = 7350): string {
         : staff.map((m) =>
             size < 130 ? m.id : `${m.id} ${m.name.slice(0, 32)} · ${m.roles.join(', ').slice(0, 40)}`,
           ),
-      extracts: extracts.map((f) => ({ ...f, text: excerpt(f.text, size) })),
+      extracts: (indexOnly ? extracts.slice(0, 2) : extracts).map((f) => ({
+        ...f,
+        text: excerpt(f.text, size),
+      })),
+      filesById: nameBytes
+        ? Object.fromEntries(extracts.slice(2).map((f) => [f.id, excerpt(f.file, nameBytes)]))
+        : undefined,
+      fileIds: nameBytes === 0 ? extracts.slice(2).map((f) => f.id) : undefined,
     }
-    const guidance = reads.length || extracts.some((f) => bytes(f.text) > size) ? help : ''
+    const guidance = indexOnly || reads.length || extracts.some((f) => bytes(f.text) > size) ? help : ''
     const prompt = (pages: string[]) =>
       [
         instructions,

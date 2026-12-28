@@ -3,6 +3,8 @@ import { bytes, excerpt } from './context'
 import { delegatedWork, taskBlocker } from './delegatedResults'
 import { privateContent } from './portable'
 import { taskProfileMatches } from './localResume'
+import { profileJobs } from './profileHistory'
+import { currentAttempts, outdatedAttempts } from './taskHistory'
 import { check, digest, file } from './records'
 import { evidencePage } from './reviewEvidence'
 import { latestTaskFiles, taskFileReceipt } from './taskFiles'
@@ -22,9 +24,10 @@ function visible(c: Company, employee: string) {
   if (!e || !availableForInternalWork(c, e) || c.paused || c.allHands || c.reviewOnly || c.example) return []
   const latest = new Map(c.turns.filter((t) => !t.replyTo).map((t) => [t.work, t]))
   const records = new Map(c.files.map((f) => [f.id, f]))
-  const own = c.jobs.filter((j) => {
+  const own = profileJobs(c, e).filter((j) => {
     if (j.kind !== 'task' || j.owner !== employee || !['prepare', 'blocked', 'complete'].includes(j.stage))
       return false
+    if (j.stage !== 'complete' && outdatedAttempts(c, j)) return false
     const t = latest.get(j.id)
     if (!t) return j.stage !== 'complete'
     if (j.stage !== 'complete' && j.localResume?.profile === e.revision) return true
@@ -68,7 +71,7 @@ function delivery(c: Company, j: Job, reader: string, requested?: string) {
   if (j.stage !== 'complete' && !own) return []
   const e = c.employees.find((p) => p.id === j.owner)
   const receipts = new Map(
-    c.turns
+    currentAttempts(c.turns, j)
       .filter(
         (t) =>
           t.work === j.id &&

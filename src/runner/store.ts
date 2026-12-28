@@ -1,5 +1,7 @@
 import { personnelSource } from '../core/personnel'
 import { validateLocalResume } from '../core/localResume'
+import { validateHistory } from '../core/profileHistory'
+import { validateBreaks } from '../core/taskHistory'
 import { checkAttention } from '../core/attention'
 import { nextReflection } from './reflection'
 import { nextContext } from './contextInbox'
@@ -135,10 +137,18 @@ function load(db: DatabaseSync, id: string): Company {
   for (const f of c.files)
     check(digest(f.body) === f.digest && evidence.get(f.digest)?.body === f.body, damaged)
   validateChecklist(c)
+  validateHistory(c)
   checkAttention(c)
   schedules(c, true)
   verifyEvents(c)
   for (const job of c.jobs) {
+    if (job.contextBreaks)
+      validateBreaks(
+        c,
+        job,
+        c.turns.filter((t) => t.work === job.id),
+        c.files.filter((f) => f.work === job.id && f.taskFile),
+      )
     if (job.consult) pendingConsult(c, job)
     if (job.localResume) {
       const writer = c.employees.find((e) => e.id === job.owner)
@@ -528,11 +538,11 @@ export class Store {
       return current
     })
   }
-  recall(id: string, employee: string, query: string) {
+  recall(id: string, employee: string, query: string, supplied?: string) {
     const c = this.get(id)
     const e = c.employees.find((p) => p.id === employee && !p.archived && p.kind === 'ai')
     check(e && !c.reviewOnly && !c.example && /^E-\d+$/.test(e.id), 'Unknown desk.')
-    return recall(this.disk, this.location(id), e, query)
+    return recall(this.disk, this.location(id), e, query, supplied)
   }
   role(id: string, employee: string) {
     const c = this.get(id)
@@ -547,7 +557,7 @@ export class Store {
       return ''
     }
   }
-  context(id: string, employee: string, purpose: Purpose) {
+  context(id: string, employee: string, purpose: Purpose, shortLabels = false) {
     const location = this.workspace(id)
     check(location.path, location.error ?? 'Company workspace unavailable.')
     return new Workspace(this.disk, this.location(id)).context(
@@ -555,6 +565,7 @@ export class Store {
       employee,
       purpose,
       purpose === 'inventory' ? 320 : purpose === 'meeting' ? 800 : 1450,
+      shortLabels,
     )
   }
   issues() {

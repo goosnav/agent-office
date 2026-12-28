@@ -76,6 +76,17 @@ const contact = z.strictObject({
   route: z.enum(['primary', 'backup', 'human']).optional(),
 })
 const job = z.strictObject({
+  contextBreaks: z
+    .array(
+      z.strictObject({
+        after: count.positive(),
+        files: count,
+        seq: count.positive(),
+        binding: z.string().regex(/^[a-f0-9]{64}$/),
+      }),
+    )
+    .min(1)
+    .optional(),
   localResume: z
     .strictObject({
       profile: count.positive(),

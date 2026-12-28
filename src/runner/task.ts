@@ -7,6 +7,7 @@ import { eventFor } from '../core/eventWork'
 import { initiativePrompt, handoff as precedingResult } from '../core/initiative'
 import { supervisor } from '../core/organization'
 import { taskProfileMatches } from '../core/localResume'
+import { currentAttempts } from '../core/taskHistory'
 import { rankLabel, rankOf } from '../core/ranks'
 import { check } from '../core/records'
 import { scheduledTime } from '../core/schedule'
@@ -98,10 +99,15 @@ export function taskContext(store: Store, c: Company, j: Job, room: number) {
   const e = person(c, j.owner)
   const brief = admitTask(c, j)
   const resources = store.resources(c.id, e.id)
-  const notes = store.context(c.id, e.id, 'task')
+  const remote = isPlan(e.model) || isHosted(e.model)
+  const names = remote ? [] : mentionedFiles(brief).slice(0, toolLimit)
+  // Small local models can take an automatic desk heading for the requested
+  // output filename. Keep explicit citations and the contents unchanged.
+  const notes = store.context(c.id, e.id, 'task', names.length > 0)
   const refs = resources.references(j.origin ? notes : `${brief}\n${notes}`)
   const prior = c.turns.filter((t) => t.work === j.id)
-  const permitted = retryHistory(c, j, prior)
+  const attempts = currentAttempts(prior, j)
+  const permitted = retryHistory(c, j, attempts)
   const used = permitted
     .filter((t) => t.status === 'verified' && t.observation && !t.replyTo && taskProfileMatches(j, e, t))
     .map((t) => (t.contact ? { ...t, observation: replyEvidence(c, t) } : t))
@@ -128,8 +134,6 @@ export function taskContext(store: Store, c: Company, j: Job, room: number) {
   }
   const latest = used.at(-1)
   const evidence = observations.at(-1)
-  const remote = isPlan(e.model) || isHosted(e.model)
-  const names = remote ? [] : mentionedFiles(brief).slice(0, toolLimit)
   const delivered = names.length ? latestTaskFiles(c, j) : []
   const pending = names.find((name) => !delivered.some((f) => f.taskFile === name))
   // A saved copy can make the desk tool appear for the first time. On
@@ -151,7 +155,8 @@ export function taskContext(store: Store, c: Company, j: Job, room: number) {
     run &&
       `Scheduled for ${new Intl.DateTimeFormat('en-CA', { timeZone: c.zone, dateStyle: 'full', timeStyle: 'short' }).format(run.latest)} (${c.zone}). Use current evidence for one run.${run.count > 1 ? ` ${run.count - 1} earlier dates skipped.` : ''}`,
     boss && boss !== j.reviewer && `Your supervisor is ${describe(boss)}.`,
-    permitted !== prior && 'Access changed. Recheck current evidence before relying on earlier work.',
+    (permitted !== attempts || attempts.length !== prior.length) &&
+      'Access changed. Recheck current evidence before relying on earlier work.',
     'Work independently. Use supplied facts. Never claim actions you did not take.',
     examples.length &&
       `When needed, reply with one command. Put file contents below the command and all other inputs on the command line. You will receive the result and continue. Tools: ${tools.names.join(', ')}`,
@@ -315,7 +320,8 @@ export function taskContext(store: Store, c: Company, j: Job, room: number) {
   for (const t of history.reverse()) add(observationLabel(t.response), t.observation ?? '', 1900)
   const priorResults = sections.splice(0).reverse()
   add('', notes, 1450)
-  add('Desk · ', store.recall(c.id, e.id, brief), 640)
+  const supplied = names.length ? (sections[0] ?? '') : undefined
+  add('Desk · ', store.recall(c.id, e.id, brief, supplied), 640)
   add('', role, 720)
   const team = staff
     .filter((p) => canConsult(c, e, p) && p.id !== boss)
