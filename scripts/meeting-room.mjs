@@ -48,10 +48,11 @@ function fixture() {
         assert.equal(input.prompt.includes(note), i === 2)
       } else {
         const [, name, role] = participants[i - lines.length]
-        assert.equal(input.format, undefined)
+        assert.deepEqual(input.format.required, ['action', 'brief'])
+        assert.deepEqual(input.format.properties.action.enum, ['pass', 'task'])
         assert(input.prompt.includes(`You are ${name}, ${role},`))
-        assert(input.prompt.includes('Return only @task self'))
-        assert(input.prompt.includes('otherwise PASS'))
+        assert(input.prompt.includes('Private decision only.'))
+        assert(input.prompt.includes('set action to "pass"'))
         assert(input.prompt.includes('Source: meeting "R-1"'))
         assert(input.prompt.includes(JSON.stringify(discussion)))
       }
@@ -63,7 +64,7 @@ function fixture() {
         done: true,
         prompt_eval_count: 120,
         eval_count: 19,
-        response: speaking ? JSON.stringify(lines[i]) : 'PASS',
+        response: JSON.stringify(speaking ? lines[i] : { action: 'pass', brief: '' }),
       })
     } catch (error) {
       process.send('Unexpected synthetic request: ' + error.message.slice(0, 280))

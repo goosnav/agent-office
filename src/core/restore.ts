@@ -3,7 +3,7 @@ import { workCommand } from './workReader'
 import { validateLocalResume } from './localResume'
 import { validateHistory } from './profileHistory'
 import { validateBreaks } from './taskHistory'
-import { readReceipt, validateRead, canReadInChat } from './chatReads'
+import { readReceipt, validateRead, canReadForReply } from './chatReads'
 import { planModel } from './source'
 import { taskWindow, recordedPlan } from './adaptivePlan'
 import { checkPersonnel, personnelSource } from './personnel'
@@ -22,6 +22,7 @@ import { schedules } from './schedule'
 import { validateChecklist } from './checklist'
 import { sameChannel } from './coverage'
 import { matchesDesk, pendingConsult, previousAnswer, questionText } from './consult'
+import { replyTimeoutMs } from './context'
 import { includesEmployee } from './conversation'
 import { readInterview } from './interview'
 import { check, digest, inventory, report, sameObservation, sample } from './inventory'
@@ -246,7 +247,7 @@ function ledger(c: Company, { jobs, employees, memos, dispatches, meetings, turn
           t.contextDigest &&
           !t.replyTo &&
           nativeRequest(j, memo) &&
-          (!memo || memo.mail || memo.triage || memo.context || canReadInChat(memo)) &&
+          (!memo || memo.mail || memo.triage || memo.context || canReadForReply(memo)) &&
           withinTurn(t, 2048),
       )
     }
@@ -677,7 +678,7 @@ function messages(c: Company, { employees, owner, turns, memos, files, jobs }: I
         employees.has(m.author) &&
         (!m.recipient || employees.has(m.recipient)),
     )
-    if (m.reads) valid(canReadInChat(m))
+    if (m.reads) valid(canReadForReply(m))
     if (m.kind === 'message') valid(m.recipient)
     if (m.pin) {
       const q = m.replyTo && memos.get(m.replyTo)
@@ -755,7 +756,7 @@ function messages(c: Company, { employees, owner, turns, memos, files, jobs }: I
           !!q.mail === !!m.mail,
       )
       if (m.mail) {
-        const attempt = turns.get(q.id)?.[0]
+        const attempt = turns.get(q.id)?.[q.reads ?? 0]
         valid(
           m.mail.parent === q.id &&
             m.mail.subject === q.mail?.subject &&
@@ -811,7 +812,13 @@ function messages(c: Company, { employees, owner, turns, memos, files, jobs }: I
       )
       pending.add(key)
     }
-    if (m.state === 'answered') valid(t?.status === 'verified' && withinTurn(t, writingLimits.output))
+    if (m.state === 'answered')
+      valid(
+        t?.status === 'verified' &&
+          t.ended !== undefined &&
+          t.ended - t.started <= replyTimeoutMs(m) &&
+          withinTurn(t, writingLimits.output),
+      )
     else if (m.state === 'waiting') valid(!t && (!m.evidence || m.reads))
     else if (m.state === 'running') valid(t?.status === 'running')
     else valid((m.state === 'canceled' && !t) || t?.status === 'unknown' || t?.status === 'failed')

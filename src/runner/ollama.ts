@@ -113,6 +113,7 @@ type Options = {
   fields?: Record<string, unknown>
   system?: string
   drafting?: boolean
+  assessment?: boolean
   window?: { context: number; output: number; characters?: number }
   preview?: Preview
 }
@@ -158,13 +159,33 @@ export async function infer(
   return checkModel.localInfer(prompt, signal, beginGeneration, options)
 }
 
+const decision = z.strictObject({ action: z.enum(['pass', 'task']), brief: z.string().max(1600) })
+const decisionFields = {
+  action: { type: 'string', enum: decision.shape.action.options },
+  brief: { type: 'string' },
+}
+
+// The local model chooses only whether to propose work for itself. The normal
+// task parser and authorization checks still decide whether to create a job.
+function readDecision(response: string) {
+  try {
+    const { action, brief } = decision.parse(JSON.parse(response))
+    if (action === 'pass') return 'PASS'
+    if (!brief.trim() || /[\p{Cc}\p{Zl}\p{Zp}]|@(?:task|hire|dismiss|"?tools\/)/iu.test(brief)) return
+    return `@task self ${brief.trim()}`
+  } catch {
+    return
+  }
+}
+
 async function generate(
   model: string,
   prompt: string,
   signal: AbortSignal,
   beginGeneration: () => void,
-  { fields, system, drafting, window = writingLimits, preview }: Options,
+  { fields, system, drafting, assessment, window = writingLimits, preview }: Options,
 ) {
+  if (assessment) fields = decisionFields
   const body = {
     model: model.split('@')[0],
     stream: !!preview,
@@ -216,5 +237,11 @@ async function generate(
       ...receipt,
       error: 'The model declined the writing request. Review the brief and employee profile.',
     }
+  if (assessment) {
+    const output = readDecision(res.response)
+    return output
+      ? { ...receipt, output }
+      : { ...receipt, error: 'Invalid private meeting decision. No task was created.' }
+  }
   return { ...receipt, output: res.response }
 }

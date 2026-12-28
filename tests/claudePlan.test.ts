@@ -140,7 +140,7 @@ test('a malformed or ambiguous usage receipt fails without logging supplied text
   ])
     assert.throws(
       () => claudeResult(stdout),
-      /^Error: Claude Code did not return a valid single-turn usage receipt\.$/,
+      /^Error: Claude Code did not return a valid usage receipt for the requested permissions\.$/,
     )
 })
 

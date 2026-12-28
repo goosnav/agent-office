@@ -40,6 +40,9 @@ test('Only terminal paired CLI results authorize a reply. Shell output cannot is
     workspaceActivity: 'library',
     output: 'Summary.',
   })
+  const mismatch = codexResult(response(start, completed), 'Different answer', true)
+  assert.match(mismatch.error ?? '', /working files before retrying/)
+  assert.equal(mismatch.output, undefined)
   const failure = { ...completed, item: { ...completed.item, status: 'failed', exit_code: 1 } }
   const recovered = codexResult(response(start, failure), 'Summary.', true)
   assert.equal(recovered.workspaceActivity, undefined)
@@ -94,11 +97,13 @@ test('The scheduler supplies the actual company and desk on ordinary chat, email
   const company = randomUUID()
   let store = new Store(root)
   const seen: unknown[] = []
+  const prompts: string[] = []
   const scheduler = new Scheduler(store, async () => ({
     ready: true,
-    async infer(_prompt, _signal, begin, _limit, _schema, w) {
+    async infer(prompt, _signal, begin, _limit, _schema, w) {
       begin()
       seen.push(w)
+      prompts.push(prompt)
       return {
         inputTokens: w ? 17025 : 430,
         outputTokens: 257,
@@ -126,8 +131,9 @@ test('The scheduler supplies the actual company and desk on ordinary chat, email
   })
   send({ type: 'play' })
   const ask = { type: 'ask', recipient: 'E-101', body: 'Check our cutoff.' } as const
-  send(ask)
+  send({ ...ask, body: 'Check our cutoff in @library/reference.' })
   await scheduler.tick()
+  assert(prompts.at(-1)?.includes('"path":"library/reference","folder":true'))
   send({
     type: 'mail',
     recipient: 'E-102',
@@ -137,8 +143,9 @@ test('The scheduler supplies the actual company and desk on ordinary chat, email
     reply: true,
   })
   await scheduler.tick()
-  send({ type: 'task', owner: 'E-101', brief: 'Confirm the cutoff in the library.' })
+  send({ type: 'task', owner: 'E-101', brief: 'Confirm the cutoff in @library/reference.' })
   await scheduler.tick()
+  assert(prompts.at(-1)?.includes('"path":"library/reference","folder":true'))
   send({ type: 'budget', apiOnly: false, daily: 200000, burst: 150000, hours: 1, reserve: 0 })
   send(ask)
   await scheduler.tick()

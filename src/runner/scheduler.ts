@@ -1,9 +1,9 @@
-import { chatRead, chatReadLimit, checkReadCommand, requestedRead } from '../core/chatReads'
+import { canReadForReply, chatRead, chatReadLimit, checkReadCommand, requestedRead } from '../core/chatReads'
 import { randomInt, randomUUID } from 'node:crypto'
 import { reviewFieldsPRL } from '../core/approvalTypes'
 import { artChoice, artRequest, canRedraw, pinned, type Pin } from '../core/art'
 import { preflightFailure } from '../core/budget'
-import { chatWindow, excerpt } from '../core/context'
+import { chatWindow, excerpt, localMeetingAssessment, replyTimeoutMs } from '../core/context'
 import { nativeAllowed, nativeRequest, withinTurn } from '../core/nativeTurn'
 import { workspace } from './codexWorkspace'
 import { resolveQuestion } from '../core/coverage'
@@ -339,16 +339,19 @@ export class Scheduler {
         const decor = art || (question && isDecorRequest(question))
         const ordinaryTalk = chat && !decor ? question : undefined
         const directTask = job?.kind === 'task'
+        const eligible =
+          plan && !decor && !job?.consult && nativeRequest(job, question) && nativeAllowed(claimed)
+        const full = eligible && this.store.machineAccess(c.id)
         const useOffice =
-          (prepared || (plan?.source === 'claude' && process.platform === 'linux')) &&
-          nativeAllowed(claimed) &&
-          ['linux', 'darwin'].includes(process.platform) &&
-          !decor &&
-          !job?.consult &&
-          nativeRequest(job, question)
+          eligible &&
+          (full ||
+            ((prepared || (plan.source === 'claude' && process.platform === 'linux')) &&
+              ['linux', 'darwin'].includes(process.platform)))
         const root = useOffice && this.store.workspace(c.id).path
         check(!useOffice || root, 'Company workspace unavailable. Restore the original folder.')
         const native = root ? workspace(root, turn.employee) : undefined
+        if (native && full) native.machineAccess = true
+        const shell = native && !prepared ? 'conditional' : !!native
         const notes = decor || directTask ? '' : this.store.context(c.id, turn.employee, activity)
         const resources = this.store.resources(c.id, turn.employee)
         const pictures = art?.photos ? resources.pictures(art.web) : []
@@ -356,13 +359,16 @@ export class Scheduler {
           check(pictures.length, 'Add an image to library/art or check the web source list first.')
         const objective =
           decision?.kind === 'judgment' ? claimed.management?.[decision.policy - 1]?.objective : ''
-        const reading = ordinaryTalk
+        // Only a direct request for a reply can continue after a lookup.
+        // Never expand the author's email body or run it as a command.
+        const reader = question && canReadForReply(question) ? question : undefined
+        const reading = reader
           ? resources.taskTools(
-              (ordinaryTalk.reads ?? 0) < chatReadLimit,
+              (reader.reads ?? 0) < chatReadLimit,
               false,
               false,
               false,
-              claimed.turns.filter((t) => t.work === ordinaryTalk.id && t.observation),
+              claimed.turns.filter((t) => t.work === reader.id && t.observation),
             )
           : undefined
         if (
@@ -377,9 +383,10 @@ export class Scheduler {
             ? ''
             : resources.references(
                 [notes, objective, remote && !question?.mail ? question?.body : ''].join('\n'),
+                !!ordinaryTalk,
               )
         const signal = question
-          ? AbortSignal.any([controller.signal, AbortSignal.timeout(90000)])
+          ? AbortSignal.any([controller.signal, AbortSignal.timeout(replyTimeoutMs(question))])
           : controller.signal
         const local =
           ordinaryTalk && !remote && !chatRead(ordinaryTalk.body)
@@ -400,7 +407,7 @@ export class Scheduler {
         const assignment = directTask
           ? job.consult
             ? consultation(this.store, claimed, job, room)
-            : taskContext(this.store, claimed, job, room, !!native && !!prepared)
+            : taskContext(this.store, claimed, job, room, shell)
           : undefined
         const task =
           assignment?.input ??
@@ -420,7 +427,7 @@ export class Scheduler {
                       : Math.min(room - 80, 5200),
                     pictures.map((p) => p.title),
                     [local?.notes, refs].filter(Boolean).join('\n'),
-                    !!native && !!prepared,
+                    shell,
                   ))
         const background =
           directTask || question?.mail || question?.triage || question?.context || question?.review
@@ -464,7 +471,8 @@ export class Scheduler {
           : job?.kind === 'writing'
             ? writingLimits.seconds * 1000
             : 90000
-        const bounded = AbortSignal.any([signal, AbortSignal.timeout(timeout)])
+        // Questions already have one deadline, covering lookup and generation.
+        const bounded = question ? signal : AbortSignal.any([signal, AbortSignal.timeout(timeout)])
         const started = () => {
           generating = true
         }
@@ -521,6 +529,7 @@ export class Scheduler {
                 )
               : await localInfer(assignment?.prompt ?? input, bounded, started, {
                   system: assignment?.system,
+                  assessment: localMeetingAssessment(question),
                   fields,
                   drafting: job?.kind === 'writing' && job.stage === 'prepare',
                   window:
@@ -555,9 +564,9 @@ export class Scheduler {
               )
                 throw Error('The reply contained conflicting read instructions. No commands ran.')
             }
-            if (ordinaryTalk && reading && chatRead(result.output)) {
+            if (reader && reading && chatRead(result.output)) {
               checkReadCommand(result.output.trim())
-              observation = await resources.observe(ordinaryTalk.id, lease, result.output, reading, bounded)
+              observation = await resources.observe(reader.id, lease, result.output, reading, bounded)
             } else if (assignment?.tools && job) {
               if (assignment.tools.files && !job.consult) result.output = normalizeFileCommand(result.output)
               if (

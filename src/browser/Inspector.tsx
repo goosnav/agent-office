@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
+import { nativeAllowed } from '../core/nativeTurn'
 import { decorNotice } from '../core/decor'
 import { planWaitFor } from '../core/planWait'
 import { seats } from '../core/seats'
@@ -8,7 +9,7 @@ import { Approvals } from './Approvals'
 import Capacity from './Budget'
 import Catalog from './Catalog'
 import Chat from './Chat'
-import { desktop, missingSources } from './client'
+import { desktop, missingSources, workspace } from './client'
 import { Glyph } from './Glyph'
 import { Mail, Messages } from './Mail'
 import Management from './Management'
@@ -25,6 +26,23 @@ function ModelControls() {
   const { c, send, open } = useOffice()
   const [model, select] = useState(offline)
   const [checking, setChecking] = useState(false)
+  const [access, setAccess] = useState('')
+  const eligible = desktop && !c.example && !c.reviewOnly && nativeAllowed(c)
+  useEffect(() => {
+    if (!eligible) return
+    let active = true
+    workspace(c.id).then(
+      (result) => {
+        if (active) setAccess(result.machineAccess ? c.id : '')
+      },
+      () => {
+        if (active) setAccess('')
+      },
+    )
+    return () => {
+      active = false
+    }
+  }, [c.id, eligible])
   const [unavailable, setMissing] = useState<string[]>([])
   const missing = unavailable.filter((id) => !planWaitFor(c, id))
   useEffect(() => {
@@ -53,6 +71,12 @@ function ModelControls() {
         </p>
       ) : (
         <>
+          {eligible && access === c.id && (
+            <p role="status">
+              <strong>Full computer access.</strong> Supported CLI employees can run commands as you, outside
+              company approvals.
+            </p>
+          )}
           <ModelSource value={model} onChange={select} onBusy={setChecking} rack />
           {model !== offline && !checking && (
             <button type="button" onClick={() => send({ type: 'bind', model, enabled: true })}>

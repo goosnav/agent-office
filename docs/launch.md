@@ -86,6 +86,18 @@ Plan work uses the current subscriber’s allowance. Weekly limits, account cred
 
 CLI plans and hosted APIs send the task, relevant instructions and requested file excerpts to the provider. This includes background work and requests dropped into the company inbox. Review every employee’s model before adding sensitive material. A missing credential, expired login or failed request stops that turn. The runner never substitutes another provider or switches to API billing.
 
+## Full computer access
+
+The desktop owner can choose full computer access for **all eligible CLI employees** in a local runner. **Server Rack** shows **Full computer access** when the grant applies. It includes new companies created from templates. A restored ZIP runs with the ordinary restrictions. Accounts and installations on other computers have their own choices.
+
+**Use a dedicated isolated machine.** Anyone whose work reaches a full-access employee could influence the commands it runs. These commands run as the signed-in operating system user and can read, change or delete files across companies, run programs and use the network. An office approval policy checks actions routed through Agent Office. It cannot intercept independent shell commands. Keep credentials, customer data and unrelated work off this machine. See the [Codex CLI reference](https://developers.openai.com/codex/cli/reference/) and [Claude Code permission modes](https://code.claude.com/docs/en/permissions).
+
+The owner controls this using a plain UTF-8 file named `native-access.txt` in the local state directory listed above, beside `companies/`. For a direct `npm start` session the location is `~/.agent-office/`, or the explicitly configured `AO_HOME`. Quit the runner, put the single word `full` in the file, then open Agent Office. Keep the directory and file private to your OS user. Linked files and files writable by other users on Unix are ignored. No settings change in the standalone CLIs.
+
+To turn full access off, **Stop all**, quit the runner, remove `native-access.txt` and reopen. A running process checks for revocation before each eligible dispatch. Removing the file does not undo earlier changes or terminate commands already running.
+
+The full mode applies to Codex and supported personal Claude Code plans on ordinary tasks, chats, email and independent assessments. An explicit all-model token limit retains the text adapter. Meeting speeches, approval votes, consultations, external event handlers and connection tests keep their separate permissions. Ollama and API models use the existing office actions. Agent Office never executes arbitrary shell commands printed by a text model.
+
 ## Find an employee’s files
 
 In a live desktop company, select the employee and choose **Workspace**. Click **Local desk folder** to select the path. Copy it into the address bar of your file manager or use **Go to Folder** in Finder. The web edition, example and read-only backups have no local desk folders.
@@ -107,15 +119,15 @@ When two companies share a name, the switcher shows the folder first, such as **
 
 Save instructions as UTF-8 Markdown. For example, add “Check the current house style before drafting public copy” to `prompts/task.md`. The next relevant turn uses an excerpt. Put key instructions first. Ask about `@self/profile.md`, `@self/job.md`, `@self/context.md` or `@self/role.md` for a short passage. Local rules ignore these files.
 
-**All desks share one company’s files.** Native work is automatic where supported. On Linux and macOS, Codex can run local commands in the actual company folder and write drafts under its own `desks/E-101/files/`, using its employee number. Compatible personal Claude Code installations on Linux can inspect the folder with sandboxed Bash. No per-file prompt appears. The shell has no network access. Staffing authority, spending rules and outgoing mail still follow company policy. Only keep material here that every employee and the relevant providers may see.
+**Company access.** Without the full access grant, native work is automatic where supported. On Linux and macOS, Codex can run local commands in the actual company folder and write drafts under its own `desks/E-101/files/`, using its employee number. Compatible personal Claude Code installations on Linux can inspect the folder with sandboxed Bash. No per-file prompt appears. The shell has no network access. Staffing authority, spending rules and outgoing mail still follow company policy. Only keep material here that every employee and the relevant providers may see.
 
 A draft can exist even if the model loses its connection or the office stops. Check the desk before retrying. Register important deliveries in the assignment record. For current platform checks and limitations see [CLI file access](../dev/codex.md).
 
-**Built-in reader.** In ordinary desktop **Talk** and **Assign**, every connected employee can search, list and read visible supported UTF-8 files up to 128 KiB anywhere in that numbered company folder. This includes other employees’ files and message copies, the Library, prompts and source files in checkouts. Ask “Find the shipping policy and cite the file.” Give an exact path if a search misses it. The reader skips hidden files, links and some credential-like content. It cannot edit or run files.
+**Built-in reader.** In ordinary **Talk**, **Assign** and requested internal replies, every connected desktop employee can search, list and read visible supported UTF-8 files up to 128 KiB anywhere in that numbered company folder. This includes other employees’ files and message copies, the Library, prompts and source files in checkouts. Ask “Find the shipping policy and cite the file.” Give an exact path if a search misses it. The reader skips hidden files, links and some credential-like content. It cannot edit or run files.
 
-Keep secrets outside the company. Use separate companies to isolate client records. File paths and excerpts can reach the selected provider and remain in history and backups. Removing a `read` or `browse` grant restricts `@tools/reference`, including shared evidence in a consultation. It leaves ordinary company file access intact. Editing a desk copy leaves verified work unchanged.
+Keep secrets outside the company. Full computer access removes the boundary between company folders. File paths and excerpts can reach the selected provider and remain in history and backups. Removing a `read` or `browse` grant restricts `@tools/reference`, including shared evidence in a consultation. It leaves ordinary company file access intact. Editing a desk copy leaves verified work unchanged.
 
-Each built-in lookup adds a metered turn. A native session may use several shell steps and reports total tokens together. A chat reply can use up to six reads. Assignments start with six tool results. On Ollama or a CLI plan, a new `@tools/plan` checkpoint after fresh evidence can add six more, up to 30 total. In the company folder, open `FOLDERS.md` and `library/reference/Agent Office.md` for examples.
+Each built-in lookup adds a metered turn. A native session may use several shell steps and reports total tokens together. A chat or requested mail reply can use up to six reads. Assignments start with six tool results. On Ollama or a CLI plan, a new `@tools/plan` checkpoint after fresh evidence can add six more, up to 30 total. In the company folder, open `FOLDERS.md` and `library/reference/Agent Office.md` for examples.
 
 ## Grant a skill or Shopify access
 
@@ -137,7 +149,7 @@ Press **Esc** in **3D office**. Choose a workspace on the left. To return to the
 
 - **My work** opens a scrolling checklist. Select a row and choose **Respond** to send a note or attach a text, Markdown or CSV file up to 128 KiB. Use the green back arrow for the list. Checking or deleting a reminder notifies the assigned employee and retains the original request. Review outstanding approvals separately.
 - In **Talk**, ask for work in plain language. A reply can start a task or hand it to a colleague. Open **View task** to follow progress. A direct assignment to a manager can produce separate **Next task** links for several direct reports.
-- In **Mail**, clear **Let recipients check for work** to skip individual assessments. Otherwise each eligible recipient, including CCs, can use one turn to start their own task or pass. A requested primary reply counts once and can start work even when copied recipients’ checks are off.
+- In **Mail**, clear **Let recipients check for work** to skip individual assessments. Otherwise each eligible recipient, including CCs, can use one turn to start their own task or pass. The primary recipient can check records before answering and start work even when copied recipients’ checks are off. Usage includes each lookup and the final reply.
 - **Library** contains starter folders for templates, branding, art, policies and reference material. See [office furnishings and personal pictures](../README.md#decorate-the-office). Click a folder name to work in the desktop file manager. Select the adjacent Browse arrow to stay in Agent Office. Use the path field to copy the current directory if your file manager cannot open it.
 - **Meetings** opens invitations and transcripts. Attendees walk to the meeting. Select a caption to speak to them. A chair can close the meeting early. Only invited employees receive a transcript in their desks.
 

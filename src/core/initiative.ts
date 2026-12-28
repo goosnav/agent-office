@@ -51,7 +51,7 @@ export function directOwnerChat(c: Company, m: Message) {
           t.model === m.model &&
           t.employee === m.recipient &&
           !!t.observation &&
-          /^@tools\/(?:files|work|help)(?: |$)/u.test(t.response ?? '') &&
+          /^@tools\/(?:files|work|help|mail)(?: |$)/u.test(t.response ?? '') &&
           t.readReceipt === readReceipt(t),
       )
     )

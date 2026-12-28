@@ -201,6 +201,9 @@ export async function prepareCodex(
 // Only a completed final answer can submit an office command. Codex can
 // announce progress or update a checklist in the same billable turn.
 export function codexResult(stdout: string, finalText?: string, workspace = false): Result {
+  const recovery = workspace
+    ? 'Check the employee’s working files before retrying.'
+    : 'No office command was applied.'
   const events = []
   for (const line of stdout.split('\n')) {
     if (!line.trim()) continue
@@ -231,7 +234,7 @@ export function codexResult(stdout: string, finalText?: string, workspace = fals
     const receipt = single ? usage : undefined
     const reason = failureReason(last.error?.code ?? last.code, last.error?.message ?? last.message)
     if (reason) throw new CodexFailure(reason, receipt)
-    if (receipt) return { ...receipt, error: 'Codex reported a failed turn. No action was applied.' }
+    if (receipt) return { ...receipt, error: `Codex reported a failed turn. ${recovery}` }
     throw Error('Codex reported a failed turn without usage. Test the plan in Server Rack before retrying.')
   }
   check(
@@ -263,7 +266,7 @@ export function codexResult(stdout: string, finalText?: string, workspace = fals
   let workspaceActivity: NativeUse['workspaceActivity']
   for (const e of events) {
     if (!['item.started', 'item.updated', 'item.completed'].includes(e?.type))
-      return reject('Codex returned an unexpected turn event. No action was applied.')
+      return reject(`Codex returned an unexpected turn event. ${recovery}`)
     const item = e.item
     if (workspace && ['command_execution', 'file_change'].includes(item?.type)) {
       const malformed =
@@ -298,7 +301,7 @@ export function codexResult(stdout: string, finalText?: string, workspace = fals
   const output = replies.at(-1)
   if (!output) return reject('Codex completed without a final answer. Retry the assignment.')
   if (finalText !== undefined && finalText.trim() !== output.trim())
-    return reject('The Codex final answer did not match the recorded turn. No action was applied.')
+    return reject(`The Codex final answer did not match the recorded turn. ${recovery}`)
   if (replies.length > 1 && finalText === undefined)
     return reject(
       'Codex returned several messages without identifying the final answer. Update the CLI and retry.',
@@ -328,6 +331,7 @@ export function codexArgs(
   schema?: object,
   native?: { app: string; workspace: OfficeWorkspace },
 ) {
+  const machine = native?.workspace.machineAccess
   const instructions = join(dir, 'instructions.md')
   writeFileSync(
     instructions,
@@ -344,6 +348,7 @@ export function codexArgs(
     '--ephemeral',
     '--skip-git-repo-check',
     ...(native ? ['--cd', native.workspace.root, '--strict-config'] : ['--sandbox', 'read-only']),
+    ...(machine ? ['--dangerously-bypass-approvals-and-sandbox'] : []),
     '--ignore-user-config',
     '--ignore-rules',
   ]
@@ -385,7 +390,11 @@ export function codexArgs(
       'skill_mcp_dependency_install',
       'sleep_tool',
     ].map((k) => `features.${k}=false`),
-    ...(native ? officePermissions(native.app, native.workspace) : []),
+    ...(machine
+      ? ['features.shell_tool=true', 'allow_login_shell=false']
+      : native
+        ? officePermissions(native.app, native.workspace)
+        : []),
   ]
   return [...args, ...config.flatMap((c) => ['-c', c]), '-']
 }
@@ -578,14 +587,18 @@ async function executePlan(
     const env = environment(source, app.prefix, dir, limit)
     // Claude may start a login shell even in safe mode. Never let a
     // person's shell startup files run or place HOME inside the scratch cwd.
-    const cwd = claude ? mkdtempSync(join(dir, 'work-')) : dir
-    if (claude)
+    const cwd = claude?.machineAccess ? claude.root : claude ? mkdtempSync(join(dir, 'work-')) : dir
+    if (claude && !claude.machineAccess)
       Object.assign(env, {
         PATH: '/usr/bin:/bin',
         HOME: mkdtempSync(join(dir, 'home-')),
         CLAUDE_CONFIG_DIR: join(userInfo().homedir, '.claude'),
         CLAUDE_CODE_TMPDIR: dir,
       })
+    if (source === 'codex' ? workspace?.machineAccess : claude?.machineAccess) {
+      env.PATH = process.env.PATH || env.PATH
+      if (source === 'codex') env.HOME = userInfo().homedir
+    }
     const args =
       source === 'codex'
         ? codexArgs(
@@ -605,9 +618,10 @@ async function executePlan(
     const result: Result =
       source === 'codex'
         ? codexResult(stdout, lastMessage(dir), !!workspace)
-        : claudeResult(stdout, maxCharacters, !!claude)
+        : claudeResult(stdout, maxCharacters, claude?.machineAccess ? 'full' : !!claude)
     const { inputTokens, outputTokens, output } = result
-    if (failed) return { id: app.id, result: { inputTokens, outputTokens, error: unavailable } }
+    if (failed)
+      return { id: app.id, result: { inputTokens, outputTokens, error: result.error ?? unavailable } }
     let valid =
       !result.error &&
       !!output?.trim() &&

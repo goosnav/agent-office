@@ -71,6 +71,10 @@ try {
       return route.fulfill({ path })
     }
     if (pathname === '/api/session') return route.fulfill({ json: { session: randomUUID() } })
+    if (pathname === '/api/workspace') {
+      assert.equal(searchParams.get('company'), c.id)
+      return route.fulfill({ json: { machineAccess: true } })
+    }
     if (pathname === '/api/issues') return route.fulfill({ json: [] })
     if (pathname === '/api/list') return route.fulfill({ json: [summary(c)] })
     if (pathname === '/api/snapshot')
@@ -96,6 +100,7 @@ try {
   const limits = panel.locator('details').filter({ has: page.getByText('Adjust token limits…') })
   const directory = page.getByRole('navigation', { name: 'Directory' })
   await directory.getByRole('button', { name: 'Server Rack' }).click()
+  await panel.getByText('Full computer access.', { exact: true }).waitFor()
   await notices.waitFor()
   assert.equal(await notices.getByRole('status').count(), 3)
   const localWait = notices.getByRole('status').filter({ hasText: /Ollama/ })

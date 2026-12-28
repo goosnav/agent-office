@@ -1,6 +1,9 @@
 import { planModel } from './source'
 import type { Company, Job } from './types'
 
+// Claude eligibility is resolved after the signed-in account check.
+export type ShellAccess = boolean | 'conditional'
+
 export type NativeUse = {
   nativeSteps?: number
   workspaceActivity?: 'library' | 'tools'

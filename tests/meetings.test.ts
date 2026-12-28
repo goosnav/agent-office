@@ -121,6 +121,9 @@ test('the chair opens and closes a metered discussion with constrained handoffs 
     ),
   )
   assert(inputs[0].includes(people[0].personality))
+  assert(inputs[0].includes('No one has spoken yet.'))
+  assert(inputs[1].includes(`Latest speaker "${people[0].name}"`))
+  assert(inputs[2].includes(`Latest speaker "${people[1].name}"`))
   assert(inputs[1].includes(replies[0].trim()) && inputs[1].includes(people[1].personality))
   assert(inputs[2].includes(replies[1]) && inputs[2].includes('minutes'))
   assert(inputs.every((input) => input.includes('Only people in priorRemarks have spoken.')))

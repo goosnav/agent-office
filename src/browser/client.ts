@@ -313,7 +313,9 @@ export const metrics = (company: string) =>
   rpc<import('../core/metrics').MetricsView>(`metrics?company=${encodeURIComponent(company)}`)
 export const listModels = () => rpc<{ model: string; bytes: number }[]>('models')
 export const workspace = (company: string) =>
-  rpc<{ path?: string; error?: string }>(`workspace?company=${encodeURIComponent(company)}`)
+  rpc<{ path?: string; error?: string; machineAccess?: true }>(
+    `workspace?company=${encodeURIComponent(company)}`,
+  )
 export async function openLibraryFolder(company: string, path: string): Promise<void> {
   check(desktop && auth, 'Open Agent Office from the desktop launcher to browse local folders.')
   await rpc<void>(`open-library?company=${encodeURIComponent(company)}`, { path })

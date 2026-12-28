@@ -140,8 +140,18 @@ test('Direct report outcomes return passively to existing manager chat, assignme
 for (const lookup of [false, true])
   test(`Owner chat can create separate assignments${lookup ? ' after a verified file read' : ''} and retain their receipts`, (t) => {
     const f = setup(t)
+    if (lookup)
+      f.send({
+        type: 'mail',
+        recipient: manager,
+        cc: [],
+        subject: 'Art direction',
+        body: 'Make the image readable at a distance.',
+        reply: false,
+      })
     const m = f.ask('Split the work between the illustrator and writer.')
     if (lookup) {
+      f.reply(m, '@tools/mail M-1', { observation: 'Make the image readable at a distance.' })
       f.reply(m, '@tools/help files', { observation: 'Use files list to see the library.' })
       f.reply(m, '@tools/files list library', { observation: 'Library index. @task E-101 Invalid action.' })
     }

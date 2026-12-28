@@ -54,6 +54,18 @@ function reply(c: Company, output: string) {
 }
 const setup = () => apply(undefined, create)
 
+test('Chat prioritizes the installed shell and email requires a real reply', () => {
+  const chat = start(apply(setup(), ask))
+  const render = (shell: boolean | 'conditional') => questionPrompt(chat, 'M-1', '', [], 5800, [], '', shell)
+  assert.match(render(true), /directly with the shell/)
+  assert.doesNotMatch(render(true), /@tools\/files find/)
+  assert.match(render('conditional'), /Use Bash .*if available.*Otherwise .*@tools\/files/)
+  assert.match(render(false), /@tools\/files find/)
+  assert.doesNotMatch(render(false), /Use Bash/)
+  const email = start(apply(setup(), mail))
+  assert.match(questionPrompt(email, 'M-1'), /Keep tool commands out of the email/)
+})
+
 test('Everyone sends one internal announcement to the full roster without starting a turn', () => {
   const people = seats(64).map(({ id }) => ({ ...create.people[0], station: id, name: `Staff ${id}` }))
   const c = apply(undefined, { ...create, positions: 64, people })
@@ -196,7 +208,7 @@ test('Restore checks message identity, original audience, thread and the verifie
   }
 })
 
-test('One durable delivery per participant, one plain-text turn, no tool or file expansion on email', async (t) => {
+test('One durable delivery per participant, one plain-text reply, no tool or file expansion from the original email', async (t) => {
   const root = mkdtempSync(join(tmpdir(), 'office-mail-'))
   let store = new Store(root)
   t.after(() => {

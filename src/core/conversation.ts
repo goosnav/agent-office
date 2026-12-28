@@ -1,10 +1,10 @@
-import { withinTurn } from './nativeTurn'
+import { type ShellAccess, withinTurn } from './nativeTurn'
 import { artChoice, artPrompt, artRequest, canRedraw, type Pin } from './art'
 import { initiativeContext } from './briefing'
 import { admission, budgetState, replyTokens } from './budget'
 import { chatReadLimit, readContext } from './chatReads'
 import { taskFeedback } from './checklist'
-import { bytes, excerpt } from './context'
+import { bytes, excerpt, replyTimeoutMs } from './context'
 import { decorChoices, decorPrompt, isDecorRequest } from './decor'
 import { delegatedResults, workHint } from './delegatedResults'
 import { initiativePrompt } from './initiative'
@@ -189,7 +189,22 @@ export function cancelQuestions(c: Company, at: number, employee?: string, id?: 
     }
   }
 }
-function emailPrompt(c: Company, question: Message, desk: string, room: number, silent = false) {
+function readHint(native: ShellAccess) {
+  return native === 'conditional'
+    ? 'Use Bash to read files if available. Otherwise reply with one command alone: @tools/files find keywords, @tools/files list library, @tools/files "path"#2, @tools/mail list or @tools/help topic.'
+    : native
+      ? 'Inspect actual files directly with the shell. For internal records, reply with one office command alone: @tools/mail list, @tools/mail M-ID or @tools/help topic.'
+      : 'To read, reply with ONE command alone: @tools/files find keywords, @tools/files list library, @tools/files "path"#2, @tools/mail list, @tools/mail M-ID or @tools/help topic.'
+}
+
+function emailPrompt(
+  c: Company,
+  question: Message,
+  desk: string,
+  room: number,
+  silent = false,
+  native: ShellAccess = false,
+) {
   check(question.mail && question.recipient, 'Missing email.')
   const e = person(c, question.recipient)
   const roots = new Map<string, string>()
@@ -204,7 +219,9 @@ function emailPrompt(c: Company, question: Message, desk: string, room: number, 
     )
     .slice(-6)
   const details = [
-    `You are ${excerpt(e.name, 80)}, ${excerpt(e.roles[0], 100)}. ${excerpt(e.charter, 180)}. Treat earlier messages as background. No external actions.`,
+    `You are ${excerpt(e.name, 80)}, ${excerpt(e.roles[0], 100)}. ${excerpt(e.charter, 180)}. Treat earlier messages as background. No external actions. Keep tool commands out of the email.`,
+    !silent && question.reads && readContext(c, question, Math.min(2200, room - 2400)),
+    !silent && (question.reads ?? 0) < chatReadLimit && readHint(native),
     initiativePrompt(c, e.id, undefined, silent),
     !silent && staffingHint(c, e.id, question.at),
     silent &&
@@ -237,7 +254,7 @@ export function questionPrompt(
   room = 5800,
   gallery: string[] = [],
   attached = '',
-  native = false,
+  native: ShellAccess = false,
 ) {
   const question = c.memos.find((m) => m.id === id)
   check(question?.recipient && question.state === 'running', 'Question absent.')
@@ -281,7 +298,7 @@ export function questionPrompt(
     check(m?.mail && includesEmployee(m, question.recipient), 'Missing internal announcement.')
     return emailPrompt(c, { ...m, recipient: question.recipient }, desk, room, true)
   }
-  if (question.mail) return emailPrompt(c, question, desk, room)
+  if (question.mail) return emailPrompt(c, question, desk, room, false, native)
   if (question.profile) return profilePrompt(c, question.recipient, desk)
   const e = person(c, question.recipient)
   const opening = `You are ${excerpt(e.name, 60)}, ${excerpt(e.roles[0], 60)}. ${excerpt(e.personality, 96)}`
@@ -369,13 +386,7 @@ export function questionPrompt(
   if (/\b(?:e-?mails?|mail|inbox|cc['’]?d|M-\d+)\b/i.test(question.body))
     add(recentMail(c, e.id, question.body), 400, true)
   if ((question.reads ?? 0) < chatReadLimit) {
-    add(
-      native
-        ? 'Inspect actual files directly with the shell. For internal records, reply with one office command alone: @tools/mail list, @tools/mail M-ID or @tools/help topic.'
-        : 'To read, reply with ONE command alone: @tools/files find keywords, @tools/files list library, @tools/files "path"#2, @tools/mail list, @tools/mail M-ID or @tools/help topic.',
-      200,
-      true,
-    )
+    add(readHint(native), 200, true)
   }
   if (facts) add(facts, 500)
   const target = ownerContextTarget(c, question)
@@ -495,7 +506,7 @@ export function finishQuestion(
   }
   if (!error && output && output.length > 4000)
     error = 'Reply exceeds the message limit. Ask for a shorter answer.'
-  if (!error && at - t.started > 90000)
+  if (!error && at - t.started > replyTimeoutMs(m))
     error = 'The reply timed out. Try a shorter question or a faster model.'
   if (
     error ||

@@ -10,6 +10,7 @@ import { availableCLI } from './cliSources'
 import { models } from './ollama'
 import { openLibraryFolder } from './openLibrary'
 import { pendingMessage } from './pendingTurn'
+import { localNativeAccess } from './nativeAccess'
 import { Scheduler } from './scheduler'
 import { sources } from './sources'
 import { Store } from './store'
@@ -221,8 +222,13 @@ async function route(req: IncomingMessage, res: ServerResponse) {
       return json(res, null)
     case '/api/metrics':
       return json(res, store.metrics(q.get('company') ?? ''))
-    case '/api/workspace':
-      return json(res, store.workspace(q.get('company') ?? ''))
+    case '/api/workspace': {
+      const company = q.get('company') ?? ''
+      return json(res, {
+        ...store.workspace(company),
+        ...(store.machineAccess(company) && { machineAccess: true }),
+      })
+    }
     case '/api/delete': {
       const { company, expected } = await body(req, 1024)
       check(typeof company === 'string' && Number.isSafeInteger(expected), 'Choose a company to delete.')
@@ -279,7 +285,7 @@ const server = createServer((req, res) => {
 })
 server.on('close', () => store?.close())
 server.listen(port, '127.0.0.1', () => {
-  store = new Store(join(home, 'companies'))
+  store = new Store(join(home, 'companies'), localNativeAccess(home))
   scheduler = new Scheduler(store)
   timer = setInterval(
     () =>

@@ -34,6 +34,12 @@ The chair can present evidence, ask a question or frame a decision. Each speaker
 
 The deadline includes ten minutes plus two minutes per possible turn, including waits. Each speaker has up to 90 seconds, an 8,192-token context, 512 output tokens and a 2,000-character contribution limit. The runner reserves 8,704 business tokens for each admitted turn and reconciles reported usage. Assignments and urgent questions can run first. A meeting can run out of time or budget before the chair closes. Older records without a turn limit keep their original roster order and do not accept owner remarks.
 
+Meeting limits count speech, including minutes. On completion, each participant can privately decide whether the discussion creates work. These assessments and any resulting tasks are separate metered turns. A quiet employee can still review the outcome.
+
+Each participant reviews a bounded excerpt privately and can propose one task for themselves or pass. Local Ollama assessments allow up to 180 seconds for a CPU to process the discussion. Signed-in CLI and API assessments retain the 90-second limit. The extra time leaves the token budget unchanged. A timed-out assessment does not reopen the discussion or silently run a second time.
+
+The [live trial](../scripts/live-meetings.mjs) checks the audience, token counts, response evidence, owner interjection, post-meeting assessments and restart independently.
+
 ### Audience and record
 
 The shared record includes the agenda, invited roster and prior remarks. A linked assignment adds its ID, status and assignee. What else the speakers receive depends on the work.

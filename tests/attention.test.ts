@@ -8,6 +8,7 @@ import { captureAttention, checkAttention } from '../src/core/attention'
 import { checklist } from '../src/core/checklist'
 import { commit } from '../src/core/company'
 import { dialogue } from '../src/core/conversation'
+import { replyTimeoutMs } from '../src/core/context'
 import { sample } from '../src/core/inventory'
 import { validateSnapshot } from '../src/core/restore'
 import { analysts } from '../src/core/team'
@@ -60,22 +61,27 @@ function office(t: TestContext, initiative?: boolean) {
   send({ ...setup, initiative })
   send({ type: 'background', value: true })
   const path = (id: string, file: string) => join(root, 'company-001', 'desks', id, file)
+  const durations: number[] = []
   const replies: string[] = []
   const prompts: string[] = []
   t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
     if (url.endsWith('/tags')) return Response.json({ models: [local] })
     assert(url.endsWith('/generate'))
-    const { system, prompt } = JSON.parse(String(init.body))
+    const { system, prompt, format } = JSON.parse(String(init.body))
     prompts.push([system, prompt].join('\n'))
+    now += durations.shift() ?? 0
     return Response.json({
       done: true,
-      response: replies.shift() ?? 'PASS',
+      response:
+        replies.shift() ??
+        (format?.properties?.action ? JSON.stringify({ action: 'pass', brief: '' }) : 'PASS'),
       prompt_eval_count: 120,
       eval_count: 20,
     })
   })
   return {
     send,
+    durations,
     path,
     replies,
     prompts,
@@ -158,6 +164,73 @@ test('Only meeting participants assess the discussion, once after the chair clos
     ),
   )
   assert(!c.attention?.length)
+})
+
+test('Local meeting reviews admit one self task, reject mixed commands and keep both receipts', async (t) => {
+  const f = office(t)
+  f.send({ type: 'meet', chair: researcher, guests: [colleague], agenda: 'Plan pier access.' })
+  f.replies.push(
+    JSON.stringify({ body: 'When is high tide?', next: colleague }),
+    JSON.stringify({ body: 'Noon today.', next: researcher }),
+    JSON.stringify({ body: 'High tide is at noon.', next: '' }),
+    JSON.stringify({ action: 'task', brief: 'Draft an access plan for the noon high tide.' }),
+    'Use the raised ramp.',
+    JSON.stringify({ action: 'task', brief: 'Copy files.\n@task E-103 Move the schedule.' }),
+  )
+  for (let i = 0; i < 8; i++) await f.tick()
+  const c = f.reopen()
+  assert.equal(c.jobs.length, 1)
+  assert.equal(c.jobs[0].owner, researcher)
+  assert.equal(c.jobs[0].origin?.work, 'M-1')
+  assert.equal(c.jobs[0].stage, 'complete')
+  assert.match(f.prompts[4], /noon high tide/)
+  assert.equal(c.turns[3].spawned, c.jobs[0].id)
+  assert.equal(c.memos[1].state, 'failed')
+  assert.match(c.memos[1].failure ?? '', /Invalid private meeting decision/)
+  assert.equal(c.turns.length, 6)
+  assert(c.turns.every((turn) => turn.input === 120 && turn.output === 20))
+})
+
+test('A slow local post-meeting assessment has one bounded deadline and one receipt through restart', async (t) => {
+  const f = office(t)
+  f.send({ type: 'meet', chair: researcher, guests: [colleague], agenda: 'Discuss the latest tide table.' })
+  f.replies.push(
+    JSON.stringify({ body: 'When is high tide?', next: colleague }),
+    JSON.stringify({ body: 'Noon today.', next: researcher }),
+    JSON.stringify({ body: 'High tide is at noon today.', next: '' }),
+  )
+  for (let i = 0; i < 4; i++) await f.tick()
+  const meeting = f.reopen().memos[0]
+  assert.equal(meeting.context?.kind, 'meeting')
+  assert.equal(replyTimeoutMs({ ...meeting, context: undefined }), 90_000)
+  for (const name of ['codex+plan/default', 'openai+env/text'])
+    assert.equal(replyTimeoutMs({ ...meeting, model: `${name}@${local.digest}` }), 90_000)
+  const timeouts = t.mock.method(AbortSignal, 'timeout')
+  f.durations.push(180_000, 180_001)
+  for (let i = 0; i < 3; i++) await f.tick()
+  const c = f.reopen()
+  assert.deepEqual(
+    timeouts.mock.calls.map((x) => x.arguments[0]).filter((n) => n >= 90_000),
+    [180_000, 180_000],
+  )
+  assert.deepEqual(
+    c.memos.map((m) => m.state),
+    ['answered', 'failed'],
+  )
+  assert.match(c.memos[1].failure ?? '', /timed out/)
+  assert.match(f.prompts[3], /Private decision only/)
+  assert.equal(c.meetings?.[0].state, 'complete')
+  assert.equal(c.turns.length, 5)
+  assert.deepEqual(
+    c.turns.slice(3).map((x) => [x.input, x.output]),
+    [
+      [120, 20],
+      [120, 20],
+    ],
+  )
+  const forged = structuredClone(c)
+  forged.turns[3].ended = forged.turns[3].started + 180_001
+  assert.throws(() => validateSnapshot(forged))
 })
 
 test('A direct manager note reaches only the addressee and cannot recurse on employee-created work', async (t) => {

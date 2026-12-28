@@ -4,7 +4,8 @@ import { join } from 'node:path'
 import { privateContent, visibleName } from '../core/portable'
 import { type OfficeWorkspace, workspace } from './codexWorkspace'
 
-export type ClaudeWorkspace = OfficeWorkspace & { denyRead: string[] }
+type Scoped = OfficeWorkspace & { machineAccess?: never; denyRead: string[] }
+export type ClaudeWorkspace = Scoped | (OfficeWorkspace & { machineAccess: true })
 
 // Linux sandbox paths are literal. Never interpret a host directory or
 // company filename as a pattern, variable or a multi-line CLI setting.
@@ -14,6 +15,9 @@ const unsafe = /[\p{Cc}\uFFFD$?*{}[\]\\]|\s$/u
 // precedence even over --settings and can silently turn sandboxing off.
 export function claudeWorkspace(w: OfficeWorkspace, version: string): ClaudeWorkspace | undefined {
   try {
+    // Explicit owner grant on a personal plan. Claude still enforces any
+    // mandatory policy and the receipt must confirm the requested mode.
+    if (w.machineAccess) return { ...workspace(w.root, w.employee), machineAccess: true }
     if (
       process.platform !== 'linux' ||
       /microsoft/i.test(release()) ||
@@ -60,13 +64,14 @@ export function claudeWorkspace(w: OfficeWorkspace, version: string): ClaudeWork
         folder.closeSync()
       }
     }
-    if (inspect(w.root, 0) && Buffer.byteLength(JSON.stringify(denyRead)) < 64000) return { ...w, denyRead }
+    if (inspect(w.root, 0) && Buffer.byteLength(JSON.stringify(denyRead)) < 64000)
+      return { root: w.root, employee: w.employee, denyRead }
   } catch {
     // Unreadable or changing trees keep the existing office reader.
   }
 }
 
-export function claudeSandbox(w: ClaudeWorkspace) {
+export function claudeSandbox(w: Scoped) {
   return {
     enabled: true,
     failIfUnavailable: true,

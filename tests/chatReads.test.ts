@@ -334,6 +334,42 @@ test('An unfinished read command and the following turn with private results are
   assert.equal(result.memos[1].body, answer)
 })
 
+test('The primary email recipient can check a file before a single private reply, including after restart', async (t) => {
+  const f = office(t)
+  f.send({
+    type: 'mail',
+    recipient: worker,
+    cc: [colleague],
+    subject: 'Dispatch',
+    body: ask.body,
+    reply: true,
+  })
+  const waiting = await f.tick(`Checking the shipping notes.\n${read}`)
+  assert.equal(waiting.memos[0].state, 'waiting')
+  assert.equal(waiting.memos.length, 1)
+  assert.match(waiting.turns[0].observation ?? '', /HERON-42/)
+  validateSnapshot(f.restart())
+  const done = await f.tick(answer)
+  assert.match(f.prompts[1].prompt, /HERON-42/)
+  assert.equal(done.memos.length, 2)
+  assert.equal(done.memos[1].body, answer)
+  assert.equal(done.memos[1].mail?.parent, 'M-1')
+  assert.deepEqual(done.memos[1].mail?.cc, [])
+  assert.equal(done.turns.length, 2)
+  validateSnapshot(f.restart())
+})
+
+test('Local chat accepts a Library directory citation and can inspect it on demand', async (t) => {
+  const f = office(t)
+  f.send({ ...ask, body: 'Look in @library/reference. What do you see?' })
+  const c = await f.tick('@tools/files list library/reference')
+  assert.match(f.prompts[0].prompt, /"path":"library\/reference","folder":true/)
+  assert.match(c.turns[0].observation ?? '', /Company files/)
+  const done = await f.tick('No reference documents yet.')
+  assert.equal(done.memos[1].body, 'No reference documents yet.')
+  validateSnapshot(f.restart())
+})
+
 test('An executive who asks to check a named folder after a progress sentence reads it before replying', async (t) => {
   const f = office(t)
   const path = 'library/References/Beacon-Brain'

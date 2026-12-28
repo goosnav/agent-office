@@ -146,6 +146,36 @@ test('Paused companies ignore the inbox. A rejected item remains rejected after 
   assert.equal(f.poll(24000).memos.length, 1)
 })
 
+test('Ordinary chat and assignments can request verified Library folder hints without expanding the contents', (t) => {
+  const f = setup(t)
+  mkdirSync(f.path('library/reference/Field notes'))
+  f.write('library/reference/Field notes/notes.md', 'Open this only on demand.')
+  f.write('library/dispatch.md', 'Friday')
+  f.write('library/restricted.txt', 'password: withheld')
+  const desk = f.resources()
+  const folder = '@"library/reference/Field notes/"'
+  assert.throws(() => desk.references(folder))
+  const refs = desk.references(`Read ${folder} and @library/dispatch.md.`, true)
+  assert(refs.includes('"path":"library/reference/Field notes","folder":true'))
+  assert.match(refs, /Friday/)
+  assert.doesNotMatch(refs, /Open this only on demand/)
+  mkdirSync(f.path('library/.hidden'))
+  mkdirSync(f.path('library/private'))
+  for (const ref of [
+    '@library/.hidden',
+    '@library/private',
+    '@library/../desks',
+    '@library/missing',
+    '@library/restricted.txt',
+    '@desk/files',
+  ])
+    assert.throws(() => desk.references(ref, true))
+  if (process.platform !== 'win32') {
+    symlinkSync(f.path('library/reference'), f.path('library/shortcut'))
+    assert.throws(() => desk.references('@library/shortcut', true))
+  }
+})
+
 test('Referenced data stays within a single company and desk and never causes recursive loading', async (t) => {
   const f = setup(t)
   f.write('library/notes.md', '@desk/note.md\n@tools/bad.js hello')

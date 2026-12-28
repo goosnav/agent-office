@@ -25,14 +25,14 @@ export function requestedRead(output: string) {
   checkReadCommand(command)
   return command
 }
-export function canReadInChat(m: Message) {
+export function canReadForReply(m: Message) {
   return (
     !!m.state &&
     !m.review &&
     !m.profile &&
     !m.triage &&
     !m.context &&
-    !m.mail &&
+    !m.replyTo &&
     !artRequest(m) &&
     !isDecorRequest(m)
   )
@@ -98,7 +98,7 @@ export function finishRead(c: Company, t: Turn, at: number, output: string | und
       availableForInternalWork(c, e) &&
       e.model === t.model &&
       m &&
-      canReadInChat(m) &&
+      canReadForReply(m) &&
       m.state === 'running' &&
       m.recipient === t.employee &&
       m.model === t.model &&

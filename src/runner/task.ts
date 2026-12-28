@@ -5,6 +5,7 @@ import { acceptsQuestions, canConsult } from '../core/coverage'
 import { delegatedResults, workHint } from '../core/delegatedResults'
 import { eventFor } from '../core/eventWork'
 import { initiativePrompt, handoff as precedingResult } from '../core/initiative'
+import type { ShellAccess } from '../core/nativeTurn'
 import { supervisor } from '../core/organization'
 import { taskProfileMatches } from '../core/localResume'
 import { currentAttempts } from '../core/taskHistory'
@@ -116,7 +117,7 @@ export function retryAccessChanged(store: Store, c: Company, j: Job) {
 
 // Task content is supplied by the requester. The harness only supplies identity,
 // relevant context, available capabilities and a channel for their results.
-export function taskContext(store: Store, c: Company, j: Job, room: number, native = false) {
+export function taskContext(store: Store, c: Company, j: Job, room: number, native: ShellAccess = false) {
   const e = person(c, j.owner)
   const brief = admitTask(c, j)
   const resources = store.resources(c.id, e.id)
@@ -125,7 +126,7 @@ export function taskContext(store: Store, c: Company, j: Job, room: number, nati
   // Small local models can take an automatic desk heading for the requested
   // output filename. Keep explicit citations and the contents unchanged.
   const notes = store.context(c.id, e.id, 'task', names.length > 0)
-  const refs = resources.references(j.origin ? notes : `${brief}\n${notes}`)
+  const refs = resources.references(j.origin ? notes : `${brief}\n${notes}`, true)
   const prior = c.turns.filter((t) => t.work === j.id)
   const attempts = currentAttempts(prior, j)
   const used = taskObservations(c, j, attempts).map((t) =>
@@ -291,9 +292,11 @@ export function taskContext(store: Store, c: Company, j: Job, room: number, nati
     if (bytes(workHint) + 1 <= left) add('', workHint, bytes(workHint))
     add(
       '',
-      native
-        ? 'Read the actual company directory using the native shell. Check facts in library/.'
-        : companyFileHint,
+      native === 'conditional'
+        ? 'Read files with Bash if available. Otherwise use @tools/files find keywords or @tools/files "path".'
+        : native
+          ? 'Read the actual company directory using the native shell. Check facts in library/.'
+          : companyFileHint,
       100,
     )
     if (remote || /\b(?:e-?mail|mail|inbox)\b/i.test(brief))

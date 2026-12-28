@@ -1,6 +1,7 @@
 // Explicit live test after building the desktop app. Requires the installed
 // local llama3:latest or another model chosen via AO_MEETING_MODEL.
-// The sessions cap model calls at three and five respectively.
+// Cap dialogue at three and five. Separately allow one private assessment
+// per participant and up to one short task per person (7 + 11 calls total).
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
@@ -29,22 +30,30 @@ const planning =
 function guard(remaining) {
   assert(process.send && (remaining === 3 || remaining === 5))
   const group = remaining === 5
+  let followups = group ? 6 : 4
   const send = globalThis.fetch.bind(globalThis)
   globalThis.fetch = async (address, options) => {
     const local = 'http://127.0.0.1:11434/api/'
     if (address === local + 'tags') return send(address, options)
     assert.equal(address, local + 'generate')
-    assert(remaining-- > 0, 'Unexpected extra generation')
     const { model, prompt, format } = JSON.parse(options.body)
-    assert.deepEqual(format.required, ['body', 'next'])
-    assert(format.properties.next.enum.length)
+    const speech = !!format?.properties.next
+    if (speech) {
+      assert(remaining-- > 0, 'Unexpected extra speech')
+      assert.deepEqual(format.required, ['body', 'next'])
+      assert(format.properties.next.enum.length)
+    } else {
+      assert(remaining <= (group ? 2 : 0), 'Follow-up before the discussion')
+      assert(followups-- > 0, 'Unexpected extra generation')
+      if (format) assert.deepEqual(format.required, ['action', 'brief'])
+    }
     assert.equal(model, tag)
     if (group) assert.doesNotMatch(prompt, /Alder-72/i)
     // Keep the first group turn in flight until the authenticated owner
     // has spoken. The current prompt stays unchanged, the next must include it.
-    const paused = group && remaining === 4
+    const paused = speech && group && remaining === 4
     const release = paused && once(process, 'message', { signal: AbortSignal.timeout(20000) })
-    process.send({ prompt })
+    if (speech) process.send({ prompt })
     if (release) assert.equal((await release)[0], 'continue')
     const result = await send(address, options)
     // Keep rejected results out of the production transcript. In this
@@ -56,7 +65,7 @@ function guard(remaining) {
     process.send({
       observation: {
         response: raw.response?.slice(0, 6000),
-        next: format.properties.next.enum,
+        next: format?.properties.next?.enum,
         input: raw.prompt_eval_count,
         output: raw.eval_count,
         reason: raw.done_reason,
@@ -234,6 +243,56 @@ async function run() {
     await page.getByRole('navigation').getByRole('button', { name: 'Meetings', exact: true }).click()
     return page.getByRole('complementary')
   }
+  // Meetings enqueue one assessment per participant. Wait for these to
+  // settle before killing the process, or the restart test interrupts a real call.
+  async function followThrough(room, participants) {
+    const deadline = Date.now() + participants.length * 280000
+    while (Date.now() < deadline) {
+      const c = await snapshot()
+      const decisions = c.memos.filter((m) => m.context?.kind === 'meeting' && m.context.source === room)
+      if (
+        c.attention?.length ||
+        decisions.some((m) => ['waiting', 'running'].includes(m.state)) ||
+        c.turns.some((t) => t.status === 'running') ||
+        c.jobs.some((j) => j.stage === 'prepare')
+      ) {
+        await delay(350)
+        continue
+      }
+      assert.deepEqual(decisions.map((m) => m.recipient).sort(), [...participants].sort())
+      for (const m of decisions) {
+        assert.equal(m.state, 'answered')
+        const turns = c.turns.filter((t) => t.work === m.id)
+        assert.equal(turns.length, 1)
+        assert.equal(turns[0].employee, m.recipient)
+        assert.equal(turns[0].status, 'verified')
+        assert.equal(turns[0].taskIssue, undefined)
+        console.log(
+          room,
+          m.recipient,
+          'decision',
+          turns[0].taskIssue ?? (c.jobs.some((j) => j.origin?.work === m.id) ? 'assigned' : 'pass'),
+          'ms',
+          turns[0].ended - turns[0].started,
+        )
+      }
+      for (const j of c.jobs) {
+        const source = c.memos.find((m) => m.id === j.origin?.work)
+        assert.equal(source?.context?.kind, 'meeting')
+        assert.equal(source.recipient, j.owner)
+        assert.equal(j.stage, 'complete', j.reason)
+      }
+      console.log(
+        room,
+        'verified private assessments',
+        decisions.length,
+        'total self-assignments',
+        c.jobs.length,
+      )
+      return c
+    }
+    throw Error('Meeting follow-up timeout ' + room)
+  }
   async function discuss(panel, room, guests, agenda) {
     const offset = prompts.length
     const group = guests.length > 1
@@ -253,7 +312,7 @@ async function run() {
       const meeting = c.meetings?.find((m) => m.id === room)
       assert(meeting, 'Meeting missing')
       assert.equal(meeting.limit, limit)
-      assert(c.turns.length <= offset + limit, 'Extra turn')
+      assert(c.turns.filter((t) => t.work.startsWith('R-')).length <= offset + limit, 'Extra speech')
       if (group && !interjected && meeting.state === 'running' && prompts.length === offset + 1) {
         await panel.getByText('Speaking · Robert', { exact: true }).waitFor()
         await panel.getByRole('textbox', { name: 'Meeting message', exact: true }).fill(ownerRemark)
@@ -275,7 +334,7 @@ async function run() {
         assert.equal(interjected, group)
         await panel.getByText('Draft minutes · AI', { exact: true }).first().waitFor()
         for (const line of meeting.lines) await panel.getByText(line.body, { exact: true }).first().waitFor()
-        return c
+        return await followThrough(room, [chair, ...guests])
       }
       if (meeting.state === 'failed') console.error('Rejected synthetic turn', observations[offset + shown])
       assert(['waiting', 'running'].includes(meeting.state), meeting.failure ?? meeting.state)
@@ -312,16 +371,25 @@ async function run() {
     assert.deepEqual(reopened.turns, first.turns)
     const result = await discuss(await open(), 'R-2', [miles, julian], planning)
     assert(prompts.length >= 6 && prompts.length <= 8)
-    assert.equal(result.turns.length, prompts.length)
+    assert.equal(result.turns.filter((t) => t.work.startsWith('R-')).length, prompts.length)
+    assert.equal(result.turns.length, observations.length)
+    assert.equal(result.turns.filter((t) => t.work.startsWith('M-')).length, 5)
+    assert(result.turns.every((t) => t.status === 'verified' && t.input > 0 && t.output > 0))
     assert.deepEqual(
-      result.turns.map(({ response, input, output }) => [response, input, output]),
-      observations.map(({ response, input, output }) => [response, input, output]),
+      result.turns.map((t) => [t.input, t.output]),
+      observations.map((t) => [t.input, t.output]),
     )
-    assert.equal(new Set(result.turns.map((t) => t.lease)).size, prompts.length)
+    assert.deepEqual(
+      result.turns
+        .filter((t) => t.work.startsWith('R-'))
+        .map(({ response, input, output }) => [response, input, output]),
+      observations.filter((o) => o.next).map(({ response, input, output }) => [response, input, output]),
+    )
+    assert.equal(new Set(result.turns.map((t) => t.lease)).size, observations.length)
     assert.equal(result.meetings.length, 2)
     assert.deepEqual(result.meetings[0], first.meetings[0])
     assert.equal(result.spent, 0)
-    assert.equal(result.jobs.length, 0)
+    assert(result.jobs.length <= 5)
     const publicText = [...prompts.slice(3), ...result.meetings[1].lines.map((l) => l.body)]
     const { path } = await call('workspace?company=' + id)
     for (const employee of Object.keys(names)) {
@@ -352,7 +420,7 @@ async function run() {
     verify(result, result.meetings[1], [miles, julian], planning, model, prompts.slice(3))
     assert.deepEqual(errors, [])
     console.log(
-      `PASS · ${prompts.length} metered turns, two meetings, owner comment, cold restart and audience checks. Review the transcript for independent contributions and accurate attributions.`,
+      `PASS · ${observations.length} metered turns, two meetings, owner comment, cold restart and audience checks. Review the transcript for independent contributions and accurate attributions.`,
     )
   } catch (err) {
     if (page && !page.isClosed())

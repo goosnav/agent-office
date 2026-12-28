@@ -68,7 +68,8 @@ async function run() {
   }
 
   try {
-    mkdirSync(home)
+    mkdirSync(home, { mode: 0o700 })
+    writeFileSync(join(home, 'native-access.txt'), 'full\n', {mode: 0o600})
     cpSync('dist', join(root, 'web'), { recursive: true })
     cpSync('build/runner.cjs', join(root, 'runner.cjs'))
     runner = spawn(process.execPath, ['--import', import.meta.url, join(root, 'runner.cjs')], {
@@ -256,6 +257,8 @@ async function run() {
     assert.equal(await label('Standing objective').inputValue(), '')
 
     await budget()
+    const fullAccess = panel.getByText('Full computer access.', {exact:true})
+    await fullAccess.waitFor()
     const includePlans = label('Also limit local and CLI plan models')
     assert.equal(await includePlans.isChecked(), false)
     await includePlans.check()
@@ -268,6 +271,7 @@ async function run() {
     await click('Save limits')
     await seen('Limits saved. Existing usage and holds still count.')
 
+    await fullAccess.waitFor({state:'detached'})
     const other = await create('Warehouse supplies')
     await call('command', {
       company: other,

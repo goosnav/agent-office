@@ -1,7 +1,19 @@
+import { localBinding } from './planWait'
 import { isHosted, isPlan } from './source'
 import type { Company } from './types'
 
 type Message = Company['memos'][number]
+
+export function localMeetingAssessment(m?: Message) {
+  return m?.context?.kind === 'meeting' && !!m.model && localBinding(m.model)
+}
+
+// A local participant may need to process several speakers' remarks on CPU.
+// This extends only the private assessment, with no retries or extra tokens.
+export function replyTimeoutMs(m: Message) {
+  return localMeetingAssessment(m) ? 180_000 : 90_000
+}
+
 export const bytes = (s: string) => new TextEncoder().encode(s).length
 export function excerpt(s: string, n: number) {
   if (n <= 0) return ''

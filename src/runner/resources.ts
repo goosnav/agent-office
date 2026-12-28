@@ -104,7 +104,7 @@ export class Resources {
 
   // Expand only references supplied by the owner. Do not follow links in
   // quoted material, a previous reply, a tool result or an employee draft.
-  references(request: string) {
+  references(request: string, folders = false) {
     const paths = new Set<string>()
     for (const [, quoted, plain] of request.matchAll(citation)) {
       const path = quoted ?? plain.replace(/[),.;:!?]+$/u, '')
@@ -114,6 +114,18 @@ export class Resources {
     check(paths.size <= 3, 'Use up to three local sources per request.')
     const lines = [sourceHeader]
     for (const path of paths) {
+      // A directory citation points a reader to an existing Library folder.
+      // Never preload a checkout or use a failed file read as permission.
+      const folder = path.replace(/\/$/, '')
+      if (folders && libraryPath(folder)) {
+        try {
+          this.disk.libraryFolder(this.folder, folder.slice('library/'.length))
+          lines.push(JSON.stringify({ path: folder, folder: true }))
+          continue
+        } catch {
+          // All other citations retain the ordinary file checks and errors.
+        }
+      }
       const source = this.document(path)
       // Mark partial reads and truncate at a code point boundary.
       const bytes = Buffer.from(source)
@@ -524,7 +536,7 @@ export class Resources {
     const lines = body.split(/\r?\n/).map((line) => line.trim())
     const calls = lines.filter((line) => /^@"?tools\//.test(line))
     check(calls.length <= 1, 'Use one local tool at a time.')
-    const refs = this.references(lines.filter((line) => !calls.includes(line)).join('\n'))
+    const refs = this.references(lines.filter((line) => !calls.includes(line)).join('\n'), true)
     const { grants } = this.grants()
     const used = calls.length ? await this.execute(work, calls[0], signal, grants) : undefined
     const tools = used ? [] : this.availableTools(grants)

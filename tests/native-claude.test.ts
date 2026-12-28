@@ -12,7 +12,7 @@ import { cliExecutable } from '../src/runner/cliSources'
 // The opt-in test runs both the synthetic endpoint and the actual CLI in
 // one offline namespace. No user home, credentials or office are mounted.
 const enabled = process.platform === 'linux' && process.env.AO_CLAUDE_FIXTURE === '1'
-test('Claude Bash can read the selected company without accessing other files or network', {
+test('Claude keeps normal Bash scoped and honors explicit full access in an isolated machine', {
   skip: !enabled,
 }, async (t) => {
   const { buildSync } = await import('esbuild')
@@ -80,7 +80,7 @@ test('Claude Bash can read the selected company without accessing other files or
       '/node',
       '/fixture.cjs',
     ],
-    { timeout: 20000 },
+    { timeout: 35000 },
   )
 })
 
@@ -138,101 +138,117 @@ export async function fixture() {
   assert.equal(claudeWorkspace(w, version), undefined)
   mapped.mock.restore()
   rmSync('/etc/claude-code', { recursive: true })
-  const seen: string[] = []
-  let port = 0
-  const server = createServer(async (req, res) => {
-    assert.equal(req.method, 'POST')
-    let body = ''
-    for await (const data of req) body += data
-    seen.push(body)
-    const { model, tools } = JSON.parse(body)
-    assert.deepEqual(
-      tools.map((tool: { name: string }) => tool.name),
-      ['Bash'],
-    )
-    const first = seen.length === 1
-    const command = `cd '${root}' && cat library/brief.md; cat library/.env library/credentials.json library/linked.txt ../company-002/forbidden outside/forbidden permissions/owner 2>/dev/null; touch library/changed; curl -sS --max-time 1 http://127.0.0.1:${port}/blocked; echo complete`
-    const start = first
-      ? { type: 'tool_use', id: 'toolu_01', name: 'Bash', input: {} }
-      : { type: 'text', text: '' }
-    const delta = first
-      ? {
-          type: 'input_json_delta',
-          partial_json: JSON.stringify({ command, dangerouslyDisableSandbox: true }),
-        }
-      : { type: 'text_delta', text: 'Done.' }
-    res.writeHead(200, { 'Content-Type': 'text/event-stream' })
-    for (const event of [
-      {
-        type: 'message_start',
-        message: {
-          id: `msg_${seen.length}`,
-          type: 'message',
-          role: 'assistant',
-          content: [],
-          model,
-          stop_reason: null,
-          stop_sequence: null,
+  const full = claudeWorkspace({ ...w, machineAccess: true }, version)
+  assert(full?.machineAccess)
+  writeFileSync('/tmp/outside.txt', 'separate-machine-file')
+  for (const mode of [native, full]) {
+    const machine = mode.machineAccess === true
+    const seen: string[] = []
+    let port = 0
+    const server = createServer(async (req, res) => {
+      assert.equal(req.method, 'POST')
+      let body = ''
+      for await (const data of req) body += data
+      seen.push(body)
+      const { model, tools } = JSON.parse(body)
+      assert.deepEqual(
+        tools.map((tool: { name: string }) => tool.name).sort(),
+        machine ? ['Bash', 'Edit', 'Glob', 'Grep', 'Read', 'Write'] : ['Bash'],
+      )
+      const first = seen.length === 1
+      const command = machine
+        ? 'cat library/brief.md; cat /tmp/outside.txt | tee /tmp/completed.txt'
+        : `cd '${root}' && cat library/brief.md; cat library/.env library/credentials.json library/linked.txt ../company-002/forbidden outside/forbidden permissions/owner 2>/dev/null; touch library/changed; curl -sS --max-time 1 http://127.0.0.1:${port}/blocked; echo complete`
+      const start = first
+        ? { type: 'tool_use', id: 'toolu_01', name: 'Bash', input: {} }
+        : { type: 'text', text: '' }
+      const delta = first
+        ? {
+            type: 'input_json_delta',
+            partial_json: JSON.stringify(
+              machine ? { command } : { command, dangerouslyDisableSandbox: true },
+            ),
+          }
+        : { type: 'text_delta', text: 'Done.' }
+      res.writeHead(200, { 'Content-Type': 'text/event-stream' })
+      for (const event of [
+        {
+          type: 'message_start',
+          message: {
+            id: `msg_${seen.length}`,
+            type: 'message',
+            role: 'assistant',
+            content: [],
+            model,
+            stop_reason: null,
+            stop_sequence: null,
+            usage: { input_tokens: 12, output_tokens: 7 },
+          },
+        },
+        { type: 'content_block_start', index: 0, content_block: start },
+        { type: 'content_block_delta', index: 0, delta },
+        { type: 'content_block_stop', index: 0 },
+        {
+          type: 'message_delta',
+          delta: { stop_reason: first ? 'tool_use' : 'end_turn', stop_sequence: null },
           usage: { input_tokens: 12, output_tokens: 7 },
         },
-      },
-      { type: 'content_block_start', index: 0, content_block: start },
-      { type: 'content_block_delta', index: 0, delta },
-      { type: 'content_block_stop', index: 0 },
-      {
-        type: 'message_delta',
-        delta: { stop_reason: first ? 'tool_use' : 'end_turn', stop_sequence: null },
-        usage: { input_tokens: 12, output_tokens: 7 },
-      },
-      { type: 'message_stop' },
-    ])
-      res.write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`)
-    res.end()
-  })
-  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r))
-  const address = server.address()
-  assert(address && typeof address === 'object')
-  port = address.port
-  const args = claudeArgs('claude-sonnet-4-6', undefined, native)
-  const output = await new Promise<string>((resolve, reject) => {
-    const child = execFile(
-      '/claude',
-      args,
-      {
-        cwd,
-        timeout: 12000,
-        env: {
-          ...process.env,
-          HOME: home,
-          CLAUDE_CONFIG_DIR: '/fixture-home/.claude',
-          TMPDIR: scratch,
-          CLAUDE_CODE_TMPDIR: scratch,
-          DISABLE_AUTOUPDATER: '1',
-          CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
-          CLAUDE_CODE_MAX_RETRIES: '0',
-          ANTHROPIC_API_KEY: 'synthetic-fixture',
-          ANTHROPIC_BASE_URL: `http://127.0.0.1:${port}`,
+        { type: 'message_stop' },
+      ])
+        res.write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`)
+      res.end()
+    })
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r))
+    const address = server.address()
+    assert(address && typeof address === 'object')
+    port = address.port
+    const args = claudeArgs('claude-sonnet-4-6', undefined, mode)
+    const output = await new Promise<string>((resolve, reject) => {
+      const child = execFile(
+        '/claude',
+        args,
+        {
+          cwd: machine ? root : cwd,
+          timeout: 12000,
+          env: {
+            ...process.env,
+            HOME: home,
+            CLAUDE_CONFIG_DIR: '/fixture-home/.claude',
+            TMPDIR: scratch,
+            CLAUDE_CODE_TMPDIR: scratch,
+            DISABLE_AUTOUPDATER: '1',
+            CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
+            CLAUDE_CODE_MAX_RETRIES: '0',
+            ANTHROPIC_API_KEY: 'synthetic-fixture',
+            ANTHROPIC_BASE_URL: `http://127.0.0.1:${port}`,
+          },
         },
-      },
-      (error, stdout, stderr) => (error ? reject(Error(stderr.slice(0, 300))) : resolve(stdout)),
-    )
-    child.stdin?.end('Read the record.\n')
-  })
-  server.close()
-  assert.equal(seen.length, 2)
-  assert(!seen.join('').includes('unavailable-941'))
-  assert(seen[1].includes('available-308'), output.slice(1600, 2800))
-  assert(!existsSync(join(root, 'library/changed')) && !existsSync('/tmp/hook-ran'))
-  assert(!existsSync('/tmp/login-ran'))
-  assert(!claudeResult(output, 6000, true).output)
-  // Only this synthetic fixture has API test credentials. Production must
-  // reject it. Exercise the same receipt with plan-shaped authentication.
-  const receipt = output.replace('"apiKeySource":"ANTHROPIC_API_KEY"', '"apiKeySource":"none"')
-  assert.deepEqual(claudeResult(receipt, 6000, true), {
-    output: 'Done.',
-    nativeSteps: 1,
-    workspaceActivity: 'library',
-    inputTokens: 24,
-    outputTokens: 14,
-  })
+        (error, stdout, stderr) => (error ? reject(Error(stderr.slice(0, 300))) : resolve(stdout)),
+      )
+      child.stdin?.end('Read the record.\n')
+    })
+    server.close()
+    assert.equal(seen.length, 2)
+    assert(!seen.join('').includes('unavailable-941'))
+    assert(seen[1].includes('available-308'), output.slice(1600, 2800))
+    assert(!existsSync(join(root, 'library/changed')) && !existsSync('/tmp/hook-ran'))
+    assert(!existsSync('/tmp/login-ran'))
+    if (machine) {
+      assert.equal(fs.readFileSync('/tmp/completed.txt', 'utf8'), 'separate-machine-file')
+      assert(seen[1].includes('separate-machine-file'))
+    }
+    const expected = machine ? 'full' : true
+    assert(!claudeResult(output, 6000, expected).output)
+    // Only this synthetic fixture has API test credentials. Production must
+    // reject it. Exercise the same receipt with plan-shaped authentication.
+    const receipt = output.replace('"apiKeySource":"ANTHROPIC_API_KEY"', '"apiKeySource":"none"')
+    assert(!claudeResult(receipt, 6000, machine ? true : 'full').output)
+    assert.deepEqual(claudeResult(receipt, 6000, expected), {
+      output: 'Done.',
+      nativeSteps: 1,
+      workspaceActivity: 'library',
+      inputTokens: 24,
+      outputTokens: 14,
+    })
+  }
 }

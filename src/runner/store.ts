@@ -1,3 +1,4 @@
+import { nativeAllowed } from '../core/nativeTurn'
 import { personnelSource } from '../core/personnel'
 import { validateLocalResume } from '../core/localResume'
 import { validateHistory } from '../core/profileHistory'
@@ -264,7 +265,10 @@ export class Store {
   private folders = new Map<string, string>()
   private results = new Map<string, PendingTurn>()
   private pendingProjection = new Set<string>()
-  constructor(private root: string) {
+  constructor(
+    private root: string,
+    private readonly hostAccess = () => false,
+  ) {
     mkdirSync(root, { recursive: true, mode: 0o700 })
     this.disk = new DeskDisk(root)
     const entries = new Set(readdirSync(root))
@@ -364,6 +368,19 @@ export class Store {
         'Library folder unavailable. Check the company folder, permissions and links, then refresh.',
       )
     }
+  }
+  machineAccess(id: string) {
+    if (!this.hostAccess()) return false
+    const database = this.available(id)
+    const c = database?.current
+    return !!(
+      database &&
+      c &&
+      !c.reviewOnly &&
+      !c.example &&
+      nativeAllowed(c) &&
+      firstLocal(database.db, c) === 1
+    )
   }
   workspace(id: string): { path?: string; error?: string } {
     const c = this.get(id)
