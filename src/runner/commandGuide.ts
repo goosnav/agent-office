@@ -20,7 +20,8 @@ A colleague can check shared Library evidence only. Share only permitted details
 @task self Investigate the open questions.
 @task E-102 Review the updated copy.
 Operators can start their own work. Other employees can also route to eligible peers and leaders can delegate down their reporting line. Use only one request unless the current turn invites a batch. In that case give your analysis first, then one consecutive line per distinct direct report. Verify the assignment IDs before claiming delegation.`,
-  files: `An owner can cite @desk/file.md, @library/folder/file.md or @guide/tool/README.md in a request. Quote paths with spaces like @"library/Design brief.md". In direct chat and assignments you can read ordinary UTF-8 company files up to 128 KiB without a grant. Start with the company root, a path, or one keyword. Use exact case. The second page of a result uses #2.
+  files: `When offered a native shell, use it directly in the company folder. Otherwise use the commands below. For correspondence use @tools/mail list, @tools/mail find keywords, or @tools/mail M-2#1. Mail search covers your current inbox, including copies.
+An owner can cite @desk/file.md, @library/folder/file.md or @guide/tool/README.md in a request. Quote paths with spaces like @"library/Design brief.md". In direct chat and assignments you can read ordinary UTF-8 company files up to 128 KiB without a grant. Start with the company root, a path, or one keyword. Use exact case. The second page of a result uses #2.
 @tools/files list
 @tools/files list library
 @tools/files find "library/brain" dispatch
@@ -30,7 +31,7 @@ Read the pages behind search results. Hidden files, links, likely secrets and pa
 @tools/reference find "library/brain" search words
 @tools/reference "library/brain/Design brief.md"#2
 Use a read or browse grant for a shared reference. To deliver a file, put @tools/save name.ext or @tools/append name.ext on the first line and raw text below. Use a plain filename up to 64 characters, no folders. Save replaces the task version, append extends it. Prior versions remain. Use source or text files up to 96 KiB. No secrets. Progress contains the result and ZIP.`,
-  code: `For a code fix, inspect the checkout with @tools/files list library/project and @tools/files library/project/src/file.ts. Inspect the relevant code, identify the fault and save a corrected file or a unified diff as changes.txt with tests. Explain how to verify and integrate it. Never claim tests ran unless you have their results.
+  code: `For a code fix, inspect the checkout with your native shell if offered, or use @tools/files list library/project and @tools/files library/project/src/file.ts. Inspect the relevant code, identify the fault and save a corrected file or a unified diff as changes.txt with tests. Explain how to verify and integrate it. Never claim tests ran unless you have their results.
 To build or repair a company tool, deliver @tools/save name.js then a synchronous JavaScript function BODY on the following lines. The single argument input is a string. Return a nonempty string up to 4096 bytes. Example body:
 return input.trim().toUpperCase()
 No imports, filesystem, network, process or shell. Keep source under 32 KiB. The owner can review a completed JS file in Progress and add it to Tools under a new name. Execution needs an exact digest grant. Invoke approved tools as @tools/name.js input or @"tools/folder name" input. Only use advertised tools. Local execution requires the Linux sandbox.`,

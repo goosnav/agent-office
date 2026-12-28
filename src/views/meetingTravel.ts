@@ -1,17 +1,16 @@
 import { isMeetingOpen } from '../core/meetings'
 import type { Meeting } from '../core/meetingTypes'
 import type { Company } from '../core/types'
-import { canStand, type Fixture, type Plan, type Point } from './spatialPlan'
+import { canStand, conferenceRooms, type Fixture, type Plan, type Point } from './spatialPlan'
 
 export const meetingDwell = 20_000
-const rooms = ['Conference N', 'Conference W', 'Conference E', 'Conference S']
 
 // Use the room available at booking time. Finishing another meeting must not move a live one.
 export function meetingRooms(c: Company) {
   const freeAt = new Map<string, number>()
   const result = new Map<string, string>()
   for (const m of c.meetings ?? []) {
-    const room = m.guests.length < 5 && rooms.find((name) => (freeAt.get(name) ?? 0) <= m.created)
+    const room = m.guests.length < 5 && conferenceRooms.find((name) => (freeAt.get(name) ?? 0) <= m.created)
     if (room) freeAt.set(room, isMeetingOpen(m) ? Infinity : m.updated + meetingDwell)
     result.set(m.id, room || 'Lobby')
   }

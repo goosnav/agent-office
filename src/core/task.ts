@@ -1,3 +1,4 @@
+import { withinTurn } from './nativeTurn'
 import { initialSteps, taskWindow } from './adaptivePlan'
 import { contactFor, contactMatches, pendingConsult, previousAnswer } from './consult'
 import { privateContent } from './portable'
@@ -40,11 +41,7 @@ export const toolLimit = initialSteps
 type Turn = Company['turns'][number]
 function validateTaskAnswer(t: Turn, at: number) {
   check(
-    t.input &&
-      t.output &&
-      t.input <= taskLimits.context &&
-      t.output <= taskLimits.output &&
-      at - t.started <= taskLimits.seconds * 1000,
+    withinTurn(t, taskLimits.output) && at - t.started <= taskLimits.seconds * 1000,
     'Invalid or missing usage, or the turn limit was reached. Check the model and retry.',
   )
   const answer = t.response?.trim()

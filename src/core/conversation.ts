@@ -1,3 +1,4 @@
+import { withinTurn } from './nativeTurn'
 import { artChoice, artPrompt, artRequest, canRedraw, type Pin } from './art'
 import { initiativeContext } from './briefing'
 import { admission, budgetState, replyTokens } from './budget'
@@ -236,6 +237,7 @@ export function questionPrompt(
   room = 5800,
   gallery: string[] = [],
   attached = '',
+  native = false,
 ) {
   const question = c.memos.find((m) => m.id === id)
   check(question?.recipient && question.state === 'running', 'Question absent.')
@@ -368,7 +370,9 @@ export function questionPrompt(
     add(recentMail(c, e.id, question.body), 400, true)
   if ((question.reads ?? 0) < chatReadLimit) {
     add(
-      'To read, reply with ONE command alone: @tools/files find keywords, @tools/files list library, @tools/files "path"#2, @tools/mail list, @tools/mail M-ID or @tools/help topic.',
+      native
+        ? 'Inspect actual files directly with the shell. For internal records, reply with one office command alone: @tools/mail list, @tools/mail M-ID or @tools/help topic.'
+        : 'To read, reply with ONE command alone: @tools/files find keywords, @tools/files list library, @tools/files "path"#2, @tools/mail list, @tools/mail M-ID or @tools/help topic.',
       200,
       true,
     )
@@ -497,10 +501,7 @@ export function finishQuestion(
     error ||
     !output?.trim() ||
     (m.mail && (!output.isWellFormed() || output.includes('\0'))) ||
-    !t.input ||
-    !t.output ||
-    t.output > 512 ||
-    t.input > 8192
+    !withinTurn(t, 512)
   ) {
     t.status = t.input === undefined ? 'unknown' : 'failed'
     if (t.status === 'unknown') t.interrupted = true

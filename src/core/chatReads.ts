@@ -1,3 +1,4 @@
+import { withinTurn } from './nativeTurn'
 import { artRequest } from './art'
 import { bytes, excerpt } from './context'
 import { isDecorRequest } from './decor'
@@ -73,10 +74,7 @@ export function validateRead(t: Turn) {
       !t.spawned &&
       !t.staffing &&
       !t.taskIssue &&
-      t.input &&
-      t.output &&
-      t.input <= 8192 &&
-      t.output <= 512 &&
+      withinTurn(t, 512) &&
       !!t.observation?.trim() &&
       t.observation.length <= 4000 &&
       t.observation.isWellFormed() &&

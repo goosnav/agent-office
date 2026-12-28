@@ -156,6 +156,16 @@
   bottom: auto;
   background: var(--paper);
 }
+.ao-spatial .ao-map > .ao-meeting-link {
+  position: absolute;
+  left: 50%;
+  top: 12px;
+  transform: translateX(-50%);
+  max-width: 94%;
+}
+.viewport:has(.ao-floor-viewport) .meetingCaption {
+  inset: auto 0 32px;
+}
 .ao-spatial .ao-joystick,
 .ao-spatial .ao-touch {
   display: none;

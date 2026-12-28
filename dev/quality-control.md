@@ -52,7 +52,7 @@ These issues came from reading the contracts together. Each correction is a requ
 | [Creative work](office.md) | A passive break and a real model session shared ambiguous accounting. Idle tests could prohibit the feature entirely. | Opt into metered opportunities. Bound time, tokens and cost. Use separate context. Test a real piece, canceled usage, denied tools and a day boundary in T46 and T56–57. |
 | [Performance](performance.md) | Simultaneous work, waits and creative time could distort staff evaluations. | Count elapsed time once per employee. Charge creative costs to totals but keep them outside business yield and quality. Replay T51 and T56 together. |
 | [Office](office.md) and [people](people.md) | B4 was presented as universal. A full company could appear to need an extra seat to transfer leadership. | Fix Northstar to 64 positions and C16. Treat role and seat changes separately. Test full occupancy in T25 and T44–45. |
-| [Communication](meetings.md) | A single meeting limit contradicted four simultaneous rooms. An address could trigger an uncontrolled restart. | Only all-hands is exclusive. Preserve other meetings, pause reasons and normal admission rules during T54–55 and T64. |
+| [Communication](meetings.md) | A single meeting limit prevented parallel discussions. An address could trigger an uncontrolled restart. | Only all-hands is exclusive. Preserve other meetings, pause reasons and normal admission rules during T54–55 and T64. |
 
 ## Reproduce the hard failure
 

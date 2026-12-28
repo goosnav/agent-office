@@ -14,9 +14,9 @@ Only active employees with connected models who are free of other open meetings 
 
 ### Join and speak
 
-Starting a meeting in **Office** walks the owner to the room. For a meeting already under way, choose **Join at Conference N** or the other location shown in **Meetings**. From **Floor**, the same action frames the room overhead. From **Logic**, it opens Office. The transcript and message field also work directly in the panel.
+Starting a meeting in **Office** walks the owner to the room. For a meeting already under way, choose **Join meeting** in the room or **Join at Conference N** or the other location shown in **Meetings**. When several meetings are open, the live meeting count opens the list. A short meeting stays accessible through **View meeting** for up to 20 seconds after it ends. From **Floor**, the same action frames the room overhead. From **Logic**, it opens Office. The transcript and message field also work directly in the panel.
 
-The chair and guests leave their desks and take places around the table. Up to five AI employees fit beside the owner’s place. Simultaneous meetings use available rooms in the north, west, east and south wings. Larger groups and overflow gather in the open hall facing **Lobby**. People who were not invited keep their desks. Shared space grants no access to another group’s conversation.
+The chair and guests leave their desks and take places around the table. Up to five AI employees fit beside the owner’s place. Simultaneous meetings use **Conference N** and **Conference S** as available. Larger groups and overflow gather in the open hall facing **Lobby**. People who were not invited keep their desks. Shared space grants no access to another group’s conversation.
 
 The room caption shows the agenda and then the most recent contribution by time. Open it to read **Transcript**. Write a **Meeting message** and choose **Send** to address the whole meeting as yourself. A meeting accepts up to 64 owner remarks of 1,200 characters each. These remarks use no AI turns. The next eligible speaker receives the remark. A speaker already answering keeps the prompt they received, so the transcript places the new remark after that turn. A remark sent while the chair is closing stays on record without reopening the meeting.
 
@@ -45,7 +45,15 @@ The runner rechecks the outcome before each turn. For a direct result it checks 
 
 When space is tight the runner shortens remarks. It can retain just excerpts of the opening, the latest owner comment and the four most recent remarks, and tells the speaker how many remarks it omitted. A long agenda or local instructions can still leave too little room. Read the attributed transcript before relying on **Draft minutes · AI**. A proposal in the discussion creates no assignment, approval or external message.
 
-Managers need the owner’s **Allow meetings with task participants** permission on their active objective. It starts off. An authorized manager may use a review turn to invite one eligible task participant or the eligible task team and chair a meeting about that outcome. The eight possible speaker turns are additional to the manager’s review. **Manager request** links back to Management. See [performance reviews and group discussions](leadership.md#performance-reviews-and-group-discussions).
+### Giving managers permission to meet
+
+When creating a company from a template, enabling team leads to review and delegate work also enables meetings with task participants. Clear **Allow team leads to call meetings** to opt out. For a new objective in **Management**, **Allow meetings with task participants** starts checked. Existing companies keep their saved settings.
+
+Open **Management** and check **Meetings on** or **Meetings off** beside the objective. The nearest supervisor’s active Team objective takes priority over the Company objective. Expand the objective and select **Change meeting permission**. Applying the change replaces that objective and ends its open reviews, pending staffing approvals and manager-led meetings. Wait for them to finish if you want to keep them.
+
+A new completed or blocked assignment can trigger a manager review. The manager can choose to invite an eligible participant or the eligible task team and chair a meeting about that outcome. Ordinary chat and assignment replies cannot start meetings directly. Earlier outcomes stay closed when a permission changes. A meeting can use eight additional speaker turns. **Manager request** links back to Management. See [performance reviews and group discussions](leadership.md#performance-reviews-and-group-discussions).
+
+### Transcript and minutes
 
 **Past meetings** keeps the transcript and any minutes. The owner can read all company meetings. On completion the desktop writes the record, including owner remarks, to each invited participant’s desk under a name such as `messages/R-1.txt`. The guest’s written performance report includes completed one-on-ones with dated contributions from the chair, guest and owner. It marks only the chair’s closing line as draft minutes. Group meetings stay out of employee reports. An early stop, failed call, change of access or restart during a call can leave a partial transcript. Late usage can settle without adding a line. A restart between turns can continue eligible work within the original deadline. A read-only backup permits no further turns.
 

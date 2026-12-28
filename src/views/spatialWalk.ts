@@ -19,13 +19,14 @@ import {
 import { world } from './spatialWorld'
 
 type Pose = { x: number; z: number; yaw: number; pitch: number }
-type Target = { bounds: T.Box3; name: string; employee?: string; section?: string }
+type Target = { bounds: T.Box3; name: string; employee?: string; section?: string; room?: string }
 type Hud = { label: string; ready: boolean; walking: boolean }
 export const lookKeys = { left: 'q', right: 'r', up: 'PageUp', down: 'PageDown' }
 export type Keys = typeof lookKeys
 export type Controls = {
   go: (destination: string) => void
-  meetings: () => void
+  movement: () => void
+  destination: () => string | undefined
   stop: () => void
   capture: (returning?: boolean) => void
   release: () => void
@@ -196,7 +197,9 @@ export function walk(
   const targets = colliders(plan, props)
   const fixed = targets.length
   const staff = props.company.employees.filter(occupiesDesk)
-  const walkers = new Map(staff.map((e) => [e.id, { name: e.name, employee: e.id, bounds: new T.Box3() }]))
+  const walkers = new Map<string, Target>(
+    staff.map((e) => [e.id, { name: e.name, employee: e.id, bounds: new T.Box3() }]),
+  )
   const aim = new T.Vector2()
   const ray = new T.Raycaster()
   const hit = new T.Vector3()
@@ -214,6 +217,7 @@ export function walk(
     ? { x: 0, z: plan.inner + 1.34, yaw: 0, pitch: -0.24 }
     : { ...entrance(plan), yaw: 0, pitch: -0.14 }
   let path: Point[] = []
+  let destinationName = ''
   let arrivalYaw = 0
   let arrivalPitch = 0
   const key = `ao/walk/${props.company.id}/${props.company.positions}${gathering ? '/all-hands' : ''}`
@@ -289,7 +293,8 @@ export function walk(
   }
 
   function status() {
-    hud({ label: current?.name ?? '', ready, walking: path.length > 0 })
+    const label = current?.room ? `${current.name} · ${current.room}` : (current?.name ?? '')
+    hud({ label, ready, walking: path.length > 0 })
   }
   function updateTarget() {
     ray.setFromCamera(aim, camera)
@@ -375,6 +380,10 @@ export function walk(
       for (const [id, pos] of motion.actors) {
         const actor = walkers.get(id)
         if (!actor || (pos.walking && Math.hypot(pos.x - pose.x, pos.z - pose.z) < 0.52)) continue
+        if (actor.room !== pos.room) {
+          actor.room = pos.room
+          if (actor === current) status()
+        }
         actor.bounds.min.set(pos.x - 0.32, 0, pos.z - 0.32)
         actor.bounds.max.set(pos.x + 0.32, pos.seated ? 1.4 : 1.68, pos.z + 0.32)
         targets.push(actor)
@@ -437,21 +446,26 @@ export function walk(
     status()
     refresh()
   }
-  function meetingView(room: string) {
+  function roomView(room: string) {
     if (room === 'Lobby') return { x: 0, z: plan.inner + 1.02, yaw: 0, pitch: -0.23 }
-    const table = plan.fixtures.find((f) => f.kit === 'table' && f.name === room)
-    if (table) return { ...visitFixture(table, 1), yaw: table.yaw, pitch: -0.31 }
+    const fixture = plan.fixtures.find((f) => f.name === room)
+    if (!fixture) return
+    if (fixture.kit !== 'table' && !['library', 'tools', 'connections'].includes(fixture.section ?? ''))
+      return
+    const clearance = fixture.kit === 'table' ? 1 : 2.1
+    const view = visitFixture(fixture, clearance)
+    if (canStand(plan, view.x, view.z)) return { ...view, yaw: fixture.yaw, pitch: -0.31 }
   }
   function visit(id: string) {
     const employee = staff.find((e) => e.id === id)
     if (!employee) return
     const room = building.roomFor(id)
-    const view = room && meetingView(room)
+    const view = room && roomView(room)
     if (view) {
       location(view)
       return
     }
-    if (getProps().company.allHands && !employee.paused && !employee.avatar) {
+    if (getProps().company.allHands && !employee.paused) {
       location({ ...initial })
       return
     }
@@ -466,9 +480,10 @@ export function walk(
   }
   function go(destination: string) {
     const employee = staff.find((e) => e.station === destination)
-    const room = meetingView((employee && building.roomFor(employee.id)) || destination)
+    const away = employee && building.roomFor(employee.id)
     const desk = plan.stations.find((s) => s.id === destination)
     const fixture = plan.fixtures.find((f) => f.name === destination)
+    const room = roomView(away || destination)
     if (!desk && !fixture && !room) return
     const arrival = room ?? (desk ? visitDesk(plan, desk) : undefined)
     const goal = arrival ?? (fixture ? visitFixture(fixture) : entrance(plan))
@@ -480,6 +495,7 @@ export function walk(
     releaseInputs()
     aim.set(0, 0)
     previous = performance.now()
+    destinationName = destination
     path = steps
     pose.pitch = -0.13
     arrivalYaw = arrival?.yaw ?? fixture?.yaw ?? 0
@@ -711,14 +727,15 @@ export function walk(
     audio?.close()
     renderer.dispose()
   }
-  function meetings() {
-    building.meetings(getProps().company).catch(() => {
-      if (active) fail('A meeting model could not load. Reload the room or use 2D office.')
+  function movement() {
+    building.updateMovement(getProps().company).catch(() => {
+      if (active) fail('A walking model could not load. Reload the room or use 2D office.')
     })
   }
   return {
     go,
-    meetings,
+    movement,
+    destination: () => (path.length ? destinationName : undefined),
     stop,
     capture,
     release,

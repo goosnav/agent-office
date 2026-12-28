@@ -317,7 +317,7 @@ export class Resources {
       try {
         this.approved(name, hash)
         tools.push(
-          `@${['reference', 'desk', 'directory', 'ask', 'save', 'append', 'help', 'plugin', 'plan', 'files', 'work', 'shopify'].includes(name) || /\s/.test(name) ? JSON.stringify(`tools/${name}`) : `tools/${name}`}`,
+          `@${['reference', 'desk', 'directory', 'ask', 'save', 'append', 'help', 'plugin', 'plan', 'files', 'work', 'mail', 'shopify'].includes(name) || /\s/.test(name) ? JSON.stringify(`tools/${name}`) : `tools/${name}`}`,
         )
       } catch {
         /* An unapproved script is never a capability. */

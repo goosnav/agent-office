@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { CommandDesk } from '../browser/CommandDesk'
 import { Glyph } from '../browser/Glyph'
+import { MeetingShortcut } from '../browser/Meetings'
 import { Icon } from '../browser/shared'
-import { meetingRevision } from './spatialMovement'
+import { movementRevision } from './spatialMovement'
 import { occupiesDesk, type ViewProps } from './spatialPlan'
 import { type Controls, type Keys, lookKeys, walk } from './spatialWalk'
 import { useOfficePlan } from './useOfficePlan'
@@ -42,6 +43,7 @@ function Room(props: OfficeProps) {
   const popup = useRef<HTMLDialogElement>(null)
   const [keys, setKeys] = useState(readKeys)
   const controls = useRef<Controls | null>(null)
+  const resume = useRef<string | undefined>(undefined)
   const canvas = useRef<HTMLCanvasElement>(null)
   const stick = useRef<HTMLFieldSetElement>(null)
   const state = useRef(props)
@@ -80,19 +82,23 @@ function Room(props: OfficeProps) {
         () => preferences.current,
         () => state.current.onCommands(true),
       )
+      // A new report or desk status can refresh the scene while the owner
+      // is on the way to a meeting. Resume only an unfinished walk.
+      if (resume.current && !state.current.covered) controls.current.go(resume.current)
     } catch {
       setError('WebGL unavailable. Use 2D office or Logic to continue.')
     }
     return () => {
+      resume.current = controls.current?.destination()
       controls.current?.dispose()
       controls.current = null
     }
   }, [map, revision])
 
-  const meetings = meetingRevision(company)
+  const motion = movementRevision(company)
   useEffect(() => {
-    if (meetings) controls.current?.meetings()
-  }, [meetings])
+    if (motion) controls.current?.movement()
+  }, [motion])
 
   useEffect(() => {
     if (!canvas.current?.closest('[inert]')) canvas.current?.focus({ preventScroll: true })
@@ -242,6 +248,7 @@ function Room(props: OfficeProps) {
         ) : (
           <>
             <div className="ao-crosshair" />
+            {hud.ready && !props.meetingVisit && !props.covered && <MeetingShortcut />}
             {!hud.ready && <span className="ao-loading">Opening 3D office…</span>}
             {hud.label && (
               <button type="button" className="ao-identify" onClick={() => controls.current?.interact()}>

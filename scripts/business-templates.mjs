@@ -102,6 +102,11 @@ try {
       await combo(form, 'AI model').selectOption(model)
       const grant = form.getByRole('checkbox', { name: /Enable 6 team leads/ })
       assert.equal(await grant.isChecked(), false)
+      const meetings = form.getByRole('checkbox', { name: /Allow team leads to call meetings/ })
+      assert.equal(await meetings.count(), 0)
+      await grant.check()
+      assert(await meetings.isChecked())
+      await meetings.uncheck()
       for (const width of [320, 390, 1024, 1360]) {
         await page.setViewportSize({ width, height: width < 400 ? 620 : 850 })
         await page.evaluate(
@@ -124,8 +129,9 @@ try {
         if (process.env.AO_TEMPLATE_SHOTS)
           await form.screenshot({ path: '.work/llc-review-' + width + '.png' })
       }
-      await grant.check()
+      assert.equal(await meetings.isChecked(), false)
       await combo(form, 'AI model').selectOption('Local rules')
+      assert.equal(await meetings.count(), 0)
       await combo(form, 'AI model').selectOption(model)
       assert.equal(await grant.isChecked(), false)
     }

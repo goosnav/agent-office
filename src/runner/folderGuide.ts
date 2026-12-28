@@ -19,6 +19,12 @@ Library. Paths and excerpts can go to the employee's model provider and
 remain in history. Keep secrets outside this folder. Use separate companies
 for records that must stay apart. The reader skips hidden files and links.
 
+Supported CLI employees can inspect real files in this company with a
+native shell during ordinary work. Codex can also create and edit drafts
+under its own desks/E-101/files/ directory. Use your actual employee ID.
+The office record keeps registered deliveries separately. Keep any material
+you cannot share with the provider outside this company.
+
 Keep the runner on. To work without a browser, enable background work
 for this company and start Agent Office with --headless.
 Use --list for company IDs and revisions or --help for other owner commands.
@@ -156,6 +162,9 @@ Ask an employee to find the shipping policy and cite its path. In Talk
 or Assign they can use these read-only commands without a file grant.
 Search results can be partial. Give an exact path when available.
 
+    @tools/mail list
+    @tools/mail find subject
+    @tools/mail M-2
     @tools/files list library
     @tools/files find dispatch hours
     @tools/files "library/brain/West Coast/hours.md"#2

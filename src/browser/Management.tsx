@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { writingTokens } from '../core/budget'
 import { checklist } from '../core/checklist'
 import { canRetryDispatch } from '../core/management'
-import type { Dispatch } from '../core/managementTypes'
+import type { Dispatch, Policy } from '../core/managementTypes'
 import { mandates } from '../core/organization'
 import { canHoldObjective, rankLabel, rankOf } from '../core/ranks'
 import { offline, roster } from '../core/team'
@@ -14,6 +14,40 @@ import { Heading, modelName, useOffice, when } from './shared'
 
 const name = (c: Company, id: string) => c.employees.find((p) => p.id === id)?.name ?? id
 const writable = (c: Company) => desktop && !c.example && !c.reviewOnly
+
+function MeetingPermission({ policy }: { policy: Policy }) {
+  const { send } = useOffice()
+  const label = policy.allowMeetings ? 'Turn off meetings' : 'Allow meetings'
+  return (
+    <details>
+      <summary>Change meeting permission</summary>
+      <p>
+        Managers can invite participants after a task finishes or gets blocked. Each meeting uses up to eight
+        additional AI turns.
+      </p>
+      <p>
+        Changing this permission replaces the objective and ends its open reviews, staffing approvals and
+        manager-led meetings. Wait for them to finish to keep them.
+      </p>
+      <button
+        type="button"
+        onClick={() =>
+          send({
+            type: 'management',
+            scope: policy.scope,
+            manager: policy.manager,
+            objective: policy.objective,
+            guidance: policy.guidance,
+            enabled: true,
+            allowMeetings: !policy.allowMeetings,
+          })
+        }
+      >
+        {label}
+      </button>
+    </details>
+  )
+}
 
 function Mandate() {
   const { c, open, send, error } = useOffice()
@@ -32,6 +66,7 @@ function Mandate() {
       (!scoped || !latest.get(e.id)?.enabled),
   )
   const selectedLead = scoped && choices.some((e) => e.id === lead) ? lead : ''
+  const prior = scoped ? (selectedLead ? latest.get(selectedLead) : undefined) : company
   return (
     <>
       <Heading>Management · {active.length ? 'On' : 'Off'}</Heading>
@@ -39,21 +74,26 @@ function Mandate() {
         {active.map((p) => (
           <details key={p.revision} open={active.length === 1}>
             <summary>
-              {p.scope === 'team' ? 'Team' : 'Company'} · {name(c, p.manager)} · {p.manager}
+              <span>
+                {p.scope === 'team' ? 'Team' : 'Company'} · {name(c, p.manager)} · {p.manager}
+              </span>
+              {' · '}
+              <small>{p.allowMeetings ? 'Meetings on' : 'Meetings off'}</small>
             </summary>
             <p>{p.objective}</p>
-            {p.allowMeetings && <small>Meetings with task participants enabled.</small>}
             <p>
               <small>
                 Enabled {when(p.at)} by {name(c, p.author)}
               </small>
             </p>
-            {!managers.some((e) => e.id === p.manager && e.revision === p.profile) && !c.reviewOnly && (
-              <p role="alert">
-                Manager unavailable or profile changed. Resume this manager or disable the objective and
-                review it before enabling it again.
-              </p>
-            )}
+            {managers.some((e) => e.id === p.manager && e.revision === p.profile)
+              ? writable(c) && <MeetingPermission policy={p} />
+              : !c.reviewOnly && (
+                  <p role="alert">
+                    Manager unavailable or profile changed. Resume this manager or disable the objective and
+                    review it before enabling it again.
+                  </p>
+                )}
             {writable(c) && (
               <button
                 type="button"
@@ -161,7 +201,13 @@ function Mandate() {
                       />
                     </label>
                     <label>
-                      <input name="meetings" type="checkbox" /> Allow meetings with task participants
+                      <input
+                        key={scoped ? selectedLead : 'company'}
+                        name="meetings"
+                        type="checkbox"
+                        defaultChecked={prior ? !!prior.allowMeetings : true}
+                      />{' '}
+                      Allow meetings with task participants
                     </label>
                     <small>A meeting shares the agenda and outcome for up to eight turns.</small>
                     <button type="submit">Enable management</button>

@@ -183,6 +183,16 @@ async function run() {
     await button('Stop walking', menu).waitFor()
     await escape()
     await menu.waitFor({ state: 'hidden' })
+    // A coworker moving desks rebuilds the scene. The owner's journey
+    // should still finish at the meeting without another Join command.
+    await requested(0)
+    const duringWalk = await call('snapshot?company=' + id)
+    await call('command', {
+      company: id,
+      request: randomUUID(),
+      expected: duringWalk.revision,
+      command: { type: 'move', id: 'E-103', station: 'C05' },
+    })
     await still.waitFor({ timeout: 35000 })
     assert((await caption.innerText()).includes('Conference N'))
 
@@ -246,6 +256,12 @@ async function run() {
     await inspector.getByText('Message Julian', { exact: true }).first().waitFor()
     await escape()
     await caption.waitFor()
+    await button('Hide conversation').click()
+    const joinLive = button('Join meeting · Conference N')
+    await joinLive.waitFor()
+    await shot('shortcut')
+    await joinLive.click()
+    await caption.waitFor()
     await release(0)
     await caption.filter({ hasText: lines[0].body }).waitFor()
     await shot('full')
@@ -273,10 +289,19 @@ async function run() {
     await shot('compact-talk')
     await escape()
     await caption.waitFor()
+    await button('Hide conversation').click()
+    await button('2D office').click()
+    await page.locator('svg [data-walking="E-101"][data-room="Conference N"]').waitFor()
+    await joinLive.click()
+    await caption.waitFor()
+    const toolbar = await button('Fit').boundingBox()
+    assert((await caption.boundingBox()).y > toolbar.y + toolbar.height)
+    await shot('floor')
     await release(2)
     await caption.filter({ hasText: 'Meeting ended' }).waitFor()
     await button('Hide conversation').click()
     await caption.waitFor({ state: 'hidden' })
+    await button('View meeting · Conference N').waitFor()
     // Freeze the first private assessment so that the three meeting receipts
     // and the outstanding request are visible in the same ledger snapshot.
     await requested(3)
@@ -293,7 +318,6 @@ async function run() {
     await usage.waitFor({ state: 'hidden' })
     assert.equal(await menu.isVisible(), false)
     await page.setViewportSize(full)
-    await button('2D office').click()
     const hiddenSeats = () => page.locator('svg [data-seated="E-101"], svg [data-seated="E-102"]')
     await page.locator('svg [data-walking="E-101"]').waitFor()
     assert.equal(await hiddenSeats().count(), 2)
@@ -302,6 +326,7 @@ async function run() {
     await release(3)
     await release(4)
     await page.locator('svg [data-walking="E-101"]').waitFor({ state: 'hidden', timeout: 60000 })
+    await button('View meeting · Conference N').waitFor({ state: 'hidden' })
     for (const seat of await hiddenSeats().all()) await seat.waitFor()
     await button('Usage and reports · 695 tokens').click()
     for (const name of [
@@ -346,7 +371,7 @@ async function run() {
     assert.deepEqual(calls, [0, 1, 2, 3, 4])
     assert.deepEqual(errors, [])
     console.log(
-      'PASS · auto-join, Escape, seated attendee clicks and pixels, compact captions, owner remark, return to desks. Three meeting turns and two private follow-ups.',
+      'PASS · auto-join through scene refresh, 3D and 2D shortcuts, Escape, seated attendee clicks and pixels, compact captions, owner remark, return to desks. Three meeting turns and two private follow-ups.',
     )
   } catch (e) {
     if (page) {

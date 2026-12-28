@@ -227,7 +227,7 @@ async function run(
 
 export async function probeCLI(
   source: Source,
-  identify?: (account: string) => void,
+  identify?: (account: string, personal?: boolean) => void,
   signal?: AbortSignal,
 ): Promise<Status> {
   const unknown = {
@@ -306,7 +306,10 @@ export async function probeCLI(
         if (identify && typeof email === 'string' && email.trim()) {
           const org = [orgId, organizationUuid].find((value) => typeof value === 'string' && value.trim())
           const identity = JSON.stringify(['claude.ai-v1', email.trim(), org?.trim() ?? ''])
-          identify(createHash('sha256').update(identity).digest('hex'))
+          identify(
+            createHash('sha256').update(identity).digest('hex'),
+            ['pro', 'max'].includes(subscriptionType),
+          )
         }
         return report(true, true, 'Claude.ai subscription login.')
       }

@@ -95,7 +95,9 @@ const job = z.strictObject({
       binding: z.string().regex(/^[a-f0-9]{64}$/),
     })
     .optional(),
-  consult: z.strictObject({ request: id, recipient: id, reviewOnClose: z.literal(true).optional() }).optional(),
+  consult: z
+    .strictObject({ request: id, recipient: id, reviewOnClose: z.literal(true).optional() })
+    .optional(),
   kind: z.enum(['task', 'writing']).optional(),
   firstDraft: id.optional(),
   feedback: id.optional(),
@@ -185,6 +187,8 @@ const followUp = {
   source: z.enum(['reported', 'blocked']),
 }
 const turn = z.strictObject({
+  nativeSteps: count.max(128).optional(),
+  workspaceActivity: z.enum(['library', 'tools']).optional(),
   contact: contact.optional(),
   replyTo: id.optional(),
   mood: MoodSchema.optional(),
@@ -335,7 +339,7 @@ const company = z.strictObject({
   models: z.array(text),
   planWaits: z.array(PlanWait).optional(),
 })
-export const CompanySchema = company.refine(validPlanWaits, 'Invalid Codex plan wait.')
+export const CompanySchema = company.refine(validPlanWaits, 'Invalid model wait.')
 const assignFields = { owner: id, reviewer: id, title: text, target: count.optional(), csv: source }
 export const CreateSchema = z.strictObject({
   type: z.literal('create'),
@@ -348,6 +352,7 @@ export const CreateSchema = z.strictObject({
   people: z.array(StarterSchema).max(64).optional(),
   handbook: handbook.optional(),
   manageTeams: z.boolean().optional(),
+  allowMeetings: z.boolean().optional(),
   initiative: z.boolean().optional(),
   develop: z.boolean().optional(),
 })
@@ -459,6 +464,8 @@ export type WorkerCommand =
   | {
       type: 'finish'
       lease: string
+      nativeSteps?: number
+      workspaceActivity?: 'library' | 'tools'
       planFailure?: Extract<PlanWaitStep['reason'], 'limit' | 'authentication' | 'model'>
       output?: string
       inputTokens?: number

@@ -2,6 +2,7 @@ import { isMeetingOpen } from '../core/meetings'
 import type { Company } from '../core/types'
 import { canJoinMeeting, hallPlaces, meetingDwell, meetingRooms, tablePlaces } from './meetingTravel'
 import { approach, type Plan, type Point, route, visitFixture } from './spatialPlan'
+import { recentVisits, type Visit } from './workTravel'
 
 // Movement is a projection of acknowledged changes. The runner never waits for a frame.
 export type Participant = { id: string; station: string }
@@ -15,6 +16,7 @@ type Trip = {
   duration: number
   leave: number
   instant: boolean
+  service?: boolean
 }
 export type Journey = {
   tracks: Track[]
@@ -23,20 +25,25 @@ export type Journey = {
   mode: 'gather' | 'return' | 'move'
   trips?: Trip[]
 }
-export type Actor = Stride & { walking: boolean; seated?: boolean }
+export type Actor = Stride & { walking: boolean; seated?: boolean; room?: string }
 const step = 0.08
 const secondsPerStep = 0.05
 const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z)
 const separate = 1.49
+const walkingPlans = new WeakMap<Plan, Plan>()
 // A long stride can place the tip of a shoe 67cm ahead of the worker.
 export function walkingPlan(plan: Plan): Plan {
+  const cached = walkingPlans.get(plan)
+  if (cached) return cached
   // Keep the grid origin. Reserve the outer shell too, including the 14 cm wall in the exported kit.
   const obstacles = [...plan.obstacles]
   for (const side of [-1, 1]) {
     obstacles.push({ x: side * plan.half, z: 0, w: 0.28, d: plan.half * 2 })
     obstacles.push({ x: 0, z: side * plan.half, w: plan.half * 2, d: 0.28 })
   }
-  return { ...plan, obstacles: obstacles.map((r) => ({ ...r, w: r.w + 0.66, d: r.d + 0.66 })) }
+  const path = { ...plan, obstacles: obstacles.map((r) => ({ ...r, w: r.w + 0.66, d: r.d + 0.66 })) }
+  walkingPlans.set(plan, path)
+  return path
 }
 export function exitDesk(s: Plan['stations'][number]) {
   const pt = approach(s)
@@ -122,7 +129,14 @@ export function gather(p: Plan, people: Participant[], targets = hall(p, people.
   return tracks
 }
 
-function project(actors: Map<string, Actor>, tracks: Track[], tick: number, reverse: boolean, stay: boolean) {
+function project(
+  actors: Map<string, Actor>,
+  tracks: Track[],
+  tick: number,
+  reverse: boolean,
+  stay: boolean,
+  room?: string,
+) {
   for (const track of tracks) {
     const progress = tick - track.delay
     if (progress < 0 || (reverse && progress === 0)) continue
@@ -130,7 +144,13 @@ function project(actors: Map<string, Actor>, tracks: Track[], tick: number, reve
     const last = track.points.length - 1
     if (index >= last) {
       if (stay)
-        actors.set(track.id, { ...track.points[last], ...track.seat, seated: !!track.seat, walking: false })
+        actors.set(track.id, {
+          ...track.points[last],
+          ...track.seat,
+          room,
+          seated: !!track.seat,
+          walking: false,
+        })
       continue
     }
     const a = track.points[index],
@@ -142,6 +162,7 @@ function project(actors: Map<string, Actor>, tracks: Track[], tick: number, reve
       yaw: a.yaw + (reverse ? Math.PI : 0),
       distance: (reverse ? -1 : 1) * (a.distance + (b.distance - a.distance) * f),
       walking: true,
+      room,
       short: a.short,
     })
   }
@@ -167,16 +188,25 @@ export function positions(journey: Journey, time: number) {
       wake = Math.min(wake, trip.start - time)
       continue
     }
-    project(actors, trip.tracks, Math.max(0, progress), leaving, true)
+    project(actors, trip.tracks, Math.max(0, progress), leaving, true, trip.room)
     if (leaving || progress < trip.duration) active = true
     else wake = Math.min(wake, trip.leave - time)
   }
   return { actors, active, wake: Number.isFinite(wake) ? wake : undefined }
 }
 
-export function meetingRevision(c: Company) {
-  // Worker turns alternate between running and waiting without changing their routes.
-  return [c.meetings?.length, ...(c.meetings ?? []).filter(isMeetingOpen).map((m) => m.id)].join('/')
+export function movementRevision(c: Company) {
+  // A newly verified turn can start a visit without a change to the desk.
+  const latest = c.turns?.at(-1)
+  return [
+    c.meetings?.length,
+    ...(c.meetings ?? []).filter(isMeetingOpen).map((m) => m.id),
+    c.paused,
+    c.reviewOnly,
+    c.turns?.length,
+    latest?.status,
+    latest?.workspaceActivity,
+  ].join('/')
 }
 
 // Align simultaneous groups to the same clock. Preserve the relative spacing
@@ -260,6 +290,66 @@ function trips(p: Plan, c: Company, time: number, now: number, instant: boolean,
   return result
 }
 
+const backAtDesk = (trip: Trip) => trip.leave + (trip.instant ? 0 : milliseconds(trip.duration))
+
+// Only a new receipt starts a visit. Keep each path through view changes,
+// leave a short time at the shelf and retrace it without polling the runner.
+function visitServices(
+  p: Plan,
+  bookings: Trip[],
+  visits: Visit[],
+  seats: Map<string, string>,
+  time: number,
+  now: number,
+  instant: boolean,
+  last?: Journey,
+) {
+  const invited = new Set(bookings.flatMap((trip) => trip.tracks.map((track) => track.id)))
+  for (const trip of last?.trips ?? []) {
+    if (!trip.service || time >= backAtDesk(trip)) continue
+    const { id } = trip.tracks[0]
+    if (seats.has(id) && !invited.has(id)) bookings.push(trip)
+  }
+  if (!visits.length) return
+  const expanded = walkingPlan(p)
+  const busy: Track[] = []
+  for (const trip of bookings) {
+    if (trip.instant) continue
+    book(busy, trip.tracks, trip.start, true)
+    if (Number.isFinite(trip.leave)) book(busy, trip.tracks, trip.leave, true, trip.duration)
+  }
+  for (const { employee, section, lease, at } of visits) {
+    if (invited.has(employee)) continue
+    const desk = p.stations.find((s) => s.id === seats.get(employee))
+    const fixture = p.fixtures.find((f) => f.section === section)
+    if (!desk || !fixture) continue
+    const room = fixture.name
+    const other = bookings.filter((trip) => trip.service && trip.tracks[0].id === employee)
+    // Batch repeated reads. Avoid stacking up a line of stale visits to
+    // one shelf. Reduced motion never queues a walk to start later.
+    const occupied = bookings.filter((t) => t.room === room)
+    if (
+      other.some((t) => t.room === room || t.start > time) ||
+      occupied.some((t) => t.start > time) ||
+      (instant && (other.length || occupied.length))
+    )
+      continue
+    const from = exitDesk(desk)
+    const path = route(expanded, from, visitFixture(fixture, 0.85))
+    if (!path.length) continue
+    const points = steps(from, path)
+    points[points.length - 1].yaw = fixture.yaw + Math.PI
+    const tracks = [{ id: employee, points, delay: 0 }]
+    const duration = durationOf(tracks)
+    const ready = Math.max(time - (now - at), ...other.map(backAtDesk), ...occupied.map(backAtDesk))
+    const start = instant ? ready - milliseconds(duration) : book(busy, tracks, ready, false)
+    const end = start + milliseconds(duration) + 8000
+    const leave = instant ? end : book(busy, tracks, end, false, duration)
+    if (leave > time || (!instant && leave + milliseconds(duration) > time))
+      bookings.push({ id: lease, service: true, tracks, room, start, duration, leave, instant })
+  }
+}
+
 const history = new Map<
   string,
   {
@@ -267,28 +357,32 @@ const history = new Map<
     seats: Map<string, string>
     gathered: boolean
     motion: Journey
-    meetings: string
+    revision: string
+    visits: Set<string>
+    instant: boolean
   }
 >()
 
 export function movement(p: Plan, c: Company, time: number, instant = false, now = Date.now()): Journey {
   const key = `${c.id}/${c.positions}`
   const previous = history.get(key)
-  const last = previous?.plants === p.decor.plants ? previous : undefined
-  const meetings = meetingRevision(c)
-  const staff = c.employees.filter((e) => !e.archived && !e.avatar && e.kind === 'ai' && !e.paused)
+  const last = previous?.plants === p.decor.plants && previous.instant === instant ? previous : undefined
+  const revision = movementRevision(c)
+  const staff = c.employees.filter((e) => !e.archived && e.kind === 'ai' && !e.paused)
   const seats = new Map(staff.map((e) => [e.id, e.station]))
-  if (
+  const sameSeats =
     last &&
-    last.meetings === meetings &&
     last.gathered === !!c.allHands &&
     last.seats.size === seats.size &&
     staff.every((e) => last.seats.get(e.id) === e.station)
-  )
-    return last.motion
+  if (sameSeats && last.revision === revision) return last.motion
   let tracks: Track[] = []
   let mode: Journey['mode'] = 'move'
-  if (c.allHands) {
+  if (sameSeats) {
+    // Activity at a different desk cannot interrupt a relocation or an all-hands.
+    tracks = last.motion.tracks
+    mode = last.motion.mode
+  } else if (c.allHands) {
     mode = 'gather'
     tracks = gather(p, staff)
   } else if (last?.gathered) {
@@ -308,17 +402,33 @@ export function movement(p: Plan, c: Company, time: number, instant = false, now
     }
   }
   const duration = durationOf(tracks)
-  const start = instant
-    ? time - milliseconds(duration)
-    : mode === 'return' && last
-      ? time - Math.max(0, milliseconds(duration) - (time - last.motion.start))
-      : time
-  const motion = { tracks, mode, duration, start, trips: trips(p, c, time, now, instant, last?.motion) }
+  const start = sameSeats
+    ? last.motion.start
+    : instant
+      ? time - milliseconds(duration)
+      : mode === 'return' && last
+        ? time - Math.max(0, milliseconds(duration) - (time - last.motion.start))
+        : time
+  const bookings = trips(p, c, time, now, instant, last?.motion)
+  const recent = recentVisits(c, now)
+  if (!c.allHands && !c.paused && !c.reviewOnly && !last?.gathered) {
+    const fresh = recent.filter((v) => !last?.visits.has(v.lease))
+    visitServices(p, bookings, fresh, seats, time, now, instant, last?.motion)
+  }
+  const motion = { tracks, mode, duration, start, trips: bookings }
   // Only geometry is retained between views. Bound cached routes across company switches.
   if (history.size >= 8 && !history.has(key)) {
     const oldest = history.keys().next().value
     if (oldest !== undefined) history.delete(oldest)
   }
-  history.set(key, { plants: p.decor.plants, seats, gathered: !!c.allHands, motion, meetings })
+  history.set(key, {
+    plants: p.decor.plants,
+    seats,
+    gathered: !!c.allHands,
+    motion,
+    revision,
+    visits: c.paused || c.allHands ? (last?.visits ?? new Set()) : new Set(recent.map((v) => v.lease)),
+    instant,
+  })
   return motion
 }

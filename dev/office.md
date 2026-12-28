@@ -6,9 +6,11 @@
 
 ![Office size picker showing a user selecting 32 positions from 16, 32 and 64](figures/choose-size.svg)
 
-All three plans use a square footprint, four conference rooms and the same services. Size changes the roster limit and floor geometry. It never changes the model budget or concurrent worker limit. In a blank company the owner walks the office and all employee desks are empty. Empty desks consume no model calls, sessions or background jobs. Hiring fills an existing seat. The building never grows when a manager asks for more staff.
+All three square plans have two conference rooms, **Conference N** and **Conference S**. This layout replaces the original four-room design to give the Server Rack its own room on the west wall and Supplies its own room on the east wall. Existing companies keep their station IDs, staff capacity and seat assignments.
 
-![Square office with 15 perimeter offices, four islands of cubicles, four conference rooms, reception, services, Library and Principles](figures/office-plan.svg)
+Size changes the roster limit and floor geometry. It never changes the model budget or concurrent worker limit. In a blank company the owner walks the office and all employee desks are empty. Empty desks consume no model calls, sessions or background jobs. Hiring fills an existing seat. The building never grows when a manager asks for more staff.
+
+![Square office with 15 perimeter offices, four islands of cubicles, two conference rooms, dedicated Server Rack and Supplies rooms, Reception, Outbox, File Room, break room and Library](figures/office-plan.svg)
 
 ## Seats and circulation
 
@@ -21,19 +23,19 @@ All three plans use a square footprint, four conference rooms and the same servi
 - Count one home station per active AI employee. The human walks the office without a stationary duplicate, portrait or reserved office. Keep the owner’s desk files and reporting role. Holding two roles does not require two desks. Draft hires, archived staff, temporary model attempts, conference chairs and tool copies do not count. A paused employee retains a seat. Before hiring, the three plans have 16, 32 or 64 unoccupied positions respectively. Show reserved positions separately from seats immediately available for a given role.
 - Reserve enclosed offices for the CEO, executives and managers by default. Keep reception available for a customer-service role. Managers may work from cubicles. If no suitable seat remains, show the available **eligible** count and the reason. The user can explicitly release a reserved seat for general use. A vacant front desk still routes cases. Seat restrictions apply to new placements. An incumbent may keep an occupied office after a role change until it is vacated. A CEO transfer at full capacity needs no extra desk. Offer an optional atomic seat swap with a preview. Changing seats never changes access or authority.
 - Each island has a stable identity. On the illustrated plan A covers C01–12, B covers C13–24, C covers C25–36 and D covers C37–48. In the [stock example](examples/stock-check.json), Miles’s familiar B4 label is the fourth seat in island B, C16. Store stable station IDs, allow local display names and search both. Preserve employee IDs when moving.
-- The cross aisles link all four conference rooms. A continuous outer aisle serves the offices. Keep the southern entrance, Library, poster, service counters and door swings clear. Validate walking routes to every seat and interaction point, including with the largest supported character bounds. Provide keyboard and search alternatives to walking.
+- The cross aisles link both conference rooms to the Server Rack and Supplies. A continuous outer aisle serves the offices. Keep the southern entrance, Library, poster, service counters and door swings clear. Validate walking routes to every seat and interaction point, including with the largest supported character bounds. Provide keyboard and search alternatives to walking.
 - **Company → Floor plan** shows staffed, reserved and available positions by class. Preview edits in **2D office** and validate reachability before publishing. Changes update 3D geometry and 2D coordinates together. Logic shows seat IDs and capacity as information. A desk move has no workflow effect.
 - Reserve all required seats transactionally with the [hire](runtime.md). Two managers competing for the last seat cannot both succeed. If a plan cannot fit, preserve it as **Needs space** with **Reassign**, **Change plan** and **Cancel**. No ghost worker may start billing. The user can later select another of the three plans with an explicit seat map, preview and rollback. Import restores the saved plan. A new company made from a template still offers all three sizes and checks any proposed staffing. Reject a smaller plan while anyone lacks a station. Never silently terminate, duplicate or reset staff.
 
 ## A short walk from the entrance
 
-From the south doors, Reception is ahead. The Outbox sits beside it. Turn left for tools, infrastructure and the break room. Turn right for stored work. Walk toward the central aisle for the Library and the Principles poster. North, west and east offices look inward onto the team.
+Enter through the south doors into the Lobby, with Reception on the left and the Outbox on the right. Along the south wall, turn left for the File Room and then the break room. Turn right for the Library, its Principles poster and then Conference S. Follow the west aisle to the Server Rack or the east aisle to Supplies. Conference N overlooks the central desks.
 
 | Object | In Office or Floor | In Logic |
 |---|---|---|
 | Reception | Open the customer queue, service targets, current coverage and handoffs. A named receptionist is optional. | Cases |
 | Outbox | Check the destination, open the exact final file, inspect delivery progress and resolve exceptions. | Deliveries |
-| Supply Corner | Open labeled drawers of cassettes or discs. Inspect or check out an approved **tool**. | Settings → Tools |
+| Supplies (Supply Corner) | Open labeled drawers of cassettes or discs. Inspect or check out an approved **tool**. | Settings → Tools |
 | Server Rack | Inspect account health, shared credit incidents and permitted alternatives. Only authorized settings expose credential actions. | Settings → Connections |
 | File Room | Open a project cabinet for **files**, code revisions, drafts, reports and receipts. | Files |
 | Library | Read approved guidance, compare editions and pin the section that governs a duty. | Company → Library |
@@ -46,7 +48,7 @@ From the south doors, Reception is ahead. The Outbox sits beside it. Turn left f
 
 Keep [task mood](performance.md#task-mood-and-follow-up) inside the authorized performance reports. Leave desks, nameplates, sprites and avatars free of morale meters or mood badges. Clothing, movement, time in the break room and idle poses say nothing about how an assignment is going. A real blocker remains visible through the usual work status.
 
-A physical conference room can host one visible meeting at a time. Reserve a free room atomically, release it on closure and show the next available slot. If four are busy, offer an asynchronous handoff, later booking or a clearly labeled remote session. Never merge unrelated conversations or expose their contents to free a room.
+Each conference table seats five AI employees and the owner. Reserve one available room per discussion and keep that choice for the meeting. Hold the room for 20 seconds after closing so attendees can leave. When both rooms are busy or the group is larger, gather in the open hall by the Lobby. Keep each group’s invitations, transcript and access controls separate.
 
 ## The Library and operating principles
 

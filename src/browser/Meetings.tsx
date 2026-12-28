@@ -10,7 +10,7 @@ import {
 } from '../core/meetings'
 import type { Meeting } from '../core/meetingTypes'
 import type { Employee } from '../core/types'
-import { canJoinMeeting, meetingRoom } from '../views/meetingTravel'
+import { canJoinMeeting, meetingDwell, meetingRoom } from '../views/meetingTravel'
 import { desktop } from './client'
 import { Glyph } from './Glyph'
 import { Heading, jobStatus, useOffice, when } from './shared'
@@ -330,6 +330,36 @@ export default function Meetings({ children }: { children: ReactNode }) {
         </section>
       ))}
     </>
+  )
+}
+
+// An employee can call a meeting outside the owner's field of view. Offer
+// the same join action as the inspector without taking over the camera.
+export function MeetingShortcut() {
+  const { c, joinMeeting, open } = useOffice()
+  const live = c.meetings?.filter(isMeetingOpen) ?? []
+  // A short discussion can finish between snapshots. Leave the room
+  // accessible during the same closing interval as the Meetings panel.
+  const [expired, expire] = useState('')
+  const recent = !live.length ? c.meetings?.findLast((m) => canJoinMeeting(c, m)) : undefined
+  useEffect(() => {
+    if (!recent) return
+    const timer = setTimeout(() => expire(recent.id), recent.updated + meetingDwell - Date.now())
+    return () => clearTimeout(timer)
+  }, [recent])
+  const meeting = live[0] ?? recent
+  if (!meeting || meeting.id === expired || c.reviewOnly || c.allHands) return null
+  const room = meetingRoom(c, meeting)
+  const multiple = live.length > 1
+  return (
+    <button
+      type="button"
+      className="ao-meeting-link"
+      onClick={() => (multiple ? open('meetings') : joinMeeting(room, meeting.id))}
+    >
+      <Glyph name="locate" />
+      {multiple ? `${live.length} live meetings` : `${recent ? 'View' : 'Join'} meeting · ${room}`}
+    </button>
   )
 }
 

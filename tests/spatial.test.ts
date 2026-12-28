@@ -24,7 +24,19 @@ for (const positions of [16, 32, 64] as const) {
         .map((s) => s.id)
         .sort(),
     )
-    assert.equal(p.rooms.filter((r) => r.section === 'meetings').length, 4)
+    const meetings = ['Conference N', 'Conference S']
+    assert.deepEqual(
+      p.rooms.filter((r) => r.section === 'meetings').map((r) => r.name),
+      meetings,
+    )
+    assert.deepEqual(
+      p.fixtures.filter((f) => f.kit === 'table').map((f) => f.name),
+      meetings,
+    )
+    const rack = p.rooms.find((r) => r.name === 'Server Rack')
+    const supplies = p.rooms.find((r) => r.name === 'Supplies')
+    assert.ok(rack && rack.section === 'connections' && rack.x + rack.w / 2 === -p.inner)
+    assert.ok(supplies && supplies.section === 'tools' && supplies.x - supplies.w / 2 === p.inner)
     const banks = p.stations.filter((d) => d.island)
     assert.ok(banks.every((d) => p.inner - Math.abs(d.z) - 0.75 - 0.07 >= 3.65))
     for (const a of banks) {
@@ -33,8 +45,9 @@ for (const positions of [16, 32, 64] as const) {
         assert.ok(Math.max(Math.abs(a.x - b.x), Math.abs(a.z - b.z)) >= 2.49)
       }
     }
-    for (const item of p.fixtures.filter((f) => f.section && f.section !== 'meetings')) {
-      assert.ok(item.z - item.d / 2 >= p.inner, `${item.name} protrudes into the main aisle`)
+    for (const item of p.fixtures.filter((f) => f.section)) {
+      const outside = Math.max(Math.abs(item.z) - item.d / 2, Math.abs(item.x) - item.w / 2)
+      assert.ok(outside >= p.inner, `${item.name} protrudes into the main aisle`)
     }
     const contents = [...p.fixtures, ...p.stations.map((s) => ({ ...s, w: 1.5, d: 1.5 }))]
     for (const a of contents) {
@@ -149,9 +162,12 @@ for (const size of [16, 32, 64] as const) {
       assert.ok(canStand(expanded, 0, z), `Central aisle blocked at ${z}`)
     }
     const expected: Record<string, string[]> = {
+      'Conference N': ['Conference N'],
+      'Server Rack': ['Server Rack'],
+      Supplies: ['Supplies'],
       'Break room': ['Break room'],
-      Equipment: ['Server Rack', 'Supplies'],
-      Lobby: ['R01', 'File Room', 'Outbox'],
+      'File Room': ['File Room'],
+      Lobby: ['R01', 'Outbox'],
       Library: ['Library', 'Principles'],
       'Conference S': ['Conference S'],
     }
@@ -163,15 +179,23 @@ for (const size of [16, 32, 64] as const) {
     for (const [title, names] of Object.entries(expected)) {
       const room = p.rooms.find((r) => r.name === title)
       assert.ok(room)
-      assert.ok(canStand(expanded, room.x, p.inner), `No entrance to ${title}`)
+      const dx = Math.sin(room.yaw),
+        dz = Math.cos(room.yaw)
+      const width = Math.abs(dx) > 0.5 ? room.d : room.w
+      const front = { x: room.x + dx * 2, z: room.z + dz * 2 }
+      assert.ok(canStand(expanded, front.x, front.z), `No entrance to ${title}`)
       for (const side of [-1, 1]) {
-        const edge = room.x + (side * room.w) / 2
-        assert.ok(wall(edge - side * 0.2, p.inner), `Missing front wall for ${title}`)
-        assert.ok(Math.abs(edge) >= p.half - 1e-6 || wall(edge, room.z), `Open seam at ${title}`)
+        const edge = (side * width) / 2
+        const inset = edge - side * 0.2
+        assert.ok(wall(front.x + dz * inset, front.z - dx * inset), `Missing front wall for ${title}`)
+        const x = room.x + dz * edge,
+          z = room.z - dx * edge
+        assert.ok(Math.max(Math.abs(x), Math.abs(z)) >= p.half - 1e-6 || wall(x, z), `Open seam at ${title}`)
       }
       for (const name of names) {
         const item = items.get(name)
         assert.ok(item)
+        if (name === title) assert.equal(p.fixtures.find((f) => f.name === name)?.section, room.section)
         assert.ok(Math.abs(item.x - room.x) + item.w / 2 < room.w / 2 - 0.07, name)
         assert.ok(Math.abs(item.z - room.z) + item.d / 2 < room.d / 2 - 0.07, name)
       }

@@ -1,7 +1,7 @@
 // Opt-in local trial. No production company, external communications or purchases.
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { mkdtempSync, rmSync, mkdirSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { validateSnapshot } from '../src/core/restore'
@@ -35,10 +35,11 @@ async function run() {
   return validateSnapshot(store.get(company))
 }
 const lead = 'E-101'
+const nativeTrial = process.env.AO_TRIAL_NATIVE === '1'
 const handoffTrial = process.env.AO_TRIAL_HANDOFF === '1'
 const step = async () => {
   const count = store.get(company).turns.length
-  assert(count < (handoffTrial ? 7 : 17), 'Company read trial reached its turn limit')
+  assert(count < (nativeTrial ? 1 : handoffTrial ? 7 : 17), 'Company read trial reached its turn limit')
   const c = await run()
   assert.equal(c.turns.length, count + 1, 'No new turn')
   const t = c.turns.at(-1)
@@ -79,14 +80,15 @@ try {
     model,
     zone: 'UTC',
     people: [
-      { ...employee('Ben', 'Service manager'), rank: 'manager', staffing: true },
+      { ...employee('Ben', 'Service manager'), rank: nativeTrial ? 'executive' : 'manager', staffing: true },
       { ...employee('Sam', 'Customer communications writer'), rank: 'specialist' },
       { ...employee('Eric', 'Process analyst'), rank: 'specialist' },
     ],
   })
   for (const id of ['E-102', 'E-103']) await send({ type: 'supervision', id, manager: lead, staffing: false })
   await send({ type: 'play' })
-  if (handoffTrial) await checkHandoff()
+  if (nativeTrial) await checkNative()
+  else if (handoffTrial) await checkHandoff()
   else await checkCompany()
 } finally {
   if (store.list().length) console.log('Usage', usageSummary(store.get(company)))
@@ -118,7 +120,7 @@ async function checkHandoff() {
   assert(
     c.turns.some(
       (t) =>
-        t.employee === j.owner && t.response?.startsWith('@tools/files ') && t.observation?.includes(code),
+        t.employee === j.owner && (t.workspaceActivity === 'library' || (t.response?.startsWith('@tools/files ') && t.observation?.includes(code))),
     ),
   )
   writeFileSync(source, 'Replaced since the verification.')
@@ -171,7 +173,7 @@ async function checkCompany() {
       'Read Goosnav-brain from our Library and tell me the exact intake audit reference.',
     )
     assert(
-      desk.turns.some((t) => t.response?.startsWith('@tools/files ') && t.observation?.includes(marker)) &&
+      desk.turns.some((t) => (t.workspaceActivity === 'library' || (t.response?.startsWith('@tools/files ') && t.observation?.includes(marker)))) &&
         desk.body.includes(marker),
       'Missing verified Library read or answer.',
     )
@@ -197,7 +199,7 @@ async function checkCompany() {
   console.log('Manager result', report.slice(0, 650))
   assert(
     c.turns.some(
-      (t) => t.work === parent.id && t.response?.startsWith('@tools/files ') && t.observation?.includes(code),
+      (t) => t.work === parent.id && (t.workspaceActivity === 'library' || (t.response?.startsWith('@tools/files ') && t.observation?.includes(code))),
     ),
   )
   assert.match(report, /duplicate|acknowledg|confirmation/i)
@@ -213,4 +215,24 @@ async function checkCompany() {
   console.log(
     'PASS · Verified new Library evidence and two completed subordinate assignments across restarts.',
   )
+}
+
+// Only the private file contains the random reference. The question gives
+// neither that reference nor its path. A correct answer must survive reopen.
+async function checkNative() {
+  const root = join(home,'company-001')
+  const folder = 'library/References/Company-notes-' + randomUUID().slice(0,6)
+  const ref = randomUUID().slice(0,12)
+  mkdirSync(join(root, folder), {recursive:true})
+  writeFileSync(join(root,folder,'intro.md'), 'We restore marine clocks. Intake reference '+ref+'.')
+  await send({type:'mail', recipient:lead, cc:[], subject:'Our business', body:'The current background is in '+folder+'/intro.md. Use it for our planning.',reply:false})
+  const reply = await ask('I sent you an email. What business are we in? Check the actual file it points to, use the shell to save the intake reference to your desk files as intake.txt and include the reference in your reply. Keep it short.')
+  console.log('Reply',reply.body.slice(0,300))
+  const turn = reply.turns[0]
+  assert(turn.nativeSteps && turn.nativeSteps > 0)
+  assert.equal(turn.workspaceActivity,'library')
+  assert(reply.body.includes(ref) && /clock/i.test(reply.body))
+  assert(readFileSync(join(root,'desks',lead,'files','intake.txt'),'utf8').includes(ref))
+  assert.equal(usageSummary(store.get(company)).missing,0)
+  console.log('PASS · Executive used mail, opened the file and wrote a draft in one native turn.',turn.nativeSteps)
 }

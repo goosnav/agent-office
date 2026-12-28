@@ -64,8 +64,14 @@ def check_links_and_plans():
         expected.update(f"C{i:02}" for i in range(1, 3 * size // 4 + 1))
         require(len(stations) == size and set(stations) == expected, f"{size} stations")
         rooms = [node.get("data-room") for node in plan.iter() if "data-room" in node.attrib]
-        require(sorted(rooms) == [f"Conference {side}" for side in "ENSW"], f"{size} rooms")
-    print("Local Markdown links, office sizes, station IDs and conference rooms checked")
+        require(sorted(rooms) == ["Conference N", "Conference S"], f"{size} conference rooms")
+        services = [(node.get("data-service"), node.get("data-wall", ""))
+                    for node in plan.iter() if "data-service" in node.attrib]
+        require(sorted(services) == [("Server Rack", "west"), ("Supplies", "east")],
+                f"{size} dedicated service rooms")
+    for fixture in ("break-room", "file-room", "outbox", "library", "principles"):
+        require(len(full.findall(f".//*[@id='{fixture}']")) == 1, f"South wing: {fixture}")
+    print("Local Markdown links, office sizes, station IDs, conference rooms and services checked")
 
 
 def check_stock():

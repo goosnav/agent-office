@@ -36,8 +36,9 @@ async function exercise(browser, missing) {
   async function checkFloor(defaults) {
     await floor.waitFor()
     assert.equal(await floor.locator('use[href="#ao-planter"]').count(), defaults ? 9 : 0)
-    // The planter symbol also references the plant symbol inside <defs>.
-    assert.equal(await floor.locator('use[href="#ao-plant"]:not(defs *)').count(), defaults ? 19 : 0)
+    // 15 offices, both conference rooms, Supplies, Server Rack and File Room.
+    // Exclude the plant definition inside the planter symbol.
+    assert.equal(await floor.locator('use[href="#ao-plant"]:not(defs *)').count(), defaults ? 20 : 0)
     assert.equal(await floor.locator('[data-partition="open"]').count(), defaults ? 24 : 0)
     assert.equal(await floor.locator('[data-partition="walled"]').count(), defaults ? 24 : 48)
   }

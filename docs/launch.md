@@ -107,11 +107,15 @@ When two companies share a name, the switcher shows the folder first, such as **
 
 Save instructions as UTF-8 Markdown. For example, add “Check the current house style before drafting public copy” to `prompts/task.md`. The next relevant turn uses an excerpt. Put key instructions first. Ask about `@self/profile.md`, `@self/job.md`, `@self/context.md` or `@self/role.md` for a short passage. Local rules ignore these files.
 
-**All desks share one company’s files.** In ordinary desktop **Talk** and **Assign**, every connected employee can search, list and read visible supported UTF-8 files up to 128 KiB anywhere in that numbered company folder. This includes other employees’ files and message copies, the Library, prompts and source files in checkouts. Ask “Find the shipping policy and cite the file.” Give an exact path if a search misses it. The reader skips hidden files, links and some credential-like content. It cannot edit or run files.
+**All desks share one company’s files.** Native work is automatic where supported. On Linux and macOS, Codex can run local commands in the actual company folder and write drafts under its own `desks/E-101/files/`, using its employee number. Compatible personal Claude Code installations on Linux can inspect the folder with sandboxed Bash. No per-file prompt appears. The shell has no network access. Staffing authority, spending rules and outgoing mail still follow company policy. Only keep material here that every employee and the relevant providers may see.
+
+A draft can exist even if the model loses its connection or the office stops. Check the desk before retrying. Register important deliveries in the assignment record. For current platform checks and limitations see [CLI file access](../dev/codex.md).
+
+**Built-in reader.** In ordinary desktop **Talk** and **Assign**, every connected employee can search, list and read visible supported UTF-8 files up to 128 KiB anywhere in that numbered company folder. This includes other employees’ files and message copies, the Library, prompts and source files in checkouts. Ask “Find the shipping policy and cite the file.” Give an exact path if a search misses it. The reader skips hidden files, links and some credential-like content. It cannot edit or run files.
 
 Keep secrets outside the company. Use separate companies to isolate client records. File paths and excerpts can reach the selected provider and remain in history and backups. Removing a `read` or `browse` grant restricts `@tools/reference`, including shared evidence in a consultation. It leaves ordinary company file access intact. Editing a desk copy leaves verified work unchanged.
 
-Each lookup adds a metered turn. A chat reply can use up to six reads. Assignments start with six tool results. On Ollama or a CLI plan, a new `@tools/plan` checkpoint after fresh evidence can add six more, up to 30 total. In the company folder, open `FOLDERS.md` and `library/reference/Agent Office.md` for examples.
+Each built-in lookup adds a metered turn. A native session may use several shell steps and reports total tokens together. A chat reply can use up to six reads. Assignments start with six tool results. On Ollama or a CLI plan, a new `@tools/plan` checkpoint after fresh evidence can add six more, up to 30 total. In the company folder, open `FOLDERS.md` and `library/reference/Agent Office.md` for examples.
 
 ## Grant a skill or Shopify access
 

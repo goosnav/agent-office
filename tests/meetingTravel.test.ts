@@ -29,11 +29,11 @@ for (const capacity of [16, 32, 64] as const) {
   test(`${capacity} desks · concurrent meetings use separate rooms, clear paths and reserved chairs`, () => {
     const p = plan(capacity)
     const expanded = walkingPlan(p)
-    const c = company(p, `rooms-${capacity}`, [3, 3, 3, 3])
+    const c = company(p, `rooms-${capacity}`, [3, 3])
     const copy = structuredClone(c)
     const j = movement(p, c, 0, false, now)
     const rooms = c.meetings?.map((m) => meetingRoom(c, m))
-    assert.deepEqual(rooms, ['Conference N', 'Conference W', 'Conference E', 'Conference S'])
+    assert.deepEqual(rooms, ['Conference N', 'Conference S'])
     const groups = j.trips ?? []
     assert.deepEqual(
       groups.map((t) => t.room),
@@ -53,7 +53,7 @@ for (const capacity of [16, 32, 64] as const) {
     const at = positions(j, arrival + 1)
     assert.equal(at.active, false)
     assert.equal(at.wake, undefined)
-    assert.equal(at.actors.size, 12)
+    assert.equal(at.actors.size, 6)
     for (const group of groups) {
       const f = p.fixtures.find((f) => f.name === group.room)
       assert.ok(f)
@@ -65,6 +65,17 @@ for (const capacity of [16, 32, 64] as const) {
       }
     }
     assert.deepEqual(c, copy)
+  })
+
+  test(`${capacity} desks · overflow meetings gather in the lobby when both tables are booked`, () => {
+    const p = plan(capacity)
+    const c = company(p, `overflow-${capacity}`, [3, 3, 3, 3])
+    const j = movement(p, c, 0, false, now)
+    const rooms = j.trips?.map((t) => t.room)
+    assert.deepEqual(rooms, ['Conference N', 'Conference S', 'Lobby', 'Lobby'])
+    const at = positions(j, 300_000)
+    assert.equal(at.actors.size, 12)
+    assert.equal([...at.actors.values()].filter((a) => a.seated).length, 6)
   })
 
   test(`${capacity} desks · larger meetings include all invitees and exclude other staff`, () => {

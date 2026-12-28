@@ -291,6 +291,10 @@ export function advance(
     if (x.contextDigest) t.contextDigest = x.contextDigest
     t.input = x.inputTokens
     t.output = x.outputTokens
+    if (t.status === 'running' && x.nativeSteps !== undefined && x.contextDigest) {
+      t.nativeSteps = x.nativeSteps
+      if (x.workspaceActivity) t.workspaceActivity = x.workspaceActivity
+    }
     if (t.status === 'unknown') {
       t.status = 'failed'
       return `Recorded late usage only · ${t.work}`

@@ -116,7 +116,7 @@ export function retryAccessChanged(store: Store, c: Company, j: Job) {
 
 // Task content is supplied by the requester. The harness only supplies identity,
 // relevant context, available capabilities and a channel for their results.
-export function taskContext(store: Store, c: Company, j: Job, room: number) {
+export function taskContext(store: Store, c: Company, j: Job, room: number, native = false) {
   const e = person(c, j.owner)
   const brief = admitTask(c, j)
   const resources = store.resources(c.id, e.id)
@@ -289,7 +289,13 @@ export function taskContext(store: Store, c: Company, j: Job, room: number) {
   if (delegation && bytes(delegation) + 1 <= left) add('', delegation, bytes(delegation))
   if (tools.files && !handoff) {
     if (bytes(workHint) + 1 <= left) add('', workHint, bytes(workHint))
-    add('', companyFileHint, 100)
+    add(
+      '',
+      native
+        ? 'Read the actual company directory using the native shell. Check facts in library/.'
+        : companyFileHint,
+      100,
+    )
     if (remote || /\b(?:e-?mail|mail|inbox)\b/i.test(brief))
       add('', 'Your mail: @tools/mail list, find keywords or M-ID.', 60)
     if (examples.includes('@tools/shopify'))

@@ -1,3 +1,4 @@
+import { nativeRequest, withinTurn } from './nativeTurn'
 import { workCommand } from './workReader'
 import { validateLocalResume } from './localResume'
 import { validateHistory } from './profileHistory'
@@ -239,6 +240,16 @@ function ledger(c: Company, { jobs, employees, memos, dispatches, meetings, turn
     // The first chat lookup reserves the original question window. Every
     // continuation, including the final answer, gets the expanded window.
     const memo = memos.get(t.work)
+    if (t.workspaceActivity || t.nativeSteps !== undefined) {
+      valid(
+        t.hold &&
+          t.contextDigest &&
+          !t.replyTo &&
+          nativeRequest(j, memo) &&
+          (!memo || memo.mail || memo.triage || memo.context || canReadInChat(memo)) &&
+          withinTurn(t, 2048),
+      )
+    }
     if (memo?.reads) {
       const original = turns.get(t.work)?.[0] === t
       valid(t.hold && t.hold.tokens === replyTokens(original ? { ...memo, reads: undefined } : memo))
@@ -800,14 +811,7 @@ function messages(c: Company, { employees, owner, turns, memos, files, jobs }: I
       )
       pending.add(key)
     }
-    if (m.state === 'answered')
-      valid(
-        t?.status === 'verified' &&
-          t.input &&
-          t.output &&
-          t.input <= writingLimits.context &&
-          t.output <= writingLimits.output,
-      )
+    if (m.state === 'answered') valid(t?.status === 'verified' && withinTurn(t, writingLimits.output))
     else if (m.state === 'waiting') valid(!t && (!m.evidence || m.reads))
     else if (m.state === 'running') valid(t?.status === 'running')
     else valid((m.state === 'canceled' && !t) || t?.status === 'unknown' || t?.status === 'failed')

@@ -63,6 +63,7 @@ export function Setup({
   )
   const templateFile = useRef<HTMLInputElement>(null)
   const [manageTeams, setManageTeams] = useState(false)
+  const [allowMeetings, setAllowMeetings] = useState(true)
   const [independent, setIndependent] = useState<boolean>()
   const [develop, setDevelop] = useState(true)
   const { purpose, people, handbook, modelHint: hint } = teams[template]
@@ -192,7 +193,7 @@ export function Setup({
         ...(purpose.trim() ? { purpose: purpose.trim() } : {}),
         ...(model === offline ? {} : { model, initiative, develop: !!people.length && develop }),
         ...(handbook ? { handbook } : {}),
-        ...(model !== offline && manageTeams && leads.length ? { manageTeams: true } : {}),
+        ...(model !== offline && manageTeams && leads.length ? { manageTeams: true, allowMeetings } : {}),
         people: planTemplatePeople(people, size).map((p) => ({ ...p, model })),
       }),
     )
@@ -420,6 +421,18 @@ export function Setup({
                   />
                   Enable {leads.length} team {leads.length === 1 ? 'lead' : 'leads'} to review and delegate
                   work · Uses model calls
+                </label>
+              )}
+              {model !== offline && manageTeams && leads.length > 0 && (
+                <label className="row profileChoice">
+                  <input
+                    type="checkbox"
+                    checked={allowMeetings}
+                    disabled={busy}
+                    onChange={(ev) => setAllowMeetings(ev.target.checked)}
+                  />
+                  Allow team leads to call meetings with task participants · Up to 8 extra AI turns per
+                  meeting
                 </label>
               )}
               {!!staffing.length && (

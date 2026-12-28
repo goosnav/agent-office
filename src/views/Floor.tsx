@@ -1,6 +1,7 @@
 import type { KeyboardEvent as Key, PointerEvent as Pointer } from 'react'
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Glyph } from '../browser/Glyph'
+import { MeetingShortcut } from '../browser/Meetings'
 import { seats } from '../core/seats'
 import { box, Desk, Furniture, Sprite, Symbols, translate } from './spatialArt'
 import { movement, positions } from './spatialMovement'
@@ -74,6 +75,7 @@ function MapView({
   const pointers = useRef(new Map<number, Point>())
   const pinch = useRef(0)
   const canvas = useRef<SVGSVGElement>(null)
+  const away = useRef<ReadonlyMap<string, Point>>(new Map())
   const frame = Math.min(size.width, size.height) / (map.half * 2 + 1.6)
   const scale = frame * camera.zoom
   const font = Math.min(0.76, 12 / scale)
@@ -99,6 +101,7 @@ function MapView({
       timer = 0
     function tick(time: number) {
       const { actors, active, wake } = positions(journey, time)
+      away.current = actors
       for (const walker of walkers) {
         const id = walker.dataset.walking
         if (!id) continue
@@ -107,6 +110,8 @@ function MapView({
         if (desk) desk.style.display = at ? 'none' : ''
         walker.style.display = at ? '' : 'none'
         if (at) walker.setAttribute('transform', `${translate(at)} rotate(${(-at.yaw * 180) / Math.PI})`)
+        if (at?.room && walker.dataset.room !== at.room) walker.dataset.room = at.room
+        if (!at?.room && walker.dataset.room) delete walker.dataset.room
       }
       if (active) frame = requestAnimationFrame(tick)
       else if (wake !== undefined) timer = window.setTimeout(() => tick(performance.now()), wake)
@@ -147,9 +152,10 @@ function MapView({
       /* Focus without persistence. */
     }
     if (sx === undefined || sz === undefined) return
+    const at = away.current.get(selected)
     setCamera((c) => {
       if (c.zoom <= 1 && c.x === 0 && c.z === 0) return c
-      return { ...c, x: sx, z: sz }
+      return { ...c, x: at?.x ?? sx, z: at?.z ?? sz }
     })
   }, [sx, sz, key, selected])
 
@@ -402,7 +408,7 @@ function MapView({
                 onPointerEnter={() => setHint(item.name)}
               >
                 <Furniture item={item} />
-                {item.section && item.kit === 'shelf' && item.yaw === -Math.PI / 2 ? (
+                {item.section === 'outbox' ? (
                   <text x={item.x - 1.48} y={item.z} fill="#502b0e" fontSize={Math.min(font, 0.54)}>
                     {item.name.split(' ').map((word, i, words) => (
                       <tspan key={word} x={item.x - 1.48} y={item.z + (i - (words.length - 1) / 2) * 0.54}>
@@ -410,7 +416,7 @@ function MapView({
                       </tspan>
                     ))}
                   </text>
-                ) : item.section && item.kit !== 'table' && item.name !== 'Break room' ? (
+                ) : item.section === 'library' || item.section === 'principles' ? (
                   <text
                     x={item.x}
                     y={item.z - 1.08}
@@ -426,6 +432,7 @@ function MapView({
             if (!r.section) return null
             const meeting = r.section === 'meetings'
             const lobby = r.name === 'Lobby'
+            const sideSuite = Math.abs(r.yaw) === Math.PI / 2
             const avoidPlant = meeting && r.yaw !== Math.PI && r.w <= 6
             const title =
               r.name === 'Library'
@@ -438,7 +445,7 @@ function MapView({
                 key={r.name}
                 data-section={r.section}
                 x={labelX}
-                y={r.z - r.d / 2 + 0.62}
+                y={r.z - r.d / 2 + (sideSuite ? 1.4 : 0.62)}
                 fontSize={Math.min(font, lobby ? 0.53 : available / (title.length * 0.61))}
                 fill={meeting ? '#193951' : '#5a371a'}
               >
@@ -576,7 +583,7 @@ function MapView({
               data-walking={p.id}
               data-home={p.station}
               className="ao-hit"
-              onPointerEnter={() => setHint(`${p.name} · ${p.roles[0]}`)}
+              onPointerEnter={(ev) => setHint(`${p.name} · ${ev.currentTarget.dataset.room || p.roles[0]}`)}
             >
               <title>{p.name}</title>
               <ellipse rx=".39" ry=".35" fill="#23383247" />
@@ -608,9 +615,9 @@ function MapView({
         {selectedDesk && (
           <button
             type="button"
-            title="Locate selected desk"
+            title="Locate selected employee"
             aria-label="Locate"
-            onClick={() => frameRoom({ ...selectedDesk, w: 10, d: 10 })}
+            onClick={() => frameRoom({ ...(away.current.get(selected) ?? selectedDesk), w: 10, d: 10 })}
           >
             <Glyph name="locate" />
           </button>
@@ -625,6 +632,7 @@ function MapView({
           <Glyph name={list ? 'map' : 'list'} />
         </button>
         <span className="ao-spacer" />
+        {!meetingVisit && <MeetingShortcut />}
         <span>
           {roster.length} of {company.positions} staffed
         </span>

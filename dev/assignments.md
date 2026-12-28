@@ -85,6 +85,10 @@ Both desks get a short notice in `messages/` with the relevant IDs and paths. It
 
 ## Reading company files
 
+[Supported CLI sessions](codex.md) open the numbered company directly. Start with a normal question. For example, email the location of a brief, then ask what it changes. An employee can consult that message and open the actual file during the same response. A Codex working draft in the employee’s files folder is editable. Registered deliveries and their original versions are in the company record.
+
+The office mail reader can list, search or open the current employee’s correspondence, including copies and messages to everyone. Use `@tools/mail list`, `@tools/mail find subject` or `@tools/mail M-2`. A single read at the end of a progress note runs before the final answer. Conflicting commands cannot request a batch. The inbox view respects the employee’s profile history. The company filesystem contains shared working copies and has a different purpose.
+
 Treat the company directory as shared with its AI employees and their selected providers. Keep private material, credentials and unrelated files outside. Direct chat and assignment turns can list, search and read visible supported UTF-8 text up to 128 KiB per file using `@tools/files`. This covers ordinary desk files, working source trees, the Library, company guides and more. Use `@tools/files list library`, `@tools/files find "library/brain" schedule` or `@tools/files "library/brain/Project Notes.md"#2`. The search index is bounded. An exact path can still work when a search is partial. Hidden paths, links, other companies, unsupported formats and recognizable credentials are excluded. Filters cannot identify every secret. Reading a file never grants the right to execute or change it.
 
 The Library command reference is `library/reference/Agent Office.md`. Use `@tools/help` for topics. The narrower `@tools/reference` grants below still govern explicit shared lookups during colleague consultations. Removing such a grant does not make a company file private.

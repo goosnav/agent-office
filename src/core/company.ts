@@ -624,7 +624,18 @@ export function commit(
       if (setup.manageTeams) {
         check(c.teamBriefs, 'Choose a template with team objectives.')
         for (const [manager, objective] of Object.entries(c.teamBriefs))
-          configureManagement(c, { type: 'management', scope: 'team', manager, objective, enabled: true }, at)
+          configureManagement(
+            c,
+            {
+              type: 'management',
+              scope: 'team',
+              manager,
+              objective,
+              enabled: true,
+              allowMeetings: setup.allowMeetings ?? true,
+            },
+            at,
+          )
       }
       if (setup.develop) for (const e of staff) developProfile(c, e.id, at)
     } else if (x.type === 'example') c = northstar(id, at)

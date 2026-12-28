@@ -4,6 +4,8 @@ import { reviewFieldsPRL } from '../core/approvalTypes'
 import { artChoice, artRequest, canRedraw, pinned, type Pin } from '../core/art'
 import { preflightFailure } from '../core/budget'
 import { chatWindow, excerpt } from '../core/context'
+import { nativeAllowed, nativeRequest, withinTurn } from '../core/nativeTurn'
+import { workspace } from './codexWorkspace'
 import { resolveQuestion } from '../core/coverage'
 import { isChat, nextQuestion, questionPrompt } from '../core/conversation'
 import { isDecorRequest } from '../core/decor'
@@ -337,6 +339,16 @@ export class Scheduler {
         const decor = art || (question && isDecorRequest(question))
         const ordinaryTalk = chat && !decor ? question : undefined
         const directTask = job?.kind === 'task'
+        const useOffice =
+          (prepared || (plan?.source === 'claude' && process.platform === 'linux')) &&
+          nativeAllowed(claimed) &&
+          ['linux', 'darwin'].includes(process.platform) &&
+          !decor &&
+          !job?.consult &&
+          nativeRequest(job, question)
+        const root = useOffice && this.store.workspace(c.id).path
+        check(!useOffice || root, 'Company workspace unavailable. Restore the original folder.')
+        const native = root ? workspace(root, turn.employee) : undefined
         const notes = decor || directTask ? '' : this.store.context(c.id, turn.employee, activity)
         const resources = this.store.resources(c.id, turn.employee)
         const pictures = art?.photos ? resources.pictures(art.web) : []
@@ -388,7 +400,7 @@ export class Scheduler {
         const assignment = directTask
           ? job.consult
             ? consultation(this.store, claimed, job, room)
-            : taskContext(this.store, claimed, job, room)
+            : taskContext(this.store, claimed, job, room, !!native && !!prepared)
           : undefined
         const task =
           assignment?.input ??
@@ -408,6 +420,7 @@ export class Scheduler {
                       : Math.min(room - 80, 5200),
                     pictures.map((p) => p.title),
                     [local?.notes, refs].filter(Boolean).join('\n'),
+                    !!native && !!prepared,
                   ))
         const background =
           directTask || question?.mail || question?.triage || question?.context || question?.review
@@ -490,9 +503,10 @@ export class Scheduler {
               }
             : undefined
         const result = prepared
-          ? await prepared.infer(input, bounded, started, limit, fields)
+          ? await prepared.infer(input, bounded, started, limit, fields, native)
           : plan
-            ? (await planInfer(plan.source, plan.name, input, bounded, started, limit, fields, model)).result
+            ? (await planInfer(plan.source, plan.name, input, bounded, started, limit, fields, model, native))
+                .result
             : account
               ? await cloudInfer(
                   account.source,
@@ -526,10 +540,7 @@ export class Scheduler {
           'output' in result &&
           result.output &&
           !signal.aborted &&
-          result.inputTokens > 0 &&
-          result.inputTokens <= writingLimits.context &&
-          result.outputTokens > 0 &&
-          result.outputTokens <= limit &&
+          withinTurn({ ...result, model, input: result.inputTokens, output: result.outputTokens }, limit) &&
           Date.now() - turn.started <= 90000 &&
           this.store.get(c.id).turns.some((t) => t.lease === lease && t.status === 'running')
         ) {

@@ -8,11 +8,12 @@ import { choices } from '../src/core/businessTemplates'
 import { commit } from '../src/core/company'
 import { exportCompanyTemplate, importCompanyTemplate, planTemplatePeople } from '../src/core/companyTemplate'
 import { inventory } from '../src/core/inventory'
+import { dispatchFields, dispatchPrompt } from '../src/core/management'
 import { policyFor, supervisor } from '../src/core/organization'
 import { profilePrompt } from '../src/core/profile'
 import { validateSnapshot } from '../src/core/restore'
 import { removeStarter } from '../src/core/starter'
-import { type Command, CreateSchema } from '../src/core/types'
+import { type Command, CreateSchema, type WorkerCommand } from '../src/core/types'
 import { Store } from '../src/runner/store'
 
 const templates = choices.filter((t) => t.handbook)
@@ -64,6 +65,7 @@ test('All four businesses are editable portable companies with complete teams an
     }
     const live = validateSnapshot(create(setup(t, true)))
     assert(live.management && live.management.length >= 2)
+    assert(live.management.every((p) => p.allowMeetings))
     for (const e of people) {
       const boss = supervisor(live, e.id)
       assert(e.charter.length <= (live.teamBriefs?.[e.id] ? 250 : 300))
@@ -81,6 +83,57 @@ test('All four businesses are editable portable companies with complete teams an
     assert.deepEqual(fresh.people, t.people)
     assert.deepEqual(fresh.handbook, book)
     assert.equal(fresh.modelHint, 'trial:1b')
+  }
+})
+
+test('Only authorized new template reviews offer a meeting with the assigned employee', () => {
+  const settings = setup(templates[0], true)
+  assert.equal(create({ ...settings, manageTeams: false, allowMeetings: true }).management, undefined)
+  for (const allow of [true, false]) {
+    let c = create(allow ? settings : { ...settings, allowMeetings: false })
+    const person = c.employees.find((e) => e.kind === 'ai' && policyFor(c, e.id))
+    assert(person)
+    const policy = policyFor(c, person.id)
+    assert(policy)
+    assert.equal(!!policy.allowMeetings, allow)
+    const apply = (command: Command | WorkerCommand) => {
+      c = commit(c, c.id, command, Date.now(), randomUUID())
+    }
+    apply({ type: 'task', owner: person.id, brief: 'Check the handoff plan.' })
+    assert(!c.dispatches?.length)
+    apply({ type: 'claim', id: 'W-1', lease: 'assignment' })
+    apply({
+      type: 'finish',
+      lease: 'assignment',
+      inputTokens: 100,
+      outputTokens: 8,
+      output: 'Two steps conflict.',
+    })
+    const review = c.dispatches?.[0]
+    assert(review)
+    assert.equal(review.employee, policy.manager)
+    assert(!c.meetings?.length)
+    const fields = dispatchFields(c, review.id)
+    assert(fields && 'action' in fields)
+    assert.equal(fields.action.enum.includes('meeting'), allow)
+    assert.equal(dispatchPrompt(c, review.id).includes('meeting = chair'), allow)
+    apply({ type: 'dispatch', id: review.id, lease: 'review' })
+    apply({
+      type: 'finish',
+      lease: 'review',
+      inputTokens: 130,
+      outputTokens: 40,
+      output: JSON.stringify({ action: 'meeting', recipient: person.id, body: 'Which step comes first?' }),
+    })
+    const restored = validateSnapshot(JSON.parse(JSON.stringify(c)))
+    assert.equal(restored.dispatches?.[0].state, allow ? 'complete' : 'failed')
+    if (allow) {
+      const meeting = restored.meetings?.[0]
+      assert.equal(meeting?.origin, review.id)
+      assert.equal(meeting?.chair, policy.manager)
+      assert.deepEqual(meeting?.guests, [person.id])
+      assert.equal(meeting?.work, 'W-1')
+    } else assert(!restored.meetings?.length)
   }
 })
 
@@ -149,6 +202,7 @@ test('Incomplete or circular reporting, hidden files and paths fail before setup
     assert.throws(() => create({ ...x, handbook }))
   }
   assert.throws(() => importCompanyTemplate(JSON.stringify({ ...plain, manageTeams: true })))
+  assert.throws(() => importCompanyTemplate(JSON.stringify({ ...plain, allowMeetings: true })))
   assert.throws(() =>
     importCompanyTemplate(JSON.stringify({ ...plain, handbook: { 'bad.md': 'file:///home/work' } })),
   )

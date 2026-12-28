@@ -31,6 +31,7 @@ export type Fixture = Rect & { kit: Kit; yaw: number; name: string; section: str
 export type Room = Rect & { name: string; section: string; yaw: number; doorway: number }
 
 const turn = Math.PI / 2
+export const conferenceRooms = ['Conference N', 'Conference S'] as const
 const rect = (x: number, z: number, w: number, d: number) => ({ x, z, w, d })
 
 /** One metre grid. +Z points south. Yaw zero faces south, positive turns east. */
@@ -61,6 +62,13 @@ export function plan(capacity: 16 | 32 | 64, decor: Decor = defaultDecor) {
     })
   }
   const offices = capacity === 16 ? [1, 1, 1] : capacity === 32 ? [3, 2, 2] : [5, 5, 5]
+  // Keep every office at its original coordinates. The two side suites
+  // open directly onto the outer aisles, facing the desks they serve.
+  const services = [
+    [conferenceRooms[0], 'meetings', 'table'],
+    ['Server Rack', 'connections', 'rack'],
+    ['Supplies', 'tools', 'shelf'],
+  ] as const
   const southPassage = 2.2
   let n = 0
   for (const [side, count] of offices.entries()) {
@@ -91,9 +99,10 @@ export function plan(capacity: 16 | 32 | 64, decor: Decor = defaultDecor) {
       if (i) walls.push(span(u - length / 2, half - 2, 0.14, 4))
       const room = span(u, half - 2, length, 4)
       if (i === Math.ceil(count / 2)) {
-        const name = `Conference ${'NWE'[side]}`
-        rooms.push({ ...room, name, section: 'meetings', yaw, doorway: 1.6 })
-        fixture('table', name, 'meetings', room.x, room.z, yaw)
+        const [name, section, kit] = services[side]
+        rooms.push({ ...room, name, section, yaw, doorway: 1.6 })
+        const item = north ? room : span(u, half - 0.85, 0, 0)
+        fixture(kit, name, section, item.x, item.z, yaw)
       } else {
         const id = `O${String(++n).padStart(2, '0')}`
         const { x, z } = span(u, half - 1.45, 0, 0)
@@ -110,14 +119,14 @@ export function plan(capacity: 16 | 32 | 64, decor: Decor = defaultDecor) {
   // Southern service wing. The centre passage is clear between Reception and dispatch.
   const lobby = 3.8
   const wing = half - lobby
-  const breakWidth = wing * 0.36
+  const breakWidth = wing * 0.46
   const libraryWidth = wing * 0.54
   for (const [left, width, name, section] of [
     [-half, breakWidth, 'Break room', 'board'],
-    [-half + breakWidth, wing - breakWidth, 'Equipment', 'tools'],
+    [-half + breakWidth, wing - breakWidth, 'File Room', 'files'],
     [-lobby, lobby * 2, 'Lobby', 'cases'],
     [lobby, libraryWidth, 'Library', 'library'],
-    [lobby + libraryWidth, wing - libraryWidth, 'Conference S', 'meetings'],
+    [lobby + libraryWidth, wing - libraryWidth, conferenceRooms[1], 'meetings'],
   ] as const) {
     const x = left + width / 2
     const doorway = name === 'Lobby' ? 3.2 : 2.2
@@ -129,20 +138,19 @@ export function plan(capacity: 16 | 32 | 64, decor: Decor = defaultDecor) {
         doorEnd: sign < 0 ? 'max' : 'min',
       })
     if (name === 'Break room') fixture('board', name, section, x, half - 0.85, Math.PI)
-    if (name === 'Equipment') {
-      fixture('rack', 'Server Rack', 'connections', x - width / 4, half - 0.85, Math.PI)
-      fixture('shelf', 'Supplies', 'tools', x + width / 4, half - 0.85, Math.PI)
+    if (name === 'File Room') {
+      fixture('shelf', name, section, x, half - 0.85, Math.PI)
+      fixture('plant', '', '', left + 0.65, half - 0.65)
     }
     if (name === 'Lobby') {
       stations.push({ id: 'R01', x: -2.38, z: half - 2.5, yaw: 0 })
-      fixture('shelf', 'Outbox', 'outbox', 3.14, half - 1.1, -turn)
-      fixture('shelf', 'File Room', 'files', 3.14, half - 2.9, -turn)
+      fixture('shelf', 'Outbox', 'outbox', 3.14, half - 2, -turn)
     }
     if (name === 'Library') {
       fixture('shelf', name, section, x - width / 4, half - 0.85, Math.PI)
       fixture('board', 'Principles', 'principles', x + width / 4, half - 0.85, Math.PI)
     }
-    if (name === 'Conference S') {
+    if (name === conferenceRooms[1]) {
       fixture('table', name, section, x, half - 2, Math.PI)
       fixture('plant', '', '', half - 0.65, half - 0.65)
     }

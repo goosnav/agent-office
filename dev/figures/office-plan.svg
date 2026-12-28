@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
      viewBox="0 0 1200 1330" width="1200" height="1330" role="img" aria-labelledby="title desc">
   <title id="title">Northstar • 64-position office floor plan</title>
-  <desc id="desc">A square workplace with 15 perimeter offices, 48 cubicles in four islands and one reception desk. Four conference rooms face a shared circulation loop. The south wall has a break room with corkboard, a supply corner, a server rack, an outbox, a file room and the main entrance.</desc>
+  <desc id="desc">A square workplace with 15 perimeter offices, 48 cubicles in four islands and one reception desk. Conference N and Conference S face the outer aisles. The Server Rack and Supplies occupy separate rooms on the west and east walls. The south wing has a break room, File Room, Lobby with Reception and Outbox, and Library with the Principles poster.</desc>
   <defs>
     <style>
-      text { font-family: Helvetica, Arial, 'Liberation Sans', sans-serif; fill: #172e37; font-size: 20px; font-weight: bold }
+      text { font-family: 'Liberation Sans', Arial, sans-serif; fill: #172e37; font-size: 20px; font-weight: bold }
       .heading { font-size: 28px; letter-spacing: -.6px; fill: white }
       .mint { fill: #6be0c7 }
       .muted { font-weight: normal; fill: #c2dadc }
@@ -57,10 +57,12 @@
       <path class="partition" d="M0 -60V60M96 -60V60M192 -60V60M288 -60V60M0 0H288"/>
     </g>
     <g id="table">
-      <use xlink:href="#chair" transform="translate(-23 -34) rotate(180)"/>
-      <use xlink:href="#chair" transform="translate(23 -34) rotate(180)"/>
-      <use xlink:href="#chair" x="-23" y="34"/>
-      <use xlink:href="#chair" x="23" y="34"/>
+      <use xlink:href="#chair" transform="translate(-32 -34) rotate(180)"/>
+      <use xlink:href="#chair" transform="translate(0 -34) rotate(180)"/>
+      <use xlink:href="#chair" transform="translate(32 -34) rotate(180)"/>
+      <use xlink:href="#chair" x="-32" y="34"/>
+      <use xlink:href="#chair" x="0" y="34"/>
+      <use xlink:href="#chair" x="32" y="34"/>
       <rect x="-49" y="-24" width="98" height="48" rx="15" fill="#fafbf9" class="edge"/>
       <path d="M-14 -10H1V10H-14Z" fill="white" stroke="#869eb0" transform="rotate(-8)"/>
       <path d="M-11 -5H-2M-11 0H-2M-11 5H-5" stroke="#869eb0" stroke-width="1.6" transform="rotate(-8)"/>
@@ -101,23 +103,28 @@
     <rect width="1120" height="1120" fill="url(#tiles)"/>
     <path d="M0 0H1120V912H960V140H160V912H0Z" fill="#ddf0e8"/>
     <rect y="960" width="1120" height="160" fill="#faf0db"/>
-    <rect x="476" y="960" width="264" height="160" fill="#f2f6f6"/>
-    <rect x="476" y="960" width="264" height="160" fill="url(#tiles)"/>
+    <rect x="420" y="960" width="280" height="160" fill="#f2f6f6"/>
+    <rect x="420" y="960" width="280" height="160" fill="url(#tiles)"/>
     <!-- Conference rooms have no assigned stations. -->
     <g data-room="Conference N">
-      <rect x="386" y="0" width="192" height="140" fill="#e3eaf8"/>
-      <text x="482" y="31" class="meeting">Conference N</text>
-      <use xlink:href="#table" transform="translate(482 86)"/>
+      <rect x="542" y="0" width="192" height="140" fill="#e3eaf8"/>
+      <text x="638" y="31" class="meeting">Conference N</text>
+      <use xlink:href="#table" transform="translate(638 86)"/>
     </g>
-    <g data-room="Conference W">
-      <rect x="0" y="428" width="160" height="184" fill="#e3eaf8"/>
-      <text x="80" y="460" class="meeting">Conference W</text>
-      <use xlink:href="#table" transform="translate(80 529)"/>
+    <g id="server-rack" data-service="Server Rack" data-wall="west">
+      <rect x="0" y="528" width="160" height="184" fill="#faf0db"/>
+      <text x="80" y="566" class="label service">Server Rack</text>
+      <rect x="57" y="588" width="46" height="85" rx="3" fill="#526c76"/>
+      <path d="M63 600H97M63 613H97M63 626H97M63 639H97M63 652H97M63 665H97" stroke="#172e37" stroke-width="7"/>
+      <path d="M66 600H76M66 613H76M66 626H76M66 639H76M66 652H76M66 665H76" stroke="#6be0c7" stroke-width="3"/>
     </g>
-    <g data-room="Conference E">
-      <rect x="960" y="428" width="160" height="184" fill="#e3eaf8"/>
-      <text x="1040" y="460" class="meeting">Conference E</text>
-      <use xlink:href="#table" transform="translate(1040 529)"/>
+    <g id="supply-corner" data-service="Supplies" data-wall="east">
+      <rect x="960" y="528" width="160" height="184" fill="#faf0db"/>
+      <text x="1040" y="566" class="label service">Supplies</text>
+      <use xlink:href="#tape" x="987" y="582"/>
+      <use xlink:href="#tape" transform="translate(1039 581) rotate(10)"/>
+      <use xlink:href="#drawer" x="981" y="615"/>
+      <use xlink:href="#drawer" x="1045" y="615"/>
     </g>
     <g data-room="Conference S">
       <rect x="936" y="960" width="184" height="160" fill="#e3eaf8"/>
@@ -125,16 +132,16 @@
       <use xlink:href="#table" transform="translate(1028 1027)"/>
     </g>
     <!-- North, west and east offices. -->
-    <path class="wall" d="M0 140H175 M213 140H332 M370 140H530 M568 140H680 M718 140H836 M874 140H906 M944 140H1120 M230 0V140 M386 0V140 M578 0V140 M734 0V140 M890 0V140"/>
+    <path class="wall" d="M0 140H175 M213 140H332 M370 140H488 M526 140H690 M728 140H836 M874 140H906 M944 140H1120 M230 0V140 M386 0V140 M542 0V140 M734 0V140 M890 0V140"/>
     <use xlink:href="#swing" transform="translate(175 140) scale(1 -1)"/>
     <use xlink:href="#swing" transform="translate(332 140) scale(1 -1)"/>
-    <use xlink:href="#swing" transform="translate(530 140) scale(1 -1)"/>
-    <use xlink:href="#swing" transform="translate(680 140) scale(1 -1)"/>
+    <use xlink:href="#swing" transform="translate(488 140) scale(1 -1)"/>
+    <use xlink:href="#swing" transform="translate(690 140) scale(1 -1)"/>
     <use xlink:href="#swing" transform="translate(836 140) scale(1 -1)"/>
     <use xlink:href="#swing" transform="translate(906 140) scale(1 -1)"/>
     <g data-seat="O01"><use xlink:href="#suite" x="121" y="58"/><text x="42" y="27" class="office">O01</text></g>
     <g data-seat="O02"><use xlink:href="#suite" x="310" y="58"/><text x="264" y="27" class="office">O02</text></g>
-    <g data-seat="O03"><use xlink:href="#suite" x="656" y="58"/><text x="612" y="27" class="office">O03</text></g>
+    <g data-seat="O03"><use xlink:href="#suite" x="464" y="58"/><text x="420" y="27" class="office">O03</text></g>
     <g data-seat="O04"><use xlink:href="#suite" x="812" y="58"/><text x="768" y="27" class="office">O04</text></g>
     <g data-seat="O05"><use xlink:href="#suite" x="1000" y="58"/><text x="1077" y="27" class="office">O05</text></g>
     <use xlink:href="#fern" x="39" y="102"/>
@@ -147,11 +154,11 @@
     <use xlink:href="#swing" transform="translate(160 379) matrix(0 1 -1 0 0 0)"/>
     <g data-seat="O07"><use xlink:href="#suite" transform="translate(44 356) rotate(-90) scale(.91)"/><text x="118" y="314" class="office">O07</text></g>
     <use xlink:href="#fern" transform="translate(28 407) scale(.72)"/>
-    <path d="M160 428V563 M160 601V612H0" class="wall"/>
-    <use xlink:href="#swing" transform="translate(160 563) matrix(0 1 -1 0 0 0)"/>
-    <path d="M160 612V663 M160 701V712H0" class="wall"/>
+    <path d="M160 428V479 M160 517V528H0" class="wall"/>
+    <use xlink:href="#swing" transform="translate(160 479) matrix(0 1 -1 0 0 0)"/>
+    <path d="M160 528V663 M160 701V712H0" class="wall"/>
     <use xlink:href="#swing" transform="translate(160 663) matrix(0 1 -1 0 0 0)"/>
-    <g data-seat="O08"><use xlink:href="#suite" transform="translate(44 662) rotate(-90) scale(.91)"/><text x="118" y="642" class="office">O08</text></g>
+    <g data-seat="O08"><use xlink:href="#suite" transform="translate(44 478) rotate(-90) scale(.91)"/><text x="118" y="458" class="office">O08</text></g>
     <path d="M160 712V763 M160 801V812H0" class="wall"/>
     <use xlink:href="#swing" transform="translate(160 763) matrix(0 1 -1 0 0 0)"/>
     <g data-seat="O09"><use xlink:href="#suite" transform="translate(44 762) rotate(-90) scale(.91)"/><text x="118" y="742" class="office">O09</text></g>
@@ -166,11 +173,11 @@
     <use xlink:href="#swing" transform="translate(960 379) matrix(0 1 1 0 0 0)"/>
     <g data-seat="O12"><use xlink:href="#suite" transform="translate(1076 356) rotate(90) scale(.91)"/><text x="1002" y="314" class="office">O12</text></g>
     <use xlink:href="#fern" transform="translate(1092 407) scale(.72)"/>
-    <path d="M960 428V563 M960 601V612H1120" class="wall"/>
-    <use xlink:href="#swing" transform="translate(960 563) matrix(0 1 1 0 0 0)"/>
-    <path d="M960 612V663 M960 701V712H1120" class="wall"/>
+    <path d="M960 428V479 M960 517V528H1120" class="wall"/>
+    <use xlink:href="#swing" transform="translate(960 479) matrix(0 1 1 0 0 0)"/>
+    <path d="M960 528V663 M960 701V712H1120" class="wall"/>
     <use xlink:href="#swing" transform="translate(960 663) matrix(0 1 1 0 0 0)"/>
-    <g data-seat="O13"><use xlink:href="#suite" transform="translate(1076 662) rotate(90) scale(.91)"/><text x="1002" y="642" class="office">O13</text></g>
+    <g data-seat="O13"><use xlink:href="#suite" transform="translate(1076 478) rotate(90) scale(.91)"/><text x="1002" y="458" class="office">O13</text></g>
     <path d="M960 712V763 M960 801V812H1120" class="wall"/>
     <use xlink:href="#swing" transform="translate(960 763) matrix(0 1 1 0 0 0)"/>
     <g data-seat="O14"><use xlink:href="#suite" transform="translate(1076 762) rotate(90) scale(.91)"/><text x="1002" y="742" class="office">O14</text></g>
@@ -242,29 +249,12 @@
       <g data-seat="C47"><use xlink:href="#cubicle" transform="translate(96 224) scale(1 1)"/><text x="162" y="251" class="cubeno">C47</text></g>
       <g data-seat="C48"><use xlink:href="#cubicle" transform="translate(192 224) scale(1 1)"/><text x="258" y="251" class="cubeno">C48</text></g>
     </g>
-    <!-- Two shared resources face the south aisle. -->
-    <g transform="translate(276 871)">
-      <rect width="208" height="48" rx="3" fill="#faf0db" stroke="#96754d" stroke-width="2"/>
-      <g transform="translate(12 9)" stroke="#856640" stroke-width="2">
-        <path d="M0 0V31H74V0" fill="none"/>
-        <path d="M5 6H14V30H5Z M18 0H28V30H18Z M31 4H43V30H31Z" fill="#76b6a3"/>
-        <path d="M46 3L56 0L65 27L55 30Z" fill="#ecb85e"/>
-      </g>
-      <text x="145" y="31" class="label service">Library</text>
-    </g>
-    <g transform="translate(636 871)">
-      <rect width="208" height="48" rx="3" fill="#faf0db" stroke="#96754d" stroke-width="2"/>
-      <rect x="16" y="7" width="36" height="34" rx="1" fill="#fff" stroke="#96754d" stroke-width="1.6"/>
-      <path d="M22 14H46M22 21H46M22 27H46M22 34H36" stroke="#00695e" stroke-width="2.8"/>
-      <text x="134" y="31" class="label service">Principles</text>
-    </g>
-    <!-- South wall, circulation and entry. -->
-    <path class="wall" d="M0 960H137 M175 960H295 M333 960H421 M459 960H476 M740 960H754 M792 960H948 M986 960H1120
-      M186 960V1120M346 960V1120M476 960V1120M740 960V1120M936 960V1120"/>
+    <!-- South wing. Leave a straight passage through the Lobby to the main aisle. -->
+    <path class="wall" d="M0 960H137 M175 960H366 M404 960H516 M604 960H712 M750 960H948 M986 960H1120
+      M186 960V1120M420 960V1120M700 960V1120M936 960V1120"/>
     <use xlink:href="#swing" x="137" y="960"/>
-    <use xlink:href="#swing" x="295" y="960"/>
-    <use xlink:href="#swing" x="421" y="960"/>
-    <use xlink:href="#swing" x="754" y="960"/>
+    <use xlink:href="#swing" x="366" y="960"/>
+    <use xlink:href="#swing" x="712" y="960"/>
     <use xlink:href="#swing" x="948" y="960"/>
     <g id="break-room">
       <text x="93" y="1099" class="label service">Break room</text>
@@ -278,35 +268,38 @@
       <path d="M26 1043V1065H111V1043M69 1043V1065" fill="none" class="edge"/>
       <use xlink:href="#fern" x="150" y="1052"/>
     </g>
-    <g id="supply-corner">
-      <use xlink:href="#drawer" x="207" y="1027"/>
-      <use xlink:href="#drawer" x="271" y="1027"/>
-      <use xlink:href="#tape" x="205" y="982"/>
-      <use xlink:href="#tape" transform="translate(244 995) rotate(10)"/>
-      <text x="266" y="1099" class="label service">Supply Corner</text>
-    </g>
-    <g id="server-rack">
-      <rect x="362" y="981" width="46" height="85" rx="3" fill="#526c76"/>
-      <path d="M368 993H402M368 1006H402M368 1019H402M368 1032H402M368 1045H402M368 1058H402" stroke="#172e37" stroke-width="7"/>
-      <path d="M371 993H381M371 1006H381M371 1019H381M371 1032H381M371 1045H381M371 1058H381" stroke="#6be0c7" stroke-width="3"/>
-      <text x="411" y="1099" class="small service">Server Rack</text>
-    </g>
     <g id="file-room">
-      <rect x="814" y="980" width="103" height="37" rx="3" fill="#e4c99b" stroke="#785834" stroke-width="2"/>
-      <path d="M822 997H908M822 990H908M822 1004H908M834 986V1011M870 986V1011M894 986V1011" stroke="#785834" stroke-width="2"/>
-      <use xlink:href="#drawer" x="863" y="1027"/>
-      <use xlink:href="#drawer" x="802" y="1027"/>
-      <text x="838" y="1099" class="label service">File Room</text>
+      <rect x="251" y="980" width="103" height="37" rx="3" fill="#e4c99b" stroke="#785834" stroke-width="2"/>
+      <path d="M259 997H345M259 990H345M259 1004H345M271 986V1011M307 986V1011M331 986V1011" stroke="#785834" stroke-width="2"/>
+      <use xlink:href="#drawer" x="245" y="1027"/>
+      <use xlink:href="#drawer" x="306" y="1027"/>
+      <text x="303" y="1099" class="label service">File Room</text>
+      <use xlink:href="#fern" x="216" y="1086"/>
     </g>
     <g data-seat="R01">
-      <use xlink:href="#chair" transform="translate(555 965) rotate(180)"/>
-      <rect x="484" y="978" width="142" height="47" rx="8" fill="#ffcf84" stroke="#875118" stroke-width="2"/>
-      <text x="555" y="1008" class="small">R01 · Reception</text>
+      <use xlink:href="#chair" transform="translate(473 989) rotate(180)"/>
+      <rect x="433" y="1002" width="80" height="38" rx="8" fill="#ffcf84" stroke="#875118" stroke-width="2"/>
+      <text x="473" y="1027" class="small">R01</text>
+      <text x="473" y="1065" class="small">Reception</text>
     </g>
-    <g id="outbox" transform="translate(4 0)">
-      <rect x="666" y="975" width="57" height="42" rx="5" fill="#fff" stroke="#526c76" stroke-width="2"/>
-      <path d="M666 980L694 1001L723 980M666 1013L685 995M723 1013L703 995" stroke="#526c76" stroke-width="2" fill="none"/>
-      <text x="695" y="1040" class="small">Outbox</text>
+    <text x="560" y="930" class="label">Lobby</text>
+    <g id="outbox">
+      <rect x="620" y="998" width="57" height="42" rx="5" fill="#fff" stroke="#526c76" stroke-width="2"/>
+      <path d="M620 1003L648 1024L677 1003M620 1036L639 1018M677 1036L657 1018" stroke="#526c76" stroke-width="2" fill="none"/>
+      <text x="649" y="1065" class="small">Outbox</text>
+    </g>
+    <g id="library">
+      <g transform="translate(728 1021)" stroke="#856640" stroke-width="2">
+        <path d="M0 0V31H74V0" fill="none"/>
+        <path d="M5 6H14V30H5Z M18 0H28V30H18Z M31 4H43V30H31Z" fill="#76b6a3"/>
+        <path d="M46 3L56 0L65 27L55 30Z" fill="#ecb85e"/>
+      </g>
+      <text x="765" y="1099" class="label service">Library</text>
+      <g id="principles">
+        <rect x="850" y="1006" width="46" height="58" rx="2" fill="#fff" stroke="#96754d" stroke-width="2"/>
+        <path d="M858 1017H888M858 1026H888M858 1035H888M858 1044H888M858 1053H876" stroke="#00695e" stroke-width="3"/>
+        <text x="873" y="1099" class="label service">Principles</text>
+      </g>
     </g>
     <path d="M560 1106V1073M550 1084L560 1073L570 1084" stroke="#00695e" stroke-width="4" fill="none"/>
     <text x="560" y="1061" class="label" style="fill:#00695e">Entry</text>

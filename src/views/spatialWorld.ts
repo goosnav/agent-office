@@ -1,5 +1,5 @@
-import { officeArt } from '../core/art'
 import * as T from 'three'
+import { officeArt } from '../core/art'
 import { seats } from '../core/seats'
 import { character, disposeScene, loadModel, type Model, personalModel } from './spatialModels'
 import { type Actor, movement, positions } from './spatialMovement'
@@ -649,7 +649,7 @@ export function world(scene: T.Scene, plan: Plan, props: ViewProps, refresh: () 
     return loading
   }
 
-  async function meetings(company: ViewProps['company']) {
+  async function updateMovement(company: ViewProps['company']) {
     const next = movement(plan, company, performance.now(), reduced)
     if (next === journey) return
     journey = next
@@ -771,10 +771,14 @@ export function world(scene: T.Scene, plan: Plan, props: ViewProps, refresh: () 
   return {
     setup,
     cull,
-    meetings,
+    updateMovement,
     roomFor: (id: string) =>
-      journey.trips?.find((t) => performance.now() < t.leave && t.tracks.some((track) => track.id === id))
-        ?.room,
+      journey.trips?.find(
+        (t) =>
+          t.start <= performance.now() &&
+          performance.now() < t.leave &&
+          t.tracks.some((track) => track.id === id),
+      )?.room,
     destroy: () => {
       active = false
       clearTimeout(wake)
