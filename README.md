@@ -2,7 +2,7 @@
 
 Give work to named employees, inspect the evidence they use and reopen a result after the browser closes. **3D office** lets you walk up to someone and talk. **2D office** shows a top-down plan of the same building. In **Logic**, rearrange the reporting lines or trace a workflow’s decisions. All three share the same employee, task and file records.
 
-**Development build** · [Launch and recovery](docs/launch.md) · [Build evidence](dev/progress.md) · [Roadmap](dev/roadmap.md) · [Requirements](dev/README.md) · [Acceptance](dev/acceptance.md)
+**Development build** · [Launch and recovery](docs/launch.md) · [Build evidence](dev/progress.md) · [Roadmap](dev/roadmap.md) · [Development docs](dev/README.md) · [Acceptance](dev/acceptance.md)
 
 [Company setup](docs/screenshots/setup.png) · [Employee setup](docs/screenshots/team.png) · [AI source](docs/screenshots/ai-source.png) · [Office view](docs/screenshots/office.png) · [Walk-up conversation](docs/screenshots/conversation.png) · [Office commands](docs/screenshots/commands.png) · [My work](docs/screenshots/my-work.png) · [Meeting room](docs/screenshots/meeting.png) · [Floor plan](docs/screenshots/floor.png)
 

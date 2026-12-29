@@ -1,6 +1,6 @@
 # People, responsibilities and My work
 
-[Specification](README.md) / Organization · AO-19–22, AO-28, AO-33, AO-36, AO-39–43
+[Baseline 1.3 requirements](archive/requirements-1.3.md) / Organization · AO-19–22, AO-28, AO-33, AO-36, AO-39–43
 
 ## Reporting lines in the desktop app
 

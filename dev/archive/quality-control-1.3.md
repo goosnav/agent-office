@@ -1,6 +1,8 @@
 # Quality review · Baseline 1.3
 
-[Roadmap](roadmap.md) · [Requirements](README.md) · [Acceptance matrix](acceptance.md)
+**Archived at `c82f3f4`.** Follow the [active development index](../README.md) for the current architecture, build order and acceptance criteria.
+
+[Roadmap](roadmap-1.3.md) · [Requirements](requirements-1.3.md) · [Acceptance matrix](acceptance-1.3.md)
 
 **27 December 2026 · Reviewed against [00e6b3e](https://github.com/goosnav/agent-office/commit/00e6b3e4e2dd658f139374413762a1b3b04f9337)**
 
@@ -8,17 +10,17 @@
 
 ## What was checked
 
-Run `python3 -B dev/check_spec.py` from the repository root with Python 3.10 or newer. The [checker](check_spec.py) verifies the links and cross-references, office inventories and Northstar trace, then runs all six example suites. It requires no network or account. The review run used Python 3.12.16.
+Run `python3 -B dev/check_spec.py` from the repository root with Python 3.10 or newer. The [checker](../check_spec.py) verifies the links and cross-references, office inventories and Northstar trace, then runs all six example suites. It requires no network or account. The review run used Python 3.12.16.
 
 | Evidence | Result | Limit |
 |---|---|---|
 | Requirements → acceptance → build order | 43 product requirements cover 66 acceptance cases. Each case has one first required milestone. | This proves coverage of IDs. The 66 product cases still have to run. |
-| [Office size](examples/office_size.py) | 4 checks on supported sizes, seat allocation and resizing | No pathfinding, rig or GPU test |
-| [Marketing review](examples/marketing_review.py) | 11 checks on roles, handoffs, decision replay, submissions, vetoes and recovery | Model inputs and file validation are simulated |
-| [Dispatch](examples/dispatch.py) | 13 checks on failure, model ceilings, wait conditions and burst pacing | One employee with a controlled clock |
-| [All hands](examples/all_hands.py) | 10 checks on recipients, pause, stop, duplicate events and release | Synthetic listeners and a concurrency limit |
-| [Creative time](examples/creative_time.py) | 6 checks on opt-in, competing requests, partial usage, restart, overrun and cancellation | One accounting day, synthetic provider receipts and a process-local lock |
-| [Order recovery](examples/dispatch_recovery.py) | 5 checks using real process exits and file-backed SQLite | One authorized writer, fixed order, independent local supplier journal |
+| [Office size](../examples/office_size.py) | 4 checks on supported sizes, seat allocation and resizing | No pathfinding, rig or GPU test |
+| [Marketing review](../examples/marketing_review.py) | 11 checks on roles, handoffs, decision replay, submissions, vetoes and recovery | Model inputs and file validation are simulated |
+| [Dispatch](../examples/dispatch.py) | 13 checks on failure, model ceilings, wait conditions and burst pacing | One employee with a controlled clock |
+| [All hands](../examples/all_hands.py) | 10 checks on recipients, pause, stop, duplicate events and release | Synthetic listeners and a concurrency limit |
+| [Creative time](../examples/creative_time.py) | 6 checks on opt-in, competing requests, partial usage, restart, overrun and cancellation | One accounting day, synthetic provider receipts and a process-local lock |
+| [Order recovery](../examples/dispatch_recovery.py) | 5 checks using real process exits and file-backed SQLite | One authorized writer, fixed order, independent local supplier journal |
 
 **49 reference tests passed.** This count excludes the documentation and fixture checks. The results show which decisions can be reproduced with the supplied examples. They cannot certify the production runner.
 
@@ -44,15 +46,15 @@ These issues came from reading the contracts together. Each correction is a requ
 
 | Area | Ambiguity or failure path | Revised rule and remaining proof |
 |---|---|---|
-| [External actions](actions.md) | An employee could supply a fresh business key for the same order. An operator decision might be mistaken for evidence. | Derive the obligation from trusted company, environment, store, location and SKU data. Preserve holds until proof arrives. Race two workflows with different observations and quotes in T66. |
-| [Company transfer](company-file.md) | A consumed approval could still appear runnable after a move. A snapshot taken at Reserved can lag the supplier. | Invalidate the old generation. Separate a fenced final handoff from an older backup, preserve uncertain exposure and reconcile the missing interval in T62. |
-| [Usage and credit](routing.md) | Two companies could each spend the last slot. A request larger than a full burst could wait forever. Per-call rounding could hide sub-cent use. | Reserve against a shared authority, detect impossible requests and preserve full tariff precision. Kill between reservations and test adapter retries in T61. |
-| [Workflows](runtime.md) | Two replies could each continue an ANY join. A waiting branch could hide another running one. | Store one winner per join and iteration. Show concurrent progress. Crash at the decision and check outstanding sibling effects in T59. |
-| [Deliverables](meetings.md) and [Outbox](communications.md) | A failed draft could be published, or a modified Drive file mailed under the same ID. | Stage privately, accept exact bytes, then publish. Recheck file and audience before sending. Mutate bytes, folder and sharing independently in T63. |
-| [Creative work](office.md) | A passive break and a real model session shared ambiguous accounting. Idle tests could prohibit the feature entirely. | Opt into metered opportunities. Bound time, tokens and cost. Use separate context. Test a real piece, canceled usage, denied tools and a day boundary in T46 and T56–57. |
-| [Performance](performance.md) | Simultaneous work, waits and creative time could distort staff evaluations. | Count elapsed time once per employee. Charge creative costs to totals but keep them outside business yield and quality. Replay T51 and T56 together. |
-| [Office](office.md) and [people](people.md) | B4 was presented as universal. A full company could appear to need an extra seat to transfer leadership. | Fix Northstar to 64 positions and C16. Treat role and seat changes separately. Test full occupancy in T25 and T44–45. |
-| [Communication](meetings.md) | A single meeting limit prevented parallel discussions. An address could trigger an uncontrolled restart. | Only all-hands is exclusive. Preserve other meetings, pause reasons and normal admission rules during T54–55 and T64. |
+| [External actions](../actions.md) | An employee could supply a fresh business key for the same order. An operator decision might be mistaken for evidence. | Derive the obligation from trusted company, environment, store, location and SKU data. Preserve holds until proof arrives. Race two workflows with different observations and quotes in T66. |
+| [Company transfer](../company-file.md) | A consumed approval could still appear runnable after a move. A snapshot taken at Reserved can lag the supplier. | Invalidate the old generation. Separate a fenced final handoff from an older backup, preserve uncertain exposure and reconcile the missing interval in T62. |
+| [Usage and credit](../routing.md) | Two companies could each spend the last slot. A request larger than a full burst could wait forever. Per-call rounding could hide sub-cent use. | Reserve against a shared authority, detect impossible requests and preserve full tariff precision. Kill between reservations and test adapter retries in T61. |
+| [Workflows](../runtime.md) | Two replies could each continue an ANY join. A waiting branch could hide another running one. | Store one winner per join and iteration. Show concurrent progress. Crash at the decision and check outstanding sibling effects in T59. |
+| [Deliverables](../meetings.md) and [Outbox](../communications.md) | A failed draft could be published, or a modified Drive file mailed under the same ID. | Stage privately, accept exact bytes, then publish. Recheck file and audience before sending. Mutate bytes, folder and sharing independently in T63. |
+| [Creative work](../office.md) | A passive break and a real model session shared ambiguous accounting. Idle tests could prohibit the feature entirely. | Opt into metered opportunities. Bound time, tokens and cost. Use separate context. Test a real piece, canceled usage, denied tools and a day boundary in T46 and T56–57. |
+| [Performance](../performance.md) | Simultaneous work, waits and creative time could distort staff evaluations. | Count elapsed time once per employee. Charge creative costs to totals but keep them outside business yield and quality. Replay T51 and T56 together. |
+| [Office](../office.md) and [people](../people.md) | B4 was presented as universal. A full company could appear to need an extra seat to transfer leadership. | Fix Northstar to 64 positions and C16. Treat role and seat changes separately. Test full occupancy in T25 and T44–45. |
+| [Communication](../meetings.md) | A single meeting limit prevented parallel discussions. An address could trigger an uncontrolled restart. | Only all-hands is exclusive. Preserve other meetings, pause reasons and normal admission rules during T54–55 and T64. |
 
 ## Reproduce the hard failure
 
@@ -88,4 +90,4 @@ Use the same supplier order identity for Wednesday through Friday. Report observ
 2. **Prove the result independently.** Reopen the delivered file and recompute one material number from its sources. Compare the external journal to local obligations. Inspect settings and role changes from a second view. Repeat with previously unseen inputs to expose canned responses.
 3. **Measure autonomy.** For T65 log every extra human prompt and its cause. Distinguish requested human work from approvals and avoidable intervention. Account for every due job, every paid turn and every pending charge. Any unexplained restart, missing occurrence or repeated wake blocks unattended operation.
 4. **Stop on a critical failure.** Disable affected starts immediately for unauthorized action, cross-company disclosure, accepted work lost on restart, repeated external submission, incorrect spending capacity or failed stop. Preserve the records and reconcile outstanding effects. Reproduce with a failing test, fix the cause, rerun adjacent gates and attach the passing evidence before re-enabling.
-5. **Keep the UI accountable.** Run the uncoached first-use exercise in the [acceptance matrix](acceptance.md). If people cannot tell who owns the work, what needs them and whether money moved, fix the shared inspector before adding another room or button.
+5. **Keep the UI accountable.** Run the uncoached first-use exercise in the [acceptance matrix](acceptance-1.3.md). If people cannot tell who owns the work, what needs them and whether money moved, fix the shared inspector before adding another room or button.

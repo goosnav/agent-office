@@ -1,6 +1,8 @@
 # Company model, execution and memory
 
-[Specification](README.md) / Runtime · AO-03, AO-05–10, AO-14–16, AO-18–28, AO-30–43
+[Baseline 1.3 requirements](archive/requirements-1.3.md) / Runtime · AO-03, AO-05–10, AO-14–16, AO-18–28, AO-30–43
+
+The current runner schedules short, leased turns against one company record. Any active model turn blocks other model generations across the runner. The recovery introduces durable employee inboxes and persistent native sessions. Jobs, sessions, approvals and external effects have separate states. The existing SQLite writer and office views carry forward. [Current state machines](agent-runtime-audit.md#what-actually-runs) · [Target runtime](session-recovery-plan.md#durable-business-records)
 
 ## One company, one writer
 

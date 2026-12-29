@@ -1,6 +1,6 @@
 # The office as a working floor plan
 
-[Specification](README.md) / 3D office, 2D office and Logic · AO-33–38, AO-42–43
+[Baseline 1.3 requirements](archive/requirements-1.3.md) / 3D office, 2D office and Logic · AO-33–38, AO-42–43
 
 **New company → Choose office size** offers exactly **16**, **32** and **64** positions before the first hire. Choose one to preview its layout, eligible seats and free capacity. Review the selected size before continuing. Keep the choice when navigating back in setup. Save it with the new company in the same transaction as the owner and starting team.
 

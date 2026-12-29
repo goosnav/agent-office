@@ -1,6 +1,8 @@
-# Installation, agent harnesses and connectors
+# Native sessions and business integrations
 
-[Specification](README.md) / Integrations · AO-01–02, AO-08–12, AO-15–16, AO-22–25, AO-30–32, AO-35–38, AO-41–42
+[Baseline 1.3 requirements](archive/requirements-1.3.md) / Integrations · AO-01–02, AO-08–12, AO-15–16, AO-22–25, AO-30–32, AO-35–38, AO-41–42
+
+The desktop connections below describe the existing bounded execution paths. Production Codex uses an ephemeral session and Claude Code disables persistence. New native employee work should use an exact provider session ID, the employee’s authorized environment and the provider’s own tool interface. Office supplies company operations such as assigning, submitting and approving work. Qualify tools, plugins, steering and restart for each provider independently. [Current capabilities](agent-runtime-audit.md#provider-access) · [Adapter choices](session-recovery-plan.md#adapter-choices)
 
 The desktop runner supports [text connections](#desktop-text-connections--27-december-2026), [outside email](#desktop-outside-email), [signed local events](#signed-local-events), [limited local tools](#desktop-folder-tools) and [an owner-approved Git review branch](#approve-one-github-review-branch). The installation, broad harness and business connector contracts describe the intended support matrix. Check [release evidence](progress.md) for tested combinations.
 

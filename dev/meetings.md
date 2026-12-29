@@ -1,6 +1,6 @@
 # Deliverables and live meetings
 
-[Specification](README.md) / Collaboration · AO-26–28, AO-42–43
+[Baseline 1.3 requirements](archive/requirements-1.3.md) / Collaboration · AO-26–28, AO-42–43
 
 ## Desktop meetings today
 
@@ -67,7 +67,7 @@ A new completed or blocked assignment can trigger a manager review. The manager 
 
 ### Checking the current behavior
 
-Run [the room check](../scripts/meeting-room.mjs) with `node scripts/meeting-room.mjs` after building. It uses an isolated desktop runner, a disposable company and three synthetic replies to check auto-join, Escape, the rendered attendees, compact and full layouts, the owner’s message and returns to desks. [Travel tests](../tests/meetingTravel.test.ts) cover all office sizes, concurrent rooms, reduced motion and early cancellation. The [desktop meeting checks](acceptance.md#desktop-meeting-checks-for-t34-and-t35) cover separate live model trials. A successful visual check says nothing about the quality of a model’s advice.
+Run [the room check](../scripts/meeting-room.mjs) with `node scripts/meeting-room.mjs` after building. It uses an isolated desktop runner, a disposable company and three synthetic replies to check auto-join, Escape, the rendered attendees, compact and full layouts, the owner’s message and returns to desks. [Travel tests](../tests/meetingTravel.test.ts) cover all office sizes, concurrent rooms, reduced motion and early cancellation. The [desktop meeting checks](archive/acceptance-1.3.md#desktop-meeting-checks-for-t34-and-t35) cover separate live model trials. A successful visual check says nothing about the quality of a model’s advice.
 
 ## Broader delivery and attendance goals
 

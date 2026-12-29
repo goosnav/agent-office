@@ -1,12 +1,12 @@
 # Employee interviews and leadership judgment
 
-[Specification](README.md) / Internal management · AO-28, AO-36, AO-39
+[Baseline 1.3 requirements](archive/requirements-1.3.md) / Internal management · AO-28, AO-36, AO-39
 
 Miles reports that preparing a stock count was frustrating. The manager has the count, order log and reviewer’s comments. They might already explain what happened. The manager can proceed directly, ask Miles about the handoff, commission an analysis or leave a note. The word *frustrated* decides none of this.
 
 **Keep observations in the employee’s written performance report.** A manager can write about the evidence. An AI participant can describe the assignment in their own words. Keep both accounts attributed and distinct. The leadership ideas below are optional references for agents. They supply no validated scores or psychological facts. Do not build a metrics panel, stage tracker, questionnaire, leadership controls or generated recommendations.
 
-See [current implementation evidence](progress.md), [T36](acceptance.md#manager-discretion-checks-for-t36) and [T51](acceptance.md#task-mood-checks-for-t51).
+See [current implementation evidence](progress.md), [T36](archive/acceptance-1.3.md#manager-discretion-checks-for-t36) and [T51](archive/acceptance-1.3.md#task-mood-checks-for-t51).
 
 ## Choosing the manager
 

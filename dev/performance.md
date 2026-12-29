@@ -1,6 +1,6 @@
 # Employee performance and staffing decisions
 
-[Specification](README.md) / Management · AO-39–40
+[Baseline 1.3 requirements](archive/requirements-1.3.md) / Management · AO-39–40
 
 A manager should be able to answer three questions. What useful work did this employee deliver? What did it cost? What would improve if we changed the assignment, the employee or the process?
 
@@ -35,7 +35,7 @@ Show an observed blocker and an explicit request for help separately, each with 
 
 **Keep agents’ accounts in the written report.** A manager can include a private observation in a decision. An AI employee answering an [interview](leadership.md) can include a personal account of the assignment. Use their own words, tied to each author, employee, task and date. Keep both accounts separate from one-word mood, verified outputs and operational metrics. Omit missing observations. No additional model calls, required classifications, assessment displays or generated recommendations.
 
-The account owner can record a short [follow-up note](people.md#following-up-on-a-task). A manager’s own notes, questions and analysis requests follow the [internal communication rules](communications.md#manager-decisions). Keep mood and follow-up outside scores, rankings, staffing comparisons and automatic decisions. No model call solely to assess morale, automatic personnel change or external send results from a mood. [T51](acceptance.md#task-mood-checks-for-t51) defines the release checks. See [implementation evidence](progress.md) for the current scope.
+The account owner can record a short [follow-up note](people.md#following-up-on-a-task). A manager’s own notes, questions and analysis requests follow the [internal communication rules](communications.md#manager-decisions). Keep mood and follow-up outside scores, rankings, staffing comparisons and automatic decisions. No model call solely to assess morale, automatic personnel change or external send results from a mood. [T51](archive/acceptance-1.3.md#task-mood-checks-for-t51) defines the release checks. See [implementation evidence](progress.md) for the current scope.
 
 ## How to measure the work
 

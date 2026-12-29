@@ -1,6 +1,6 @@
 # Files, correspondence and customer service
 
-[Specification](README.md) / Operations · AO-35–38
+[Baseline 1.3 requirements](archive/requirements-1.3.md) / Operations · AO-35–38
 
 ## Desktop correspondence today
 

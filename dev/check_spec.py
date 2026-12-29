@@ -23,13 +23,13 @@ def text(name):
 
 
 def check_matrix():
-    """Parse the three contract tables. Each case needs a requirement and one gate."""
+    """Validate historical baseline 1.3 requirements and release-gate coverage."""
     requirements = re.findall(r"^\| (AO-\d+) \| [^|]+ \| ([T0-9, ]+) \|$",
-                              text("README.md"), re.M)
+                              text("archive/requirements-1.3.md"), re.M)
     cases = re.findall(r"^\| (T\d+) · [^|]+ \| [^|]+ \| [^|]+ \|$",
-                       text("acceptance.md"), re.M)
+                       text("archive/acceptance-1.3.md"), re.M)
     gates = re.findall(r"^\| (M\d+) \| [^|]+ \| ([T0-9, ]+) \|$",
-                       text("roadmap.md"), re.M)
+                       text("archive/roadmap-1.3.md"), re.M)
     for prefix, rows, count in (("AO-", requirements, 43), ("M", gates, 7)):
         width = 2 if prefix == "AO-" else 1
         expected = [f"{prefix}{i:0{width}d}" for i in range(1, count + 1)]
@@ -42,11 +42,11 @@ def check_matrix():
         if table == "Roadmap":
             duplicates = {item for item in refs if refs.count(item) > 1}
             require(not duplicates, f"Multiple gates for {duplicates}")
-    print(f"{len(requirements)} requirements, {len(cases)} acceptance cases, {len(gates)} gates")
+    print(f"Archived baseline 1.3: {len(requirements)} requirements, {len(cases)} acceptance cases, {len(gates)} gates")
 
 
 def check_links_and_plans():
-    for page in [DEV.parent / "README.md", *DEV.glob("*.md")]:
+    for page in [DEV.parent / "README.md", *DEV.rglob("*.md")]:
         content = page.read_text(encoding="utf-8")
         require(content.count("```") % 2 == 0, f"Open code block in {page.name}")
         for ref in re.findall(r"\]\(([^)]+)\)", content):

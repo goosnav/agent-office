@@ -1,6 +1,6 @@
 # Working in Agent Office
 
-[Specification](README.md) / Experience · AO-01–07, AO-10, AO-12–14, AO-17–43
+[Baseline 1.3 requirements](archive/requirements-1.3.md) / Experience · AO-01–07, AO-10, AO-12–14, AO-17–43
 
 The user should be able to answer three questions from any view within one selection. **Who owns this? What changed? What needs me?** The default screen gives most of its space to the current view. A single inspector opens on demand. No tutorial dialogue, idle chatter or artificial rewards interrupt work.
 

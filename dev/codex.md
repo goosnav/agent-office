@@ -34,7 +34,7 @@ One launcher invocation is the enforceable unit. CLI overhead counts in full. Pl
 
 ## Separate experiment with persistent sessions and tools
 
-The broader [M1 dispatch requirements](roadmap.md) remain open. The earlier app-server experiment below used a private synthetic endpoint and zero hosted calls. Its results apply only to that adapter.
+The broader [M1 dispatch requirements](archive/roadmap-1.3.md#m1--an-employee-finishes-a-job) remain open. The earlier app-server experiment below used a private synthetic endpoint and zero hosted calls. Its results apply only to that adapter.
 
 ## Reproduce the check
 

@@ -1,6 +1,6 @@
 # Real actions, money and computer control
 
-[Specification](README.md) / Authority · AO-07, AO-10–15, AO-18–25, AO-27–32, AO-37–41, AO-43
+[Baseline 1.3 requirements](archive/requirements-1.3.md) / Authority · AO-07, AO-10–15, AO-18–25, AO-27–32, AO-37–41, AO-43
 
 ## Desktop approvals today
 

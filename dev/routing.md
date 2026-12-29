@@ -1,6 +1,8 @@
 # Keeping work moving when a model stops
 
-[Specification](README.md) / Execution · AO-30–32, AO-39, AO-41
+[Baseline 1.3 requirements](archive/requirements-1.3.md) / Execution · AO-30–32, AO-39, AO-41
+
+For persistent employees, wait for the bound provider during a transient outage and reconcile pending effects before resuming its exact session. An approved move to an incompatible provider starts a visible handoff from the saved checkpoint. This chapter records the existing bounded worker and earlier fallback design. [Session lifecycle](session-recovery-plan.md#native-session-lifecycle)
 
 Marco is assembling the Friday deck when his provider reports that its credits are gone. His verified comparison and four completed slides stay in the File Room. The runner checks for a qualified alternative. If one is available, it resumes at the next unfinished step under Marco’s name. If none is available, his work remains saved and he can still run independent tasks on an eligible route. The user sees one clear incident with a repair action.
 

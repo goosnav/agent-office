@@ -1,6 +1,8 @@
 # Assigning work to an employee
 
-A task starts with a request and a named person. A connected employee can work alone, choose how to answer and decide whether to request available tools. The harness owns identity, permissions, scheduling, context size, accounting, persistence and delivery. Instructions about how a particular business should operate belong in the company and desk files.
+A task starts with a request and a named person. The walkthrough below describes the desktop runner at the audit baseline. It constructs a fresh provider prompt for each turn and can mark a plain answer complete even when the requested deliverable is absent.
+
+The recovery gives employees work through their continuing native sessions and records submissions, blockers and verification separately. The company remains responsible for assignment authority, evidence and review. [Assignment findings](agent-runtime-audit.md#why-long-work-breaks) · [Completion rules](session-recovery-plan.md#independent-state-transitions)
 
 ## Try it on desktop
 

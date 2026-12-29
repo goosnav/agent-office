@@ -1,6 +1,6 @@
 # Company continuity and the single-file transfer
 
-[Specification](README.md) / Persistence · AO-02, AO-09, AO-13–16, AO-19–28, AO-30–43
+[Baseline 1.3 requirements](archive/requirements-1.3.md) / Persistence · AO-02, AO-09, AO-13–16, AO-19–28, AO-30–43
 
 **Desktop transfer today.** Use **File → Save company** to create a passphrase-protected `.office.zip`. Open the intact file on the other computer through **File → Open ZIP or backup…**. Keep the original safe until the paused copy is verified. The fully coordinated move and backup rotation described below remain release targets.
 
